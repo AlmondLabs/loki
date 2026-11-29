@@ -103,7 +103,12 @@ export function readConfig(path: string): McpConfig {
   return parseConfig(text);
 }
 
-export const sameServer = (a: ServerConfig, b: ServerConfig): boolean => JSON.stringify(a) === JSON.stringify(b);
+const connectionOf = (c: ServerConfig) => {
+  const { alwaysLoad: _always, ...rest } = c;
+  return rest;
+};
+
+export const sameServer = (a: ServerConfig, b: ServerConfig): boolean => JSON.stringify(connectionOf(a)) === JSON.stringify(connectionOf(b));
 
 export type ServerEdit =
   | { command: string; args: string[]; env: Record<string, string>; cwd: string | null }

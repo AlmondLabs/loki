@@ -1812,8 +1812,9 @@ as its own, and its step is titled by it.
 
 A **local** server (`command`, `args`, `env`, `cwd`) is a program loki starts with the daemon and starts again, after
 a growing pause, when it exits; its `env` adds to the usual environment (PATH, HOME…). A **remote** server (`url`,
-`headers`) is reached over Streamable HTTP, with a token in its headers if you give it one. `"disabled": true` skips
-an entry. loki reads the file again when it changes and reconnects only the servers whose entry changed.
+`headers`) is reached over Streamable HTTP, with a token in its headers if you give it one, and reconnects on its own
+when an idle remote session expires. `"disabled": true` skips an entry. loki reads the file again when it changes
+and reconnects only the servers whose connection settings changed (changing `alwaysLoad` keeps the connection open).
 
 **Signing in (OAuth).** A remote server with no `Authorization` header of its own signs in the way MCP's
 authorization spec describes, if it asks to. Its row in Preferences › MCP servers says **needs sign-in**; **sign in to …** opens the
@@ -1821,7 +1822,10 @@ server's own sign-in page in your browser, and when you approve there, the brows
 (`http://127.0.0.1:41414/mcp/oauth/callback`, on this computer only), loki finishes the sign-in and the server
 connects. loki registers itself with the server's authorization server for a sign-in (when the server allows that) and reuses
 that registration later only once the sign-in has finished, so a sign-in left unfinished never leaves one behind that
-the server may since have forgotten. It keeps the tokens in the system keychain, never in `mcp.json`, and renews them when they expire.
+the server may since have forgotten. It keeps the tokens in the system keychain, never in `mcp.json`, renews them
+proactively before they expire without double-spending single-use refresh tokens across concurrent requests, and retries
+transient network or server errors without signing you out. Signed-in remote servers are also shared with ACP chats
+(Claude Code, Cursor, Antigravity) through a local loopback proxy so they share loki's sign-in and token refresh.
 **sign out** forgets the tokens and loki's registration; the server then asks again, and the next sign-in registers
 anew. If the server's sign-in page says it does not know loki ("the OAuth client could not be found"), restart loki
 for a fresh sign-in page, or, when signed in, sign out and sign in again. Removing a

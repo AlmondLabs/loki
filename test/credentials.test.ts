@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { KeychainCredentials, memorySecrets } from "../daemon/credentials.ts";
+import { KeychainCredentials, memorySecrets, syncSecrets } from "../daemon/credentials.ts";
 
 describe("provider credentials", () => {
   test("a saved key reads back, is listed without its secret, and deleting it removes it and its listing", async () => {
@@ -55,5 +55,22 @@ describe("the keychain's index", () => {
     expect((await store.list()).map((c) => c.providerId).sort()).toEqual(["a", "b", "c", "d"]);
     await Promise.all(["a", "c"].map((p) => store.delete(p)));
     expect((await store.list()).map((c) => c.providerId).sort()).toEqual(["b", "d"]);
+  });
+
+  test("synchronous keyring throws reject as promises instead of throwing synchronously", async () => {
+    const backend = syncSecrets(() => ({
+      getPassword: () => {
+        throw new Error("keychain is locked");
+      },
+      setPassword: () => {
+        throw new Error("keychain is locked");
+      },
+      deletePassword: () => {
+        throw new Error("keychain is locked");
+      },
+    }));
+    await expect(backend.get("a")).rejects.toThrow("keychain is locked");
+    await expect(backend.set("a", "v")).rejects.toThrow("keychain is locked");
+    await expect(backend.delete("a")).rejects.toThrow("keychain is locked");
   });
 });
