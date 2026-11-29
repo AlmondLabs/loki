@@ -179,7 +179,7 @@ export function goalTools(store: GoalsStore): ChatTool[] {
           obstacle: { type: "string", description: "Most likely obstacle (WOOP)." },
           fallback_plan: { type: "string", description: "If-Then fallback plan when the obstacle hits." },
           parent_id: { type: "string", description: "Optional medium- or long-term parent goal id that this goal supports." },
-          agent_id: { type: "string", description: "Optional owning agent id." },
+          agent_id: { type: "string", description: "Optional owning agent id (defaults to the current agent)." },
           target_date: { type: "string", description: "Optional YYYY-MM-DD deadline." },
           next_step: { type: "string", description: "Concrete next physical step." },
           cadence: { type: "string", enum: ["daily", "weekly", "monthly", "off"] },
@@ -198,6 +198,7 @@ export function goalTools(store: GoalsStore): ChatTool[] {
       },
       run: async (args, call, context) => {
         const { agentId, chatId, source } = await caller(call.read, call.conversationId, context);
+        const explicitAgent = typeof args.agent_id === "string" && args.agent_id.trim() ? args.agent_id.trim() : null;
         const created = store.create(
           {
             title: typeof args.title === "string" ? args.title : "",
@@ -207,7 +208,7 @@ export function goalTools(store: GoalsStore): ChatTool[] {
             obstacle: typeof args.obstacle === "string" ? args.obstacle : null,
             fallback_plan: typeof args.fallback_plan === "string" ? args.fallback_plan : null,
             parent_id: typeof args.parent_id === "string" ? args.parent_id : null,
-            agent_id: typeof args.agent_id === "string" ? args.agent_id : null,
+            agent_id: explicitAgent ?? (agentId || null),
             target_date: typeof args.target_date === "string" ? args.target_date : null,
             next_step: typeof args.next_step === "string" ? args.next_step : null,
             cadence: isGoalCadence(args.cadence) ? args.cadence : undefined,

@@ -83,10 +83,12 @@ describe("goals frame handlers", () => {
     const work = await send({ type: "goals_work_start", id: goalId }, "r5");
     expect(work).toMatchObject({ agent_id: "a1", conversation_id: "conv-1", created: true });
     expect(String(work.brief)).toContain("Ship goals");
+    expect(createdChats[0]).toMatchObject({ title: "[Goal] · Ship goals" });
 
     const discover = await send({ type: "goals_discover_start", agent_id: "a1" }, "r6");
     expect(discover).toMatchObject({ agent_id: "a1", conversation_id: "conv-2", created: true });
     expect(String(discover.brief)).toContain("Ada");
+    expect(createdChats[1]).toMatchObject({ title: "[Goal] · Discovery" });
 
     const pulse = await send({ type: "goals_pulse_run", kind: "weekly" }, "r7");
     expect(pulse).toMatchObject({ note: "ran weekly", agent_id: "a1", conversation_id: "c-pulse" });

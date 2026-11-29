@@ -171,4 +171,35 @@ describe("GoalsStore", () => {
     expect(sectionText).toContain(`supports: [${longGoal.id}] Build company`);
     expect(sectionText).toContain("supporting goals: 1 of 2 achieved · 1 active");
   });
+
+  test("goal_create defaults agent_id to the calling agent when omitted and honors explicit overrides", async () => {
+    const dir = tempDir();
+    const store = new GoalsStore(join(dir, "goals.json"));
+    const ctx = BACKGROUND_CONTEXT;
+    const faux = fauxProvider();
+    const models = createModels();
+    models.setProvider(faux.provider);
+    const registry = createRegistry();
+    registry.install(goalsExtension(store));
+    const agentStore = await AgentStore.open({ storage: new MemoryStorage() }, { models, registry }, ctx);
+    try {
+      await agentStore.setAgent({ id: "ira", name: "Ira" }, ctx);
+      faux.setResponses([
+        () => fauxAssistantMessage(fauxToolCall("goal_create", { title: "Ira default goal", horizon: "short" }), { stopReason: "toolUse" }),
+        () =>
+          fauxAssistantMessage(fauxToolCall("goal_create", { title: "Explicit override", horizon: "short", agent_id: "optimus" }), {
+            stopReason: "toolUse",
+          }),
+        fauxAssistantMessage("Done."),
+      ]);
+
+      const chat = await agentStore.createChat("c-ira", { agent: { model: { provider: faux.provider.id, modelId: faux.getModel().id } } }, ctx);
+      await (await chat.submit({ type: "input", content: "Create two goals" }, ctx)).wait(ctx);
+
+      expect(store.list().find((g) => g.title === "Ira default goal")?.agent_id).toBe("ira");
+      expect(store.list().find((g) => g.title === "Explicit override")?.agent_id).toBe("optimus");
+    } finally {
+      await agentStore.close(ctx);
+    }
+  });
 });

@@ -18,7 +18,7 @@ afterAll(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
 });
 
-function setup(initialNow: string) {
+function setup(initialNow: string, agentsList: Array<{ id: string; name: string }> = [{ id: "agent-a", name: "Ada" }]) {
   const dir = tempDir();
   let now = new Date(initialNow);
   const store = new GoalsStore(join(dir, "goals.json"), () => now);
@@ -27,7 +27,7 @@ function setup(initialNow: string) {
 
   const pulse = new GoalPulse({
     store,
-    agents: () => [{ id: "agent-a", name: "Ada" }],
+    agents: () => agentsList,
     chats: {
       list: () =>
         [...chatsMap.entries()].map(([conversationId, c]) => ({
@@ -102,6 +102,7 @@ describe("GoalPulse proactive loop", () => {
     expect(await s.pulse.tick()).toBe(true);
     expect(s.delivered).toHaveLength(1);
     expect(s.delivered[0].text).toContain("Finish proposal");
+    expect(s.chatsMap.get(s.delivered[0].chatId)?.title).toBe("[Goal] · Check-ins");
     expect(s.chatsMap.get(s.delivered[0].chatId)?.title).toBe(GOAL_CHECKIN_CHAT_TITLE);
   });
 
@@ -161,5 +162,52 @@ describe("GoalPulse proactive loop", () => {
     expect(s.delivered).toHaveLength(1);
     expect(s.delivered[0].text).toContain(`Supports: [${longGoal.id}] Build sustainable business`);
     expect(s.delivered[0].text).toContain("Supporting goals: 1 supporting active");
+  });
+
+  test("routes daily and weekly check-ins to each goal's owner agent and delivers across all due agents", async () => {
+    const s = setup("2026-11-24T10:00:00.000Z", [
+      { id: "optimus", name: "Optimus" },
+      { id: "ira", name: "Ira" },
+    ]);
+    s.store.setSettings({ timezone: "UTC", quiet_start: 21, quiet_end: 8, daily_hour: 9, weekly_day: 1 });
+    s.store.create({ title: "Ira goal", horizon: "short", agent_id: "ira" });
+
+    // Only Ira owns a goal -> manual daily, scheduled daily, and weekly review all go to Ira (never Optimus).
+    const manualDaily = await s.pulse.runNow({ kind: "daily" });
+    expect(manualDaily.agent_id).toBe("ira");
+    expect(s.delivered).toHaveLength(1);
+    expect(s.delivered[0].agentId).toBe("ira");
+    expect(s.chatsMap.get(s.delivered[0].chatId)?.title).toBe("[Goal] · Check-ins");
+
+    const manualWeekly = await s.pulse.runNow({ kind: "weekly" });
+    expect(manualWeekly.agent_id).toBe("ira");
+    expect(s.delivered).toHaveLength(2);
+    expect(s.delivered[1].agentId).toBe("ira");
+
+    // Add a goal owned by Optimus and advance to next day + user reply on Ira's chat -> scheduled tick notifies both.
+    const iraChat = s.chatsMap.get(s.delivered[0].chatId);
+    iraChat?.rows.push({ role: "user", text: "On it", at: "2026-11-24T12:00:00.000Z" });
+    s.store.create({ title: "Optimus goal", horizon: "short", agent_id: "optimus" });
+
+    s.setNow("2026-11-25T10:00:00.000Z");
+    expect(await s.pulse.tick()).toBe(true);
+    const tickDeliveries = s.delivered.slice(2);
+    expect(tickDeliveries).toHaveLength(2);
+    expect(tickDeliveries.map((d) => d.agentId).sort()).toEqual(["ira", "optimus"]);
+    expect(tickDeliveries.find((d) => d.agentId === "ira")?.text).toContain("Ira goal");
+    expect(tickDeliveries.find((d) => d.agentId === "optimus")?.text).toContain("Optimus goal");
+
+    // Weekly scheduled tick on Monday routes each agent's own goals to that agent.
+    iraChat?.rows.push({ role: "user", text: "Done", at: "2026-11-25T12:00:00.000Z" });
+    const optChat = s.chatsMap.get(tickDeliveries.find((d) => d.agentId === "optimus")?.chatId ?? "");
+    optChat?.rows.push({ role: "user", text: "Done", at: "2026-11-25T12:00:00.000Z" });
+    s.setNow("2026-11-30T10:00:00.000Z");
+    expect(await s.pulse.tick()).toBe(true);
+    const weeklyDeliveries = s.delivered.slice(4);
+    expect(weeklyDeliveries).toHaveLength(2);
+    expect(weeklyDeliveries.find((d) => d.agentId === "ira")?.text).toContain("Ira goal");
+    expect(weeklyDeliveries.find((d) => d.agentId === "ira")?.text).not.toContain("Optimus goal");
+    expect(weeklyDeliveries.find((d) => d.agentId === "optimus")?.text).toContain("Optimus goal");
+    expect(weeklyDeliveries.find((d) => d.agentId === "optimus")?.text).not.toContain("Ira goal");
   });
 });
