@@ -16,7 +16,17 @@ export type GoalProgressSource = "user" | "agent" | "reflection" | "pulse";
 
 export const SHORT_TERM_WIP_LIMIT = 3;
 
-export const GOAL_CHECKIN_CHAT_TITLE = "Goal Check-ins";
+export const GOAL_PREFIX = "[Goal]";
+
+export const goalChatTitle = (title: string): string => {
+  const trimmed = title.trim();
+  return trimmed.startsWith(GOAL_PREFIX) ? trimmed : `${GOAL_PREFIX} · ${trimmed}`;
+};
+
+export const isGoalChatTitle = (title: string | null | undefined): boolean => typeof title === "string" && title.trimStart().startsWith(GOAL_PREFIX);
+
+export const GOAL_CHECKIN_CHAT_TITLE = goalChatTitle("Check-ins");
+export const GOAL_DISCOVERY_CHAT_TITLE = goalChatTitle("Discovery");
 
 export interface GoalProgressEntry {
   id: string;
@@ -593,7 +603,7 @@ export function goalPulseBrief(opts: {
       : "Keep this lightweight: diagnose what is stalling or due without making changes outside goal notes, and propose the single easiest 2-minute first step.";
 
   if (opts.kind === "weekly") {
-    const active = opts.allGoals.filter((g) => g.status === "active");
+    const active = opts.goals.filter((g) => g.status === "active");
     return [
       "Goal partner weekly review.",
       "",

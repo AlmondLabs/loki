@@ -1,5 +1,5 @@
 import { messageOf } from "../../core/errors.ts";
-import { goalDiscoveryBrief, goalWorkBrief, type Goal, type GoalsSnapshot } from "../../core/goals.ts";
+import { GOAL_DISCOVERY_CHAT_TITLE, goalChatTitle, goalDiscoveryBrief, goalWorkBrief, type Goal, type GoalsSnapshot } from "../../core/goals.ts";
 import type { GoalPulseRunResult } from "../../daemon/goal-pulse.ts";
 import type { GoalsStore } from "../../daemon/goals-store.ts";
 import { fail, reply, type FrameContext, type FrameHandlers } from "./context.ts";
@@ -75,7 +75,7 @@ export function goalsFrames({ goals }: GoalsDeps): FrameHandlers {
         }
       }
       if (!goals.startChat) return fail("cannot start a goal chat in this mod");
-      const made = await goals.startChat({ agentId: targetAgent, title: goal.title });
+      const made = await goals.startChat({ agentId: targetAgent, title: goalChatTitle(goal.title) });
       const parent: Goal | null = goal.parent_id ? (snap.goals.find((g) => g.id === goal.parent_id) ?? null) : null;
       store.update(goal.id, { chat_id: made.conversation_id }, { source: "user" });
       changed(ctx);
@@ -90,7 +90,7 @@ export function goalsFrames({ goals }: GoalsDeps): FrameHandlers {
       if (!goals.startChat) return fail("cannot start a discovery chat in this mod");
       const snap = snapshot();
       const targetAgent = p.agent_id ?? snap.settings.partner_agent_id;
-      const made = await goals.startChat({ agentId: targetAgent, title: "Goal Discovery" });
+      const made = await goals.startChat({ agentId: targetAgent, title: GOAL_DISCOVERY_CHAT_TITLE });
       changed(ctx);
       return reply({
         agent_id: made.agent_id,

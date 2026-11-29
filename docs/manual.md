@@ -989,7 +989,9 @@ static checklist.
   and weekly habit check-ins. Unread Flow cards linked to a goal (`goal_title`) receive an urgency boost in the queue.
   When **Goal Pulse** (`Preferences › Goals`) is enabled, loki periodically checks progress against deadlines and habits
   outside quiet hours, skips goals with unanswered nudges so it never nags, and starts a focused Flow card with **Work
-  on This** or **Run Check-In Now**.
+  on This** or **Run Check-In Now**. Goals created by an agent default to that agent as owner, Goal Pulse routes daily
+  and weekly check-ins to each goal's owner agent, and goal-started chats carry the `[Goal]` prefix (`[Goal] · Discovery`,
+  `[Goal] · Check-ins`, and `[Goal] · <goal title>`) so they stand out in the chat list.
 
 ### Learn (⌘5)
 

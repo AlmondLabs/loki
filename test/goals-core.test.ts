@@ -1,10 +1,13 @@
 import { describe, expect, test } from "vitest";
 import {
   DEFAULT_GOALS_SETTINGS,
+  GOAL_CHECKIN_CHAT_TITLE,
+  GOAL_DISCOVERY_CHAT_TITLE,
   attentionGoalsCount,
   childHorizonFor,
   defaultCadenceFor,
   goalAncestors,
+  goalChatTitle,
   goalDescendants,
   goalDiscoveryBrief,
   goalHealth,
@@ -12,6 +15,7 @@ import {
   goalPulseBrief,
   goalSubtreeSummary,
   goalWorkBrief,
+  isGoalChatTitle,
   isInQuietHours,
   isoDateInZone,
   isoWeekKey,
@@ -209,5 +213,16 @@ describe("core/goals: health, quiet hours, and cadences", () => {
     const pulseWeekly = goalPulseBrief({ kind: "weekly", goals: all, allGoals: all, autonomy: "prep_and_nudge", now: new Date(NOW) });
     expect(pulseWeekly).toContain("Supports: [g-long] Build sustainable business");
     expect(pulseWeekly).toContain("Supporting goals: 1 of 3 achieved · 2 active");
+  });
+
+  test("goalChatTitle and prefix helpers format [Goal] titles without double-prefixing", () => {
+    expect(GOAL_CHECKIN_CHAT_TITLE).toBe("[Goal] · Check-ins");
+    expect(GOAL_DISCOVERY_CHAT_TITLE).toBe("[Goal] · Discovery");
+    expect(goalChatTitle("  Ship v1  ")).toBe("[Goal] · Ship v1");
+    expect(goalChatTitle("[Goal] · Ship v1")).toBe("[Goal] · Ship v1");
+    expect(isGoalChatTitle("[Goal] · Ship v1")).toBe(true);
+    expect(isGoalChatTitle(" [Goal] · Check-ins")).toBe(true);
+    expect(isGoalChatTitle("Ship v1")).toBe(false);
+    expect(isGoalChatTitle(null)).toBe(false);
   });
 });

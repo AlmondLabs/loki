@@ -85,6 +85,23 @@ export class GoalPulse {
     return partnerAgentId;
   }
 
+  private groupByTarget(
+    goals: readonly Goal[],
+    partnerAgentId: string,
+    useGoalChat: boolean,
+  ): Array<{ agentId: string; preferredChatId: string | null; goals: Goal[] }> {
+    const byTarget = new Map<string, { agentId: string; preferredChatId: string | null; goals: Goal[] }>();
+    for (const g of goals) {
+      const agentId = this.ownerAgentFor(g, partnerAgentId);
+      const preferredChatId = useGoalChat ? this.liveGoalChat(agentId, g.chat_id) : null;
+      const key = `${agentId}\u0000${preferredChatId ?? ""}`;
+      const existing = byTarget.get(key);
+      if (existing) existing.goals.push(g);
+      else byTarget.set(key, { agentId, preferredChatId, goals: [g] });
+    }
+    return [...byTarget.values()];
+  }
+
   private liveCheckinChat(agentId: string): string | null {
     const rows = this.deps.chats
       .list()
@@ -162,12 +179,16 @@ export class GoalPulse {
       if (!partnerAgentId) return false;
 
       if (this.weeklyDue(now, settings, pulse.last_weekly_review_at)) {
-        const chatId = await this.ensureChat(partnerAgentId, null);
-        if (await this.deps.busy(partnerAgentId, chatId)) return false;
-        if (await this.hasUnansweredNudge(partnerAgentId, chatId, pulse.last_weekly_review_at)) return false;
-        const brief = goalPulseBrief({ kind: "weekly", goals: active, allGoals: goals, autonomy: settings.autonomy, now });
-        const delivery = await this.deps.deliver(partnerAgentId, chatId, brief);
-        if (!delivery) return false;
+        let deliveredAny = false;
+        for (const group of this.groupByTarget(active, partnerAgentId, false)) {
+          const chatId = await this.ensureChat(group.agentId, null);
+          if (await this.deps.busy(group.agentId, chatId)) continue;
+          if (await this.hasUnansweredNudge(group.agentId, chatId, pulse.last_weekly_review_at)) continue;
+          const brief = goalPulseBrief({ kind: "weekly", goals: group.goals, allGoals: goals, autonomy: settings.autonomy, now });
+          const delivery = await this.deps.deliver(group.agentId, chatId, brief);
+          if (delivery) deliveredAny = true;
+        }
+        if (!deliveredAny) return false;
         const iso = now.toISOString();
         this.deps.store.recordPulse({
           last_run_at: iso,
@@ -182,17 +203,8 @@ export class GoalPulse {
       const dueGoals = active.filter((g) => goalNeedsNudge(g, settings, now, goals));
       if (!dueGoals.length) return false;
 
-      const byTarget = new Map<string, { agentId: string; preferredChatId: string | null; goals: Goal[] }>();
-      for (const g of dueGoals) {
-        const agentId = this.ownerAgentFor(g, partnerAgentId);
-        const preferredChatId = this.liveGoalChat(agentId, g.chat_id);
-        const key = `${agentId}\u0000${preferredChatId ?? ""}`;
-        const existing = byTarget.get(key);
-        if (existing) existing.goals.push(g);
-        else byTarget.set(key, { agentId, preferredChatId, goals: [g] });
-      }
-
-      for (const group of byTarget.values()) {
+      let nudgedCount = 0;
+      for (const group of this.groupByTarget(dueGoals, partnerAgentId, true)) {
         const chatId = await this.ensureChat(group.agentId, group.preferredChatId);
         if (await this.deps.busy(group.agentId, chatId)) continue;
         const checked = await Promise.all(
@@ -206,22 +218,71 @@ export class GoalPulse {
         const brief = goalPulseBrief({ kind: "daily", goals: eligible, allGoals: goals, autonomy: settings.autonomy, now });
         const delivery = await this.deps.deliver(group.agentId, chatId, brief);
         if (!delivery) continue;
-        const iso = now.toISOString();
         this.deps.store.markNudged(
           eligible.map((g) => g.id),
           now,
         );
-        this.deps.store.recordPulse({
-          last_run_at: iso,
-          last_daily_check_at: iso,
-          last_note: `Daily focus sent for ${eligible.length} goal${eligible.length === 1 ? "" : "s"}`,
-        });
-        return true;
+        nudgedCount += eligible.length;
       }
-      return false;
+      if (!nudgedCount) return false;
+      const iso = now.toISOString();
+      this.deps.store.recordPulse({
+        last_run_at: iso,
+        last_daily_check_at: iso,
+        last_note: `Daily focus sent for ${nudgedCount} goal${nudgedCount === 1 ? "" : "s"}`,
+      });
+      return true;
     } finally {
       this.ticking = false;
     }
+  }
+
+  private async runManualBatch(opts: {
+    kind: "daily" | "weekly";
+    active: readonly Goal[];
+    allGoals: readonly Goal[];
+    partnerAgentId: string;
+    settings: GoalsSettings;
+    now: Date;
+  }): Promise<GoalPulseRunResult> {
+    let firstDelivered: { agentId: string; chatId: string } | null = null;
+    let firstBusy: { agentId: string; chatId: string } | null = null;
+    const nudgedIds: string[] = [];
+
+    for (const group of this.groupByTarget(opts.active, opts.partnerAgentId, opts.kind === "daily")) {
+      const chatId = await this.ensureChat(group.agentId, group.preferredChatId);
+      if (await this.deps.busy(group.agentId, chatId)) {
+        firstBusy ??= { agentId: group.agentId, chatId };
+        continue;
+      }
+      const brief = goalPulseBrief({
+        kind: opts.kind,
+        goals: group.goals,
+        allGoals: opts.allGoals,
+        autonomy: opts.settings.autonomy,
+        now: opts.now,
+      });
+      await this.deps.deliver(group.agentId, chatId, brief);
+      firstDelivered ??= { agentId: group.agentId, chatId };
+      for (const g of group.goals) nudgedIds.push(g.id);
+    }
+
+    if (!firstDelivered) {
+      return {
+        note: "the check-in chat is busy right now",
+        agent_id: firstBusy?.agentId ?? opts.partnerAgentId,
+        conversation_id: firstBusy?.chatId ?? null,
+      };
+    }
+
+    const iso = opts.now.toISOString();
+    if (opts.kind === "weekly") {
+      this.deps.store.recordPulse({ last_run_at: iso, last_weekly_review_at: iso, last_note: "Weekly review sent to Flow" });
+      return { note: "weekly goal review started in Flow", agent_id: firstDelivered.agentId, conversation_id: firstDelivered.chatId };
+    }
+    this.deps.store.markNudged(nudgedIds, opts.now);
+    this.deps.store.recordPulse({ last_run_at: iso, last_daily_check_at: iso, last_note: "Daily focus check-in sent to Flow" });
+    return { note: "daily goal focus sent to Flow", agent_id: firstDelivered.agentId, conversation_id: firstDelivered.chatId };
   }
 
   async runNow(opts: { kind?: "daily" | "weekly" | "goal"; goalId?: string } = {}): Promise<GoalPulseRunResult> {
@@ -254,30 +315,13 @@ export class GoalPulse {
       return { note: `checked in on "${target.title}" in Flow`, agent_id: agentId, conversation_id: chatId };
     }
 
-    if (kind === "weekly") {
-      const chatId = await this.ensureChat(partnerAgentId, null);
-      if (await this.deps.busy(partnerAgentId, chatId)) {
-        return { note: "the check-in chat is busy right now", agent_id: partnerAgentId, conversation_id: chatId };
-      }
-      const brief = goalPulseBrief({ kind: "weekly", goals: active, allGoals: goals, autonomy: settings.autonomy, now });
-      await this.deps.deliver(partnerAgentId, chatId, brief);
-      const iso = now.toISOString();
-      this.deps.store.recordPulse({ last_run_at: iso, last_weekly_review_at: iso, last_note: "Weekly review sent to Flow" });
-      return { note: "weekly goal review started in Flow", agent_id: partnerAgentId, conversation_id: chatId };
-    }
-
-    const chatId = await this.ensureChat(partnerAgentId, null);
-    if (await this.deps.busy(partnerAgentId, chatId)) {
-      return { note: "the check-in chat is busy right now", agent_id: partnerAgentId, conversation_id: chatId };
-    }
-    const brief = goalPulseBrief({ kind: "daily", goals: active, allGoals: goals, autonomy: settings.autonomy, now });
-    await this.deps.deliver(partnerAgentId, chatId, brief);
-    const iso = now.toISOString();
-    this.deps.store.markNudged(
-      active.map((g) => g.id),
+    return this.runManualBatch({
+      kind: kind === "weekly" ? "weekly" : "daily",
+      active,
+      allGoals: goals,
+      partnerAgentId,
+      settings,
       now,
-    );
-    this.deps.store.recordPulse({ last_run_at: iso, last_daily_check_at: iso, last_note: "Daily focus check-in sent to Flow" });
-    return { note: "daily goal focus sent to Flow", agent_id: partnerAgentId, conversation_id: chatId };
+    });
   }
 }
