@@ -186,6 +186,21 @@ describe("goal hierarchy UI", () => {
     expect(editMedHtml).toContain("Long-term · Build sustainable business");
     expect(editMedHtml).not.toContain("Short-term · Close 3 pilots");
     expect(editMedHtml).not.toContain("Medium-term · Reach $10k MRR");
+    expect(editMedHtml).not.toContain("grid-cols-3");
+    const longTitleHtml = renderToStaticMarkup(
+      createElement(GoalEditorSheet, {
+        goal: { ...shortGoal, parent_id: medGoal.id },
+        goals: [{ ...medGoal, title: "Build a concrete FarMart-exit job-search pipeline in December with target role shortlist" }, shortGoal],
+        agents,
+        onSave: () => Promise.resolve(true),
+        onClose: () => {},
+      }),
+    );
+    expect(longTitleHtml).toContain('aria-label="Supports goal"');
+    expect(longTitleHtml).toContain("w-full");
+    expect(longTitleHtml).toContain("max-w-full");
+    expect(longTitleHtml).toContain("min-w-0");
+    expect(longTitleHtml).toContain("truncate");
   });
 
   test("phone Goals views render hierarchy previews, ancestor chips, nested supporting goals, and parent picker", () => {

@@ -153,7 +153,7 @@ export function GoalEditorSheet({
       >
         <div style={{ fontSize: "var(--text-base)", fontWeight: 700, color: "var(--loki-fg)" }}>{sheetTitle}</div>
 
-        <div className="grid gap-3">
+        <div className="grid min-w-0 gap-3">
           <FormField label="Goal">
             <Field
               size="sm"
@@ -168,11 +168,11 @@ export function GoalEditorSheet({
           </FormField>
 
           <div className="grid grid-cols-2 gap-3">
-            <div className="grid gap-1">
+            <div className="grid min-w-0 gap-1">
               <span className="loki-label">Horizon</span>
               <PopUp label="Horizon" options={GOAL_HORIZONS} value={horizon} onPick={pickHorizon} labels={HORIZON_LABEL} />
             </div>
-            <div className="grid gap-1">
+            <div className="grid min-w-0 gap-1">
               <span className="loki-label">Check-in cadence</span>
               <PopUp label="Check-in cadence" options={GOAL_CADENCES} value={cadence} onPick={setCadence} labels={CADENCE_LABEL} />
             </div>
@@ -302,18 +302,19 @@ function GoalAlignmentFields({
         </FormField>
       </div>
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3">
         <FormField label="Target date">
           <Field size="sm" value={targetDate} onChange={(e) => onTargetDate(e.target.value)} placeholder="YYYY-MM-DD" autoComplete="off" />
         </FormField>
-        <div className="grid gap-1">
+        <div className="grid min-w-0 gap-1">
           <span className="loki-label">Owner agent</span>
           <PopUp label="Owner agent" options={["", ...agents.map((a) => a.id)]} value={agentId} onPick={onAgentId} labels={agentLabels} />
         </div>
-        <div className="grid gap-1">
-          <span className="loki-label">Supports goal</span>
-          <PopUp label="Supports goal" options={["", ...parentChoices.map((p) => p.id)]} value={parentId} onPick={onParentId} labels={parentLabels} />
-        </div>
+      </div>
+
+      <div className="grid min-w-0 gap-1">
+        <span className="loki-label">Supports goal</span>
+        <PopUp fullWidth label="Supports goal" options={["", ...parentChoices.map((p) => p.id)]} value={parentId} onPick={onParentId} labels={parentLabels} />
       </div>
     </>
   );
@@ -354,7 +355,7 @@ function GoalEditorFooter({
 
 function FormField({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="grid gap-1">
+    <label className="grid min-w-0 gap-1">
       <span className="loki-label">{label}</span>
       {children}
     </label>
