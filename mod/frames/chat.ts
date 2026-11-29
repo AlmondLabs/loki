@@ -47,6 +47,7 @@ export interface ChatBackend {
   command(p: PayloadOf<"chat_command">): Promise<Replies["chat_command_done"]>;
   subagentViews(agentId: string, chatId: string): Promise<SubagentView[]>;
   onSubagentChange(listener: (agentId: string, chatId: string) => void): () => void;
+  onTitleChange?(listener: (agentId: string, chatId: string) => void): () => void;
   writeMemory(p: PayloadOf<"chat_memory_write">): Promise<void>;
   revertMemory(p: PayloadOf<"chat_memory_revert">): Promise<void>;
   approvals(): Promise<Replies["chat_approvals"]>;

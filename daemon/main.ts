@@ -7,6 +7,7 @@ import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import { registerBunOAuthFlows } from "@earendil-works/pi-ai/bun-oauth";
 import { homedir } from "node:os";
 import { DaemonChats } from "./chat-backend.ts";
+import { generateChatTitle } from "./chat-title.ts";
 import { ChatImages } from "./chat-images.ts";
 import { Approvals, kindOf } from "./approvals.ts";
 import { randomUUID } from "node:crypto";
@@ -277,6 +278,7 @@ const chat: DaemonChats = new DaemonChats({
   background,
   subagents,
   usualModel: (agentId) => topUsualModel(agentId),
+  titleChat: (input) => generateChatTitle(input, { models }),
 });
 chats.follow(stores, report);
 const goalPulse = new GoalPulse({

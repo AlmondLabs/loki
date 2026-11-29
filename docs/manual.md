@@ -737,7 +737,9 @@ agents, or with the caret on it type the start of a name. The folder the chat wi
 paths with completion, or **Browse…** for the system's folder dialog; the git branch shows when the folder is a
 checkout). The list opens with nothing chosen: Tab goes on and leaves the folder as it was, unless you typed or chose
 one with ↑↓. The chat runs on the agent's usual model. Nothing is created until you send the first message: Esc in the
-empty box, or opening another chat, leaves nothing behind.
+empty box, or opening another chat, leaves nothing behind. An untitled chat is named automatically from your first
+message (using a fast model when a direct provider is configured, or a local fallback otherwise), while pre-titled or
+manually renamed chats keep their title.
 
 **Change folder.** A chat can move to another folder later: **Change folder…** in the chat's right-click menu in the sidebar opens
 the same folder field, starting on the chat's folder (recents, completion, **Browse…**); **move** needs a folder that
