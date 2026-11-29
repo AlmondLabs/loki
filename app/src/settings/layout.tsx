@@ -98,12 +98,14 @@ export function PopUp<T extends string>({
   onPick,
   labels = {},
   label,
+  fullWidth = false,
 }: {
   options: readonly T[];
   value: T;
   onPick: (v: T) => void;
   labels?: Partial<Record<T, string>>;
   label: string;
+  fullWidth?: boolean;
 }) {
   const items = options.map((o) => ({ value: o, label: labels[o] ?? o }));
   return (
@@ -118,7 +120,10 @@ export function PopUp<T extends string>({
       <SelectTrigger
         size="sm"
         aria-label={label}
-        className="min-w-24 bg-loki-segment shadow-low ring-1 ring-loki-glass-edge border-transparent dark:bg-loki-segment"
+        className={cn(
+          "max-w-full bg-loki-segment shadow-low ring-1 ring-loki-glass-edge border-transparent dark:bg-loki-segment",
+          fullWidth ? "w-full min-w-0" : "min-w-24",
+        )}
       >
         <SelectValue />
       </SelectTrigger>
