@@ -106,6 +106,133 @@ export const HORIZON_LABEL: Record<GoalHorizon, string> = {
   long: "Long-term",
 };
 
+export const HORIZON_RANK: Record<GoalHorizon, number> = {
+  short: 0,
+  medium: 1,
+  long: 2,
+};
+
+export function childHorizonFor(horizon: GoalHorizon): GoalHorizon {
+  switch (horizon) {
+    case "long":
+      return "medium";
+    case "medium":
+    case "short":
+      return "short";
+  }
+}
+
+export interface GoalDescendant {
+  goal: Goal;
+  depth: number;
+}
+
+export interface GoalSubtreeSummary {
+  descendants: GoalDescendant[];
+  total: number;
+  active: number;
+  achieved: number;
+  suggested: number;
+  paused: number;
+  latestTouchedAt: string | null;
+}
+
+const DESCENDANT_STATUS_ORDER: Record<GoalStatus, number> = {
+  active: 0,
+  suggested: 1,
+  paused: 2,
+  achieved: 3,
+  dropped: 4,
+};
+
+export function goalAncestors(goals: readonly Goal[], id: string): Goal[] {
+  const byId = new Map(goals.map((g) => [g.id, g]));
+  const seen = new Set<string>([id]);
+  const out: Goal[] = [];
+  let cursor = byId.get(id)?.parent_id ?? null;
+  while (cursor) {
+    if (seen.has(cursor)) break;
+    seen.add(cursor);
+    const parent = byId.get(cursor);
+    if (!parent) break;
+    out.push(parent);
+    cursor = parent.parent_id;
+  }
+  return out;
+}
+
+export function goalDescendants(goals: readonly Goal[], id: string): GoalDescendant[] {
+  const byParent = new Map<string, Goal[]>();
+  for (const g of goals) {
+    if (!g.parent_id) continue;
+    const bucket = byParent.get(g.parent_id);
+    if (bucket) bucket.push(g);
+    else byParent.set(g.parent_id, [g]);
+  }
+  for (const list of byParent.values()) {
+    list.sort((a, b) => {
+      const sd = DESCENDANT_STATUS_ORDER[a.status] - DESCENDANT_STATUS_ORDER[b.status];
+      if (sd !== 0) return sd;
+      const hd = HORIZON_RANK[b.horizon] - HORIZON_RANK[a.horizon];
+      if (hd !== 0) return hd;
+      return b.updated_at.localeCompare(a.updated_at);
+    });
+  }
+
+  const out: GoalDescendant[] = [];
+  const seen = new Set<string>([id]);
+  const visit = (parentId: string, depth: number) => {
+    for (const child of byParent.get(parentId) ?? []) {
+      if (seen.has(child.id)) continue;
+      seen.add(child.id);
+      out.push({ goal: child, depth });
+      visit(child.id, depth + 1);
+    }
+  };
+  visit(id, 1);
+  return out;
+}
+
+export function goalSubtreeSummary(goalId: string, goals: readonly Goal[]): GoalSubtreeSummary {
+  const descendants = goalDescendants(goals, goalId);
+  let total = 0;
+  let active = 0;
+  let achieved = 0;
+  let suggested = 0;
+  let paused = 0;
+  let latestTouchedAt: string | null = null;
+  let latestMs = Number.NEGATIVE_INFINITY;
+
+  for (const { goal: d } of descendants) {
+    if (d.status !== "dropped") total += 1;
+    if (d.status === "active") active += 1;
+    else if (d.status === "achieved") achieved += 1;
+    else if (d.status === "suggested") suggested += 1;
+    else if (d.status === "paused") paused += 1;
+
+    if ((d.status === "active" || d.status === "achieved") && d.last_touched_at) {
+      const ms = Date.parse(d.last_touched_at);
+      if (Number.isFinite(ms) && ms > latestMs) {
+        latestMs = ms;
+        latestTouchedAt = d.last_touched_at;
+      }
+    }
+  }
+
+  return { descendants, total, active, achieved, suggested, paused, latestTouchedAt };
+}
+
+export function supportingGoalsSummaryLabel(summary: Pick<GoalSubtreeSummary, "total" | "active" | "achieved" | "suggested">): string | null {
+  if (summary.total === 0) return null;
+  if (summary.achieved > 0) {
+    return `${summary.achieved} of ${summary.total} achieved${summary.active > 0 ? ` · ${summary.active} active` : ""}`;
+  }
+  if (summary.active > 0) {
+    return `${summary.active} supporting active${summary.suggested > 0 ? ` · ${summary.suggested} suggested` : ""}`;
+  }
+  return `${summary.total} supporting`;
+}
+
 export const CADENCE_LABEL: Record<GoalCadence, string> = {
   daily: "Daily",
   weekly: "Weekly",
@@ -158,11 +285,25 @@ export interface GoalHealth {
   quietDays: number;
 }
 
-export function goalHealth(goal: Pick<Goal, "status" | "horizon" | "last_touched_at" | "created_at" | "target_date">, nowMs = Date.now()): GoalHealth {
+export function goalHealth(
+  goal: Pick<Goal, "status" | "horizon" | "last_touched_at" | "created_at" | "target_date"> & { id?: string },
+  nowMs = Date.now(),
+  allGoals?: readonly Goal[],
+): GoalHealth {
   if (goal.status !== "active") {
     return { state: goal.status, label: STATUS_LABEL[goal.status], quietDays: 0 };
   }
-  const touchedMs = Date.parse(goal.last_touched_at ?? goal.created_at);
+  const ownTouchedMs = Date.parse(goal.last_touched_at ?? goal.created_at);
+  let touchedMs = ownTouchedMs;
+  if (allGoals && goal.id) {
+    const subLatest = goalSubtreeSummary(goal.id, allGoals).latestTouchedAt;
+    if (subLatest) {
+      const subMs = Date.parse(subLatest);
+      if (Number.isFinite(subMs) && (!Number.isFinite(touchedMs) || subMs > touchedMs)) {
+        touchedMs = subMs;
+      }
+    }
+  }
   const quietDays = Number.isFinite(touchedMs) ? Math.max(0, Math.floor((nowMs - touchedMs) / DAY_MS)) : 0;
 
   if (goal.target_date) {
@@ -193,7 +334,7 @@ export function attentionGoalsCount(goals: readonly Goal[], nowMs = Date.now()):
       continue;
     }
     if (g.status === "active") {
-      const h = goalHealth(g, nowMs).state;
+      const h = goalHealth(g, nowMs, goals).state;
       if (h === "quiet" || h === "at_risk") count += 1;
     }
   }
@@ -343,14 +484,14 @@ const CADENCE_COOLDOWN_MS: Record<Exclude<GoalCadence, "off">, number> = {
   monthly: 25 * DAY_MS,
 };
 
-export function goalNeedsNudge(goal: Goal, settings: GoalsSettings, now: Date): boolean {
+export function goalNeedsNudge(goal: Goal, settings: GoalsSettings, now: Date, allGoals?: readonly Goal[]): boolean {
   if (!settings.enabled || goal.status !== "active" || goal.cadence === "off") return false;
   const nowMs = now.getTime();
   if (goal.last_nudged_at) {
     const lastMs = Date.parse(goal.last_nudged_at);
     if (Number.isFinite(lastMs) && nowMs - lastMs < CADENCE_COOLDOWN_MS[goal.cadence]) return false;
   }
-  const health = goalHealth(goal, nowMs);
+  const health = goalHealth(goal, nowMs, allGoals);
   if (health.state === "quiet" || health.state === "at_risk") return true;
   if (goal.horizon === "short" && goal.cadence === "daily") return true;
   if (goal.cadence === "weekly" && health.quietDays >= 5) return true;
@@ -359,9 +500,15 @@ export function goalNeedsNudge(goal: Goal, settings: GoalsSettings, now: Date): 
 }
 
 export function goalDiscoveryBrief(goals: readonly Goal[], agentName: string | null): string {
+  const byId = new Map(goals.map((g) => [g.id, g]));
   const active = goals.filter((g) => g.status === "active");
   const existing = active.length
-    ? `Active goals already tracked:\n${active.map((g) => `- [${HORIZON_LABEL[g.horizon]}] ${g.title}`).join("\n")}`
+    ? `Active goals already tracked:\n${active
+        .map((g) => {
+          const parent = g.parent_id ? byId.get(g.parent_id) : null;
+          return `- [${HORIZON_LABEL[g.horizon]}] ${g.title}${parent ? ` (supports "${parent.title}")` : ""}`;
+        })
+        .join("\n")}`
     : "No active goals are tracked yet.";
   return [
     `Let's set up and align my goals together${agentName ? `, ${agentName}` : ""}.`,
@@ -372,15 +519,35 @@ export function goalDiscoveryBrief(goals: readonly Goal[], agentName: string | n
     "1. Long-term direction (1+ year) and medium-term milestone (this month or quarter).",
     `2. At most ${SHORT_TERM_WIP_LIMIT} active short-term focus goals for right now (this week).`,
     "3. For each priority goal: what 'done' looks like (outcome), a small controllable weekly commitment (lead habit), and the main obstacle + an If-Then fallback plan (WOOP).",
+    "4. Connect horizons with `parent_id` (short -> medium -> long) by creating parent goals first so you can pass their ids as `parent_id` on supporting medium- and short-term goals.",
     "",
     "Ask one focused set of questions at a time rather than a wall of forms, push back gently if I try to overcommit, and save confirmed goals with `goal_create` or `goal_update`.",
   ].join("\n");
 }
 
-export function goalWorkBrief(goal: Goal, parent: Goal | null): string {
+export function goalWorkBrief(goal: Goal, parent: Goal | null, allGoals?: readonly Goal[]): string {
+  const ancestors = allGoals ? goalAncestors(allGoals, goal.id) : [];
+  const supportLine =
+    ancestors.length > 1 ? `Supports: ${ancestors.map((a) => `"${a.title}"`).join(" › ")}.` : parent ? `Supports parent goal: "${parent.title}".` : null;
+  let subtreeLine: string | null = null;
+  if (allGoals) {
+    const summary = goalSubtreeSummary(goal.id, allGoals);
+    const summaryLabel = supportingGoalsSummaryLabel(summary);
+    if (summaryLabel) {
+      const activeNames = summary.descendants
+        .filter((d) => d.goal.status === "active")
+        .slice(0, 4)
+        .map((d) => `"${d.goal.title}"`)
+        .join(", ");
+      subtreeLine = `Supporting goals: ${summaryLabel}${activeNames ? ` (${activeNames})` : ""}.`;
+    } else if (goal.horizon !== "short") {
+      subtreeLine = `No active supporting ${childHorizonFor(goal.horizon)}-term goals are linked yet — consider breaking this into 1–2 concrete supporting goals with \`goal_create\` using \`parent_id: "${goal.id}"\`.`;
+    }
+  }
   const lines = [
     `Let's move this ${HORIZON_LABEL[goal.horizon].toLowerCase()} goal forward: "${goal.title}".`,
-    parent ? `Supports parent goal: "${parent.title}".` : null,
+    supportLine,
+    subtreeLine,
     goal.why ? `Outcome (why it matters): ${goal.why}` : null,
     goal.progress ? `Latest progress: ${goal.progress}` : null,
     goal.next_step ? `Planned next step: ${goal.next_step}` : null,
@@ -393,10 +560,15 @@ export function goalWorkBrief(goal: Goal, parent: Goal | null): string {
   return lines.filter((l): l is string => l !== null).join("\n");
 }
 
-function formatGoalLine(g: Goal, nowMs: number): string {
-  const health = goalHealth(g, nowMs);
+function formatGoalLine(g: Goal, nowMs: number, allGoals: readonly Goal[]): string {
+  const health = goalHealth(g, nowMs, allGoals);
+  const parent = g.parent_id ? allGoals.find((item) => item.id === g.parent_id) : null;
+  const summary = goalSubtreeSummary(g.id, allGoals);
+  const summaryLabel = supportingGoalsSummaryLabel(summary);
   const parts = [
     `[${g.id}] (${HORIZON_LABEL[g.horizon]} · ${health.label}) ${g.title}`,
+    parent ? `  Supports: [${parent.id}] ${parent.title}` : null,
+    summaryLabel ? `  Supporting goals: ${summaryLabel}` : g.horizon !== "short" ? "  Supporting goals: none active yet" : null,
     g.why ? `  Outcome: ${g.why}` : null,
     g.progress ? `  Progress: ${g.progress}` : null,
     g.next_step ? `  Next step: ${g.next_step}` : null,
@@ -426,7 +598,7 @@ export function goalPulseBrief(opts: {
       "Goal partner weekly review.",
       "",
       "Active goals:",
-      active.map((g) => formatGoalLine(g, nowMs)).join("\n\n") || "(none)",
+      active.map((g) => formatGoalLine(g, nowMs, opts.allGoals)).join("\n\n") || "(none)",
       "",
       prepRule,
       "",
@@ -434,7 +606,7 @@ export function goalPulseBrief(opts: {
       "1. Wins first: what moved this week with concrete evidence.",
       "2. Honest mirror: which goals stayed quiet, and where attention actually went across recent chats.",
       "3. Course-correction: for any stalled goal, offer concrete choices — shrink the next step, activate its If-Then fallback, reschedule, or pause/drop it cleanly without guilt.",
-      "4. Confirm next week's top 1-3 short-term priorities, updating goals with `goal_update` once confirmed (or right now for factual evidence).",
+      "4. Confirm next week's top 1-3 short-term priorities (ensuring active long- and medium-term goals have concrete supporting goals linked via `parent_id`), updating goals with `goal_update` once confirmed (or right now for factual evidence).",
     ].join("\n");
   }
 
@@ -443,7 +615,7 @@ export function goalPulseBrief(opts: {
     return [
       `Goal check-in for "${g.title}".`,
       "",
-      formatGoalLine(g, nowMs),
+      formatGoalLine(g, nowMs, opts.allGoals),
       "",
       prepRule,
       "",
@@ -455,7 +627,7 @@ export function goalPulseBrief(opts: {
     "Goal partner daily focus & nudge.",
     "",
     "Goals to surface today:",
-    opts.goals.map((g) => formatGoalLine(g, nowMs)).join("\n\n"),
+    opts.goals.map((g) => formatGoalLine(g, nowMs, opts.allGoals)).join("\n\n"),
     "",
     prepRule,
     "",

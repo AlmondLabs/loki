@@ -112,11 +112,63 @@ describe("GoalsStore", () => {
 
       expect(seenPrompts[0]).toContain("Existing goal");
       expect(seenPrompts[0]).toContain("treat them as your own");
+      expect(seenPrompts[0]).toContain("supporting goals: none active yet");
       const created = store.list().find((g) => g.title === "Ship goals");
       expect(created).toMatchObject({ status: "achieved", progress: "All tests pass" });
       expect(created?.entries[0]?.note).toBe("All tests pass");
     } finally {
       await agentStore.close(ctx);
     }
+  });
+
+  test("enforces horizon ordering, rolls up ancestor momentum and achieved milestones, and shows hierarchy in goalsSection", () => {
+    const dir = tempDir();
+    let nowMs = Date.parse("2026-11-01T09:00:00.000Z");
+    const store = new GoalsStore(join(dir, "goals.json"), () => new Date(nowMs));
+
+    const longGoal = store.create({ title: "Build company", horizon: "long" });
+    nowMs += 86_400_000;
+    const medGoal = store.create({ title: "Launch beta", horizon: "medium", parent_id: longGoal.id });
+    expect(store.get(longGoal.id)?.last_touched_at).toBe("2026-11-02T09:00:00.000Z");
+
+    nowMs += 86_400_000;
+    const shortGoal = store.create({
+      title: "Onboard 5 users",
+      horizon: "short",
+      parent_id: medGoal.id,
+      lead_habit: { label: "Outreach", per_week: 3 },
+    });
+    expect(store.get(medGoal.id)?.last_touched_at).toBe("2026-11-03T09:00:00.000Z");
+    expect(store.get(longGoal.id)?.last_touched_at).toBe("2026-11-03T09:00:00.000Z");
+
+    expect(() => store.create({ title: "Bad long", horizon: "long", parent_id: shortGoal.id })).toThrow(/cannot support/);
+    expect(() => store.update(medGoal.id, { parent_id: shortGoal.id })).toThrow(/cycle/);
+    expect(() => store.update(longGoal.id, { horizon: "short" })).toThrow(/cannot shorten horizon/);
+
+    nowMs += 86_400_000;
+    store.logProgress(shortGoal.id, "Sent 3 invites", { source: "agent", chat_id: "c-work", agent_id: "a1" });
+    expect(store.get(medGoal.id)?.last_touched_at).toBe("2026-11-04T09:00:00.000Z");
+    expect(store.get(longGoal.id)?.last_touched_at).toBe("2026-11-04T09:00:00.000Z");
+
+    nowMs += 86_400_000;
+    store.toggleHabitCheckin(shortGoal.id, "2026-11-05", true);
+    expect(store.get(medGoal.id)?.last_touched_at).toBe("2026-11-05T09:00:00.000Z");
+    expect(store.get(longGoal.id)?.last_touched_at).toBe("2026-11-05T09:00:00.000Z");
+
+    nowMs += 86_400_000;
+    store.update(shortGoal.id, { status: "achieved" }, { source: "agent", chat_id: "c-work", agent_id: "a1" });
+    const updatedMed = store.get(medGoal.id);
+    expect(updatedMed?.progress).toBe('Achieved supporting goal: "Onboard 5 users"');
+    expect(updatedMed?.entries.at(-1)).toMatchObject({
+      note: 'Achieved supporting goal: "Onboard 5 users"',
+      source: "agent",
+      chat_id: "c-work",
+      agent_id: "a1",
+    });
+    expect(store.get(longGoal.id)?.last_touched_at).toBe("2026-11-06T09:00:00.000Z");
+
+    const sectionText = goalsSection(store, "a1", new Date(nowMs)) ?? "";
+    expect(sectionText).toContain(`supports: [${longGoal.id}] Build company`);
+    expect(sectionText).toContain("supporting goals: 1 of 2 achieved · 1 active");
   });
 });

@@ -1,6 +1,17 @@
 import { CheckIcon, MessageSquareIcon, PauseIcon, PencilIcon, PlayIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
-import { CADENCE_LABEL, HORIZON_LABEL, STATUS_LABEL, goalHealth, weeklyHabitProgress, type Goal } from "../../../core/goals.ts";
+import {
+  CADENCE_LABEL,
+  HORIZON_LABEL,
+  STATUS_LABEL,
+  goalAncestors,
+  goalHealth,
+  goalSubtreeSummary,
+  supportingGoalsSummaryLabel,
+  weeklyHabitProgress,
+  type Goal,
+  type GoalDescendant,
+} from "../../../core/goals.ts";
 import { Button, Chip, Field, Meta } from "../components";
 import { useNow } from "../components/use-now";
 import { ToolbarGroup, ToolbarTitle, type ToolbarMove } from "../item/toolbar";
@@ -70,6 +81,7 @@ export function GoalDetail({
   timezone,
   onWork,
   onEdit,
+  onAddChild,
   onToggleStatus,
   onAdopt,
   onDelete,
@@ -84,6 +96,7 @@ export function GoalDetail({
   timezone: string | null;
   onWork: () => void;
   onEdit: () => void;
+  onAddChild: () => void;
   onToggleStatus: (status: Goal["status"]) => void;
   onAdopt: () => void;
   onDelete: () => void;
@@ -93,11 +106,13 @@ export function GoalDetail({
   onOpenChat: (agentId: string, conversationId: string) => void;
 }) {
   const now = useNow();
-  const health = goalHealth(goal, now);
-  const tone = goalHealthTone(goal, now);
+  const health = goalHealth(goal, now, goals);
+  const tone = goalHealthTone(goal, now, goals);
   const owner = goal.agent_id ? (agents.find((a) => a.id === goal.agent_id)?.name ?? goal.agent_id) : null;
-  const parent = goal.parent_id ? (goals.find((g) => g.id === goal.parent_id) ?? null) : null;
-  const children = goals.filter((g) => g.parent_id === goal.id);
+  const ancestors = goalAncestors(goals, goal.id);
+  const subtree = goalSubtreeSummary(goal.id, goals);
+  const summaryLabel = supportingGoalsSummaryLabel(subtree);
+  const showChildrenCard = subtree.descendants.length > 0 || (goal.horizon !== "short" && (goal.status === "active" || goal.status === "paused"));
   const habitWeek = goal.lead_habit ? weeklyHabitProgress(goal.lead_habit, new Date(now), timezone) : null;
   const chatAgentId = goal.agent_id ?? (agents.length > 0 ? agents[0].id : null);
 
@@ -120,13 +135,22 @@ export function GoalDetail({
             healthLabel={health.label}
             toneColor={TONE_COLOR[tone]}
             now={now}
-            parent={parent}
+            ancestors={ancestors}
             chatAgentId={chatAgentId}
             onOpenChat={onOpenChat}
             onSelectGoal={onSelectGoal}
           />
           {goal.lead_habit && habitWeek && <GoalHabitCard label={goal.lead_habit.label} week={habitWeek} onToggleHabit={onToggleHabit} />}
-          {children.length > 0 && <GoalChildrenCard items={children} now={now} onSelectGoal={onSelectGoal} />}
+          {showChildrenCard && (
+            <GoalChildrenCard
+              items={subtree.descendants}
+              allGoals={goals}
+              summaryLabel={summaryLabel}
+              now={now}
+              onAddChild={onAddChild}
+              onSelectGoal={onSelectGoal}
+            />
+          )}
           <GoalProgressCard entries={goal.entries} now={now} onLogProgress={onLogProgress} onOpenChat={onOpenChat} />
         </div>
       </div>
@@ -158,7 +182,7 @@ function GoalSummaryCard({
   healthLabel,
   toneColor,
   now,
-  parent,
+  ancestors,
   chatAgentId,
   onOpenChat,
   onSelectGoal,
@@ -167,7 +191,7 @@ function GoalSummaryCard({
   healthLabel: string;
   toneColor: string;
   now: number;
-  parent: Goal | null;
+  ancestors: readonly Goal[];
   chatAgentId: string | null;
   onOpenChat: (agentId: string, conversationId: string) => void;
   onSelectGoal: (id: string) => void;
@@ -189,12 +213,17 @@ function GoalSummaryCard({
         )}
       </div>
 
-      {parent && (
-        <div className="flex items-center gap-2">
+      {ancestors.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1">
           <Meta>Supports</Meta>
-          <Button size="sm" bare tone="brass" onClick={() => onSelectGoal(parent.id)}>
-            {parent.title}
-          </Button>
+          {ancestors.map((ancestor, idx) => (
+            <span key={ancestor.id} className="inline-flex items-center gap-1">
+              {idx > 0 && <Meta>›</Meta>}
+              <Button size="sm" bare tone="brass" onClick={() => onSelectGoal(ancestor.id)}>
+                {ancestor.title}
+              </Button>
+            </span>
+          ))}
         </div>
       )}
 
@@ -265,18 +294,51 @@ function GoalHabitCard({
   );
 }
 
-function GoalChildrenCard({ items, now, onSelectGoal }: { items: readonly Goal[]; now: number; onSelectGoal: (id: string) => void }) {
+function GoalChildrenCard({
+  items,
+  allGoals,
+  summaryLabel,
+  now,
+  onAddChild,
+  onSelectGoal,
+}: {
+  items: readonly GoalDescendant[];
+  allGoals: readonly Goal[];
+  summaryLabel: string | null;
+  now: number;
+  onAddChild: () => void;
+  onSelectGoal: (id: string) => void;
+}) {
   return (
     <div className="loki-goal-card grid gap-2">
-      <span className="loki-label">Supporting goals</span>
-      <div className="grid gap-1">
-        {items.map((child) => (
-          <button key={child.id} type="button" className="loki-goal-subrow" onClick={() => onSelectGoal(child.id)}>
-            <span className="loki-truncate">{child.title}</span>
-            <Meta>{goalHealth(child, now).label}</Meta>
-          </button>
-        ))}
+      <div className="flex items-center justify-between gap-2">
+        <div className="grid gap-0.5">
+          <span className="loki-label">Supporting goals</span>
+          <Meta>{summaryLabel ?? "No supporting goals yet"}</Meta>
+        </div>
+        <Button size="sm" onClick={onAddChild}>
+          Add Supporting Goal
+        </Button>
       </div>
+      {items.length > 0 && (
+        <div className="grid gap-1">
+          {items.map(({ goal: child, depth }) => (
+            <button
+              key={child.id}
+              type="button"
+              className="loki-goal-subrow"
+              data-depth={depth > 1 ? Math.min(depth, 3) : undefined}
+              onClick={() => onSelectGoal(child.id)}
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <Meta>{HORIZON_LABEL[child.horizon]}</Meta>
+                <span className="loki-truncate">{child.title}</span>
+              </span>
+              <Meta>{goalHealth(child, now, allGoals).label}</Meta>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

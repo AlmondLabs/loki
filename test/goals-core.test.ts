@@ -2,15 +2,20 @@ import { describe, expect, test } from "vitest";
 import {
   DEFAULT_GOALS_SETTINGS,
   attentionGoalsCount,
+  childHorizonFor,
   defaultCadenceFor,
+  goalAncestors,
+  goalDescendants,
   goalDiscoveryBrief,
   goalHealth,
   goalNeedsNudge,
   goalPulseBrief,
+  goalSubtreeSummary,
   goalWorkBrief,
   isInQuietHours,
   isoDateInZone,
   isoWeekKey,
+  supportingGoalsSummaryLabel,
   weeklyHabitProgress,
   type Goal,
 } from "../core/goals.ts";
@@ -116,5 +121,93 @@ describe("core/goals: health, quiet hours, and cadences", () => {
     expect(goalWorkBrief(g, null)).toContain("Block 9-10:30 AM");
     expect(goalPulseBrief({ kind: "weekly", goals: [g], allGoals: [g], autonomy: "prep_and_nudge", now: new Date(NOW) })).toContain("Wins first");
     expect(goalPulseBrief({ kind: "daily", goals: [g], allGoals: [g], autonomy: "nudge_only", now: new Date(NOW) })).toContain("2-minute");
+  });
+
+  test("goal hierarchy helpers walk ancestors, sort descendants, summarize subtrees, and roll up health", () => {
+    expect(childHorizonFor("long")).toBe("medium");
+    expect(childHorizonFor("medium")).toBe("short");
+    expect(childHorizonFor("short")).toBe("short");
+
+    const longGoal = makeGoal({
+      id: "g-long",
+      title: "Build sustainable business",
+      horizon: "long",
+      last_touched_at: "2026-10-01T09:00:00.000Z",
+      updated_at: "2026-10-01T09:00:00.000Z",
+    });
+    const medGoal = makeGoal({
+      id: "g-med",
+      title: "Reach $10k MRR",
+      horizon: "medium",
+      parent_id: "g-long",
+      last_touched_at: "2026-11-10T09:00:00.000Z",
+      updated_at: "2026-11-10T09:00:00.000Z",
+    });
+    const shortActive = makeGoal({
+      id: "g-short-active",
+      title: "Close 3 pilots",
+      horizon: "short",
+      parent_id: "g-med",
+      last_touched_at: "2026-11-28T08:00:00.000Z",
+      updated_at: "2026-11-28T08:00:00.000Z",
+    });
+    const shortAchieved = makeGoal({
+      id: "g-short-done",
+      title: "Ship pricing page",
+      horizon: "short",
+      status: "achieved",
+      parent_id: "g-med",
+      last_touched_at: "2026-11-26T08:00:00.000Z",
+      updated_at: "2026-11-26T08:00:00.000Z",
+    });
+    const shortDropped = makeGoal({
+      id: "g-short-drop",
+      title: "Old experiment",
+      horizon: "short",
+      status: "dropped",
+      parent_id: "g-long",
+      last_touched_at: "2026-11-28T10:00:00.000Z",
+    });
+    const all = [longGoal, medGoal, shortAchieved, shortActive, shortDropped];
+
+    expect(goalAncestors(all, "g-short-active").map((g) => g.id)).toEqual(["g-med", "g-long"]);
+    expect(goalDescendants(all, "g-long").map((d) => [d.goal.id, d.depth])).toEqual([
+      ["g-med", 1],
+      ["g-short-active", 2],
+      ["g-short-done", 2],
+      ["g-short-drop", 1],
+    ]);
+
+    const summary = goalSubtreeSummary("g-long", all);
+    expect(summary).toMatchObject({
+      total: 3,
+      active: 2,
+      achieved: 1,
+      suggested: 0,
+      paused: 0,
+      latestTouchedAt: "2026-11-28T08:00:00.000Z",
+    });
+    expect(supportingGoalsSummaryLabel(summary)).toBe("1 of 3 achieved · 2 active");
+    expect(supportingGoalsSummaryLabel({ total: 2, active: 2, achieved: 0, suggested: 1 })).toBe("2 supporting active · 1 suggested");
+    expect(supportingGoalsSummaryLabel({ total: 0, active: 0, achieved: 0, suggested: 0 })).toBeNull();
+
+    expect(goalHealth(longGoal, NOW).state).toBe("quiet");
+    expect(goalHealth(longGoal, NOW, all).state).toBe("moving");
+    expect(attentionGoalsCount(all, NOW)).toBe(0);
+    expect(goalNeedsNudge(longGoal, DEFAULT_GOALS_SETTINGS, new Date(NOW), all)).toBe(false);
+
+    expect(goalDiscoveryBrief(all, "Ada")).toContain('(supports "Build sustainable business")');
+    expect(goalDiscoveryBrief(all, "Ada")).toContain("parent_id");
+
+    const workShort = goalWorkBrief(shortActive, medGoal, all);
+    expect(workShort).toContain('Supports: "Reach $10k MRR" › "Build sustainable business".');
+    const workLong = goalWorkBrief(longGoal, null, all);
+    expect(workLong).toContain("Supporting goals: 1 of 3 achieved · 2 active");
+    const lonelyLong = makeGoal({ id: "g-lonely", title: "Lonely long", horizon: "long" });
+    expect(goalWorkBrief(lonelyLong, null, [lonelyLong])).toContain('parent_id: "g-lonely"');
+
+    const pulseWeekly = goalPulseBrief({ kind: "weekly", goals: all, allGoals: all, autonomy: "prep_and_nudge", now: new Date(NOW) });
+    expect(pulseWeekly).toContain("Supports: [g-long] Build sustainable business");
+    expect(pulseWeekly).toContain("Supporting goals: 1 of 3 achieved · 2 active");
   });
 });

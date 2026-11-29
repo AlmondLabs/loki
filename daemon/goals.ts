@@ -4,10 +4,13 @@ import {
   GOAL_HORIZONS,
   HORIZON_LABEL,
   SHORT_TERM_WIP_LIMIT,
+  childHorizonFor,
   goalHealth,
+  goalSubtreeSummary,
   isGoalCadence,
   isGoalHorizon,
   isGoalStatus,
+  supportingGoalsSummaryLabel,
   weeklyHabitProgress,
   type Goal,
   type GoalProgressSource,
@@ -20,9 +23,17 @@ import { sections } from "./section-cache.ts";
 
 export const GOALS_TOOLS = ["goal_list", "goal_create", "goal_update"] as const;
 
-function goalSummaryLine(goal: Goal, agentId: string, now: Date): string {
-  const health = goalHealth(goal, now.getTime());
+function goalSummaryLine(goal: Goal, all: readonly Goal[], agentId: string, now: Date): string {
+  const health = goalHealth(goal, now.getTime(), all);
+  const parent = goal.parent_id ? all.find((item) => item.id === goal.parent_id) : null;
+  const summary = goalSubtreeSummary(goal.id, all);
+  const summaryLabel = supportingGoalsSummaryLabel(summary);
   const bits: string[] = [`- [${goal.id}] ${goal.title} (${health.label})`];
+  if (parent) bits.push(`  supports: [${parent.id}] ${parent.title}`);
+  if (summaryLabel) bits.push(`  supporting goals: ${summaryLabel}`);
+  else if (goal.horizon !== "short") {
+    bits.push(`  supporting goals: none active yet (consider proposing a ${childHorizonFor(goal.horizon)}-term goal with parent_id="${goal.id}")`);
+  }
   if (goal.agent_id === agentId) bits.push("  owner: you");
   else if (goal.agent_id) bits.push(`  owner: ${goal.agent_id}`);
   if (goal.why) bits.push(`  outcome: ${goal.why}`);
@@ -67,7 +78,7 @@ export function goalsSection(store: GoalsStore, agentId: string, now = new Date(
     const group = active.filter((g) => g.horizon === horizon);
     if (!group.length) continue;
     lines.push("", `${HORIZON_LABEL[horizon]}:`);
-    for (const goal of group) lines.push(goalSummaryLine(goal, agentId, now));
+    for (const goal of group) lines.push(goalSummaryLine(goal, all, agentId, now));
   }
 
   if (suggestedCount > 0) {
@@ -106,14 +117,24 @@ export function goalTools(store: GoalsStore): ChatTool[] {
       },
       run: (args) => {
         const a = args as { status?: unknown; horizon?: unknown; agent_id?: unknown };
-        const goals = store.list({
-          ...(isGoalStatus(a.status) ? { status: a.status } : {}),
-          ...(isGoalHorizon(a.horizon) ? { horizon: a.horizon } : {}),
-          ...(typeof a.agent_id === "string" && a.agent_id.trim() ? { agent_id: a.agent_id.trim() } : {}),
+        const allGoals = store.list();
+        const statusFilter = isGoalStatus(a.status) ? a.status : null;
+        const horizonFilter = isGoalHorizon(a.horizon) ? a.horizon : null;
+        const agentFilter = typeof a.agent_id === "string" && a.agent_id.trim() ? a.agent_id.trim() : null;
+        const goals = allGoals.filter((g) => {
+          if (statusFilter && g.status !== statusFilter) return false;
+          if (horizonFilter && g.horizon !== horizonFilter) return false;
+          if (agentFilter && g.agent_id !== agentFilter) return false;
+          return true;
         });
         const now = new Date();
         const text = goals.length
-          ? goals.map((g) => `[${g.id}] (${g.status} · ${HORIZON_LABEL[g.horizon]} · ${goalHealth(g, now.getTime()).label}) ${g.title}`).join("\n")
+          ? goals
+              .map(
+                (g) =>
+                  `[${g.id}] (${g.status} · ${HORIZON_LABEL[g.horizon]} · ${goalHealth(g, now.getTime(), allGoals).label}) ${g.title}${g.parent_id ? ` -> supports [${g.parent_id}]` : ""}`,
+              )
+              .join("\n")
           : "no matching goals";
         return Promise.resolve({
           output: [{ type: "text", text }],
@@ -157,7 +178,7 @@ export function goalTools(store: GoalsStore): ChatTool[] {
           why: { type: "string", description: "What done looks like and why it matters." },
           obstacle: { type: "string", description: "Most likely obstacle (WOOP)." },
           fallback_plan: { type: "string", description: "If-Then fallback plan when the obstacle hits." },
-          parent_id: { type: "string", description: "Optional medium or long term parent goal id." },
+          parent_id: { type: "string", description: "Optional medium- or long-term parent goal id that this goal supports." },
           agent_id: { type: "string", description: "Optional owning agent id." },
           target_date: { type: "string", description: "Optional YYYY-MM-DD deadline." },
           next_step: { type: "string", description: "Concrete next physical step." },

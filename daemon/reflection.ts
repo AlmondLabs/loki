@@ -12,7 +12,7 @@ Priority 1 — User preferences, corrections, and supervision friction:
 
 Priority 2 — Goals alignment and real progress (when goal tools are available):
 - If a conversation moved an active goal forward, hit a blocker, completed a weekly commitment (habit_day in YYYY-MM-DD), or clearly accomplished a goal, call \`goal_update\` with a concise \`progress_note\`, updated \`next_step\`, or \`status: "achieved"\`.
-- If the person repeatedly expresses a clear, untracked ambition across conversations, propose it once with \`goal_create\` using \`status: "suggested"\` (never silently set \`status: "active"\` unless the person explicitly asked to track it).
+- If the person repeatedly expresses a clear, untracked ambition across conversations, propose it once with \`goal_create\` using \`status: "suggested"\` (never silently set \`status: "active"\` unless the person explicitly asked to track it). When proposing a suggested goal that clearly advances an existing active medium- or long-term goal, set \`parent_id\` on \`goal_create\`.
 
 Priority 3 — Durable domain facts and tool lessons:
 - Keep only what will still be true and matter in later conversations; leave out one-off details of the task at hand (which file was edited, commit hashes, uncommitted local fixes, "draft not sent yet", pending vendor replies, or what was tried along the way). Trim superseded status before adding new lines instead of growing play-by-play task journals.

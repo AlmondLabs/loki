@@ -4,7 +4,9 @@ import {
   GOAL_CADENCES,
   GOAL_HORIZONS,
   HORIZON_LABEL,
+  HORIZON_RANK,
   defaultCadenceFor,
+  goalDescendants,
   type Goal,
   type GoalCadence,
   type GoalHorizon,
@@ -13,12 +15,19 @@ import type { InputOf } from "../../../core/frames.ts";
 import { Button, Field, Meta, Sheet, TextArea } from "../components";
 import { PopUp } from "../settings/layout";
 
-function buildOptionLabels(
+export function buildOptionLabels(
   goals: readonly Goal[],
   agents: ReadonlyArray<{ id: string; name: string }>,
   currentId: string | undefined,
+  horizon: GoalHorizon,
+  selectedParentId: string,
 ): { parentChoices: Goal[]; parentLabels: Record<string, string>; agentLabels: Record<string, string> } {
-  const parentChoices = goals.filter((g) => g.id !== currentId && (g.status === "active" || g.status === "paused"));
+  const descendantIds = new Set(currentId ? goalDescendants(goals, currentId).map((d) => d.goal.id) : []);
+  const parentChoices = goals.filter((g) => {
+    if (g.id === currentId || descendantIds.has(g.id)) return false;
+    if (g.id === selectedParentId) return true;
+    return (g.status === "active" || g.status === "paused") && HORIZON_RANK[g.horizon] >= HORIZON_RANK[horizon];
+  });
   const parentLabels: Record<string, string> = { "": "None" };
   for (const p of parentChoices) parentLabels[p.id] = `${HORIZON_LABEL[p.horizon]} · ${p.title}`;
   const agentLabels: Record<string, string> = { "": "Any agent" };
@@ -60,6 +69,8 @@ function buildGoalPayload(fields: {
 export function GoalEditorSheet({
   goal,
   initialHorizon = "short",
+  initialParentId = "",
+  initialAgentId = "",
   goals,
   agents,
   onSave,
@@ -67,6 +78,8 @@ export function GoalEditorSheet({
 }: {
   goal: Goal | null;
   initialHorizon?: GoalHorizon;
+  initialParentId?: string;
+  initialAgentId?: string;
   goals: readonly Goal[];
   agents: ReadonlyArray<{ id: string; name: string }>;
   onSave: (payload: InputOf<"goals_create"> | InputOf<"goals_update">) => Promise<boolean>;
@@ -81,19 +94,23 @@ export function GoalEditorSheet({
   const [fallbackPlan, setFallbackPlan] = useState(goal?.fallback_plan ?? "");
   const [targetDate, setTargetDate] = useState(goal?.target_date ?? "");
   const [cadence, setCadence] = useState<GoalCadence>(goal?.cadence ?? defaultCadenceFor(startHorizon));
-  const [agentId, setAgentId] = useState(goal?.agent_id ?? "");
-  const [parentId, setParentId] = useState(goal?.parent_id ?? "");
+  const [agentId, setAgentId] = useState(goal?.agent_id ?? initialAgentId);
+  const [parentId, setParentId] = useState(goal?.parent_id ?? initialParentId);
   const [habitLabel, setHabitLabel] = useState(goal?.lead_habit?.label ?? "");
   const [habitPerWeek, setHabitPerWeek] = useState(String(goal?.lead_habit?.per_week ?? 3));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const { parentChoices, parentLabels, agentLabels } = buildOptionLabels(goals, agents, goal?.id);
+  const { parentChoices, parentLabels, agentLabels } = buildOptionLabels(goals, agents, goal?.id, horizon, parentId);
   const sheetTitle = goal ? "Edit goal" : "New goal";
 
   const pickHorizon = (next: GoalHorizon) => {
     setHorizon(next);
     if (!goal) setCadence(defaultCadenceFor(next));
+    if (parentId) {
+      const parent = goals.find((g) => g.id === parentId);
+      if (parent && HORIZON_RANK[parent.horizon] < HORIZON_RANK[next]) setParentId("");
+    }
   };
 
   const submit = async () => {

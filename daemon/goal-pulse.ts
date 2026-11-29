@@ -179,7 +179,7 @@ export class GoalPulse {
 
       if (!this.dailyDue(now, settings, pulse.last_daily_check_at)) return false;
 
-      const dueGoals = active.filter((g) => goalNeedsNudge(g, settings, now));
+      const dueGoals = active.filter((g) => goalNeedsNudge(g, settings, now, goals));
       if (!dueGoals.length) return false;
 
       const byTarget = new Map<string, { agentId: string; preferredChatId: string | null; goals: Goal[] }>();
