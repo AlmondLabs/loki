@@ -160,10 +160,24 @@ describe("keymap: resolution", () => {
     const prev = (segment: Parameters<typeof resolve>[1]) => resolve(ev("[", { meta: true }), segment)?.id;
     expect([next("chats"), prev("chats")]).toEqual(["chat.next", "chat.prev"]);
     expect([next("flow"), prev("flow")]).toEqual(["flow.next", "flow.later"]);
-    expect([resolve(ev("ArrowRight"), "flow")?.id, resolve(ev("ArrowLeft"), "flow")?.id]).toEqual(["flow.next", "flow.later"]);
+    expect([resolve(ev("ArrowRight"), "flow"), resolve(ev("ArrowLeft"), "flow")]).toEqual([null, null]);
     expect(resolve(ev("[", { meta: true }, true), "flow")?.id).toBe("flow.later");
     expect(resolve(ev("ArrowLeft", {}, true), "flow")).toBeNull();
-    expect(resolve(ev("e"), "flow")?.id).toBe("flow.archive");
+    expect([resolve(ev("e"), "flow"), resolve(ev("a"), "flow"), resolve(ev("d"), "flow"), resolve(ev("o"), "flow"), resolve(ev("z"), "flow")]).toEqual([
+      null,
+      null,
+      null,
+      null,
+      null,
+    ]);
+    expect(resolve(ev("e", { meta: true }), "flow")?.id).toBe("flow.archive");
+    expect(resolve(ev("e", { meta: true }, true), "flow")?.id).toBe("flow.archive");
+    expect(resolve(ev("Enter", { meta: true }), "flow")?.id).toBe("flow.approve");
+    expect(resolve(ev("d", { meta: true, shift: true }), "flow")?.id).toBe("flow.deny");
+    expect(resolve(ev("o", { meta: true }), "flow")?.id).toBe("flow.open");
+    expect(resolve(ev("z", { meta: true }), "flow")?.id).toBe("flow.undo");
+    expect(resolve(ev("o"), "learn")).toBeNull();
+    expect(resolve(ev("o", { meta: true }), "learn")?.id).toBe("learn.open");
     expect(resolve(ev("l"), "flow")?.id).toBe("flow.label");
     expect(resolve(ev("l", {}, true), "flow")).toBeNull();
     expect([next("learn"), prev("learn")]).toEqual(["learn.nextView", "learn.prevView"]);
@@ -172,8 +186,8 @@ describe("keymap: resolution", () => {
     expect(resolve(ev("]", { meta: true }, true), "learn")?.id).toBe("learn.nextView");
   });
   test("plain letters never fire inside a text box; chords marked typing do", () => {
-    expect(resolve(ev("a"), "flow")?.id).toBe("flow.approve");
-    expect(resolve(ev("a", {}, true), "flow")).toBeNull();
+    expect(resolve(ev("r"), "flow")?.id).toBe("flow.reply");
+    expect(resolve(ev("r", {}, true), "flow")).toBeNull();
     expect(resolve(ev("Enter", { meta: true }, true), "flow")?.id).toBe("flow.approve");
     expect(resolve(ev("z", { meta: true }, true), "flow")).toBeNull();
     expect(resolve(ev("d", { meta: true, shift: true }, true), "flow")?.id).toBe("flow.deny");
@@ -471,7 +485,9 @@ describe("keymap: each system's keys (plan 014 U2)", () => {
   test("keyFor reads a binding's key by id on each system; a second key by index; an unknown id is a mistake", () => {
     expect(keyFor("flow.approve", "macos")).toBe("⌘↵");
     expect(keyFor("flow.approve", "windows")).toBe("Ctrl Enter");
-    expect(keyFor("flow.approve", "linux", 1)).toBe("A");
+    expect(keyFor("flow.approve", "linux")).toBe("Ctrl Enter");
+    expect(keyFor("learn.again", "linux", 1)).toBe("1");
+    expect(() => keyFor("flow.approve", "linux", 1)).toThrow();
     expect(keyFor("chat.done", "macos")).toBe("⌘⇧↵");
     expect(keyFor("segment.settings", "windows")).toBe("Ctrl 6");
     expect(keyFor("segment.settings", "windows", 1)).toBe("Ctrl ,");

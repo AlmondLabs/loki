@@ -5,6 +5,7 @@ import { idOf, stampOf, type Decision } from "../../../core/attention/queue.ts";
 import type { MoveResult, OutsideReplyExtra, OutsideReplyResult } from "../../../core/attention/use-attention.ts";
 import type { MailAddressing, ReplyThen } from "../../../core/frame-types.ts";
 import { newId } from "../shared/new-id";
+import { keyFor } from "../shell/keymap";
 import { isMainChat } from "../../../core/chat-scope.ts";
 
 export type PickerKind = "handoff" | "later" | "label";
@@ -143,7 +144,7 @@ export function createDeckMoves(host: DeckMovesHost) {
     host.setDir("next");
     host.setDecided((d) => [...d, { item, action, via, stamp: stampOf(item), at, held: { outbox_id: outbox, text, mail } }]);
     leave(item);
-    host.say("Sending · z undo");
+    host.say(`Sending · ${keyFor("flow.undo")} undo`);
     const r = await send(item, text, then, { mail, outbox_id: outbox });
     if (r.undone) return;
     if (r.sent) host.sent();
@@ -168,7 +169,7 @@ export function createDeckMoves(host: DeckMovesHost) {
     const { text, mail } = replyOf(item);
     const outbox = host.newId?.() ?? newId();
     host.setReply(id, { text: "", mail: null, error: null, held: { outbox_id: outbox, text, mail } });
-    host.say("Sending · z undo");
+    host.say(`Sending · ${keyFor("flow.undo")} undo`);
     const r = await send(item, text, "stay", { mail, outbox_id: outbox });
     if (r.undone) return;
     if (r.sent) {

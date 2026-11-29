@@ -5,7 +5,7 @@ import type { OutsideFacts } from "../core/frame-types.ts";
 import { chatItem, outsideItem } from "../app/src/item/item-view.ts";
 import type { ToolbarMove } from "../app/src/item/toolbar.tsx";
 import type { AttentionItem } from "../core/attention/model.ts";
-import { ChatItemHeader, type ChatMoves } from "../app/src/workspace/catch-up-parts.tsx";
+import { ChatItemHeader, deckKey, type ChatMoves } from "../app/src/workspace/catch-up-parts.tsx";
 import { OutsideItemActions, OutsideItemHeader } from "../app/src/workspace/outside-toolbar.tsx";
 import { attentionItem } from "./fixtures/attention.ts";
 
@@ -78,6 +78,21 @@ describe("a chat card's moves as toolbar symbols (plan 2026-11-14-1330, R10)", (
     const out = items(chat());
     expect(out.map((i) => i.label)).toEqual(["Later", "Mark as Read", "Archive"]);
     expect(out.filter((i) => i.prominent).map((i) => i.label)).toEqual(["Archive"]);
+  });
+
+  test("deckKey falls back to the primary chord for Flow actions and ChatItemHeader shows ⌘E", () => {
+    for (const [id, expected] of [
+      ["flow.next", "⌘]"],
+      ["flow.later", "⌘["],
+      ["flow.archive", "⌘E"],
+      ["flow.approve", "⌘↵"],
+      ["flow.deny", "⌘⇧D"],
+      ["flow.open", "⌘O"],
+    ] as const) {
+      expect(deckKey(id, false)).toBe(expected);
+      expect(deckKey(id, true)).toBe(expected);
+    }
+    expect(chat()).toContain('aria-label="Archive" title="Archive (⌘E)"');
   });
 
   test("an approval card's toolbar shows Approve and Deny before the moves; a card with nothing to approve has neither", () => {

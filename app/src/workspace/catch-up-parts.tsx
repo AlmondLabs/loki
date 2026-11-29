@@ -7,7 +7,7 @@ import { REASON_LABEL } from "../../../core/attention/priority.ts";
 import { Button, Chip, EmptyPane, LeadRoom, Meta } from "../components";
 import { chipText } from "../chat/suggestion-card";
 import { keyboard } from "./env";
-import { keyFor } from "../shell/keymap";
+import { formatKeys, keyFor, specFor } from "../shell/keymap";
 import { chatItem } from "../item/item-view";
 import { isMainChat } from "../../../core/chat-scope.ts";
 
@@ -216,7 +216,8 @@ export function ChatItemHeader({
 }
 
 export function deckKey(id: string, typing: boolean): string {
-  return keyFor(id, keyboard, typing ? 0 : 1);
+  const plain = typing ? null : specFor(id, keyboard, 1);
+  return plain ? formatKeys(plain, keyboard) : keyFor(id, keyboard, 0);
 }
 
 export const liveWaitingCount = (items: AttentionItem[]) => catchUpQueue(items).length;
