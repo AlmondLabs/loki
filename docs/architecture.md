@@ -312,7 +312,9 @@ every chat gets, the chats, then the mods.
     agent's script-only tools (plan 099) are served as one `script` tool instead of them, listed as read-only for the
     agent so it runs without asking first, run by `scripts.ts` in the daemon's sandbox
     with the same one card a run and the same fence (plan 097, U5). The MCP servers the agent has on are
-    handed over as their configs (`McpTools.acpServers`) and the agent connects to them itself; one that wants a sign-in
+    handed over as their configs (`McpTools.acpServers`) and the agent connects to them itself, except remote OAuth
+    servers already signed in through loki, which are exposed via loki's loopback proxy (`daemon/mcp/proxy.ts`) so
+    ACP chats share loki's sign-in and serialized token refresh; an unsigned remote server that wants a sign-in
     asks for its page (a URL elicitation), shown as a card and opened in this computer's default browser (`open-url.ts`:
     `open`, `rundll32` or `xdg-open`). The built-in agents are Claude Code (through npx, pinned), Cursor (`cursor-agent acp`),
     and Antigravity (`agy acp`), plus the person's own in `state/acp.json` (`agents.ts`); what each last offered (models,

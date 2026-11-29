@@ -1,15 +1,17 @@
 import { createHash } from "node:crypto";
 import {
   Client,
+  InsufficientScopeError,
+  SdkHttpError,
   StreamableHTTPClientTransport,
   UnauthorizedError,
   type CallToolResult,
-  type OAuthClientProvider,
   type Tool,
   type Transport,
 } from "@modelcontextprotocol/client";
 import { getDefaultEnvironment, StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { sameServer, type ServerConfig } from "./config.ts";
+import type { McpAuthProvider } from "./oauth.ts";
 import { Listeners } from "../../core/listeners.ts";
 import { messageOf } from "../../core/errors.ts";
 import type { Report } from "../report.ts";
@@ -36,7 +38,7 @@ export interface ServerStatus {
   purpose: string | null;
 }
 
-export type Connector = (config: ServerConfig, client: Client, stderr: (text: string) => void, auth?: OAuthClientProvider) => Promise<void>;
+export type Connector = (config: ServerConfig, client: Client, stderr: (text: string) => void, auth?: McpAuthProvider) => Promise<void>;
 
 /** Provider tool names are at most 64 characters of letters, digits, `_` and `-`. */
 export function toolKey(server: string, tool: string): string {
@@ -50,6 +52,11 @@ export function toolKey(server: string, tool: string): string {
 export const backoffMs = (failures: number): number => Math.min(60_000, 1000 * 2 ** Math.max(0, failures - 1));
 
 const STDERR_KEEP = 2000;
+
+const isHttpStatus = (error: unknown, status: number): boolean => error instanceof SdkHttpError && error.status === status;
+
+const isSessionExpired = (error: unknown, client: Client): boolean =>
+  isHttpStatus(error, 404) && client.transport instanceof StreamableHTTPClientTransport && Boolean(client.transport.sessionId);
 
 export const connectServer: Connector = async (config, client, stderr, auth) => {
   let transport: Transport;
@@ -66,7 +73,13 @@ export const connectServer: Connector = async (config, client, stderr, auth) => 
     stdio.stderr?.on("data", (chunk: Buffer) => stderr(chunk.toString("utf8")));
     transport = stdio;
   } else {
-    transport = new StreamableHTTPClientTransport(new URL(config.url), { requestInit: { headers: config.headers }, ...(auth ? { authProvider: auth } : {}) });
+    const authProvider = auth?.transportAuth ? auth.transportAuth() : auth;
+    const customFetch = auth?.trackedFetch ? auth.trackedFetch() : undefined;
+    transport = new StreamableHTTPClientTransport(new URL(config.url), {
+      requestInit: { headers: config.headers },
+      ...(authProvider ? { authProvider } : {}),
+      ...(customFetch ? { fetch: customFetch } : {}),
+    });
   }
   await client.connect(transport);
 };
@@ -81,6 +94,7 @@ interface Entry {
   stderr: string;
   failures: number;
   retry: ReturnType<typeof setTimeout> | null;
+  starting: Promise<void> | null;
   generation: number;
 }
 
@@ -89,19 +103,24 @@ export class McpServers {
   private readonly listeners = new Listeners();
   private readonly connect: Connector;
   private readonly resolve: (config: ServerConfig) => Promise<ServerConfig>;
-  private readonly oauthFor: (config: ServerConfig) => OAuthClientProvider | undefined;
+  private readonly oauthFor: (config: ServerConfig) => McpAuthProvider | undefined;
   private readonly report: Report;
   private readonly version: string;
   private closed = false;
   private cachedTools: McpTool[] | null = null;
   private cachedToolsByKey: Map<string, McpTool> | null = null;
   private cachedAlwaysLoaded: Set<string> | null = null;
+  private readonly reconnectingSession = new WeakMap<Client, Promise<void>>();
+
+  private isClosed(): boolean {
+    return this.closed;
+  }
 
   constructor(
     opts: {
       connect?: Connector;
       resolve?: (config: ServerConfig) => Promise<ServerConfig>;
-      oauthFor?: (config: ServerConfig) => OAuthClientProvider | undefined;
+      oauthFor?: (config: ServerConfig) => McpAuthProvider | undefined;
       report?: Report;
       version?: string;
     } = {},
@@ -131,9 +150,10 @@ export class McpServers {
       if (!next) {
         void this.retire(entry).closed;
         this.entries.delete(name);
-      } else if (!sameServer(entry.config, next)) {
+      } else {
+        const reconnect = !sameServer(entry.config, next);
         entry.config = next;
-        void this.start(entry);
+        if (reconnect) void this.launch(entry);
       }
     }
     for (const config of servers) {
@@ -148,12 +168,30 @@ export class McpServers {
         stderr: "",
         failures: 0,
         retry: null,
+        starting: null,
         generation: 0,
       };
       this.entries.set(config.name, entry);
-      void this.start(entry);
+      void this.launch(entry);
     }
     this.changed();
+  }
+
+  private launch(entry: Entry): Promise<void> {
+    const run = this.start(entry).finally(() => {
+      if (entry.starting === run) entry.starting = null;
+    });
+    entry.starting = run;
+    return run;
+  }
+
+  private async reconnectNow(entry: Entry, fromGeneration: number): Promise<void> {
+    if (this.closed) return;
+    if (entry.generation === fromGeneration) {
+      await this.launch(entry);
+    } else if (entry.starting) {
+      await entry.starting;
+    }
   }
 
   private retire(entry: Entry): { generation: number; closed: Promise<void> } {
@@ -190,8 +228,9 @@ export class McpServers {
     const stderr = (text: string) => {
       if (generation === entry.generation) entry.stderr = (entry.stderr + text).slice(-STDERR_KEEP);
     };
+    const auth = this.oauthFor(entry.config);
     try {
-      await this.connect(await this.resolve(entry.config), client, stderr, this.oauthFor(entry.config));
+      await this.connect(await this.resolve(entry.config), client, stderr, auth);
       if (generation !== entry.generation) {
         await client.close().catch(() => {});
         return;
@@ -210,13 +249,109 @@ export class McpServers {
         entry.client = null;
         this.down(entry, generation, `the server stopped${tailOf(entry.stderr)}`);
       };
+      client.onerror = (error) => {
+        if (generation !== entry.generation || this.closed) return;
+        if (error instanceof UnauthorizedError || (auth && isHttpStatus(error, 401))) {
+          void this.handleAuthFailure(entry, generation, auth, isHttpStatus(error, 401));
+          return;
+        }
+        if (error instanceof InsufficientScopeError && auth?.stepUp) {
+          void this.handleStepUp(entry, generation, auth, error);
+          return;
+        }
+        if (isSessionExpired(error, client)) {
+          if (!this.reconnectingSession.has(client)) this.reconnectingSession.set(client, this.reconnectNow(entry, generation));
+          return;
+        }
+        this.report(`mcp ${entry.config.name}: ${messageOf(error)}`);
+      };
     } catch (error) {
       if (generation !== entry.generation) return;
       await client.close().catch(() => {});
       entry.client = null;
       if (error instanceof UnauthorizedError) return this.needsSignIn(entry);
+      if (error instanceof InsufficientScopeError && auth?.stepUp) {
+        try {
+          const res = await auth.stepUp(error);
+          if (generation !== entry.generation || this.isClosed()) return;
+          if (res === "AUTHORIZED") {
+            void this.launch(entry);
+            return;
+          }
+          return this.needsSignIn(entry);
+        } catch (stepError) {
+          if (generation !== entry.generation || this.isClosed()) return;
+          if (stepError instanceof UnauthorizedError) return this.needsSignIn(entry);
+          this.down(entry, generation, messageOf(stepError));
+          return;
+        }
+      }
+      if (auth && isHttpStatus(error, 401)) {
+        try {
+          const res = await auth.forceSignIn?.();
+          if (generation !== entry.generation || this.isClosed()) return;
+          if (res === "AUTHORIZED") {
+            void this.launch(entry);
+            return;
+          }
+          return this.needsSignIn(entry);
+        } catch (authError) {
+          if (generation !== entry.generation || this.isClosed()) return;
+          if (authError instanceof UnauthorizedError) return this.needsSignIn(entry);
+          this.down(entry, generation, messageOf(authError));
+          return;
+        }
+      }
       this.down(entry, generation, `${messageOf(error)}${tailOf(entry.stderr)}`);
     }
+  }
+
+  private async handleAuthFailure(entry: Entry, fromGeneration: number, auth: McpAuthProvider | undefined, forceSignIn: boolean): Promise<void> {
+    if (entry.generation !== fromGeneration || this.closed) return;
+    const { generation, closed } = this.retire(entry);
+    await closed;
+    if (this.isClosed() || entry.generation !== generation) return;
+    if (forceSignIn && auth?.forceSignIn) {
+      try {
+        const res = await auth.forceSignIn();
+        if (this.isClosed() || entry.generation !== generation) return;
+        if (res === "AUTHORIZED") {
+          void this.launch(entry);
+          return;
+        }
+      } catch (error) {
+        if (this.isClosed() || entry.generation !== generation) return;
+        if (!(error instanceof UnauthorizedError)) {
+          this.down(entry, generation, messageOf(error));
+          return;
+        }
+      }
+    }
+    this.needsSignIn(entry);
+  }
+
+  private async handleStepUp(entry: Entry, fromGeneration: number, auth: McpAuthProvider, error: InsufficientScopeError): Promise<void> {
+    if (entry.generation !== fromGeneration || this.closed) return;
+    const { generation, closed } = this.retire(entry);
+    await closed;
+    if (this.isClosed() || entry.generation !== generation) return;
+    if (auth.stepUp) {
+      try {
+        const res = await auth.stepUp(error);
+        if (this.isClosed() || entry.generation !== generation) return;
+        if (res === "AUTHORIZED") {
+          void this.launch(entry);
+          return;
+        }
+      } catch (stepError) {
+        if (this.isClosed() || entry.generation !== generation) return;
+        if (!(stepError instanceof UnauthorizedError)) {
+          this.down(entry, generation, messageOf(stepError));
+          return;
+        }
+      }
+    }
+    this.needsSignIn(entry);
   }
 
   private needsSignIn(entry: Entry): void {
@@ -236,7 +371,7 @@ export class McpServers {
     this.changed();
     const wait = backoffMs(entry.failures);
     entry.retry = setTimeout(() => {
-      if (generation === entry.generation && !this.closed) void this.start(entry);
+      if (generation === entry.generation && !this.closed) void this.launch(entry);
     }, wait);
     entry.retry.unref();
   }
@@ -260,7 +395,7 @@ export class McpServers {
     const entry = this.entries.get(name);
     if (!entry) return false;
     entry.failures = 0;
-    void this.start(entry);
+    void this.launch(entry);
     return true;
   }
 
@@ -312,10 +447,33 @@ export class McpServers {
   async call(key: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<CallToolResult> {
     const tool = this.tool(key);
     if (!tool) throw new Error(`${key} is not available: its server is down or no longer has it`);
-    const client = this.entries.get(tool.server)?.client;
-    if (!client) throw new Error(`the ${tool.server} MCP server is not connected`);
-    // Outside (MCP): the SDK cuts a call off after a minute by default, too soon for a long tool (a build, a crawl).
-    return client.callTool({ name: tool.name, arguments: args }, { ...(signal ? { signal } : {}), timeout: 10 * 60_000, resetTimeoutOnProgress: true });
+    const entry = this.entries.get(tool.server);
+    const client = entry?.client;
+    if (!entry || !client) throw new Error(`the ${tool.server} MCP server is not connected`);
+    const generation = entry.generation;
+    const callOptions = { ...(signal ? { signal } : {}), timeout: 10 * 60_000, resetTimeoutOnProgress: true };
+    try {
+      // Outside (MCP): the SDK cuts a call off after a minute by default, too soon for a long tool (a build, a crawl).
+      return await client.callTool({ name: tool.name, arguments: args }, callOptions);
+    } catch (error) {
+      const pendingReconnect = this.reconnectingSession.get(client);
+      if (entry.config.kind === "remote" && !this.closed) {
+        if (isSessionExpired(error, client) || pendingReconnect) {
+          await (pendingReconnect ?? this.reconnectNow(entry, generation));
+          if (!this.isClosed() && entry.client && entry.state === "connected") {
+            return await entry.client.callTool({ name: tool.name, arguments: args }, callOptions);
+          }
+        } else if (generation === entry.generation) {
+          const auth = this.oauthFor(entry.config);
+          if (error instanceof InsufficientScopeError && auth?.stepUp) {
+            await this.handleStepUp(entry, generation, auth, error);
+          } else if (error instanceof UnauthorizedError || (auth && isHttpStatus(error, 401))) {
+            await this.handleAuthFailure(entry, generation, auth, isHttpStatus(error, 401));
+          }
+        }
+      }
+      throw error;
+    }
   }
 
   async close(): Promise<void> {

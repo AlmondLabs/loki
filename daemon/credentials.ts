@@ -10,16 +10,34 @@ export interface SecretBackend {
 const SERVICE = "loki";
 const INDEX = "providers";
 
+const attempt = <T>(fn: () => T): Promise<T> => {
+  try {
+    return Promise.resolve(fn());
+  } catch (error) {
+    return Promise.reject(error instanceof Error ? error : new Error(String(error)));
+  }
+};
+
+export interface SyncKeyringEntry {
+  getPassword(): string | null;
+  setPassword(value: string): void;
+  deletePassword(): boolean;
+}
+
+export function syncSecrets(entry: (account: string) => SyncKeyringEntry): SecretBackend {
+  return {
+    get: (account) => attempt(() => entry(account).getPassword()),
+    set: (account, value) => attempt(() => entry(account).setPassword(value)),
+    delete: (account) =>
+      attempt(() => {
+        entry(account).deletePassword();
+      }),
+  };
+}
+
 export async function keychain(): Promise<SecretBackend> {
   const { Entry } = await import("@napi-rs/keyring");
-  return {
-    get: (account) => Promise.resolve(new Entry(SERVICE, account).getPassword()),
-    set: (account, value) => Promise.resolve(new Entry(SERVICE, account).setPassword(value)),
-    delete: (account) => {
-      new Entry(SERVICE, account).deletePassword();
-      return Promise.resolve();
-    },
-  };
+  return syncSecrets((account) => new Entry(SERVICE, account));
 }
 
 export class KeychainCredentials implements CredentialStore {

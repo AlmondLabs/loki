@@ -13,11 +13,12 @@ import { existsSync, mkdirSync, readFileSync, unwatchFile, watchFile, writeFileS
 import { dirname, join } from "node:path";
 import type { McpServerView, McpView } from "../../core/frame-types.ts";
 import { AgentInfoDoc, ChatDoc, type AgentStore } from "../kernel/index.ts";
-import { auth } from "@modelcontextprotocol/client";
+import { auth, type FetchLike } from "@modelcontextprotocol/client";
 import type * as acp from "@agentclientprotocol/sdk";
 import { commandPath } from "../acp/agents.ts";
 import { editServer, keychainRef, readConfig, setAlwaysLoad, withSecrets, type ServerConfig, type ServerEdit } from "./config.ts";
 import { OauthStore, ServerOauth, callbackUrl, oauthKey } from "./oauth.ts";
+import { McpProxy } from "./proxy.ts";
 import { toolResultsDir } from "../tool-results.ts";
 import { withStepDescription } from "../step-description.ts";
 import { isRecord } from "../tool-kinds.ts";
@@ -29,6 +30,8 @@ import { messageOf } from "../../core/errors.ts";
 
 const NAMES_LISTED = 60;
 const SEARCH_LIMIT = 5;
+const PENDING_SIGN_IN_MS = 15 * 60_000;
+const MAX_PENDING_PER_SERVER = 4;
 
 export const SEARCH_TOOL = "mcp_search";
 
@@ -68,9 +71,12 @@ export class McpTools {
   private readonly oauthStore: OauthStore;
   private readonly providers = new Map<string, ServerOauth>();
   private readonly signInUrls = new Map<string, string>();
-  private readonly pendingStates = new Map<string, string>();
+  private readonly pendingStates = new Map<string, { server: string; verifier: string | null; startedAt: number }>();
   private readonly signedIn = new Set<string>();
   private readonly redirect: string;
+  private readonly now: () => number;
+  private readonly oauthFetch: FetchLike | undefined;
+  private readonly proxy: McpProxy;
 
   constructor(opts: {
     registry: Registry;
@@ -81,6 +87,8 @@ export class McpTools {
     version?: string;
     secrets?: Secrets;
     redirect?: string;
+    now?: () => number;
+    fetch?: FetchLike;
   }) {
     this.registry = opts.registry;
     this.configPath = opts.configPath;
@@ -91,6 +99,8 @@ export class McpTools {
     this.off = readOff(this.offPath);
     this.oauthStore = new OauthStore(this.secrets);
     this.redirect = opts.redirect ?? callbackUrl();
+    this.now = opts.now ?? (() => Date.now());
+    this.oauthFetch = opts.fetch;
     const secrets = this.secrets;
     this.servers =
       opts.servers ??
@@ -100,6 +110,7 @@ export class McpTools {
         resolve: (c) => withSecrets(c, (name) => (secrets ? secrets.get(`mcp.${name}`) : Promise.resolve(null))),
         oauthFor: (c) => this.oauthFor(c),
       });
+    this.proxy = new McpProxy({ servers: this.servers, version: opts.version ?? "0" });
     this.servers.onChange(() => {
       this.installing.schedule();
     });
@@ -124,7 +135,7 @@ export class McpTools {
     if (this.watching) unwatchFile(this.configPath);
     this.watching = false;
     this.installing.cancel();
-    await this.servers.close();
+    await Promise.all([this.servers.close(), this.proxy.stop()]);
   }
 
   annotations(name: string): { readOnly?: boolean; destructive?: boolean } | undefined {
@@ -148,6 +159,17 @@ export class McpTools {
         const c = await withSecrets(config, (name) => (secrets ? secrets.get(`mcp.${name}`) : Promise.resolve(null)));
         const pairs = (values: Record<string, string>) => Object.entries(values).map(([name, value]) => ({ name, value }));
         if (c.kind === "remote") {
+          if (usesOauth(c)) {
+            const hasTokens = Boolean(
+              await this.oauthFor(c)
+                ?.tokens()
+                .catch(() => undefined),
+            );
+            if (hasTokens) {
+              out.push(await this.proxy.serverFor(c.name));
+              continue;
+            }
+          }
           out.push({ type: "http", name: c.name, url: c.url, headers: pairs(c.headers) });
           continue;
         }
@@ -339,6 +361,9 @@ export class McpTools {
       if (old.kind !== "remote" || now.some((c) => c.name === old.name && c.kind === "remote" && c.url === old.url)) continue;
       this.providers.delete(`${old.name}\u0000${old.url}`);
       this.signedIn.delete(old.name);
+      this.signInUrls.delete(old.name);
+      this.proxy.forget(old.name);
+      for (const [s, pending] of this.pendingStates) if (pending.server === old.name) this.pendingStates.delete(s);
       void this.oauthStore
         .delete(oauthKey(old.name, old.url))
         .catch((e: unknown) => this.report(`mcp: could not forget ${old.name}'s sign-in: ${messageOf(e)}`));
@@ -364,6 +389,22 @@ export class McpTools {
     return keychainRef(safe);
   }
 
+  private prunePendingStates(server: string): void {
+    const now = this.now();
+    const sameServerStates: string[] = [];
+    for (const [state, entry] of this.pendingStates) {
+      if (now - entry.startedAt > PENDING_SIGN_IN_MS) {
+        this.pendingStates.delete(state);
+      } else if (entry.server === server) {
+        sameServerStates.push(state);
+      }
+    }
+    while (sameServerStates.length >= MAX_PENDING_PER_SERVER) {
+      const oldest = sameServerStates.shift();
+      if (oldest) this.pendingStates.delete(oldest);
+    }
+  }
+
   oauthFor(config: ServerConfig): ServerOauth | undefined {
     if (!usesOauth(config) || config.kind !== "remote") return undefined;
     const key = `${config.name}\u0000${config.url}`;
@@ -375,23 +416,19 @@ export class McpTools {
         this.oauthStore,
         (server, url, state) => {
           this.signInUrls.set(server, url.href);
-          for (const [s, name] of this.pendingStates) if (name === server) this.pendingStates.delete(s);
-          if (state) this.pendingStates.set(state, server);
+          this.prunePendingStates(server);
+          if (state) this.pendingStates.set(state, { server, verifier: tracked.latestCodeVerifier(), startedAt: this.now() });
         },
-        this.redirect,
+        {
+          redirect: this.redirect,
+          now: this.now,
+          ...(this.oauthFetch ? { fetch: this.oauthFetch } : {}),
+          onTokensChanged: (signedIn) => {
+            if (signedIn) this.signedIn.add(config.name);
+            else this.signedIn.delete(config.name);
+          },
+        },
       );
-      const tokens = tracked.tokens.bind(tracked);
-      const save = tracked.saveTokens.bind(tracked);
-      tracked.tokens = async () => {
-        const t = await tokens();
-        if (t) this.signedIn.add(config.name);
-        else this.signedIn.delete(config.name);
-        return t;
-      };
-      tracked.saveTokens = async (t) => {
-        await save(t);
-        this.signedIn.add(config.name);
-      };
       p = tracked;
       this.providers.set(key, p);
     }
@@ -399,22 +436,34 @@ export class McpTools {
   }
 
   async finishAuth(params: Record<string, string>): Promise<{ ok: boolean; server: string | null; message: string }> {
-    const server = params.state ? this.pendingStates.get(params.state) : undefined;
-    if (!server)
+    const pending = params.state ? this.pendingStates.get(params.state) : undefined;
+    if (!pending)
       return {
         ok: false,
         server: null,
         message: "This sign-in is not one loki started, or it was already used. Start it again from Preferences › MCP servers.",
       };
     this.pendingStates.delete(params.state);
+    const server = pending.server;
+    if (this.now() - pending.startedAt > PENDING_SIGN_IN_MS)
+      return { ok: false, server, message: "This sign-in took too long. Start it again from Preferences › MCP servers." };
     const config = this.servers.configs().find((c) => c.name === server);
     const named = config?.entry ?? server;
     if (params.error) return { ok: false, server, message: `${named} did not sign in: ${params.error_description || params.error}` };
     const provider = config && this.oauthFor(config);
-    if (config?.kind !== "remote" || !provider || !params.code) return { ok: false, server, message: `${named} sent no code to sign in with.` };
+    const code = params.code;
+    if (config?.kind !== "remote" || !provider || !code) return { ok: false, server, message: `${named} sent no code to sign in with.` };
     try {
-      const result = await auth(provider, { serverUrl: config.url, authorizationCode: params.code, ...(params.iss ? { iss: params.iss } : {}) });
+      const result = await provider.withCodeVerifier(pending.verifier, () =>
+        auth(provider, {
+          serverUrl: config.url,
+          authorizationCode: code,
+          ...(params.iss ? { iss: params.iss } : {}),
+          ...(this.oauthFetch ? { fetchFn: this.oauthFetch } : {}),
+        }),
+      );
       if (result !== "AUTHORIZED") return { ok: false, server, message: `${named} asked to sign in again.` };
+      for (const [s, entry] of this.pendingStates) if (entry.server === server) this.pendingStates.delete(s);
       this.signInUrls.delete(server);
       this.servers.restart(server);
       return { ok: true, server, message: `Signed in to ${named}. You can close this tab and go back to loki.` };
@@ -427,6 +476,7 @@ export class McpTools {
     const config = this.servers.configs().find((c) => c.name === name);
     await (config && this.oauthFor(config))?.signOut();
     this.signedIn.delete(name);
+    this.proxy.forget(name);
     this.servers.restart(name);
     return this.view();
   }
