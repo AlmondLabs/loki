@@ -973,14 +973,18 @@ static checklist.
   Goals** — choosing any agent when you have more than one — to start a short conversation that turns vague wishes into concrete **short**, **medium**, and
   **long** goals, or add one directly with **Add Goal**. Each goal can carry a horizon, deadline, parent goal (so
   short-term work links to medium and long direction), a **WOOP** implementation intention (wish, outcome, obstacle,
-  if-then plan), and an optional weekly **lead habit** target.
+  if-then plan), and an optional weekly **lead habit** target. From any medium- or long-term goal (on Mac or phone),
+  click **Add Supporting Goal** to create a linked child goal directly, and inspect the full ancestor chain and
+  supporting-goal tree in its detail view.
 - **Keep short-term focus bounded.** Only three short-term goals are meant to be active at once (`WIP` limit); loki
   warns when more than three short-term goals are active so priority stays sharp.
-- **Automatic awareness and updates.** Active goals (and pending suggestions) are included in every agent's prompt so
-  normal work aligns with what matters. As you work in chats, **Reflection** (`daemon/reflection.ts`) updates progress
-  notes and pace automatically and creates **suggested** goals (`status: "suggested"`) when new recurring ambitions
-  appear, which you can **Accept** or **Dismiss** in Goals. Agents can also inspect and update goals directly with
-  `goal_list`, `goal_create`, and `goal_update`.
+- **Automatic awareness, momentum rollup, and updates.** Active goals (and pending suggestions), along with their
+  parent and supporting-goal links, are included in every agent's prompt and Goal Pulse reviews so normal work aligns
+  with what matters. Progress notes and weekly habit check-ins on supporting goals roll up to keep parent goals
+  moving, and achieving a supporting goal automatically logs a milestone on its active parent. As you work in chats,
+  **Reflection** (`daemon/reflection.ts`) updates progress notes and pace automatically and creates **suggested** goals
+  (`status: "suggested"`) when new recurring ambitions appear, which you can **Accept** or **Dismiss** in Goals.
+  Agents can also inspect and update goals directly with `goal_list`, `goal_create`, and `goal_update`.
 - **Progress, Flow boost, and Goal Pulse.** Every goal shows its current pace (`on_track`, `at_risk`, or `needs_focus`)
   and weekly habit check-ins. Unread Flow cards linked to a goal (`goal_title`) receive an urgency boost in the queue.
   When **Goal Pulse** (`Preferences › Goals`) is enabled, loki periodically checks progress against deadlines and habits

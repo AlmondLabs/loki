@@ -3,6 +3,8 @@ import { statSync } from "node:fs";
 import {
   DEFAULT_GOALS_SETTINGS,
   EMPTY_GOALS_PULSE,
+  HORIZON_LABEL,
+  HORIZON_RANK,
   defaultCadenceFor,
   isGoalAutonomy,
   isGoalCadence,
@@ -293,7 +295,7 @@ export class GoalsStore {
     return this.read().pulse;
   }
 
-  private validateParent(goals: readonly Goal[], id: string | null, parentId: string | null): void {
+  private validateParent(goals: readonly Goal[], id: string | null, parentId: string | null, childHorizon: GoalHorizon): void {
     if (!parentId) return;
     if (id && parentId === id) throw new Error("a goal cannot be its own parent");
     const byId = new Map(goals.map((g) => [g.id, g]));
@@ -305,6 +307,27 @@ export class GoalsStore {
       seen.add(cursor);
       cursor = byId.get(cursor)?.parent_id ?? null;
     }
+    const parent = byId.get(parentId);
+    if (parent && HORIZON_RANK[parent.horizon] < HORIZON_RANK[childHorizon]) {
+      throw new Error(`a ${HORIZON_LABEL[childHorizon].toLowerCase()} goal cannot support a ${HORIZON_LABEL[parent.horizon].toLowerCase()} goal`);
+    }
+  }
+
+  private touchAncestors(goals: Goal[], startParentId: string | null, nowIso: string): void {
+    const indexById = new Map(goals.map((g, i) => [g.id, i]));
+    const seen = new Set<string>();
+    let cursor = startParentId;
+    while (cursor) {
+      if (seen.has(cursor)) break;
+      seen.add(cursor);
+      const idx = indexById.get(cursor);
+      if (idx === undefined) break;
+      const ancestor = goals[idx];
+      if (ancestor.status === "active") {
+        goals[idx] = { ...ancestor, last_touched_at: nowIso, updated_at: nowIso };
+      }
+      cursor = ancestor.parent_id;
+    }
   }
 
   create(input: GoalCreateInput, meta: GoalActionMeta = {}): Goal {
@@ -315,7 +338,7 @@ export class GoalsStore {
     const status: GoalStatus = isGoalStatus(input.status) ? input.status : "active";
     const cadence: GoalCadence = isGoalCadence(input.cadence) ? input.cadence : defaultCadenceFor(horizon);
     const parentId = trimOrNull(input.parent_id);
-    this.validateParent(data.goals, null, parentId);
+    this.validateParent(data.goals, null, parentId, horizon);
     if (input.target_date?.trim() && !normalizeDateString(input.target_date)) {
       throw new Error("target_date must be YYYY-MM-DD");
     }
@@ -355,6 +378,9 @@ export class GoalsStore {
       updated_at: nowIso,
     };
     data.goals.push(goal);
+    if (goal.status === "active" && goal.parent_id) {
+      this.touchAncestors(data.goals, goal.parent_id, nowIso);
+    }
     this.write(data);
     return cloneGoal(goal);
   }
@@ -369,14 +395,21 @@ export class GoalsStore {
     const nextTitle = patch.title !== undefined ? trimOrNull(patch.title) : current.title;
     if (!nextTitle) throw new Error("a goal needs a title");
 
-    const nextParent = patch.parent_id !== undefined ? trimOrNull(patch.parent_id) : current.parent_id;
-    this.validateParent(data.goals, id, nextParent);
-
     if (patch.target_date?.trim() && !normalizeDateString(patch.target_date)) {
       throw new Error("target_date must be YYYY-MM-DD");
     }
 
     const nextHorizon = patch.horizon !== undefined ? (isGoalHorizon(patch.horizon) ? patch.horizon : current.horizon) : current.horizon;
+    const nextParent = patch.parent_id !== undefined ? trimOrNull(patch.parent_id) : current.parent_id;
+    this.validateParent(data.goals, id, nextParent, nextHorizon);
+
+    if (nextHorizon !== current.horizon) {
+      const blocksChild = data.goals.some((child) => child.parent_id === id && HORIZON_RANK[child.horizon] > HORIZON_RANK[nextHorizon]);
+      if (blocksChild) {
+        throw new Error("cannot shorten horizon while a longer-term supporting goal depends on it");
+      }
+    }
+
     const nextStatus = patch.status !== undefined ? (isGoalStatus(patch.status) ? patch.status : current.status) : current.status;
     const nextCadence = patch.cadence !== undefined ? (isGoalCadence(patch.cadence) ? patch.cadence : current.cadence) : current.cadence;
 
@@ -447,6 +480,34 @@ export class GoalsStore {
       updated_at: nowIso,
     };
     data.goals[idx] = updated;
+    if (touched && nextParent) {
+      this.touchAncestors(data.goals, nextParent, nowIso);
+    }
+    if (current.status !== "achieved" && nextStatus === "achieved" && nextParent) {
+      const parentIdx = data.goals.findIndex((g) => g.id === nextParent);
+      if (parentIdx >= 0 && data.goals[parentIdx].status === "active") {
+        const parent = data.goals[parentIdx];
+        const milestoneNote = `Achieved supporting goal: "${nextTitle}"`;
+        const parentEntries = [
+          ...parent.entries,
+          {
+            id: `ge-${randomBytes(4).toString("hex")}`,
+            at: nowIso,
+            note: milestoneNote,
+            source: meta.source ?? "user",
+            ...(meta.chat_id ? { chat_id: meta.chat_id } : {}),
+            ...(meta.agent_id ? { agent_id: meta.agent_id } : {}),
+          },
+        ].slice(-MAX_ENTRIES_PER_GOAL);
+        data.goals[parentIdx] = {
+          ...parent,
+          progress: milestoneNote,
+          entries: parentEntries,
+          last_touched_at: nowIso,
+          updated_at: nowIso,
+        };
+      }
+    }
     this.write(data);
     return cloneGoal(updated);
   }
@@ -479,6 +540,9 @@ export class GoalsStore {
       updated_at: nowIso,
     };
     data.goals[idx] = updated;
+    if (shouldHave && current.parent_id) {
+      this.touchAncestors(data.goals, current.parent_id, nowIso);
+    }
     this.write(data);
     return cloneGoal(updated);
   }

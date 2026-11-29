@@ -83,7 +83,7 @@ export function goalsFrames({ goals }: GoalsDeps): FrameHandlers {
         agent_id: made.agent_id,
         conversation_id: made.conversation_id,
         created: true,
-        brief: goalWorkBrief(goal, parent),
+        brief: goalWorkBrief(goal, parent, snap.goals),
       });
     },
     goals_discover_start: async (p, ctx) => {

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { SHORT_TERM_WIP_LIMIT, goalHealth, type Goal } from "../../../core/goals.ts";
+import { SHORT_TERM_WIP_LIMIT, childHorizonFor, goalHealth, type Goal } from "../../../core/goals.ts";
 import { Button, EmptyPane, Meta, PaneHeader } from "../components";
 import { useNow } from "../components/use-now";
 import { ContentList, NothingSelected, type ContentRow } from "../shell/content-list";
@@ -10,16 +10,25 @@ import { GoalDetail } from "./goal-detail";
 import { GoalDiscoverSheet } from "./goal-discover-sheet";
 import { GoalEditorSheet } from "./goal-editor-sheet";
 import "./goals.css";
-import { GOALS_VIEW_LABEL, defaultHorizonForView, filterGoalsForView, goalSectionLabel, resolveDiscoverAgentId, type GoalsView } from "./views";
+import {
+  GOALS_VIEW_LABEL,
+  defaultHorizonForView,
+  filterGoalsForView,
+  goalRowPreview,
+  goalSectionLabel,
+  resolveDiscoverAgentId,
+  viewForGoal,
+  type GoalsView,
+} from "./views";
 
-function buildGoalRows(visible: readonly Goal[], view: GoalsView, now: number): ContentRow[] {
+function buildGoalRows(visible: readonly Goal[], allGoals: readonly Goal[], view: GoalsView, now: number): ContentRow[] {
   return visible.map((g) => {
-    const health = goalHealth(g, now);
+    const health = goalHealth(g, now, allGoals);
     return {
       id: g.id,
       section: goalSectionLabel(g, view),
       title: g.title,
-      preview: g.next_step ?? g.progress ?? g.why ?? health.label,
+      preview: goalRowPreview(g, allGoals, health.label),
       time: health.label,
       unread: g.status === "suggested" || health.state === "quiet" || health.state === "at_risk",
     };
@@ -80,12 +89,13 @@ export function Goals({
   const now = useNow();
   const [query, setQuery] = useState("");
   const [editingGoal, setEditingGoal] = useState<Goal | null>(null);
+  const [childParentGoal, setChildParentGoal] = useState<Goal | null>(null);
   const [pickedAgentId, setPickedAgentId] = useState<string | null>(null);
   const [discovering, setDiscovering] = useState(false);
   const detailRef = useRef<HTMLDivElement>(null);
 
   const state = goalsViewState(goals.snap, view, query, selectedId, pickedAgentId, agents);
-  const rows = buildGoalRows(state.visible, view, now);
+  const rows = buildGoalRows(state.visible, state.allGoals, view, now);
 
   const handleDiscover = async (agentId: string | null) => {
     const started = await goals.startDiscover(agentId);
@@ -148,8 +158,12 @@ export function Goals({
         onOpenNew={onOpenNew}
         onWork={(id) => void handleWork(id)}
         onEdit={setEditingGoal}
+        onAddChild={() => {
+          if (state.selected) setChildParentGoal(state.selected);
+        }}
         onSelectGoal={(id) => {
-          onView("active");
+          const target = state.allGoals.find((g) => g.id === id);
+          onView(target ? viewForGoal(target) : "active");
           onSelect(id);
         }}
         onOpenChat={(agentId, conversationId) => onOpenChat(agentId, conversationId, null)}
@@ -163,15 +177,19 @@ export function Goals({
         </div>
       )}
 
-      {(editingNew || editingGoal) && (
+      {(editingNew || editingGoal || childParentGoal) && (
         <GoalEditorSheet
+          key={editingGoal?.id ?? (childParentGoal ? `child-${childParentGoal.id}` : "new")}
           goal={editingGoal}
-          initialHorizon={defaultHorizonForView(view)}
+          initialHorizon={childParentGoal ? childHorizonFor(childParentGoal.horizon) : defaultHorizonForView(view)}
+          initialParentId={childParentGoal?.id ?? ""}
+          initialAgentId={childParentGoal?.agent_id ?? ""}
           goals={state.allGoals}
           agents={agents}
           onSave={(payload) => ("id" in payload ? goals.update(payload) : goals.create(payload))}
           onClose={() => {
             setEditingGoal(null);
+            setChildParentGoal(null);
             onCloseNew();
           }}
         />
@@ -209,6 +227,7 @@ function GoalsDetailPane({
   onOpenNew,
   onWork,
   onEdit,
+  onAddChild,
   onSelectGoal,
   onOpenChat,
 }: {
@@ -226,6 +245,7 @@ function GoalsDetailPane({
   onOpenNew: () => void;
   onWork: (goalId: string) => void;
   onEdit: (goal: Goal) => void;
+  onAddChild: () => void;
   onSelectGoal: (id: string) => void;
   onOpenChat: (agentId: string, conversationId: string) => void;
 }) {
@@ -249,6 +269,7 @@ function GoalsDetailPane({
         timezone={timezone}
         onWork={() => onWork(selected.id)}
         onEdit={() => onEdit(selected)}
+        onAddChild={onAddChild}
         onToggleStatus={(status) => void goals.update({ id: selected.id, status })}
         onAdopt={() => void goals.update({ id: selected.id, status: "active" })}
         onDelete={() => void goals.remove(selected.id)}

@@ -70,6 +70,14 @@
   text-align: left;
 }
 
+.loki-goal-subrow[data-depth="2"] {
+  margin-left: 16px;
+}
+
+.loki-goal-subrow[data-depth="3"] {
+  margin-left: 32px;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .loki-goal-subrow:hover {
     background: var(--loki-hover);

@@ -1,4 +1,4 @@
-import { GOAL_HORIZONS, HORIZON_LABEL, goalHealth, type Goal, type GoalHorizon } from "../../../core/goals.ts";
+import { GOAL_HORIZONS, HORIZON_LABEL, goalHealth, goalSubtreeSummary, supportingGoalsSummaryLabel, type Goal, type GoalHorizon } from "../../../core/goals.ts";
 
 export type GoalsView = "active" | "short" | "medium" | "long" | "suggested" | "achieved";
 
@@ -60,12 +60,29 @@ export function filterGoalsForView(goals: readonly Goal[], view: GoalsView, quer
   });
 }
 
-export function goalHealthTone(goal: Goal, nowMs: number): "positive" | "negative" | "brass" | "muted" {
-  const h = goalHealth(goal, nowMs);
+export function goalHealthTone(goal: Goal, nowMs: number, allGoals?: readonly Goal[]): "positive" | "negative" | "brass" | "muted" {
+  const h = goalHealth(goal, nowMs, allGoals);
   if (h.state === "moving" || h.state === "achieved") return "positive";
   if (h.state === "at_risk") return "negative";
   if (h.state === "quiet" || h.state === "suggested") return "brass";
   return "muted";
+}
+
+export function viewForGoal(goal: Goal): GoalsView {
+  if (goal.status === "suggested") return "suggested";
+  if (goal.status === "active") return "active";
+  return "achieved";
+}
+
+export function goalRowPreview(goal: Goal, allGoals: readonly Goal[], healthLabel: string): string {
+  const parent = goal.parent_id ? (allGoals.find((g) => g.id === goal.parent_id) ?? null) : null;
+  const supporting = supportingGoalsSummaryLabel(goalSubtreeSummary(goal.id, allGoals));
+  const prefixParts: string[] = [];
+  if (parent) prefixParts.push(`For ${parent.title}`);
+  if (supporting) prefixParts.push(supporting);
+  const body = goal.next_step ?? goal.progress ?? goal.why ?? null;
+  const parts = [...prefixParts, ...(body ? [body] : [])];
+  return parts.length > 0 ? parts.join(" · ") : healthLabel;
 }
 
 export function goalSectionLabel(goal: Goal, view: GoalsView): string | undefined {

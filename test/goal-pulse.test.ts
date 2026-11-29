@@ -141,4 +141,25 @@ describe("GoalPulse proactive loop", () => {
     expect(s.delivered).toHaveLength(2);
     expect(s.delivered[1].text).toContain('Goal check-in for "Exercise 3x"');
   });
+
+  test("moving short-term child keeps long-term parent from triggering a quiet nudge and includes hierarchy in pulse briefs", async () => {
+    // 2026-11-01 is Sunday; 2026-11-24 is Tuesday (23 days after longGoal creation, weekly_day is Monday)
+    const s = setup("2026-11-01T10:00:00.000Z");
+    s.store.setSettings({ timezone: "UTC", quiet_start: 21, quiet_end: 8, daily_hour: 9, weekly_day: 1 });
+    const longGoal = s.store.create({ title: "Build sustainable business", horizon: "long", cadence: "monthly" });
+
+    // Create child on Nov 23 (1 day before Nov 24) with weekly cadence so child itself does not need a daily nudge on Nov 24.
+    s.setNow("2026-11-23T10:00:00.000Z");
+    s.store.create({ title: "Close 3 pilots", horizon: "short", parent_id: longGoal.id, cadence: "weekly" });
+
+    s.setNow("2026-11-24T10:00:00.000Z");
+    expect(await s.pulse.tick()).toBe(false);
+    expect(s.delivered).toHaveLength(0);
+
+    const weekly = await s.pulse.runNow({ kind: "weekly" });
+    expect(weekly.note).toContain("weekly goal review");
+    expect(s.delivered).toHaveLength(1);
+    expect(s.delivered[0].text).toContain(`Supports: [${longGoal.id}] Build sustainable business`);
+    expect(s.delivered[0].text).toContain("Supporting goals: 1 supporting active");
+  });
 });
