@@ -9,7 +9,9 @@ import type { ChatEvent } from "../core/attention/model.ts";
 import { daemonTimeReminder } from "../core/attention/content.ts";
 import { shownStep, type ImageNamer } from "../core/attention/pi-steps.ts";
 import { isSubagentChat, type SubagentView } from "../core/subagents.ts";
-import { backendName, MAIN_CHAT_ID } from "../core/chat-scope.ts";
+import { backendName, isMainChat, MAIN_CHAT_ID } from "../core/chat-scope.ts";
+import { Listeners } from "../core/listeners.ts";
+import { cleanTitleInput, type ChatTitleInput } from "./chat-title.ts";
 import { DRAFT_HELD, type ChatState, type PayloadOf, type Replies } from "../core/frames.ts";
 import type { EnginesView, McpView } from "../core/frame-types.ts";
 import { isReasoningEffort, type ModelEntry, type ReasoningEffort } from "../core/models.ts";
@@ -62,6 +64,7 @@ interface Deps {
   subagents?: Pick<SubagentManager, "stopAgent" | "views" | "onChange" | "modelChanged">;
   now?: () => number;
   usualModel?: (agentId: string) => { handle: string; reasoning_effort: ReasoningEffort | null } | null;
+  titleChat?: (input: ChatTitleInput) => Promise<string | null>;
 }
 
 /**
@@ -89,6 +92,8 @@ export class DaemonChats implements ChatBackend {
 
   private readonly colors: LabelColors;
   private readonly capped = keyedQueue();
+  private readonly titleListeners = new Listeners<[agentId: string, conversationId: string]>();
+  private readonly autoTitled = new Set<string>();
 
   constructor(deps: Deps) {
     this.deps = deps;
@@ -264,12 +269,54 @@ export class DaemonChats implements ChatBackend {
 
   async send(p: PayloadOf<"chat_send">): Promise<boolean> {
     const { c, engine } = await this.resolve(p.agent_id, p.conversation_id);
+    void this.maybeAutoTitle(p.agent_id, p.conversation_id, p.text, c);
     await this.capped(`${p.agent_id}\u0000${p.conversation_id}`, async () => {
       await this.uncap(c, engine);
       await engine.send(c, p);
     });
     if ((await c.store.chatInfo(c.chat.id, this.deps.context))?.draft) await c.store.updateChat(p.conversation_id, { draft: null }, this.deps.context);
     return true;
+  }
+
+  onTitleChange(listener: (agentId: string, conversationId: string) => void): () => void {
+    return this.titleListeners.add(listener);
+  }
+
+  private async maybeAutoTitle(agentId: string, conversationId: string, text: string, c: EngineChat): Promise<void> {
+    const titleChat = this.deps.titleChat;
+    if (!titleChat) return;
+    if (isMainChat(conversationId) || isSubagentChat(conversationId) || isReflectionChat(conversationId) || isDoctorChat(conversationId)) return;
+    const key = `${agentId}\u0000${conversationId}`;
+    if (this.autoTitled.has(key)) return;
+    const clean = cleanTitleInput(text);
+    if (!clean || clean.startsWith("/")) return;
+    this.autoTitled.add(key);
+    try {
+      const info = await c.store.chatInfo(c.chat.id, this.deps.context);
+      if (!info || info.hidden || info.title?.trim()) return;
+      const settingsRaw: unknown = await c.store.agentSettings(c.chat.id, this.deps.context);
+      const settingsModel =
+        settingsRaw &&
+        typeof settingsRaw === "object" &&
+        "model" in settingsRaw &&
+        settingsRaw.model &&
+        typeof settingsRaw.model === "object" &&
+        "provider" in settingsRaw.model &&
+        "modelId" in settingsRaw.model &&
+        typeof settingsRaw.model.provider === "string" &&
+        typeof settingsRaw.model.modelId === "string"
+          ? { provider: settingsRaw.model.provider, modelId: settingsRaw.model.modelId }
+          : null;
+      const preferredModel = settingsModel ?? modelRef(readLocalAgent(agentId, this.deps.backendDir)?.model ?? "");
+      const title = await titleChat({ text: clean, preferredModel });
+      if (!title) return;
+      const latest = await c.store.chatInfo(c.chat.id, this.deps.context);
+      if (!latest || latest.hidden || latest.title?.trim()) return;
+      await c.store.updateChat(conversationId, { title }, this.deps.context);
+      this.titleListeners.emit(agentId, conversationId);
+    } catch (err: unknown) {
+      this.deps.report?.(`auto-title failed: ${messageOf(err)}`);
+    }
   }
 
   private async uncap(c: EngineChat, engine: Engine): Promise<void> {

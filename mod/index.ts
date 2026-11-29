@@ -595,6 +595,13 @@ export function activateLoki(api: ModApi, host: Host): () => void {
     .catch((err: unknown) => log.error("server:error", messageOf(err)));
 
   const eventDisposers: Array<() => void> = [subagentStrips.start()];
+  const offTitle = chatBackend.onTitleChange?.((agentId, conversationId) => {
+    const scope = desks.remember(conversationId, agentId);
+    const frame = listing.titleFrame(scope);
+    if (frame) broadcast(frame, scope === SHARED_SCOPE ? undefined : scope);
+    broadcast({ type: "chat_changed" });
+  });
+  if (offTitle) eventDisposers.push(offTitle);
   const titleRefreshes = new ScopeDebouncer(1200);
   const ignored = (e: ChatRef) => passChat(e.chatId);
 
