@@ -8,7 +8,7 @@ import { PlaceColumns } from "../shell/place-columns";
 import { ToolbarTitle } from "../item/toolbar";
 import type { ItemProperty } from "../item/item-view";
 import { useNow } from "../components/use-now";
-import { registerActions } from "../shell/keymap";
+import { keyFor, registerActions } from "../shell/keymap";
 import type { Learn as LearnModel } from "../shell/use-learn";
 import {
   CardDetail,
@@ -492,7 +492,7 @@ function Deck({
           Edit
         </Button>
         {canOpen && (
-          <Button size="sm" onClick={onOpen} kbd="O">
+          <Button size="sm" onClick={onOpen} kbd={keyFor("learn.open")}>
             Open the Chat
           </Button>
         )}

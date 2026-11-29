@@ -899,22 +899,22 @@ one you are on.
 Every card, a chat, an email, a Slack message or a Jira ticket, stays until it is done, and the same keys move each of
 them:
 
-1. **Read**, → or ⌘] (the card's **read**), marks the card read: a chat is seen, an email is marked read in Gmail,
+1. **Read**, ⌘] (the card's **read**), marks the card read: a chat is seen, an email is marked read in Gmail,
    a Slack message is marked read in Slack, and a Jira ticket is read in loki only. A chat or an email then rests and
    comes back in an hour, longer each time while nothing new comes (see "Read sets a card down" below), and at once if
    something new arrives. A Slack message or a Jira ticket is done once read.
-2. **Later**, ← or ⌘[ (the card's **later**), keeps the card unread, in loki and in Gmail, and brings it back in a
+2. **Later**, ⌘[ (the card's **later**), keeps the card unread, in loki and in Gmail, and brings it back in a
    day, or sooner if something new arrives. From the second later in a row on the same card, loki asks when it should come back:
    later today, tomorrow, in 3 days, next week, or a date up to about a month on; Esc closes the question with nothing
    scheduled. Once the thread gets something new, or you read the card, the next later counts as a first one again.
-3. **Archive**, E or ⌘E (the card's **archive**), is done for a chat or an email: the chat is archived, the thread is
+3. **Archive**, ⌘E (the card's **archive**), is done for a chat or an email: the chat is archived, the thread is
    archived in Gmail, and either leaves Flow. On a Slack card archive marks the message read, which is its end
    too. A main chat cannot be archived, so it always stays, and the card springs back saying "main chats stay". A
    Jira card has no archive: the key leaves it where it is and says "a jira card ends with read".
 4. **Label**, L, on an email card only, opens the account's Gmail labels; the one you pick is added to the thread and
    the card stays for your next key, so "label and archive" is two moves. On a Jira card it does nothing.
-5. **Undo**, Z or ⌘Z, takes back the last move on any card, a rest, a chat's read mark or archive, or what a move did
-   in Gmail (the thread comes back unread or in the inbox, as it was). The ⌘ forms work while you type a reply.
+5. **Undo**, ⌘Z, takes back the last move on any card, a rest, a chat's read mark or archive, or what a move did
+   in Gmail (the thread comes back unread or in the inbox, as it was). Read, Later, Archive, Approve, Deny and Open work while you type a reply.
 
 A move that loki or Gmail refuses brings the card back where it was, and a notice at the top right says why, with
 **Sign In…** (or **Add Token…**, **Connect Again…**) when the card's account needs mending; it opens Preferences ›
@@ -924,8 +924,8 @@ elsewhere while you are on it (on the phone, or archived on another Mac) stays i
 its moves off, until you move on with ↓. Approval and question cards never
 rest: an approval leaves only by Approve or Deny, and read or later on it only moves past it for this visit. With
 nothing left, the list says "You're caught up", and while resting cards wait, how many and **Go Through Them**; the
-detail shows what this visit did ("5 moved past · 2 archived · 1 approved · 1 reply"). A or ⌘↵ approves, D or ⌘⇧D
-denies, R focuses the reply box, O or ⌘O opens that chat on Messages with the message box focused. The reply box never
+detail shows what this visit did ("5 moved past · 2 archived · 1 approved · 1 reply"). ⌘↵ approves, ⌘⇧D
+denies, R focuses the reply box, ⌘O opens that chat on Messages with the message box focused. The reply box never
 takes focus on its own as you move through the list; R, Return or a click puts you in it, and Esc there hands the keys
 back to the list. Esc does not leave Flow; ⌘1 or the sidebar does. Preferences › Flow lists these keys and sets the
 return times for each kind of card (see "Return times" below).
@@ -1020,7 +1020,7 @@ their order. The deck's keys answer while the detail has focus (Return or Tab fr
 card (X or ⌫) is the signal.** Deleted cards move to a pile the worker reads before writing, as examples of what
 not to write, so a rejected card never comes back reworded; a card deleted after many failed reviews reads
 as "badly written", one deleted unseen as "not wanted". Cards you keep failing are offered back to the worker
-for a rewrite. E edits in place, O or ⌘O opens the chat it came from, Z undoes a delete, ⌘R refreshes. **All Cards** lists every
+for a rewrite. E edits in place, ⌘O opens the chat it came from, Z undoes a delete, ⌘R refreshes. **All Cards** lists every
 card, the newest edit first, with Search (⌥⌘F; fronts, backs and tags) and a grey line under its title saying when
 Learn last wrote and how many cards today; choosing one edits it in the detail, with Delete. The writer's knobs — on/off,
 cards a day, run now — and an export in Anki's plain-text import format are in Preferences › Learn. Everything is files: `~/.loki/learn/{cards,schedule,rejected}/<id>.json`,
@@ -1122,7 +1122,7 @@ park. After a quiet week every share is near 0 and cards rank by age alone. The 
 scheduled prompts never add focus, so a busy cron cannot talk its way up. The Mac's loki process keeps the
 weights (`focus` in `state/attention.json`), so the Mac and the phone rank alike.
 
-**Read sets a card down.** Read (⌘] or →, a right swipe on the phone) rests a chat or an email card for an hour, so
+**Read sets a card down.** Read (⌘], a right swipe on the phone) rests a chat or an email card for an hour, so
 the card you set aside stays aside while you finish the one in front of you, instead of coming back half-loaded. A
 card with nothing new (no new message, no approval, no question) climbs: each further read on it rests it three times
 longer, 1 hour, 3, 9, 1d3h, 3d9h, up to a week. A chat that has already been quiet longer rests at least that long
@@ -1135,7 +1135,7 @@ message, question or approval (an idle agent speaks up only when a background ta
 whatever you send into the chat (from the card, the chat or the phone), which starts a turn, or new mail in an email
 thread. Opening a chat, or reading the mail in Gmail, does not: a card you read and set aside keeps resting.
 
-**Later puts a card off.** Later (⌘[ or ←, a left swipe on the phone) keeps the card unread and rests it for a day,
+**Later puts a card off.** Later (⌘[, a left swipe on the phone) keeps the card unread and rests it for a day,
 whatever rung it was on; anything new in the thread brings it back sooner. From the second press in a row on the same
 card, later asks when the card should come back instead (see "Flow" above). A read, or anything new in the
 thread, starts that count over.
@@ -1162,7 +1162,7 @@ is the score, `core/attention/focus.ts` the focus, `core/attention/rest.ts` the 
 
 A reply on a chat card keeps the card. Send a reply (or answer a question) and you stay where you are: the answer streams
 into the card, and a follow-up typed then goes out while the conversation's prompt is still cached. Moving on
-is yours (→ or ⌘]); if you do, the answer brings the card back in this visit by score — higher now, since your reply added to
+is yours (⌘]); if you do, the answer brings the card back in this visit by score — higher now, since your reply added to
 its chat's focus — behind whatever you are reading then. A reply on an email or Slack card goes with a key instead
 (see "Reply from the card" below), and a comment on a Jira card goes alone (see "Jira tickets" below).
 
@@ -1418,8 +1418,8 @@ read) stay in the row at the bottom. The phone keeps its own layout.
    HTML, so Gmail folds it into "•••" for the people reading. A forward sets it out under its headers instead.
    **•••** under the box shows it.
 6. **Undo send.** A mail reply waits 10 seconds before it goes. The card moves on at once and says
-   "sending · z undo". Z (or ⌘Z) in that time stops it, and the card comes back with your words and recipients.
-   After that, Z takes back the key's move as usual. The waiting reply is kept in `~/.loki/state/outbox.json` on the
+   "Sending · ⌘Z undo". ⌘Z in that time stops it, and the card comes back with your words and recipients.
+   After that, ⌘Z takes back the key's move as usual. The waiting reply is kept in `~/.loki/state/outbox.json` on the
    account's Mac, so if loki stops meanwhile it goes when loki starts again, as long as that is within 10 minutes of
    when it was due; a later one waits for you, so a reply never lands days after newer mail. If it fails while the
    card waits on it, the card comes back with your words and the reason. On the phone, **Undo** shows beside

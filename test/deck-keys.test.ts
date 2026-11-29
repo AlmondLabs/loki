@@ -317,7 +317,7 @@ describe("⌘] and ⌘[ on a card", () => {
     expect(d.state.box.held).toBeNull();
     expect(d.state.queue.map((i) => i.id)).toEqual(["t1#1", "c2"]);
     expect(d.state.decided).toEqual([]);
-    expect(d.state.flash).toEqual(["Sending · z undo", "Sent"]);
+    expect(d.state.flash).toEqual(["Sending · ⌘Z undo", "Sent"]);
   });
   test("Z while a mail sent alone waits stops it and puts the words back, the card where it was", async () => {
     let finish: (r: OutsideReplyResult) => void = () => {};
@@ -332,7 +332,7 @@ describe("⌘] and ⌘[ on a card", () => {
     await settle();
     expect(d.state.box.text).toBe("ok");
     expect(d.state.queue.map((i) => i.id)).toEqual(["t1#1", "c2"]);
-    expect(d.state.flash).toEqual(["Sending · z undo", "Not sent"]);
+    expect(d.state.flash).toEqual(["Sending · ⌘Z undo", "Not sent"]);
   });
   test("Enter in a Slack card's box only sends: the card stays on top for the person's own next move (plan 083)", async () => {
     const lunch = outsideItem("Lunch");
@@ -394,7 +394,7 @@ describe("a mail reply held for its undo (plan 076)", () => {
     d.moves().read();
     expect(d.state.queue.map((i) => i.id)).toEqual(["c2"]);
     expect(d.state.box.text).toBe("");
-    expect(d.state.flash).toEqual(["Sending · z undo"]);
+    expect(d.state.flash).toEqual(["Sending · ⌘Z undo"]);
     expect(d.state.decided.map((x) => x.held?.outbox_id)).toEqual(["o1"]);
     expect(d.calls[0]).toEqual([
       "reply",
@@ -406,7 +406,7 @@ describe("a mail reply held for its undo (plan 076)", () => {
     r.answer({ sent: true, error: null });
     await settle();
     expect(d.state.decided.map((x) => x.held)).toEqual([undefined]);
-    expect(d.state.flash).toEqual(["Sending · z undo", "Sent"]);
+    expect(d.state.flash).toEqual(["Sending · ⌘Z undo", "Sent"]);
   });
   test("Z while it is held stops it, and the card comes back with the words and addressing in its box", async () => {
     const r = later();
