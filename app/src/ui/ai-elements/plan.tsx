@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/ui/collapsible";
 import { cn } from "@/lib/utils";
 import { ChevronsUpDownIcon } from "lucide-react";
@@ -69,17 +69,9 @@ export const PlanDescription = ({ className, children, ...props }: PlanDescripti
   );
 };
 
-export type PlanActionProps = ComponentProps<typeof CardAction>;
-
-export const PlanAction = (props: PlanActionProps) => <CardAction data-slot="plan-action" {...props} />;
-
 export type PlanContentProps = ComponentProps<typeof CardContent>;
 
 export const PlanContent = (props: PlanContentProps) => <CollapsibleContent render={<CardContent data-slot="plan-content" {...props} />}></CollapsibleContent>;
-
-export type PlanFooterProps = ComponentProps<"div">;
-
-export const PlanFooter = (props: PlanFooterProps) => <CardFooter data-slot="plan-footer" {...props} />;
 
 export type PlanTriggerProps = ComponentProps<typeof CollapsibleTrigger>;
 

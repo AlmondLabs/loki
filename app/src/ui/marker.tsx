@@ -51,4 +51,4 @@ function MarkerContent({ className, ...props }: React.ComponentProps<"span">) {
   );
 }
 
-export { Marker, MarkerIcon, MarkerContent, markerVariants };
+export { Marker, MarkerIcon, MarkerContent };

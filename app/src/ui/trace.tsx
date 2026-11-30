@@ -55,10 +55,6 @@ function TraceTitle({ className, ...props }: React.ComponentProps<"span">) {
   return <span data-slot="trace-title" className={cn("min-w-0 truncate motion-reduce:shimmer-none", className)} {...props} />;
 }
 
-function TraceDescription({ className, ...props }: React.ComponentProps<"span">) {
-  return <span data-slot="trace-description" className={cn("shrink-0 text-muted-foreground/70 tabular-nums", className)} {...props} />;
-}
-
 function TraceCollapsible({
   className,
   ...props
@@ -104,4 +100,4 @@ function TraceCollapsibleContent({ className, children, ...props }: React.Compon
   );
 }
 
-export { Trace, TraceLine, TraceIcon, TraceTitle, TraceDescription, TraceCollapsible, TraceCollapsibleTrigger, TraceCollapsibleContent };
+export { Trace, TraceLine, TraceTitle, TraceCollapsible, TraceCollapsibleTrigger, TraceCollapsibleContent };
