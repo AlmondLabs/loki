@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { ChatEvent } from "../core/attention/model.ts";
 import type { ChatStatus, SavedDraft, Suggestion, SuggestionTarget } from "../core/frame-types.ts";
-import { DRAFT_HELD, FRAMES, type ChatState, type SuggestionAction } from "../core/frames.ts";
+import { DRAFT_HELD, FRAMES, type SuggestionAction } from "../core/frames.ts";
 import { suggestedMark } from "../core/harness.ts";
 import type { ChatBackend } from "./frames/chat.ts";
 import type { ChatRouter } from "./chat-router.ts";
@@ -294,21 +294,4 @@ async function here(opts: ChatCallerOptions, frame: ChatCall): Promise<CallOutco
       return { ok: true, reply: await opts.backend.update(p) };
     }
   }
-}
-
-export function withSuggestionsOnOpen(backend: ChatBackend, suggestions: Pick<Suggestions, "open">): ChatBackend {
-  const open = async (agentId: string, conversationId: string, mode: string | null): Promise<ChatState> => {
-    const [state, open] = await Promise.all([
-      backend.open(agentId, conversationId, mode),
-      suggestions.open({ agent_id: agentId, conversation_id: conversationId }).catch(() => null),
-    ]);
-    return open ? { ...state, suggestions: open } : state;
-  };
-  return new Proxy(backend, {
-    get: (target, prop, receiver) => {
-      if (prop === "open") return open;
-      const value: unknown = Reflect.get(target, prop, receiver);
-      return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(target) : value;
-    },
-  });
 }

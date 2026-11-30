@@ -67,12 +67,6 @@ interface Deps {
   titleChat?: (input: ChatTitleInput) => Promise<string | null>;
 }
 
-/**
- * A synchronous answer as the promise ChatBackend asks for: a throw becomes its rejection, as in an async method,
- * so a caller's catch still sees it.
- */
-const settled = <T>(work: () => T): Promise<T> => new Promise((resolve) => resolve(work()));
-
 export function lokiModelEntries(available: ReadonlyArray<Parameters<typeof getSupportedThinkingLevels>[0]>): ModelEntry[] {
   return available.flatMap((m) => {
     const handle = `${m.provider}/${m.id}`;
@@ -150,15 +144,15 @@ export class DaemonChats implements ChatBackend {
   }
 
   approve(p: PayloadOf<"chat_approve">): Promise<boolean> {
-    return settled(() => this.deps.approvals.decide(p.approval_id, p.allow, p.message ?? undefined, p.always));
+    return Promise.resolve(this.deps.approvals.decide(p.approval_id, p.allow, p.message ?? undefined, p.always));
   }
 
-  approvals(): Promise<{ always: string[] }> {
-    return settled(() => ({ always: this.deps.approvals.always() }));
+  approvals(): { always: string[] } {
+    return { always: this.deps.approvals.always() };
   }
 
-  setApproval(p: PayloadOf<"chat_approvals_set">): Promise<{ always: string[] }> {
-    return settled(() => ({ always: this.deps.approvals.setAlways(p.tool, p.on) }));
+  setApproval(p: PayloadOf<"chat_approvals_set">): { always: string[] } {
+    return { always: this.deps.approvals.setAlways(p.tool, p.on) };
   }
 
   private get mcpTools(): McpTools {
@@ -166,8 +160,8 @@ export class DaemonChats implements ChatBackend {
     return this.deps.mcp;
   }
 
-  engines(): Promise<EnginesView> {
-    return settled(() => this.acp.engines());
+  engines(): EnginesView {
+    return this.acp.engines();
   }
 
   setEngine(p: PayloadOf<"chat_engine_set">): Promise<EnginesView> {
@@ -182,20 +176,20 @@ export class DaemonChats implements ChatBackend {
     return this.acp.checkEngine(id);
   }
 
-  mcp(): Promise<McpView> {
-    return settled(() => this.mcpTools.view());
+  mcp(): McpView {
+    return this.mcpTools.view();
   }
 
-  mcpServer(p: PayloadOf<"chat_mcp_server">): Promise<McpView> {
-    return settled(() => this.mcpTools.setServer(p.entry, p.edit, p.rename ?? undefined));
+  mcpServer(p: PayloadOf<"chat_mcp_server">): McpView {
+    return this.mcpTools.setServer(p.entry, p.edit, p.rename ?? undefined);
   }
 
-  mcpAlwaysLoad(p: PayloadOf<"chat_mcp_always_load">): Promise<McpView> {
-    return settled(() => this.mcpTools.setAlwaysLoad(p.entry, p.tools));
+  mcpAlwaysLoad(p: PayloadOf<"chat_mcp_always_load">): McpView {
+    return this.mcpTools.setAlwaysLoad(p.entry, p.tools);
   }
 
-  mcpRestart(name: string): Promise<McpView> {
-    return settled(() => this.mcpTools.restart(name));
+  mcpRestart(name: string): McpView {
+    return this.mcpTools.restart(name);
   }
 
   async mcpSignOut(name: string): Promise<McpView> {
@@ -207,8 +201,8 @@ export class DaemonChats implements ChatBackend {
     return this.deps.mcp.finishAuth(params);
   }
 
-  mcpAgent(p: PayloadOf<"chat_mcp_agent">): Promise<McpView> {
-    return settled(() => this.mcpTools.setAgentServer(p.agent_id, p.server, p.on));
+  mcpAgent(p: PayloadOf<"chat_mcp_agent">): McpView {
+    return this.mcpTools.setAgentServer(p.agent_id, p.server, p.on);
   }
 
   async mcpSecret(p: PayloadOf<"chat_mcp_secret">): Promise<{ ref: string }> {
@@ -242,8 +236,8 @@ export class DaemonChats implements ChatBackend {
     return null;
   }
 
-  answer(p: PayloadOf<"chat_answer">): Promise<boolean> {
-    return settled(() => this.deps.approvals.answer(p.question_id, p.input));
+  answer(p: PayloadOf<"chat_answer">): boolean {
+    return this.deps.approvals.answer(p.question_id, p.input);
   }
 
   async busy(agentId: string, conversationId: string): Promise<boolean> {
@@ -418,13 +412,11 @@ export class DaemonChats implements ChatBackend {
     return [...own, ...(this.deps.acp?.models() ?? [])];
   }
 
-  agents(): Promise<Array<{ id: string; name: string }>> {
-    return settled(() =>
-      listAgents(this.deps.backendDir).map((id) => {
-        const agent = readLocalAgent(id, this.deps.backendDir);
-        return { id, name: agent?.name ?? id, home_mac: agent?.home_mac ?? null };
-      }),
-    );
+  agents(): Array<{ id: string; name: string }> {
+    return listAgents(this.deps.backendDir).map((id) => {
+      const agent = readLocalAgent(id, this.deps.backendDir);
+      return { id, name: agent?.name ?? id, home_mac: agent?.home_mac ?? null };
+    });
   }
 
   private stampNow(): Stamp {
@@ -476,17 +468,13 @@ export class DaemonChats implements ChatBackend {
   }
 
   passes() {
-    return settled(() => {
-      if (!this.deps.passes) throw new Error("the background passes are not running");
-      return this.deps.passes.state.settings();
-    });
+    if (!this.deps.passes) throw new Error("the background passes are not running");
+    return this.deps.passes.state.settings();
   }
 
   setPasses(s: PayloadOf<"chat_passes_set">) {
-    return settled(() => {
-      if (!this.deps.passes) throw new Error("the background passes are not running");
-      return this.deps.passes.state.setSettings(s);
-    });
+    if (!this.deps.passes) throw new Error("the background passes are not running");
+    return this.deps.passes.state.setSettings(s);
   }
 
   async runLearn(): Promise<void> {
@@ -514,25 +502,21 @@ export class DaemonChats implements ChatBackend {
     }
   }
 
-  enableSkill(path: string): Promise<{ name: string; linkPath: string }> {
-    return settled(() => {
-      if (!existsSync(join(path, "SKILL.md"))) throw new Error(`${path} has no SKILL.md`);
-      const dir = globalSkillsDir();
-      mkdirSync(dir, { recursive: true });
-      const name = basename(path);
-      const linkPath = join(dir, name);
-      if (existsSync(linkPath)) throw new Error(`a global skill named ${name} is already there`);
-      symlinkSync(path, linkPath, "dir");
-      return { name, linkPath };
-    });
+  enableSkill(path: string): { name: string; linkPath: string } {
+    if (!existsSync(join(path, "SKILL.md"))) throw new Error(`${path} has no SKILL.md`);
+    const dir = globalSkillsDir();
+    mkdirSync(dir, { recursive: true });
+    const name = basename(path);
+    const linkPath = join(dir, name);
+    if (existsSync(linkPath)) throw new Error(`a global skill named ${name} is already there`);
+    symlinkSync(path, linkPath, "dir");
+    return { name, linkPath };
   }
 
-  disableSkill(name: string): Promise<void> {
-    return settled(() => {
-      const linkPath = join(globalSkillsDir(), name);
-      if (!lstatSync(linkPath, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error(`${name} is not a linked global skill`);
-      unlinkSync(linkPath);
-    });
+  disableSkill(name: string): void {
+    const linkPath = join(globalSkillsDir(), name);
+    if (!lstatSync(linkPath, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error(`${name} is not a linked global skill`);
+    unlinkSync(linkPath);
   }
 
   async writeMemory(p: PayloadOf<"chat_memory_write">): Promise<void> {

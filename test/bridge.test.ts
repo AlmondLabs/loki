@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { sortChats } from "../mod/frames/chats.ts";
+import { sortChats } from "../mod/frames/misc.ts";
 import { bridgeOf } from "./fixtures/frames.ts";
 import { PHONE_FRAMES } from "../core/frames.ts";
 import { HISTORY_PAGE } from "../mod/chats.ts";

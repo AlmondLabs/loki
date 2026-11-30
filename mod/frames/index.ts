@@ -1,22 +1,39 @@
 import type { Scope } from "../../core/chat-scope.ts";
 import type { PushFrame } from "../../core/frames.ts";
 import { accountFrames, type AccountsDeps } from "./accounts.ts";
-import { agentsFrames, type AgentsDeps } from "./agents.ts";
 import { chatFrames, type ChatDeps } from "./chat.ts";
-import { daemonFrames, type DaemonDeps } from "./daemon.ts";
 import type { FrameHandlers } from "./context.ts";
-import { chatMetaFrame, chatsFrames, type ChatsDeps } from "./chats.ts";
-import { foldersFrames, type FoldersDeps } from "./folders.ts";
 import { goalsFrames, type GoalsDeps } from "./goals.ts";
-import { historyFrames, type HistoryDeps } from "./history.ts";
-import { lanFrames, type LanDeps } from "./lan.ts";
-import { linkFrames, type LinkDeps } from "./links.ts";
-import { peersFrames, type PeersDeps } from "./peers.ts";
 import { learnFrames, type LearnDeps } from "./learn.ts";
-import { replyFrames, type ReplyDeps } from "./replies.ts";
-import { seenFrame, seenFrames, type SeenDeps } from "./seen.ts";
-import { suggestionFrames, type SuggestionDeps } from "./suggestions.ts";
-import { usageFrames, type UsageDeps } from "./usage.ts";
+import {
+  agentsFrames,
+  chatMetaFrame,
+  chatsFrames,
+  daemonFrames,
+  foldersFrames,
+  historyFrames,
+  lanFrames,
+  linkFrames,
+  replyFrames,
+  seenFrame,
+  seenFrames,
+  suggestionFrames,
+  usageFrames,
+  type AgentsDeps,
+  type ChatsDeps,
+  type DaemonDeps,
+  type FoldersDeps,
+  type HistoryDeps,
+  type LanDeps,
+  type LinkDeps,
+  type ReplyDeps,
+  type SeenDeps,
+  type SuggestionDeps,
+  type UsageDeps,
+} from "./misc.ts";
+import { peersFrames, type PeersDeps } from "./peers.ts";
+
+export { chatMetaFrame, seenChatFrame, seenFrame, sortChats, type RestartAnswer } from "./misc.ts";
 
 export type ModuleDeps = ChatsDeps &
   SeenDeps &

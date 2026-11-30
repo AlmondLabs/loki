@@ -63,7 +63,7 @@ export {
   type ReplyInput,
   type TicketInput,
 } from "./reply-proposal-format.ts";
-export { registerReplyTools, withRepliesOnOpen } from "./reply-proposal-tools.ts";
+export { registerReplyTools } from "./reply-proposal-tools.ts";
 
 export interface ReplyProposalsOptions {
   file: string;

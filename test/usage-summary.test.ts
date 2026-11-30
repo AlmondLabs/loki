@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { FRAMES } from "../core/frames.ts";
 import { bucketOf, summarize, type UsageOrigin, type UsageRow } from "../core/usage.ts";
-import { usageFrames } from "../mod/frames/usage.ts";
+import { usageFrames } from "../mod/frames/misc.ts";
 
 const A = "anthropic/claude-sonnet-5-5";
 const LOCAL = "ollama/qwen3";

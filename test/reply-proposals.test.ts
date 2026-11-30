@@ -18,7 +18,7 @@ import type { ModApi, ModTool, OutgoingMessage, SectionInput } from "../daemon/m
 import { ModRegistry } from "../daemon/mods/registry.ts";
 import { AccountThreads } from "../mod/account-threads.ts";
 import { Accounts } from "../mod/accounts.ts";
-import { replyFrames } from "../mod/frames/replies.ts";
+import { replyFrames } from "../mod/frames/misc.ts";
 import { GmailClient } from "../mod/gmail.ts";
 import { jiraAccountClient, type JiraSecret } from "../mod/jira.ts";
 import { jiraOutsideSource } from "../mod/jira-sync.ts";

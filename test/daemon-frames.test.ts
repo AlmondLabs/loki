@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { RestartAnswer } from "../mod/frames/daemon.ts";
+import type { RestartAnswer } from "../mod/frames/misc.ts";
 import type { Client } from "../mod/server.ts";
 import { bridgeOf } from "./fixtures/frames.ts";
 

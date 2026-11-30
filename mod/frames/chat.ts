@@ -10,12 +10,14 @@ import type { UsualModels } from "../usual-models.ts";
 import type { ReasoningEffort } from "../../core/models.ts";
 import { fail, trying, type FrameContext, type FrameHandlers, type Outcome } from "./context.ts";
 
+type Maybe<T> = T | Promise<T>;
+
 export interface ChatBackend {
   /** Tell every socket what happened in a chat; the backend calls it as events arrive. */
   attach(push: (agentId: string, conversationId: string, events: ChatEvent[]) => void): void;
   open(agentId: string, conversationId: string, mode: string | null): Promise<ChatState>;
   approve(p: PayloadOf<"chat_approve">): Promise<boolean>;
-  answer(p: PayloadOf<"chat_answer">): Promise<boolean>;
+  answer(p: PayloadOf<"chat_answer">): Maybe<boolean>;
   create(agentId: string, cwd: string | null, title: string | null, home?: string | null): Promise<{ agentId: string; conversationId: string }>;
   send(p: PayloadOf<"chat_send">): Promise<boolean>;
   power(agentId: string, conversationId: string): Promise<PermissionMode | null>;
@@ -26,7 +28,7 @@ export interface ChatBackend {
   folder(agentId: string, conversationId: string, cwd: string): Promise<ChatState>;
   model(p: PayloadOf<"chat_model">): Promise<void>;
   models(): Promise<Replies["chat_models"]["entries"]>;
-  agents(): Promise<Replies["chat_agents"]["agents"]>;
+  agents(): Maybe<Replies["chat_agents"]["agents"]>;
   createAgent(p: PayloadOf<"chat_agent_create">): Promise<{ id: string; name: string }>;
   updateAgent(p: PayloadOf<"chat_agent_update">): Promise<void>;
   deleteAgent(agentId: string): Promise<void>;
@@ -41,8 +43,8 @@ export interface ChatBackend {
   connectProvider(providerId: string, apiKey: string): Promise<void>;
   disconnectProvider(providerId: string): Promise<void>;
   signIn(providerId: string, code: string | null): Promise<Replies["chat_signin"]>;
-  passes(): Promise<Replies["chat_passes"]>;
-  setPasses(s: PayloadOf<"chat_passes_set">): Promise<Replies["chat_passes"]>;
+  passes(): Maybe<Replies["chat_passes"]>;
+  setPasses(s: PayloadOf<"chat_passes_set">): Maybe<Replies["chat_passes"]>;
   runLearn(): Promise<void>;
   command(p: PayloadOf<"chat_command">): Promise<Replies["chat_command_done"]>;
   subagentViews(agentId: string, chatId: string): Promise<SubagentView[]>;
@@ -50,24 +52,41 @@ export interface ChatBackend {
   onTitleChange?(listener: (agentId: string, chatId: string) => void): () => void;
   writeMemory(p: PayloadOf<"chat_memory_write">): Promise<void>;
   revertMemory(p: PayloadOf<"chat_memory_revert">): Promise<void>;
-  approvals(): Promise<Replies["chat_approvals"]>;
-  setApproval(p: PayloadOf<"chat_approvals_set">): Promise<Replies["chat_approvals"]>;
+  approvals(): Maybe<Replies["chat_approvals"]>;
+  setApproval(p: PayloadOf<"chat_approvals_set">): Maybe<Replies["chat_approvals"]>;
   labels(): Promise<Replies["chat_labels"]>;
   setLabel(p: PayloadOf<"chat_label_set">): Promise<Replies["chat_labels"]>;
-  engines(): Promise<Replies["chat_engines"]>;
+  engines(): Maybe<Replies["chat_engines"]>;
   setEngine(p: PayloadOf<"chat_engine_set">): Promise<Replies["chat_engines"]>;
   removeEngine(id: string): Promise<Replies["chat_engines"]>;
   checkEngine(id: string): Promise<Replies["chat_engines"]>;
-  mcp(): Promise<Replies["chat_mcp"]>;
-  mcpServer(p: PayloadOf<"chat_mcp_server">): Promise<Replies["chat_mcp"]>;
-  mcpAlwaysLoad(p: PayloadOf<"chat_mcp_always_load">): Promise<Replies["chat_mcp"]>;
-  mcpRestart(name: string): Promise<Replies["chat_mcp"]>;
+  mcp(): Maybe<Replies["chat_mcp"]>;
+  mcpServer(p: PayloadOf<"chat_mcp_server">): Maybe<Replies["chat_mcp"]>;
+  mcpAlwaysLoad(p: PayloadOf<"chat_mcp_always_load">): Maybe<Replies["chat_mcp"]>;
+  mcpRestart(name: string): Maybe<Replies["chat_mcp"]>;
   mcpSignOut(name: string): Promise<Replies["chat_mcp"]>;
   mcpOauthCallback(params: Record<string, string>): Promise<{ ok: boolean; server: string | null; message: string }>;
-  mcpAgent(p: PayloadOf<"chat_mcp_agent">): Promise<Replies["chat_mcp"]>;
+  mcpAgent(p: PayloadOf<"chat_mcp_agent">): Maybe<Replies["chat_mcp"]>;
   mcpSecret(p: PayloadOf<"chat_mcp_secret">): Promise<Replies["chat_mcp_secret"]>;
-  enableSkill(path: string): Promise<{ name: string; linkPath: string }>;
-  disableSkill(name: string): Promise<void>;
+  enableSkill(path: string): Maybe<{ name: string; linkPath: string }>;
+  disableSkill(name: string): Maybe<void>;
+}
+
+export function withChatOpen(
+  backend: ChatBackend,
+  enrich: (agentId: string, conversationId: string, state: ChatState) => Promise<Partial<ChatState>> | Partial<ChatState>,
+): ChatBackend {
+  const open: ChatBackend["open"] = async (agentId, conversationId, mode) => {
+    const state = await backend.open(agentId, conversationId, mode);
+    return { ...state, ...(await enrich(agentId, conversationId, state)) };
+  };
+  return new Proxy(backend, {
+    get(target, prop, receiver) {
+      if (prop === "open") return open;
+      const value: unknown = Reflect.get(target, prop, receiver);
+      return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+    },
+  });
 }
 
 export interface ChatDeps {
@@ -81,9 +100,11 @@ export interface ChatDeps {
 const NOT_HERE = "chats are served by loki's daemon, not this host";
 const DONE: Replies["chat_done"] = {};
 
-function served<R>(backend: ChatBackend | undefined, work: (b: ChatBackend) => Promise<R>): Promise<Outcome<R>> {
+function served<R>(backend: ChatBackend | undefined, work: (b: ChatBackend) => Maybe<R>): Promise<Outcome<R>> {
   return backend ? trying(() => work(backend)) : Promise.resolve(fail(NOT_HERE));
 }
+
+const voidCall = (b: ChatBackend | undefined, work: (x: ChatBackend) => unknown) => served(b, async (x) => (await work(x), DONE));
 
 async function agentsChange<R>(work: Promise<Outcome<R>>, ctx: FrameContext): Promise<Outcome<R>> {
   const out = await work;
@@ -115,7 +136,7 @@ export function chatFrames(deps: ChatDeps): FrameHandlers {
       const blocked = deps.chatBlocked?.(p.agent_id, p.conversation_id);
       return blocked ? fail(blocked) : served(b, async (x) => ({ accepted: await x.send(p) }));
     },
-    chat_abort: ({ agent_id: agentId, conversation_id: conversationId }) => served(b, async (x) => (await x.abort(agentId, conversationId), DONE)),
+    chat_abort: ({ agent_id: agentId, conversation_id: conversationId }) => voidCall(b, (x) => x.abort(agentId, conversationId)),
     chat_update: (p, ctx) =>
       chatChange(
         p,
@@ -141,16 +162,17 @@ export function chatFrames(deps: ChatDeps): FrameHandlers {
       ),
     chat_agent_update: (p, ctx) =>
       agentsChange(
-        served(b, async (x) => (await x.updateAgent(p), DONE)),
+        voidCall(b, (x) => x.updateAgent(p)),
         ctx,
       ),
     chat_agent_delete: ({ agent_id: agentId }, ctx) => {
       const blocked = deps.agentDeleteBlocked?.(agentId);
-      if (blocked) return fail(blocked);
-      return agentsChange(
-        served(b, async (x) => (await x.deleteAgent(agentId), DONE)),
-        ctx,
-      );
+      return blocked
+        ? fail(blocked)
+        : agentsChange(
+            voidCall(b, (x) => x.deleteAgent(agentId)),
+            ctx,
+          );
     },
     chat_passes_get: () => served(b, (x) => x.passes()),
     chat_requirements: ({ agent_id: agentId }) => served(b, async (x) => ({ agent_id: agentId, missing: await missingFor(x, agentId) })),
@@ -161,9 +183,9 @@ export function chatFrames(deps: ChatDeps): FrameHandlers {
         const { name, linkPath } = await x.enableSkill(path);
         return { name, link_path: linkPath };
       }),
-    chat_skill_disable: ({ name }) => served(b, async (x) => (await x.disableSkill(name), DONE)),
-    chat_memory_write: (p) => served(b, async (x) => (await x.writeMemory(p), DONE)),
-    chat_memory_revert: (p) => served(b, async (x) => (await x.revertMemory(p), DONE)),
+    chat_skill_disable: ({ name }) => voidCall(b, (x) => x.disableSkill(name)),
+    chat_memory_write: (p) => voidCall(b, (x) => x.writeMemory(p)),
+    chat_memory_revert: (p) => voidCall(b, (x) => x.revertMemory(p)),
     chat_approvals_get: () => served(b, (x) => x.approvals()),
     chat_approvals_set: (p) => served(b, (x) => x.setApproval(p)),
     chat_labels_get: () => served(b, (x) => x.labels()),

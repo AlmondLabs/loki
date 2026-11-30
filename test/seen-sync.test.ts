@@ -7,7 +7,7 @@ import { LabelColors } from "../daemon/labels.ts";
 import { SeenStore } from "../mod/seen.ts";
 import { RETURN_TIMES_DEFAULT } from "../core/attention/rest.ts";
 import type { Lane } from "../core/attention/lanes.ts";
-import { seenFrames } from "../mod/frames/seen.ts";
+import { seenFrames } from "../mod/frames/misc.ts";
 import { must } from "./fixtures/must.ts";
 
 const BOOK = "aaaaaaaa-1111-4111-8111-111111111111";

@@ -22,8 +22,6 @@ import {
 import { chatMessageBlock } from "../core/harness.ts";
 import { messageOf } from "../core/errors.ts";
 import { readJson, writeJsonAtomic } from "./json-file.ts";
-import type { ChatState } from "../core/frames.ts";
-import type { ChatBackend } from "./frames/chat.ts";
 
 export interface ChatKey {
   agent_id: string;
@@ -279,20 +277,5 @@ export function linkLines(links: ChatLink[], chat: ChatKey): string[] {
     const out = l.from.conversation_id === chat.conversation_id && l.from.agent_id === chat.agent_id;
     const way = l.direction === "both_ways" ? "both ways" : out ? "you may message it" : "it may message you";
     return `${other.conversation_id} "${other.title ?? "untitled"}" (agent ${other.agent_id}): ${way}`;
-  });
-}
-
-export function withLinksOnOpen(backend: ChatBackend, messages: Pick<ChatMessages, "linksOf"> | undefined): ChatBackend {
-  if (!messages) return backend;
-  const open = async (agentId: string, conversationId: string, mode: string | null): Promise<ChatState> => {
-    const state = await backend.open(agentId, conversationId, mode);
-    return { ...state, links: messages.linksOf({ agent_id: agentId, conversation_id: conversationId }) };
-  };
-  return new Proxy(backend, {
-    get: (target, prop, receiver) => {
-      if (prop === "open") return open;
-      const value: unknown = Reflect.get(target, prop, receiver);
-      return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(target) : value;
-    },
   });
 }

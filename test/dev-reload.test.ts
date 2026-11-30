@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { DevReload } from "../daemon/dev-reload.ts";
 import type { Severity } from "../core/log-line.ts";
-import type { RestartAnswer } from "../mod/frames/daemon.ts";
+import type { RestartAnswer } from "../mod/frames/misc.ts";
 
 function setup(built = false) {
   const said: string[] = [];

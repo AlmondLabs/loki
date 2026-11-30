@@ -10,8 +10,8 @@ import { checkFolder, completeFolder, pickFolder } from "./folders.ts";
 import { ChatRegistry } from "./chats.ts";
 import { ChatListing } from "./chat-listing.ts";
 import type { ChatSource } from "./chat-source.ts";
-import type { ChatBackend } from "./frames/chat.ts";
-import type { RestartAnswer } from "./frames/daemon.ts";
+import { withChatOpen, type ChatBackend } from "./frames/chat.ts";
+import type { RestartAnswer, UsageDeps } from "./frames/misc.ts";
 import { SeenStore } from "./seen.ts";
 import { LearnStore, isoDay } from "./learn.ts";
 import { isPassChat, startLessonViaChats } from "./learn-worker.ts";
@@ -24,8 +24,7 @@ import { SkillSources } from "./skill-sources.ts";
 import { reflectionState } from "./reflection.ts";
 import { memoryDiff, memoryLog, memorySkills, memoryTree, profilePath, readLocalAgent, readMemoryFile } from "./agents.ts";
 
-import { frameModules, welcomeFrames, type ModuleDeps } from "./frames/index.ts";
-import type { UsageDeps } from "./frames/usage.ts";
+import { frameModules, seenChatFrame, welcomeFrames, type ModuleDeps } from "./frames/index.ts";
 import { join } from "node:path";
 import { attachWs, oauthCallbackRoute, startServer, tokenAuth, type LokiServer } from "./server.ts";
 import { Sockets } from "./sockets.ts";
@@ -33,7 +32,6 @@ import { chatImageRoute } from "./chat-images.ts";
 import { OutsidePreviews, slackPreviews } from "./outside-previews.ts";
 import { ChannelMembers, SlackPeople } from "./slack-people.ts";
 import { createBridge } from "./bridge.ts";
-import { seenChatFrame } from "./frames/seen.ts";
 import { DeviceStore } from "./devices.ts";
 import type { SecretBackend } from "../daemon/credentials.ts";
 import type { GoalPulse } from "../daemon/goal-pulse.ts";
@@ -69,18 +67,52 @@ import { Handoff } from "./handoff.ts";
 import { slackChannelView } from "./slack-view.ts";
 import { jiraCardView, jiraThreadText } from "./jira-view.ts";
 import { coalesce } from "../core/timers.ts";
-import { Suggestions, chatCaller, withSuggestionsOnOpen, type SuggestionRecords } from "./suggestions.ts";
-import { ChatMessages, LinkStore, withLinksOnOpen } from "./chat-links.ts";
-import { SubagentStrips, withSubagentsOnOpen } from "./chat-subagents.ts";
+import { Suggestions, chatCaller, type SuggestionRecords } from "./suggestions.ts";
+import { ChatMessages, LinkStore } from "./chat-links.ts";
+import { isSubagentChat, parentChatOfSubagent, type SubagentView } from "../core/subagents.ts";
 import type { LinkAnswer, LinkAsk } from "../core/chat-links.ts";
 import { registerTools } from "./tools.ts";
 import { registerAccountScriptTools } from "./account-ops/script-tools.ts";
 import { GooglePeople } from "./google-people.ts";
 import { People } from "./people.ts";
-import { ReplyProposals, registerReplyTools, withRepliesOnOpen } from "./reply-proposals.ts";
+import { ReplyProposals, registerReplyTools } from "./reply-proposals.ts";
 import type { ReplyReads } from "./account-ops/reply-reader.ts";
 import { initLog, log } from "./log.ts";
 import { messageOf } from "../core/errors.ts";
+
+const SUBAGENT_TURN_KINDS: ReadonlySet<ChatEvent["kind"]> = new Set(["loop", "turn_end"]);
+
+class SubagentStrips {
+  private readonly backend: Pick<ChatBackend, "subagentViews" | "onSubagentChange">;
+  private readonly push: (agentId: string, chatId: string, events: ChatEvent[]) => void;
+  private readonly asked = new Map<string, number>();
+
+  constructor(backend: Pick<ChatBackend, "subagentViews" | "onSubagentChange">, push: (agentId: string, chatId: string, events: ChatEvent[]) => void) {
+    this.backend = backend;
+    this.push = push;
+  }
+
+  start(): () => void {
+    return this.backend.onSubagentChange((agentId, chatId) => this.refresh(agentId, chatId));
+  }
+
+  heard(agentId: string, conversationId: string, events: readonly ChatEvent[]): void {
+    const chatId = parentChatOfSubagent(conversationId);
+    if (chatId !== null && events.some((e) => SUBAGENT_TURN_KINDS.has(e.kind))) this.refresh(agentId, chatId);
+  }
+
+  private refresh(agentId: string, chatId: string): void {
+    const key = `${agentId}/${chatId}`;
+    const n = (this.asked.get(key) ?? 0) + 1;
+    this.asked.set(key, n);
+    this.backend.subagentViews(agentId, chatId).then(
+      (subagents: SubagentView[]) => {
+        if (this.asked.get(key) === n) this.push(agentId, chatId, [{ kind: "subagents", subagents }]);
+      },
+      (err: unknown) => log.error("subagent:views-failed", { chat: chatId, error: messageOf(err) }),
+    );
+  }
+}
 
 function loadOrCreateToken(): string {
   try {
@@ -483,10 +515,19 @@ export function activateLoki(api: ModApi, host: Host): () => void {
     setPin: (agentId, conversationId, pinned) => setPin(agentId, conversationId, pinned),
     recentModels: { read: () => readRecentModels(), add: (handle) => addRecentModel(handle) },
     usualModels: { read: () => readUsualModels(), record: (agentId, handle, effort) => recordUsualModel(agentId, handle, effort, new Date()) },
-    chat: withRepliesOnOpen(
-      withLinksOnOpen(withSubagentsOnOpen(suggestions ? withSuggestionsOnOpen(chatBackend, suggestions) : chatBackend), messages),
-      replies,
-    ),
+    chat: withChatOpen(chatBackend, async (agentId, conversationId) => {
+      const chat = { agent_id: agentId, conversation_id: conversationId };
+      const [openSuggestions, subagents] = await Promise.all([
+        suggestions?.open(chat).catch(() => null) ?? null,
+        isSubagentChat(conversationId) ? [] : chatBackend.subagentViews(agentId, conversationId),
+      ]);
+      return {
+        ...(openSuggestions ? { suggestions: openSuggestions } : {}),
+        subagents,
+        ...(messages ? { links: messages.linksOf(chat) } : {}),
+        reply_proposals: replies.open(chat),
+      };
+    }),
     suggestions,
     messages,
     replies,

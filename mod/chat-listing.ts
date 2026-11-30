@@ -7,7 +7,7 @@ import { GOAL_CHECKIN_CHAT_TITLE } from "../core/goals.ts";
 import { backendDir, readLocalAgent } from "./agents.ts";
 import type { ChatSource } from "./chat-source.ts";
 import { agentHasMemory, hiddenScopes, type ChatRegistry, type LocalConversationRow } from "./chats.ts";
-import { sortChats } from "./frames/chats.ts";
+import { sortChats } from "./frames/misc.ts";
 import { log } from "./log.ts";
 
 export type ChatFacts = ChatMeta & { last_active: string | null };
