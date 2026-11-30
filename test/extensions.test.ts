@@ -55,6 +55,10 @@ describe("the built-in tools", () => {
           "memory_search",
           "memory_write",
           "plan",
+          "policy_feedback",
+          "policy_list",
+          "policy_retire",
+          "policy_upsert",
           "read",
           "schedule_create",
           "schedule_delete",
@@ -70,7 +74,7 @@ describe("the built-in tools", () => {
       const scriptsOnly = extensions.flatMap((e) => e.tools ?? []).filter((t) => t.callers?.includes("model") === false);
       expect(scriptsOnly.map((t) => t.name).sort()).toEqual(["history_read", "history_search", "schedule_create", "schedule_delete", "schedule_list"].sort());
       const deferred = extensions.flatMap((e) => e.tools ?? []).filter((t) => t.deferred);
-      expect(deferred.map((t) => t.name)).toEqual(["changes_read"]);
+      expect(deferred.map((t) => t.name).sort()).toEqual(["changes_read", "policy_feedback", "policy_list", "policy_retire", "policy_upsert"].sort());
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

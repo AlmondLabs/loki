@@ -1,6 +1,8 @@
 import { memoryRoot, memorySection, sharedMemoryRoot } from "../memory.ts";
 import { goalsSection } from "../goals.ts";
 import type { GoalsStore } from "../goals-store.ts";
+import { policiesSection } from "../policies.ts";
+import { PoliciesStore } from "../policies-store.ts";
 import { briefDescription } from "../../mod/skills.ts";
 import { sections } from "../section-cache.ts";
 import { skillsOf } from "../skills.ts";
@@ -14,11 +16,14 @@ export function agentPrompt(
   withTools: boolean,
   globalSkillsDir?: string,
   goals?: GoalsStore,
+  policies?: PoliciesStore,
 ): string {
   const root = memoryRoot(backendDir, agentId);
   const sharedRoot = sharedMemoryRoot(backendDir);
   const how = withTools ? "tools" : "files";
   const memory = sections.get(`memory\u0000${root}\u0000${sharedRoot}\u0000${how}`, () => memorySection(root, how, sharedRoot));
+  const policyStore = policies ?? new PoliciesStore(backendDir);
+  const policiesText = sections.get(`policies\u0000${root}\u0000${sharedRoot}`, () => policiesSection(policyStore, agentId));
   const goalsText = goals ? sections.get(`goals\u0000${agentId}`, () => goalsSection(goals, agentId)) : undefined;
   const skills = skillsOf(backendDir, agentId, globalSkillsDir);
   const who = `You are ${name ?? "one of the person's agents"}, an agent of theirs in loki, working here through this harness. What follows is yours from loki.`;
@@ -38,6 +43,7 @@ export function agentPrompt(
     who,
     tools,
     REPLIES_PROMPT,
+    policiesText ? `<policies>\n${policiesText}\n</policies>` : null,
     goalsText ? `<goals>\n${goalsText}\n</goals>` : null,
     memory ? `<memory>\n${memory}\n</memory>` : null,
     skillText ? `<skills>\n${skillText}\n</skills>` : null,

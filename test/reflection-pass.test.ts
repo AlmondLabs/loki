@@ -11,6 +11,9 @@ import { AgentStore } from "../daemon/kernel/index.ts";
 import { StoreManager } from "../daemon/kernel/stores.ts";
 import { ChatProjection } from "../daemon/chats.ts";
 import { memoryExtension, memoryRoot, sharedMemoryRoot } from "../daemon/memory.ts";
+import { policiesExtension, PolicyTracker } from "../daemon/policies.ts";
+import { PoliciesStore } from "../daemon/policies-store.ts";
+import { FRICTION_LEDGER_FILE } from "../daemon/friction-signals.ts";
 import { PassRunner, type PassSummary } from "../daemon/passes.ts";
 import { PassState } from "../daemon/passes-state.ts";
 import { reflectionJob } from "../daemon/reflection.ts";
@@ -27,6 +30,9 @@ async function setup(opts: { quietMs?: number; enabled?: boolean; collectSignals
   const handle = `${faux.provider.id}/${faux.getModel().id}`;
   const agentId = await createAgent(dir, { name: "Ada", model: handle });
   const registry = createRegistry();
+  const policies = new PoliciesStore(dir);
+  const tracker = new PolicyTracker(policies);
+  const stateDir = join(dir, "state");
   registry.install(memoryExtension(dir));
   const stores = new StoreManager(
     join(dir, "stores"),
@@ -37,7 +43,8 @@ async function setup(opts: { quietMs?: number; enabled?: boolean; collectSignals
   );
   const chats = new ChatProjection(ctx, () => "Ada");
   chats.follow(stores, () => {});
-  const state = new PassState(join(dir, "state"));
+  registry.install(policiesExtension(policies, tracker, chats));
+  const state = new PassState(stateDir);
   state.setSettings({ reflection: { enabled: opts.enabled ?? true } });
   const reports: string[] = [];
   const events: PassSummary[] = [];
@@ -50,6 +57,9 @@ async function setup(opts: { quietMs?: number; enabled?: boolean; collectSignals
     context: ctx,
     jobs: [reflectionJob],
     busy: () => Promise.resolve(false),
+    policies,
+    activePoliciesFor: (id, chatId) => tracker.activeIds(id, chatId),
+    stateDir,
     ...(opts.collectSignals ? { collectSignals: opts.collectSignals } : {}),
     onPass: (p) => events.push(p),
     report: (m) => reports.push(m),
@@ -63,10 +73,11 @@ async function setup(opts: { quietMs?: number; enabled?: boolean; collectSignals
   };
   const log = () => execFileSync("git", ["-C", memoryRoot(dir, agentId), "log", "--format=%an|%s"], { encoding: "utf8" }).trim();
   const cleanup = async () => {
+    tracker.clear();
     await stores.closeAll();
     rmSync(dir, { recursive: true, force: true });
   };
-  return { dir, faux, agentId, store, chat, chats, state, runner, reports, events, say, log, cleanup };
+  return { dir, stateDir, policies, faux, agentId, store, chat, chats, state, runner, reports, events, say, log, cleanup };
 }
 
 const remember = (seen: { text: string }) => (c: { messages: unknown }) => {
@@ -194,6 +205,54 @@ describe("reflection on the background passes", () => {
       expect(prompts[0]).toContain("<reply-edits>");
       expect(s.state.signalsAt(s.agentId)).not.toBeNull();
       expect(readFileSync(join(sharedMemoryRoot(s.dir), "preferences.md"), "utf8")).toBe("- Keep emails short.\n");
+    } finally {
+      await s.cleanup();
+    }
+  });
+
+  test("reflection receives <chat-friction> and <policies-inventory>, curates policies, and logs friction only on success", async () => {
+    const s = await setup();
+    try {
+      await s.policies.upsert({
+        agentId: s.agentId,
+        layer: "shared",
+        id: "ask-before-dev",
+        directive: "Always confirm before running dev deploys.",
+        scope: "always",
+        author: { name: "Ada", email: "ada@loki.local" },
+      });
+      const seenPrompts: string[] = [];
+      s.faux.setResponses([
+        fauxAssistantMessage("Ready to deploy to dev. Approve?"),
+        fauxAssistantMessage("Tests passed. Should I continue?"),
+        fauxAssistantMessage("Done. Why do you ask?"),
+        (c: { messages: unknown }) => {
+          seenPrompts.push(JSON.stringify(c.messages));
+          return fauxAssistantMessage(
+            fauxToolCall("policy_upsert", {
+              layer: "shared",
+              id: "auto-dev",
+              directive: "Deploy dev changes without asking once the goal is agreed.",
+              scope: "always",
+              supersedes: ["ask-before-dev"],
+              reason: "Stop unnecessary dev confirmations",
+            }),
+            { stopReason: "toolUse" },
+          );
+        },
+        fauxAssistantMessage("updated policy"),
+      ]);
+      await s.say("deploy this to dev please", "go ahead", "why do you keep stopping");
+      expect(await s.runner.runNow("reflection", s.agentId, "c")).toBe("changed");
+      expect(seenPrompts[0]).toContain("<chat-friction>");
+      expect(seenPrompts[0]).toContain("<policies-inventory");
+      expect(seenPrompts[0]).toContain("[ask-before-dev]");
+      expect(s.events.at(-1)?.items).toMatchObject({ policy_changes: 1 });
+      const active = s.policies.list(s.agentId, { status: "active" }).map((p) => p.id);
+      expect(active).toEqual(["auto-dev"]);
+      const ledger = readFileSync(join(s.stateDir, FRICTION_LEDGER_FILE), "utf8");
+      expect(ledger).toContain('"rubber_stamp_stops":1');
+      expect(ledger).toContain('"explicit_pushbacks":1');
     } finally {
       await s.cleanup();
     }

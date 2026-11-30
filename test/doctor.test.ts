@@ -14,6 +14,8 @@ import { PassRunner, type PassSummary } from "../daemon/passes.ts";
 import { PassState } from "../daemon/passes-state.ts";
 import { createAgent } from "../daemon/store/agents.ts";
 import { editMemoryFile, memoryExtension, memoryRoot, sharedMemoryRoot } from "../daemon/memory.ts";
+import { policiesExtension, PolicyTracker } from "../daemon/policies.ts";
+import { PoliciesStore } from "../daemon/policies-store.ts";
 import { DOCTOR_INSTRUCTIONS } from "../daemon/doctor.ts";
 import { PASS_RUN_TIMEOUT_MS } from "../core/frames.ts";
 
@@ -27,11 +29,14 @@ async function setup() {
   models.setProvider(faux.provider);
   const agentId = await createAgent(dir, { name: "Ada", model: `${faux.provider.id}/${faux.getModel().id}` });
   const registry = createRegistry();
+  const policies = new PoliciesStore(dir);
+  const tracker = new PolicyTracker(policies);
   registry.install(memoryExtension(dir));
   const open = () => AgentStore.open({ storage: new MemoryStorage() }, { models, registry }, ctx);
   const stores = new StoreManager(join(dir, "stores"), { models, registry }, ctx, () => {}, open);
   const chats = new ChatProjection(ctx, () => "Ada");
   chats.follow(stores, () => {});
+  registry.install(policiesExtension(policies, tracker, chats));
   const store = await stores.get(agentId);
   await store.setAgent({ id: agentId, name: "Ada" }, ctx);
   const events: PassSummary[] = [];
@@ -43,16 +48,18 @@ async function setup() {
     backendDir: dir,
     context: ctx,
     jobs: [],
+    policies,
     busy: () => Promise.resolve(false),
     onPass: (p) => events.push(p),
   });
   const asked: Array<{ systemPrompt?: string; messages: unknown[] }> = [];
   const reply = (m: ReturnType<typeof fauxAssistantMessage>) => (c: { systemPrompt?: string; messages: unknown[] }) => (asked.push(c), m);
   const cleanup = async () => {
+    tracker.clear();
     await stores.closeAll();
     rmSync(dir, { recursive: true, force: true });
   };
-  return { dir, faux, agentId, store, runner, events, asked, reply, root: memoryRoot(dir, agentId), cleanup };
+  return { dir, policies, faux, agentId, store, runner, events, asked, reply, root: memoryRoot(dir, agentId), cleanup };
 }
 
 describe("the memory review (/doctor)", () => {
@@ -194,6 +201,31 @@ describe("the memory review (/doctor)", () => {
       expect(first).not.toContain("skills/demo/SKILL.md");
       expect(first).not.toContain("profile.png");
       expect(existsSync(join(sharedMemoryRoot(s.dir), "preferences.md"))).toBe(true);
+    } finally {
+      await s.cleanup();
+    }
+  });
+
+  test("/doctor sees <policies-inventory> and counts policy tool changes", async () => {
+    const s = await setup();
+    try {
+      await s.policies.upsert({
+        agentId: s.agentId,
+        layer: "shared",
+        id: "old-rule",
+        directive: "Old verbose rule.",
+        scope: "always",
+        author: { name: "Ada", email: "ada@loki.local" },
+      });
+      s.faux.setResponses([
+        s.reply(fauxAssistantMessage(fauxToolCall("policy_retire", { id: "old-rule", reason: "Retired during doctor cleanup" }), { stopReason: "toolUse" })),
+        s.reply(fauxAssistantMessage("- retired old-rule")),
+      ]);
+      const r = await s.runner.runDoctor(s.agentId);
+      expect(r).toEqual({ outcome: "changed", changes: 1, report: "- retired old-rule" });
+      expect(JSON.stringify(s.asked[0])).toContain("<policies-inventory");
+      expect(JSON.stringify(s.asked[1])).toContain("retired shared policy old-rule");
+      expect(s.policies.list(s.agentId, { status: "active" })).toHaveLength(0);
     } finally {
       await s.cleanup();
     }

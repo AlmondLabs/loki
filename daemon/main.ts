@@ -29,6 +29,9 @@ import { chatEnvs } from "./tool-results.ts";
 import { reflectionJob } from "./reflection.ts";
 import { learnJob } from "./learn.ts";
 import { collectPreferenceSignals } from "./preference-signals.ts";
+import { appendFrictionRecords } from "./friction-signals.ts";
+import { PolicyTracker, policyTools } from "./policies.ts";
+import { PoliciesStore } from "./policies-store.ts";
 import { PassRunner } from "./passes.ts";
 import { PassState } from "./passes-state.ts";
 import { readLocalAgent } from "../mod/agents.ts";
@@ -148,6 +151,8 @@ const chatImages = new ChatImages(join(args.dir, "chat-images"));
 const nameImage = (image: { data: string; mimeType: string }) => chatImages.name(image);
 const chats = new ChatProjection(context, (id) => readLocalAgent(id, backend)?.name ?? null, nameImage);
 const goals = new GoalsStore(join(stateDir, "goals.json"));
+const policies = new PoliciesStore(backend, { onCapHit: (e) => appendFrictionRecords(stateDir, [e]) });
+const policyTracker = new PolicyTracker(policies, { onCapHit: (e) => appendFrictionRecords(stateDir, [e]) });
 const sandbox = scriptSandbox({}, (running) => report(`a script was refused: ${running} scripts were already running, the most at once (plan 099, R8)`));
 const builtins = builtinExtensions({
   approvals,
@@ -157,6 +162,7 @@ const builtins = builtinExtensions({
   history: chats,
   subagents,
   goals,
+  policies: { store: policies, tracker: policyTracker },
   scripts: scriptExtensions(sandbox, undefined, (name) => mods.annotations(name)?.strangerText === true),
 });
 const builtinToolKinds = builtinKinds(builtins);
@@ -184,6 +190,9 @@ const passes = new PassRunner({
   canRun,
   collectSignals: (agentId, since) => collectPreferenceSignals({ stateDir, agentId, since }),
   goalsSummary: (agentId) => goalsSection(goals, agentId) ?? null,
+  policies,
+  activePoliciesFor: (agentId, chatId) => policyTracker.activeIds(agentId, chatId),
+  stateDir,
   acp: {
     engineFor: async (agentId) => {
       const infos = await (await stores.get(agentId)).chats(context);
@@ -217,7 +226,15 @@ async function startPassCursors(): Promise<void> {
   passState.startCursors(list);
 }
 const lokiTools = new LokiTools({
-  tools: () => [...memoryTools(backend), ...goalTools(goals), ...historyTools(chats), ...scheduleTools(schedules), askTool(approvals), ...mods.chatTools()],
+  tools: () => [
+    ...memoryTools(backend),
+    ...policyTools(policies),
+    ...goalTools(goals),
+    ...historyTools(chats),
+    ...scheduleTools(schedules),
+    askTool(approvals),
+    ...mods.chatTools(),
+  ],
   stores,
   context,
   version: appVersion(paths.root) ?? "0",
@@ -241,7 +258,7 @@ const acp = new AcpChats({
   approvals,
   context,
   agents: () => readAcpAgents(acpFile),
-  systemPrompt: (agentId, withTools) => agentPrompt(backend, agentId, readLocalAgent(agentId, backend)?.name ?? null, withTools, undefined, goals),
+  systemPrompt: (agentId, withTools) => agentPrompt(backend, agentId, readLocalAgent(agentId, backend)?.name ?? null, withTools, undefined, goals, policies),
   homeDir: homedir(),
   nameImage,
   clientVersion: appVersion(paths.root) ?? "1",

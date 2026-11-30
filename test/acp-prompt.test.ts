@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { agentPrompt } from "../daemon/acp/prompt.ts";
 import { memoryRoot, memorySection } from "../daemon/memory.ts";
+import { PoliciesStore } from "../daemon/policies-store.ts";
 import { createAgent } from "../daemon/store/agents.ts";
 import { must } from "./fixtures/must.ts";
 
@@ -18,8 +19,19 @@ describe("an agent's prompt for an ACP agent (plan 020, KD5)", () => {
       writeFileSync(join(root, "notes", "roses.md"), "prune in March\n");
       mkdirSync(join(root, "skills", "pruning"), { recursive: true });
       writeFileSync(join(root, "skills", "pruning", "SKILL.md"), "---\nname: pruning\ndescription: how to prune roses\n---\nCut above a bud.\n");
-      const prompt = must(agentPrompt(dir, id, "Ada", false, globalSkills));
+      const policies = new PoliciesStore(dir);
+      await policies.upsert({
+        agentId: id,
+        layer: "shared",
+        id: "concise-replies",
+        directive: "Keep replies short and direct.",
+        scope: "always",
+        author: { name: "Ada", email: "ada@loki.local" },
+      });
+      const prompt = must(agentPrompt(dir, id, "Ada", false, globalSkills, undefined, policies));
       expect(prompt).toMatch(/^You are Ada, an agent of theirs in loki/);
+      expect(prompt).toContain("<policies>");
+      expect(prompt).toContain("[concise-replies] Keep replies short and direct.");
       expect(prompt).toContain("I keep the garden notes.");
       expect(prompt).toContain(`- ${join(root, "notes", "roses.md")}`);
       expect(prompt).toContain("do not edit them");
@@ -28,7 +40,7 @@ describe("an agent's prompt for an ACP agent (plan 020, KD5)", () => {
       expect(memorySection(root)).toContain("read one with memory_read");
       expect(prompt).toContain("<loki-replies>");
       expect(agentPrompt(dir, "agent-nobody", null, false, globalSkills)).toContain("<loki-replies>");
-      const withTools = must(agentPrompt(dir, id, "Ada", true, globalSkills));
+      const withTools = must(agentPrompt(dir, id, "Ada", true, globalSkills, undefined, policies));
       expect(withTools).toContain("mcp__loki__memory_read");
       expect(withTools).toContain("never by editing the files");
       expect(withTools).toContain("read one with memory_read");
