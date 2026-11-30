@@ -21,6 +21,7 @@ export const READ_ONLY_TOOLS: readonly string[] = [
   "web_fetch",
   "memory_read",
   "memory_search",
+  "policy_list",
   "history_search",
   "history_read",
   "goal_list",

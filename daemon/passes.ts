@@ -12,7 +12,10 @@ import type { StoreManager } from "./kernel/stores.ts";
 import { ACP_PASS_SUFFIX, isDoctorChat, isReflectionChat, memoryDump, memoryRoot, MEMORY_TOOLS, overBudget, sharedMemoryRoot } from "./memory.ts";
 import type { ChatEngine } from "./kernel/index.ts";
 import { DOCTOR_INSTRUCTIONS, DOCTOR_TOOLS, doctorChatId, doctorPrompt } from "./doctor.ts";
+import { analyzeChatFriction, appendFrictionRecords, formatChatFrictionSignal, readRecentCapHits } from "./friction-signals.ts";
 import { modelRef } from "./loki-engine.ts";
+import { policiesInventoryForPass, POLICY_WRITE_TOOLS } from "./policies.ts";
+import { PoliciesStore } from "./policies-store.ts";
 import { createHash } from "node:crypto";
 import type { JobName, PassSettings, PassState } from "./passes-state.ts";
 import { messageOf } from "../core/errors.ts";
@@ -45,6 +48,8 @@ export interface PassInput {
   memoryRoot?: string;
   sharedMemoryRoot?: string;
   signals?: string | null;
+  friction?: string | null;
+  policies?: string | null;
   goals?: string | null;
   parts: PassPart[];
   material: string;
@@ -103,6 +108,9 @@ interface Deps {
   canRun?(model: string): Promise<boolean>;
   collectSignals?(agentId: string, since: string | null): string | null;
   goalsSummary?(agentId: string): string | null;
+  policies?: PoliciesStore;
+  activePoliciesFor?(agentId: string, chatId: string): string[];
+  stateDir?: string;
   acp?: {
     engineFor(agentId: string): Promise<ChatEngine | null>;
     ask(agentId: string, engine: ChatEngine, spec: PassSpec & { timeoutMs: number }): Promise<PassAnswer>;
@@ -352,7 +360,14 @@ export class PassRunner {
       parts = gathered.parts;
       if (!parts.length) return gathered.busy ? "skipped" : finish("nothing");
       const sharedRoot = sharedMemoryRoot(this.deps.backendDir);
-      const signals = job.name === "reflection" && this.deps.collectSignals ? this.deps.collectSignals(agentId, state.signalsAt(agentId)) : null;
+      const since = state.signalsAt(agentId);
+      const signals = job.name === "reflection" && this.deps.collectSignals ? this.deps.collectSignals(agentId, since) : null;
+      const activeFor = this.deps.activePoliciesFor ? (a: string, c: string) => this.deps.activePoliciesFor?.(a, c) ?? [] : undefined;
+      const frictionReport = job.name === "reflection" ? analyzeChatFriction(agentId, parts, activeFor, started) : null;
+      const capHits = job.name === "reflection" && this.deps.stateDir ? readRecentCapHits(this.deps.stateDir, agentId, since) : [];
+      const friction = frictionReport ? formatChatFrictionSignal(frictionReport, capHits) : null;
+      const policyStore = this.deps.policies ?? new PoliciesStore(this.deps.backendDir);
+      const policies = job.name === "reflection" ? policiesInventoryForPass(policyStore, agentId) : null;
       const goals = job.name === "reflection" && this.deps.goalsSummary ? this.deps.goalsSummary(agentId) : null;
       const input: PassInput = {
         agentId,
@@ -360,6 +375,8 @@ export class PassRunner {
         memoryRoot: memoryRoot(this.deps.backendDir, agentId),
         sharedMemoryRoot: sharedRoot,
         ...(signals ? { signals } : {}),
+        ...(friction ? { friction } : {}),
+        ...(policies ? { policies } : {}),
         ...(goals ? { goals } : {}),
         parts,
         material: batchText(parts),
@@ -371,7 +388,10 @@ export class PassRunner {
           agentId,
           parts.map((p) => ({ chatId: p.chatId, at: p.lines })),
         );
-        if (job.name === "reflection" && signals) state.setSignalsAt(agentId, started.toISOString());
+        if (job.name === "reflection" && frictionReport && this.deps.stateDir) {
+          appendFrictionRecords(this.deps.stateDir, frictionReport.entries);
+        }
+        if (job.name === "reflection" && (signals || friction)) state.setSignalsAt(agentId, started.toISOString());
       };
       const prompt = await job.prompt(input);
       if (prompt === null) {
@@ -427,12 +447,15 @@ export class PassRunner {
     const store = await this.deps.stores.get(agentId);
     const model = modelRef(agentModel);
     const tools = new Set(spec.tools);
+    const selectedTools = this.deps.registry
+      .snapshot()
+      .tools()
+      .filter((t) => tools.has(t.tool.name))
+      .map((t) => t.tool);
+    const deferredTools = selectedTools.filter((t) => t.deferred === true);
     const agent = {
-      tools: this.deps.registry
-        .snapshot()
-        .tools()
-        .filter((t) => tools.has(t.tool.name))
-        .map((t) => t.tool),
+      tools: selectedTools,
+      modelTools: deferredTools.length > 0 ? { add: deferredTools } : null,
       instructions: spec.instructions,
       ...(model ? { model } : {}),
     };
@@ -512,7 +535,11 @@ export class PassRunner {
       const root = memoryRoot(this.deps.backendDir, agentId);
       const sharedRoot = sharedMemoryRoot(this.deps.backendDir);
       const dump = memoryDump(root, undefined, sharedRoot);
-      if (!dump.files) return finish({ outcome: "nothing", changes: 0, report: "this agent has no memory to review yet" });
+      const policyStore = this.deps.policies ?? new PoliciesStore(this.deps.backendDir);
+      const policyInventory = policiesInventoryForPass(policyStore, agentId);
+      if (!dump.files && !policyStore.list(agentId).length) {
+        return finish({ outcome: "nothing", changes: 0, report: "this agent has no memory to review yet" });
+      }
       const left = deadline - this.now().getTime();
       if (left <= 0)
         return finish({ outcome: "skipped", changes: 0, report: "the other memory passes ran long, so the review did not start; run /doctor again" });
@@ -525,12 +552,15 @@ export class PassRunner {
           title: "doctor",
           instructions: DOCTOR_INSTRUCTIONS,
           tools: DOCTOR_TOOLS,
-          prompt: doctorPrompt(dump, started, overBudget(root, sharedRoot)),
+          prompt: doctorPrompt(dump, started, overBudget(root, sharedRoot), policyInventory),
           requestId,
         },
         left,
       );
-      const changes = answer.toolCalls.filter((t) => t !== "memory_read" && t !== "memory_search" && MEMORY_TOOLS.includes(t)).length;
+      const policyWriteSet = new Set<string>(POLICY_WRITE_TOOLS);
+      const changes = answer.toolCalls.filter(
+        (t) => (t !== "memory_read" && t !== "memory_search" && MEMORY_TOOLS.includes(t)) || policyWriteSet.has(t),
+      ).length;
       const report = answer.text || (changes ? `${changes} change${changes === 1 ? "" : "s"} to memory` : "memory looks healthy");
       return finish({ outcome: changes ? "changed" : "nothing", changes, report }, { files: dump.files, chars: dump.chars, engine: engineName(on) });
     } catch (error) {

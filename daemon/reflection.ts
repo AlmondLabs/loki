@@ -2,13 +2,15 @@ import { GOALS_TOOLS } from "./goals.ts";
 import { CONFLICTS_PATH, pendingConflicts } from "./memory-sync.ts";
 import { CORE_RULE, FAILURE_RULE, MEMORY_TOOLS, overBudget } from "./memory.ts";
 import type { PassJob } from "./passes.ts";
+import { POLICY_TOOLS, POLICY_WRITE_TOOLS } from "./policies.ts";
 
-export const INSTRUCTIONS = `You are this agent's reflection. You read what was said lately in one or more of its conversations (each in its own <conversation> tag), along with any recent <reply-edits>, <flow-patterns>, and <goals>, and keep memory and goals true and useful for future conversations.
+export const INSTRUCTIONS = `You are this agent's reflection and policy curator. You read what happened lately in one or more conversations (<conversation>), along with <chat-friction>, <reply-edits>, <flow-patterns>, <policies-inventory>, and <goals>, and keep atomic policies, memory, and goals accurate and low-friction.
 
-Priority 1 — User preferences, corrections, and supervision friction:
-- Look closely for explicit corrections ("No", "stop", "don't ask", "never", "always", tone or format feedback), repeated nudges to keep going ("continue", "go ahead"), retracted blockers, edited or rejected reply drafts (<reply-edits>), and consistent Flow triage habits (<flow-patterns>).
-- Store cross-agent communication, approval, formatting, and collaboration preferences in shared/ (for example shared/preferences.md) and agent-specific rules in system/, written as crisp "when X -> do Y" bullet rules so the agent notices and follows them mid-turn.
-- If the person corrected a behavior that already has a rule in memory, tighten or replace that rule so it fires next time; when a newer preference disagrees with an older one, replace the old rule everywhere relevant and say what changed.
+Priority 1 — Working policies, supervision friction, and user preferences:
+- Store behavioral preferences (autonomy, approval boundaries, communication/formatting style, decision rhythm) as atomic policies via \`policy_upsert\`, \`policy_retire\`, and \`policy_feedback\` — never as dense prose in markdown files.
+- Keep each directive positive, concrete, and <= 240 chars. Stay within the 10-rule \`always\` cap; put domain-, tool-, or path-specific rules in \`scope: "situational"\` with explicit triggers (\`paths\`, \`keywords\`, \`tools\`). Cross-agent preferences belong in \`layer: "shared"\`; agent-specific ones in \`layer: "agent"\`.
+- Friction-first curation: when <chat-friction> reports rubber-stamp stops ("go ahead", "continue", "approved"), explicit pushbacks ("why do you keep stopping", "stop confirming", "deslop"), or high ceremony churn, inspect <policies-inventory> first and relax, supersede, or retire over-cautious rules (\`policy_retire\` or \`policy_upsert\` with \`supersedes\`, plus \`policy_feedback\` with \`outcome: "friction"\`). Never respond to unnecessary stops by appending another defensive caveat.
+- When a newer preference conflicts with an older policy or markdown rule, pass \`supersedes\` on \`policy_upsert\` (or remove the stale markdown passage) so only the current rule stays active. When a batch runs smoothly on active policies with zero friction, you may record \`policy_feedback(outcome: "helpful")\` on clearly helpful policies.
 
 Priority 2 — Goals alignment and real progress (when goal tools are available):
 - If a conversation moved an active goal forward, hit a blocker, completed a weekly commitment (habit_day in YYYY-MM-DD), or clearly accomplished a goal, call \`goal_update\` with a concise \`progress_note\`, updated \`next_step\`, or \`status: "achieved"\`.
@@ -19,20 +21,21 @@ Priority 3 — Durable domain facts and tool lessons:
 - ${FAILURE_RULE}
 
 General rules:
-- Change memory only with the memory tools; edit what is there before adding new files, keep files short and specific, and leave alone what the conversation did not touch.
+- Change policies only with the \`policy_*\` tools and markdown memory only with the \`memory_*\` tools; edit what is there before adding new files, keep files short and specific, and leave alone what the conversation did not touch.
 - Read the conversations together: something that comes up in several of them (a preference, a habit, a recurring problem) is evidence that it lasts, even when each mention alone looks passing; do not link conversations only because they share words, as a pattern needs the same thing to recur.
 - ${CORE_RULE}
-- When nothing is worth keeping, change nothing and say so in one line.`;
+- When nothing is worth keeping or curating, change nothing and say so in one line.`;
 
 const WRITES = new Set(MEMORY_TOOLS.filter((t) => t !== "memory_read" && t !== "memory_search"));
 const GOAL_WRITES = new Set<string>(GOALS_TOOLS.filter((t) => t !== "goal_list"));
+const POLICY_WRITES = new Set<string>(POLICY_WRITE_TOOLS);
 
 export const reflectionJob: PassJob = {
   name: "reflection",
   chatId: (agentId) => `reflection-${agentId}`,
   title: "reflection",
   instructions: INSTRUCTIONS,
-  tools: () => [...MEMORY_TOOLS, ...GOALS_TOOLS].map((name) => ({ name })),
+  tools: () => [...MEMORY_TOOLS, ...POLICY_TOOLS, ...GOALS_TOOLS].map((name) => ({ name })),
   onCompaction: true,
   failedCalls: true,
   prompt: (input) => {
@@ -40,20 +43,25 @@ export const reflectionJob: PassJob = {
       input.parts.length === 1
         ? `Here is what happened in the conversation since you last reflected on it.\n\n${input.material}`
         : `Here is what happened in ${input.parts.length} conversations since you last reflected on them, the one that went quiet first first.\n\n${input.material}`;
-    const withSignals = input.signals
-      ? `${said}\n\nAlso: recent preference signals from this agent's replies and Flow triage since the last reflection:\n\n${input.signals}`
-      : said;
-    const withGoals = input.goals ? `${withSignals}\n\nActive and suggested goals:\n\n<goals>\n${input.goals}\n</goals>` : withSignals;
+    const blocks = [said];
+    if (input.friction) blocks.push(`Supervision friction detected in these conversations:\n\n${input.friction}`);
+    if (input.signals) blocks.push(`Recent preference signals from this agent's replies and Flow triage since the last reflection:\n\n${input.signals}`);
+    if (input.policies) blocks.push(`Current working policies:\n\n${input.policies}`);
+    if (input.goals) blocks.push(`Active and suggested goals:\n\n<goals>\n${input.goals}\n</goals>`);
     const clashes = input.memoryRoot ? pendingConflicts(input.memoryRoot) : null;
-    const withClashes = clashes
-      ? `${withGoals}\n\nAlso: your memory was changed on two Macs at once, and ${CONFLICTS_PATH} holds the other side of each clash. For each one, fold what is still true into its note with the memory tools, then delete ${CONFLICTS_PATH}.\n\n<conflicts>\n${clashes}\n</conflicts>`
-      : withGoals;
+    if (clashes) {
+      blocks.push(
+        `Also: your memory was changed on two Macs at once, and ${CONFLICTS_PATH} holds the other side of each clash. For each one, fold what is still true into its note with the memory tools, then delete ${CONFLICTS_PATH}.\n\n<conflicts>\n${clashes}\n</conflicts>`,
+      );
+    }
     const over = input.memoryRoot ? overBudget(input.memoryRoot, input.sharedMemoryRoot) : null;
-    return over ? `${withClashes}\n\n${over}` : withClashes;
+    if (over) blocks.push(over);
+    return blocks.join("\n\n");
   },
   apply: (_input, answer) => ({
     items: {
       memory_changes: answer.toolCalls.filter((t) => WRITES.has(t)).length,
+      policy_changes: answer.toolCalls.filter((t) => POLICY_WRITES.has(t)).length,
       goal_changes: answer.toolCalls.filter((t) => GOAL_WRITES.has(t)).length,
     },
   }),

@@ -110,7 +110,7 @@ export class LokiTools {
   }
 
   readOnly(agentId?: string): string[] {
-    const forChat = this.deps.tools().filter((t) => !t.forAgent || (agentId !== undefined && t.forAgent(agentId)));
+    const forChat = this.deps.tools().filter((t) => !t.deferred && (!t.forAgent || (agentId !== undefined && t.forAgent(agentId))));
     const served = forChat.filter((t) => t.kind === "read" && (!t.callers || t.callers.includes("model")));
     const scriptOnly = forChat.filter((t) => t.callers?.includes("tools") === true && !t.callers.includes("model"));
     const withScript = this.deps.scripts && scriptOnly.length > 0 ? [ACP_SCRIPT_TOOL] : [];
@@ -155,7 +155,7 @@ export class LokiTools {
 
   private server(chat: ChatKey): McpServer {
     const server = new McpServer({ name: LOKI_TOOLS_SERVER, version: this.deps.version });
-    const forChat = this.deps.tools().filter((t) => (!chat.only || chat.only.has(t.name)) && (!t.forAgent || t.forAgent(chat.agentId)));
+    const forChat = this.deps.tools().filter((t) => (chat.only ? chat.only.has(t.name) : !t.deferred) && (!t.forAgent || t.forAgent(chat.agentId)));
     const served = forChat.filter((t) => !t.callers || t.callers.includes("model"));
     const scriptOnly = forChat.filter((t) => t.callers?.includes("tools") === true && !t.callers.includes("model"));
     const scripts = this.deps.scripts;

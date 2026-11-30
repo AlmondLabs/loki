@@ -10,6 +10,8 @@ import { shrinkingProcessor } from "./image-shrink.ts";
 import { historyExtension, type ChatHistory } from "./history-tools.ts";
 import { memoryExtension } from "./memory.ts";
 import { planExtension } from "./plan.ts";
+import { policiesExtension, PolicyTracker } from "./policies.ts";
+import { PoliciesStore } from "./policies-store.ts";
 import { readOnlyExtension } from "./read-only-gate.ts";
 import { repliesExtension } from "./replies.ts";
 import { scheduleExtension, type Schedules } from "./schedule.ts";
@@ -29,6 +31,7 @@ export interface BuiltinDeps {
   subagents?: SubagentManager;
   scripts?: readonly Extension[];
   goals?: GoalsStore;
+  policies?: { store: PoliciesStore; tracker: PolicyTracker };
 }
 
 function describedCodingTools(background: BackgroundTasks): Extension[] {
@@ -45,6 +48,8 @@ function describedCodingTools(background: BackgroundTasks): Extension[] {
 }
 
 export function builtinExtensions(deps: BuiltinDeps): Extension[] {
+  const policyStore = deps.policies?.store ?? new PoliciesStore(deps.backendDir);
+  const policyTracker = deps.policies?.tracker ?? new PolicyTracker(policyStore);
   return [
     deps.approvals.extension(),
     askExtension(deps.approvals),
@@ -52,6 +57,7 @@ export function builtinExtensions(deps: BuiltinDeps): Extension[] {
     ...describedCodingTools(deps.background),
     fileToolsExtension(),
     memoryExtension(deps.backendDir),
+    policiesExtension(policyStore, policyTracker, deps.history),
     skillsExtension(deps.backendDir),
     subagentExtension(deps.subagents),
     webSearchExtension(),

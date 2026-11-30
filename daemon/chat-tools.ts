@@ -24,6 +24,7 @@ export interface ChatTool {
   kind: ToolKind;
   forAgent?: (agentId: string) => boolean;
   callers?: ReadonlyArray<"model" | "tools">;
+  deferred?: boolean;
   replay?: "safe";
   outputSchema?: object;
   run(args: Record<string, unknown>, call: ChatCall, context: Context): Promise<ChatToolResult>;
@@ -39,6 +40,7 @@ export function piTool(tool: ChatTool): KindedTool {
       description: tool.description,
       parameters: tool.parameters as never,
       ...(tool.callers ? { callers: tool.callers } : {}),
+      ...(tool.deferred ? { deferred: true } : {}),
       ...(tool.replay ? { replay: tool.replay } : {}),
       ...(tool.outputSchema ? { structuredOutputSchema: tool.outputSchema } : {}),
       execute: async (args, api, context) => {
