@@ -13,7 +13,6 @@ import {
   checkNonEmpty,
   checkSha,
   compiledCheck,
-  isAgentId,
   isInstant,
   isNum,
   linkEnd,
@@ -25,6 +24,7 @@ import {
   str,
   strOr,
   strings,
+  withAgent,
   withChat,
   type Raw,
 } from "./primitives.ts";
@@ -126,8 +126,7 @@ export const chatFrames = {
   ),
   chat_create: request(
     "chat_created",
-    (m: Raw) =>
-      isAgentId(m.agent_id) ? { agent_id: m.agent_id, cwd: strOr(m.cwd, null), title: strOr(m.title, null), home: strOr(m.home, null) } : "agent_id required",
+    withAgent((m) => ({ cwd: strOr(m.cwd, null), title: strOr(m.title, null), home: strOr(m.home, null) })),
     PHONE,
     { route: "new-chat", relists: true },
   ),
@@ -259,16 +258,14 @@ export const chatFrames = {
       ? { name: m.name.trim(), description: strOr(m.description, null), persona: strOr(m.persona, null), model: strOr(m.model, null) }
       : "name required",
   ),
-  chat_agent_update: request("chat_done", (m: Raw) =>
-    isAgentId(m.agent_id)
-      ? {
-          agent_id: m.agent_id,
-          name: strOr(m.name, undefined),
-          description: strOr(m.description, undefined),
-          model: strOr(m.model, undefined),
-          home_mac: strOr(m.home_mac, undefined),
-        }
-      : "agent_id required",
+  chat_agent_update: request(
+    "chat_done",
+    withAgent((m) => ({
+      name: strOr(m.name, undefined),
+      description: strOr(m.description, undefined),
+      model: strOr(m.model, undefined),
+      home_mac: strOr(m.home_mac, undefined),
+    })),
   ),
   chat_agent_delete: request("chat_done", agent),
   chat_passes_get: request("chat_passes", nothing),
@@ -296,13 +293,17 @@ export const chatFrames = {
     withChat((m) => (checkNonEmpty(m.command) ? { command: m.command, args: strOr(m.args, null) } : "command required")),
     PHONE,
   ),
-  chat_memory_write: request("chat_done", (m: Raw) =>
-    isAgentId(m.agent_id) && checkNonEmpty(m.path)
-      ? { agent_id: m.agent_id, path: m.path, content: m.content === null ? null : strOr(m.content, ""), message: strOr(m.message, undefined) }
-      : "agent_id and path required",
+  chat_memory_write: request(
+    "chat_done",
+    withAgent((m) =>
+      checkNonEmpty(m.path)
+        ? { path: m.path, content: m.content === null ? null : strOr(m.content, ""), message: strOr(m.message, undefined) }
+        : "agent_id and path required",
+    ),
   ),
-  chat_memory_revert: request("chat_done", (m: Raw) =>
-    isAgentId(m.agent_id) && checkSha(m.sha) ? { agent_id: m.agent_id, sha: m.sha } : "agent_id and a commit sha required",
+  chat_memory_revert: request(
+    "chat_done",
+    withAgent((m) => (checkSha(m.sha) ? { sha: m.sha } : "agent_id and a commit sha required")),
   ),
   chat_approvals_get: request("chat_approvals", nothing),
   chat_approvals_set: request("chat_approvals", (m: Raw) =>
@@ -348,10 +349,9 @@ export const chatFrames = {
   chat_mcp_always_load: request("chat_mcp", (m: Raw) => (checkNonEmpty(m.entry) ? { entry: m.entry, tools: strings(m.tools) } : "entry required")),
   chat_mcp_restart: request("chat_mcp", reqNonEmpty("name")),
   chat_mcp_signout: request("chat_mcp", reqNonEmpty("name")),
-  chat_mcp_agent: request("chat_mcp", (m: Raw) =>
-    isAgentId(m.agent_id) && checkNonEmpty(m.server) && typeof m.on === "boolean"
-      ? { agent_id: m.agent_id, server: m.server, on: m.on }
-      : "agent_id, server and on required",
+  chat_mcp_agent: request(
+    "chat_mcp",
+    withAgent((m) => (checkNonEmpty(m.server) && typeof m.on === "boolean" ? { server: m.server, on: m.on } : "agent_id, server and on required")),
   ),
   chat_mcp_secret: request("chat_mcp_secret", (m: Raw) =>
     checkNonEmpty(m.name) && checkNonEmpty(m.value) ? { name: m.name, value: m.value } : "name and value required",

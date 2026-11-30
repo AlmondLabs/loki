@@ -24,60 +24,8 @@ import type { ConnectProvider, PassSettings, PassSettingsChange, Runtime, Server
 import { Listeners } from "../listeners.ts";
 import { messageOf } from "../errors.ts";
 
-export type ChatClient = Pick<
-  FrameChatClient,
-  | "abortTurn"
-  | "answerQuestion"
-  | "changeFolder"
-  | "connectProvider"
-  | "createAgent"
-  | "createConversation"
-  | "deleteAgent"
-  | "labels"
-  | "suggestions"
-  | "replies"
-  | "links"
-  | "disconnectProvider"
-  | "executeCommand"
-  | "getPassSettings"
-  | "isSubscribed"
-  | "listAgents"
-  | "listConnectProviders"
-  | "listModels"
-  | "renameConversation"
-  | "respondApproval"
-  | "runtimeStart"
-  | "sendUserMessage"
-  | "setPassSettings"
-  | "updateAgent"
-  | "updateConversation"
-  | "archiveOutside"
-  | "markReadOutside"
-  | "markUnreadOutside"
-  | "labelOutside"
-  | "restoreOutside"
-  | "labelsOutside"
-  | "handoffPropose"
-  | "readOutside"
-  | "replyOutside"
-  | "composeOutside"
-  | "unsendOutside"
-  | "keepMoveHere"
-  | "resendOutside"
-  | "discardOutside"
-  | "reactOutside"
-  | "searchEmoji"
-  | "searchPeople"
-  | "moveOutside"
-  | "handoff"
-  | "updateModel"
-  | "close"
-  | "onChat"
-  | "onListsStale"
-  | "serverInfo"
-  | "onStatus"
-  | "onReopened"
->;
+type PublicOf<T> = { [K in keyof T]: T[K] };
+export type ChatClient = PublicOf<FrameChatClient>;
 
 export type LinkStatus = "connecting" | "open" | "closed";
 
@@ -159,21 +107,10 @@ export class FrameChatClient {
     return r.sent ? { sent: true, then_error: r.then_error, change: r.change } : { sent: false, undone: true };
   }
 
-  onListsStale(fn: () => void): () => void {
-    return this.staleListeners.add(fn);
-  }
-
-  onStatus(fn: (status: LinkStatus) => void): () => void {
-    return this.statuses.add(fn);
-  }
-
-  onReopened(fn: () => void): () => void {
-    return this.reopened.add(fn);
-  }
-
-  onChat(fn: (rt: Runtime, events: ChatEvent[]) => void): () => void {
-    return this.listeners.add(fn);
-  }
+  onListsStale = (fn: () => void): (() => void) => this.staleListeners.add(fn);
+  onStatus = (fn: (status: LinkStatus) => void): (() => void) => this.statuses.add(fn);
+  onReopened = (fn: () => void): (() => void) => this.reopened.add(fn);
+  onChat = (fn: (rt: Runtime, events: ChatEvent[]) => void): (() => void) => this.listeners.add(fn);
 
   serverInfo() {
     return Promise.resolve({
@@ -248,14 +185,16 @@ export class FrameChatClient {
   abortTurn = (rt: Runtime): Promise<boolean> => this.call("chat_abort", this.rt(rt)).then(() => true);
   changeFolder = (rt: Runtime, cwd: string): Promise<void> => this.call("chat_folder", { ...this.rt(rt), cwd }).then(() => undefined);
 
-  archiveOutside = async (accountId: string, threadId: string, home: string | null): Promise<OutsideChange | null> =>
-    (await this.call("account_thread_archive", this.thread(accountId, threadId, home))).change;
+  private outsideChange = async (
+    type: "account_thread_archive" | "account_thread_mark_read" | "account_thread_mark_unread",
+    accountId: string,
+    threadId: string,
+    home: string | null,
+  ): Promise<OutsideChange | null> => (await this.call(type, this.thread(accountId, threadId, home))).change;
 
-  markReadOutside = async (accountId: string, threadId: string, home: string | null): Promise<OutsideChange | null> =>
-    (await this.call("account_thread_mark_read", this.thread(accountId, threadId, home))).change;
-
-  markUnreadOutside = async (accountId: string, threadId: string, home: string | null): Promise<OutsideChange | null> =>
-    (await this.call("account_thread_mark_unread", this.thread(accountId, threadId, home))).change;
+  archiveOutside = (accountId: string, threadId: string, home: string | null) => this.outsideChange("account_thread_archive", accountId, threadId, home);
+  markReadOutside = (accountId: string, threadId: string, home: string | null) => this.outsideChange("account_thread_mark_read", accountId, threadId, home);
+  markUnreadOutside = (accountId: string, threadId: string, home: string | null) => this.outsideChange("account_thread_mark_unread", accountId, threadId, home);
 
   labelOutside = async (accountId: string, threadId: string, labels: string[], home: string | null): Promise<OutsideChange | null> =>
     (await this.call("account_thread_label", { ...this.thread(accountId, threadId, home), labels })).change;

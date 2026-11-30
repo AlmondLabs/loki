@@ -8,7 +8,7 @@ import type { ChatState, PayloadOf, Replies } from "../../core/frames.ts";
 import type { ChatMetaFrame } from "../chat-listing.ts";
 import type { UsualModels } from "../usual-models.ts";
 import type { ReasoningEffort } from "../../core/models.ts";
-import { fail, trying, type FrameContext, type FrameHandlers, type Outcome } from "./context.ts";
+import { fail, guard, type FrameContext, type FrameHandlers, type Outcome } from "./context.ts";
 
 type Maybe<T> = T | Promise<T>;
 
@@ -99,20 +99,16 @@ export interface ChatDeps {
 
 const NOT_HERE = "chats are served by loki's daemon, not this host";
 const DONE: Replies["chat_done"] = {};
-
-function served<R>(backend: ChatBackend | undefined, work: (b: ChatBackend) => Maybe<R>): Promise<Outcome<R>> {
-  return backend ? trying(() => work(backend)) : Promise.resolve(fail(NOT_HERE));
-}
-
+const served = <R>(backend: ChatBackend | undefined, work: (b: ChatBackend) => Maybe<R>) => guard(backend, NOT_HERE, work);
 const voidCall = (b: ChatBackend | undefined, work: (x: ChatBackend) => unknown) => served(b, async (x) => (await work(x), DONE));
 
-async function agentsChange<R>(work: Promise<Outcome<R>>, ctx: FrameContext): Promise<Outcome<R>> {
+async function agentsChange<R>(work: Maybe<Outcome<R>>, ctx: FrameContext): Promise<Outcome<R>> {
   const out = await work;
   if (out.ok) ctx.broadcast({ type: "agents_changed" });
   return out;
 }
 
-async function chatChange(p: PayloadOf<"chat_update">, work: Promise<Outcome<Replies["chat_done"]>>, deps: ChatDeps, ctx: FrameContext) {
+async function chatChange(p: PayloadOf<"chat_update">, work: Maybe<Outcome<Replies["chat_done"]>>, deps: ChatDeps, ctx: FrameContext) {
   const out = await work;
   if (!out.ok) return out;
   const title = deps.titleFrame?.(p.agent_id, p.conversation_id);

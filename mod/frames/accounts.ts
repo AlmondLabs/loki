@@ -9,7 +9,7 @@ import type { OutsideThreads } from "../outside-threads.ts";
 import type { GoogleSignIn } from "../google-signin.ts";
 import type { SlackSessions } from "../slack-session.ts";
 import { SlackClient } from "../slack.ts";
-import { errorMessage, fail, reply, trying, type FrameHandlers, type Outcome } from "./context.ts";
+import { errorMessage, fail, guard, reply, trying, type FrameHandlers } from "./context.ts";
 
 export interface AccountConnectDeps {
   agentExists: (agentId: string) => boolean;
@@ -53,20 +53,9 @@ export function accountFrames(deps: AccountsDeps): FrameHandlers {
     return deps.accounts;
   };
   const listed = () => reply({ accounts: need().list().map(accountView) });
-  const changed = (
-    accountId: string,
-    threadId: string,
-    write: (threads: ThreadWrites) => Promise<OutsideChange | null>,
-  ):
-    | Outcome<{ account_id: string; thread_id: string; change: OutsideChange | null }>
-    | Promise<Outcome<{ account_id: string; thread_id: string; change: OutsideChange | null }>> => {
-    const threads = deps.threads;
-    return threads ? trying(async () => ({ account_id: accountId, thread_id: threadId, change: await write(threads) })) : fail(NO_THREADS);
-  };
-  const withOutside = <R>(whyOff: string, work: (outside: NonNullable<AccountsDeps["outside"]>) => Promise<R>): Promise<Outcome<R>> | Outcome<R> => {
-    const outside = deps.outside;
-    return outside ? trying(() => work(outside)) : fail(whyOff);
-  };
+  const changed = (accountId: string, threadId: string, write: (threads: ThreadWrites) => Promise<OutsideChange | null>) =>
+    guard(deps.threads, NO_THREADS, async (threads) => ({ account_id: accountId, thread_id: threadId, change: await write(threads) }));
+  const withOutside = <R>(whyOff: string, work: (outside: NonNullable<AccountsDeps["outside"]>) => Promise<R> | R) => guard(deps.outside, whyOff, work);
   return {
     account_list: () => reply({ accounts: need().list().map(accountView), other_macs: deps.otherMacs?.() ?? [] }),
     peer_accounts_get: listed,

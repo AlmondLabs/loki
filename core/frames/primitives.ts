@@ -99,32 +99,19 @@ export const threadRef = (m: Raw): Static<typeof ThreadRefSchema> | string =>
     ? { account_id: m.account_id, thread_id: m.thread_id, home: strOr(m.home, null) }
     : "account_id and thread_id required";
 
-export const withChat =
-  <T extends object>(fn: (m: Raw, c: Static<typeof ChatRefSchema>) => T | string): Parse<Static<typeof ChatRefSchema> & T> =>
+const withPrefix =
+  <P extends object, T extends object>(prefix: Parse<P>, fn: (m: Raw, base: P) => T | string): Parse<P & T> =>
   (m: Raw) => {
-    const c = chatRef(m);
-    if (typeof c === "string") return c;
-    const rest = fn(m, c);
-    return typeof rest === "string" ? rest : { ...c, ...rest };
+    const base = prefix(m);
+    if (typeof base === "string") return base;
+    const rest = fn(m, base);
+    return typeof rest === "string" ? rest : { ...base, ...rest };
   };
 
-export const withThread =
-  <T extends object>(fn: (m: Raw, ref: Static<typeof ThreadRefSchema>) => T | string): Parse<Static<typeof ThreadRefSchema> & T> =>
-  (m: Raw) => {
-    const ref = threadRef(m);
-    if (typeof ref === "string") return ref;
-    const rest = fn(m, ref);
-    return typeof rest === "string" ? rest : { ...ref, ...rest };
-  };
-
-export const withMark =
-  <T extends object>(fn: (m: Raw, c: Static<typeof MarkSchema>) => T | string): Parse<Static<typeof MarkSchema> & T> =>
-  (m: Raw) => {
-    const c = mark(m);
-    if (typeof c === "string") return c;
-    const rest = fn(m, c);
-    return typeof rest === "string" ? rest : { ...c, ...rest };
-  };
+export const withChat = <T extends object>(fn: (m: Raw, c: Static<typeof ChatRefSchema>) => T | string) => withPrefix(chatRef, fn);
+export const withAgent = <T extends object>(fn: (m: Raw, a: Static<typeof AgentSchema>) => T | string) => withPrefix(agent, fn);
+export const withThread = <T extends object>(fn: (m: Raw, ref: Static<typeof ThreadRefSchema>) => T | string) => withPrefix(threadRef, fn);
+export const withMark = <T extends object>(fn: (m: Raw, c: Static<typeof MarkSchema>) => T | string) => withPrefix(mark, fn);
 
 export const reqNonEmpty =
   <K extends string>(key: K, err = `${key} required`): Parse<Record<K, string>> =>

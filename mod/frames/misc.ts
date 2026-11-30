@@ -27,7 +27,7 @@ import type { ReplyProposals } from "../reply-proposals.ts";
 import type { SeenStore } from "../seen.ts";
 import type { Client } from "../server.ts";
 import type { Suggestions } from "../suggestions.ts";
-import { fail, reply, trying, type FrameHandlers } from "./context.ts";
+import { fail, guard, reply, type FrameHandlers } from "./context.ts";
 
 // chats
 export interface ChatsDeps {
@@ -206,30 +206,35 @@ export interface AgentsDeps {
 }
 
 export function agentsFrames({ agents: ag }: AgentsDeps): FrameHandlers {
-  const off = () => fail("agents are not available in this mod");
+  const off = "agents are not available in this mod";
   return {
-    agent_get: async ({ agent_id: agentId }) => {
-      if (!ag) return off();
-      const agent = ag.get(agentId);
-      if (!agent) return fail("no local record for this agent");
-      const [last, skills] = await Promise.all([
-        ag.log(agentId, { limit: 1 }).catch((): MemoryCommit[] => []),
-        ag.skillsInfo ? ag.skillsInfo(agentId).catch(() => ag.skills(agentId)) : ag.skills(agentId),
-      ]);
-      return reply({ agent, files: ag.tree(agentId), skills, has_profile: ag.hasProfile(agentId), last_commit: last[0] ?? null });
-    },
-    memory_read: ({ agent_id: agentId, path }) => (ag ? reply({ agent_id: agentId, path, content: ag.read(agentId, path) }) : off()),
-    memory_log: async ({ agent_id: agentId, path, limit }) => (ag ? reply({ agent_id: agentId, commits: await ag.log(agentId, { path, limit }) }) : off()),
-    memory_diff: async ({ agent_id: agentId, sha }) => (ag ? reply({ agent_id: agentId, sha, diff: await ag.diff(agentId, sha) }) : off()),
-    reflection_state: async ({ agent_id: agentId }) =>
-      ag?.reflection ? reply({ agent_id: agentId, ...(await ag.reflection(agentId)) }) : fail("reflection is not available in this mod"),
+    agent_get: ({ agent_id: agentId }) =>
+      guard(ag, off, async (a) => {
+        const agent = a.get(agentId);
+        if (!agent) throw new Error("no local record for this agent");
+        const [last, skills] = await Promise.all([
+          a.log(agentId, { limit: 1 }).catch((): MemoryCommit[] => []),
+          a.skillsInfo ? a.skillsInfo(agentId).catch(() => a.skills(agentId)) : a.skills(agentId),
+        ]);
+        return { agent, files: a.tree(agentId), skills, has_profile: a.hasProfile(agentId), last_commit: last[0] ?? null };
+      }),
+    memory_read: ({ agent_id: agentId, path }) => guard(ag, off, (a) => ({ agent_id: agentId, path, content: a.read(agentId, path) })),
+    memory_log: ({ agent_id: agentId, path, limit }) => guard(ag, off, async (a) => ({ agent_id: agentId, commits: await a.log(agentId, { path, limit }) })),
+    memory_diff: ({ agent_id: agentId, sha }) => guard(ag, off, async (a) => ({ agent_id: agentId, sha, diff: await a.diff(agentId, sha) })),
+    reflection_state: ({ agent_id: agentId }) =>
+      guard(ag?.reflection, "reflection is not available in this mod", async (r) => ({ agent_id: agentId, ...(await r(agentId)) })),
     skills_global: () => reply({ skills: ag?.globalSkills?.() ?? [] }),
-    skill_install: async ({ agent_id: agentId, source, force }) =>
-      ag?.install ? reply({ agent_id: agentId, output: await ag.install(agentId, source, force) }) : fail("skill install is not available in this mod"),
-    skill_refresh: async ({ agent_id: agentId, name, source }) =>
-      ag?.refreshSkill
-        ? reply({ agent_id: agentId, name, ...(await ag.refreshSkill(agentId, name, source)) })
-        : fail("skill refresh is not available in this mod"),
+    skill_install: ({ agent_id: agentId, source, force }) =>
+      guard(ag?.install, "skill install is not available in this mod", async (install) => ({
+        agent_id: agentId,
+        output: await install(agentId, source, force),
+      })),
+    skill_refresh: ({ agent_id: agentId, name, source }) =>
+      guard(ag?.refreshSkill, "skill refresh is not available in this mod", async (refresh) => ({
+        agent_id: agentId,
+        name,
+        ...(await refresh(agentId, name, source)),
+      })),
   };
 }
 
@@ -287,16 +292,12 @@ export interface SuggestionDeps {
 
 export function suggestionFrames(deps: SuggestionDeps): FrameHandlers {
   const by = deps.decidedBy ?? deviceOf;
-  const off = () => fail("suggestions are kept by loki's daemon, not this host");
+  const off = "suggestions are kept by loki's daemon, not this host";
   return {
-    suggestion_decide: (p, ctx) => {
-      const s = deps.suggestions;
-      return s ? trying(() => s.decide({ agent_id: p.agent_id, conversation_id: p.conversation_id }, p.suggestion_id, p.action, by(ctx.client))) : off();
-    },
-    suggestion_retarget: (p) => {
-      const s = deps.suggestions;
-      return s ? trying(() => s.retarget({ agent_id: p.agent_id, conversation_id: p.conversation_id }, p.suggestion_id, p.target)) : off();
-    },
+    suggestion_decide: (p, ctx) =>
+      guard(deps.suggestions, off, (s) => s.decide({ agent_id: p.agent_id, conversation_id: p.conversation_id }, p.suggestion_id, p.action, by(ctx.client))),
+    suggestion_retarget: (p) =>
+      guard(deps.suggestions, off, (s) => s.retarget({ agent_id: p.agent_id, conversation_id: p.conversation_id }, p.suggestion_id, p.target)),
   };
 }
 
@@ -307,25 +308,19 @@ export interface ReplyDeps {
 
 export function replyFrames(deps: ReplyDeps): FrameHandlers {
   const by = deps.decidedBy ?? deviceOf;
-  const off = () => fail("replies are kept by loki's daemon, not this host");
+  const off = "replies are kept by loki's daemon, not this host";
   return {
-    reply_decide: (p, ctx) => {
-      const r = deps.replies;
-      return r
-        ? trying(() =>
-            r.decide({ agent_id: p.agent_id, conversation_id: p.conversation_id }, p.proposal_id, p.action, by(ctx.client), {
-              text: p.text,
-              files: p.files,
-              mentions: p.mentions,
-              title: p.title,
-            }),
-          )
-        : off();
-    },
-    reply_people_find: (p) => {
-      const r = deps.replies;
-      return r ? trying(() => r.findPeople({ agent_id: p.agent_id, conversation_id: p.conversation_id }, p.proposal_id, p.query)) : off();
-    },
+    reply_decide: (p, ctx) =>
+      guard(deps.replies, off, (r) =>
+        r.decide({ agent_id: p.agent_id, conversation_id: p.conversation_id }, p.proposal_id, p.action, by(ctx.client), {
+          text: p.text,
+          files: p.files,
+          mentions: p.mentions,
+          title: p.title,
+        }),
+      ),
+    reply_people_find: (p) =>
+      guard(deps.replies, off, (r) => r.findPeople({ agent_id: p.agent_id, conversation_id: p.conversation_id }, p.proposal_id, p.query)),
   };
 }
 
@@ -342,17 +337,10 @@ export function linkFrames(deps: LinkDeps): FrameHandlers {
       const out = await deps.messages.receive({ type: "chat_message", ...p });
       return out.ok ? reply({ accepted: true }) : fail(out.message);
     },
-    chat_link_put: (p) => {
-      if (!deps.messages) return fail(LINKS_OFF);
-      deps.messages.put(p.link);
-      return reply({ accepted: true });
-    },
-    chat_link_close: (p, ctx) => {
-      const messages = deps.messages;
-      return messages ? trying(async () => ({ accepted: await messages.close(p.link_id, Boolean(ctx.client.peerId)) })) : fail(LINKS_OFF);
-    },
-    chat_links_get: () => (deps.messages ? reply(deps.messages.view()) : fail(LINKS_OFF)),
-    chat_links_default: (p) => (deps.messages ? reply(deps.messages.setDefault(p.duration)) : fail(LINKS_OFF)),
+    chat_link_put: (p) => guard(deps.messages, LINKS_OFF, (m) => (m.put(p.link), { accepted: true })),
+    chat_link_close: (p, ctx) => guard(deps.messages, LINKS_OFF, async (m) => ({ accepted: await m.close(p.link_id, Boolean(ctx.client.peerId)) })),
+    chat_links_get: () => guard(deps.messages, LINKS_OFF, (m) => m.view()),
+    chat_links_default: (p) => guard(deps.messages, LINKS_OFF, (m) => m.setDefault(p.duration)),
   };
 }
 

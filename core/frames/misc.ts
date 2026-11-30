@@ -8,7 +8,6 @@ import {
   checkLearnId,
   checkNonEmpty,
   compiledCheck,
-  isAgentId,
   isLanVia,
   isNum,
   mark,
@@ -17,6 +16,7 @@ import {
   str,
   strOr,
   strings,
+  withAgent,
   withChat,
   withMark,
   type Raw,
@@ -77,29 +77,28 @@ export const miscFrames = {
   agent_get: request("agent", agent, PHONE),
   memory_read: request(
     "memory_file",
-    (m: Raw) => (isAgentId(m.agent_id) ? (checkNonEmpty(m.path) ? { agent_id: m.agent_id, path: m.path } : "path required") : "agent_id required"),
+    withAgent((m) => (checkNonEmpty(m.path) ? { path: m.path } : "path required")),
     PHONE,
   ),
   memory_log: request(
     "memory_commits",
-    (m: Raw) =>
-      isAgentId(m.agent_id)
-        ? { agent_id: m.agent_id, path: strOr(m.path, undefined), limit: typeof m.limit === "number" ? m.limit : undefined }
-        : "agent_id required",
+    withAgent((m) => ({ path: strOr(m.path, undefined), limit: typeof m.limit === "number" ? m.limit : undefined })),
     PHONE,
   ),
   memory_diff: request(
     "memory_diff",
-    (m: Raw) => (isAgentId(m.agent_id) ? (checkNonEmpty(m.sha) ? { agent_id: m.agent_id, sha: m.sha } : "sha required") : "agent_id required"),
+    withAgent((m) => (checkNonEmpty(m.sha) ? { sha: m.sha } : "sha required")),
     PHONE,
   ),
   reflection_state: request("reflection_state", agent),
   skills_global: request("skills_global", nothing),
-  skill_install: request("skill_installed", (m: Raw) =>
-    isAgentId(m.agent_id) && str(m.source) && m.source ? { agent_id: m.agent_id, source: m.source, force: m.force === true } : "agent_id and source required",
+  skill_install: request(
+    "skill_installed",
+    withAgent((m) => (str(m.source) && m.source ? { source: m.source, force: m.force === true } : "agent_id and source required")),
   ),
-  skill_refresh: request("skill_refreshed", (m: Raw) =>
-    isAgentId(m.agent_id) && str(m.name) && m.name ? { agent_id: m.agent_id, name: m.name, source: strOr(m.source, undefined) } : "agent_id and name required",
+  skill_refresh: request(
+    "skill_refreshed",
+    withAgent((m) => (str(m.name) && m.name ? { name: m.name, source: strOr(m.source, undefined) } : "agent_id and name required")),
   ),
   agents_changed: push({ lists: true }),
   memory_changed: push(),
@@ -166,7 +165,7 @@ export const miscFrames = {
   chat_move_keep: request("chat_done", chatRef, PHONE, { route: "chat", relists: true }),
   chat_requirements: request(
     "chat_requirements",
-    (m: Raw) => (isAgentId(m.agent_id) ? { agent_id: m.agent_id, home: strOr(m.home, null) } : "agent_id required"),
+    withAgent((m) => ({ home: strOr(m.home, null) })),
     false,
     BY_HOME,
   ),
@@ -174,7 +173,7 @@ export const miscFrames = {
   peer_agents_get: request("peer_agents", nothing, false, BETWEEN_MACS),
   peer_memory_get: request(
     "peer_memory",
-    (m: Raw) => (isAgentId(m.agent_id) ? { agent_id: m.agent_id, have: strings(m.have) } : "agent_id required"),
+    withAgent((m) => ({ have: strings(m.have) })),
     false,
     BETWEEN_MACS,
   ),

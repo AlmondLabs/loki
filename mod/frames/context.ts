@@ -22,6 +22,8 @@ export async function trying<R>(work: () => R | Promise<R>): Promise<Outcome<R>>
   }
 }
 
+export const guard = <D, R>(dep: D | undefined, off: string, work: (d: D) => Maybe<R>): Maybe<Outcome<R>> => (dep ? trying(() => work(dep)) : fail(off));
+
 export function unavailable(names: readonly RequestName[], message: string): FrameHandlers {
   const off = () => fail(message);
   return Object.fromEntries(names.map((n) => [n, off]));
