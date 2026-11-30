@@ -10,6 +10,7 @@
 
 import type { AccountStatus } from "../core/frame-types.ts";
 import { messageOf } from "../core/errors.ts";
+import { list, num, rec, str, strOrNull } from "./json-file.ts";
 import { log } from "./log.ts";
 import type { SlackSession } from "./slack-session.ts";
 import { writeMentions } from "../core/mentions.ts";
@@ -197,12 +198,6 @@ export interface SlackPostInput {
   thread_ts?: string;
   text: string;
 }
-
-const rec = (v: unknown): Record<string, unknown> => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
-const str = (v: unknown): string => (typeof v === "string" ? v : "");
-const strOrNull = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
-const num = (v: unknown): number => (typeof v === "number" ? v : 0);
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? (v as unknown[]) : []);
 
 const parseCount = (v: unknown): SlackCount => {
   const r = rec(v);

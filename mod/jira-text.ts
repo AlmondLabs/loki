@@ -1,5 +1,6 @@
 import type { SlackBlock, SlackSpan } from "../core/frame-types.ts";
 import { writeMentions } from "../core/mentions.ts";
+import { list, rec, str } from "./json-file.ts";
 
 export interface JiraHistoryItem {
   field: string;
@@ -19,10 +20,6 @@ export interface JiraDocText {
   lines: string[];
   mentions: string[];
 }
-
-const rec = (v: unknown): Record<string, unknown> => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
-const str = (v: unknown): string => (typeof v === "string" ? v : "");
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? (v as unknown[]) : []);
 
 export interface JiraFileRef {
   name: string | null;

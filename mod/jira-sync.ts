@@ -1,8 +1,7 @@
-import { PAST_CAP } from "../core/account-refill.ts";
 import { messageOf } from "../core/errors.ts";
 import type { OutsideChange, OutsideReach } from "../core/frame-types.ts";
 import type { AccountThreads, OutsideSource, ThreadRecord } from "./account-threads.ts";
-import type { AccountSync } from "./account-watcher.ts";
+import { batchAccount, pastRoom, type AccountSync } from "./account-watcher.ts";
 import type { AccountRecord, Accounts } from "./accounts.ts";
 import { JiraError, jiraPersonOf, type JiraClient, type JiraEvent, type JiraEventPage, type JiraEventPageOptions, type JiraTicket } from "./jira.ts";
 import { adfText, historyLines } from "./jira-text.ts";
@@ -91,8 +90,7 @@ export class JiraSync implements AccountSync {
 
   async tick(): Promise<void> {
     const started = this.now();
-    const runBatch = <T>(fn: () => Promise<T>) => (this.opts.threads.batch ? this.opts.threads.batch(this.accountId, fn) : fn());
-    await runBatch(async () => {
+    await batchAccount(this.opts.threads, this.accountId, async () => {
       const cursor = this.cursor();
       if (!cursor) this.save({ watermark: started.toISOString(), seen: {}, past: { page_token: null, done: false } });
       else await this.changed(cursor, started);
@@ -169,7 +167,7 @@ export class JiraSync implements AccountSync {
   }
 
   private room(): number {
-    return PAST_CAP - this.opts.threads.list(this.accountId).filter((r) => r.state === "open" && !this.opts.resting?.(r)).length;
+    return pastRoom(this.opts.threads, this.accountId, this.opts.resting);
   }
 
   private async read(ticket: JiraTicket, floor: string | null): Promise<void> {

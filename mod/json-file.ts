@@ -15,6 +15,11 @@ export const HEX_TOKEN = /^[a-f0-9]{64}$/;
 export const SEEN_WRITE_INTERVAL_MS = 60_000;
 export const isHexToken = (v: unknown): v is string => typeof v === "string" && HEX_TOKEN.test(v);
 export const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+export const rec = (v: unknown): Record<string, unknown> => (isObj(v) && !Array.isArray(v) ? v : {});
+export const str = (v: unknown): string => (typeof v === "string" ? v : "");
+export const strOrNull = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
+export const num = (v: unknown): number => (typeof v === "number" ? v : 0);
+export const list = (v: unknown): unknown[] => (Array.isArray(v) ? (v as unknown[]) : []);
 export const strArray = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 export const strMap = (v: unknown): Record<string, string> =>
   isObj(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === "string")) : {};

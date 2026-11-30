@@ -1,8 +1,7 @@
-import { PAST_CAP } from "../core/account-refill.ts";
 import { messageOf } from "../core/errors.ts";
 import type { OutsideChange } from "../core/frame-types.ts";
 import type { AccountThreads, ObservedMessage, OutsideSource, ThreadRecord } from "./account-threads.ts";
-import type { AccountSync } from "./account-watcher.ts";
+import { batchAccount, pastRoom, runPool, SYNC_CONCURRENCY, type AccountSync } from "./account-watcher.ts";
 import type { AccountRecord, Accounts } from "./accounts.ts";
 import { log } from "./log.ts";
 import { filePlain, slackFiles } from "./slack-markup.ts";
@@ -39,17 +38,6 @@ const REFILL_DAYS = [3, 7, 14, 30];
 const DAY_MS = 86_400_000;
 const ACCOUNT_ERRORS = ["signed_out", "ratelimited"];
 const PASSING_ERRORS = ["internal_error", "fatal_error", "service_unavailable", "request_timeout"];
-
-const SYNC_CONCURRENCY = 4;
-
-async function runPool<T>(items: readonly T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
-  const queue = [...items];
-  await Promise.all(
-    Array.from({ length: Math.min(limit, queue.length) }, async () => {
-      for (let item = queue.shift(); item !== undefined; item = queue.shift()) await fn(item);
-    }),
-  );
-}
 
 type Observed = "card" | "nothing" | "failed";
 type Refilled = "filled" | "short" | "stopped";
@@ -177,8 +165,7 @@ export class SlackSync implements AccountSync {
 
     this.remember(candidates, feed.complete);
 
-    const runBatch = <T>(fn: () => Promise<T>) => (threads.batch ? threads.batch(this.accountId, fn) : fn());
-    await runBatch(async () => {
+    await batchAccount(threads, this.accountId, async () => {
       const connectedAt = this.opts.account.connected_at;
       const older: Candidate[] = [];
       const current: Candidate[] = [];
@@ -209,13 +196,13 @@ export class SlackSync implements AccountSync {
         if (await this.closedDmEnded(r)) threads.markGoneOutThere(this.accountId, r.thread_id);
       });
 
-      const open = threads.list(this.accountId).filter((r) => r.state === "open" && !this.opts.resting?.(r)).length;
-      if (open >= PAST_CAP) {
+      const room = pastRoom(threads, this.accountId, this.opts.resting);
+      if (room <= 0) {
         if (feed.walked) this.backlogLeft = true;
         return;
       }
       if (feed.walked) this.backlogLeft = false;
-      const refilled = await this.refill(older, feed.complete, PAST_CAP - open);
+      const refilled = await this.refill(older, feed.complete, room);
       if (feed.walked) this.backlogLeft = refilled === "filled";
       else if (refilled === "short" && this.backlogLeft) this.nextFullWalk = 0;
     });

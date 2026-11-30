@@ -1,6 +1,31 @@
+import { PAST_CAP } from "../core/account-refill.ts";
 import { messageOf } from "../core/errors.ts";
 import type { AccountProvider, AccountStatus } from "../core/frame-types.ts";
+import type { ThreadRecord } from "./account-threads.ts";
 import type { AccountRecord, Accounts } from "./accounts.ts";
+
+export const SYNC_CONCURRENCY = 4;
+
+export async function runPool<T>(items: readonly T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
+  const queue = [...items];
+  await Promise.all(
+    Array.from({ length: Math.min(limit, queue.length) }, async () => {
+      for (let item = queue.shift(); item !== undefined; item = queue.shift()) await fn(item);
+    }),
+  );
+}
+
+export function batchAccount<T>(
+  threads: { batch?: <R>(accountId: string, fn: () => Promise<R>) => Promise<R> },
+  accountId: string,
+  fn: () => Promise<T>,
+): Promise<T> {
+  return threads.batch ? threads.batch(accountId, fn) : fn();
+}
+
+export function pastRoom(threads: { list: (accountId: string) => ThreadRecord[] }, accountId: string, resting?: (record: ThreadRecord) => boolean): number {
+  return PAST_CAP - threads.list(accountId).filter((r) => r.state === "open" && !resting?.(r)).length;
+}
 
 export interface AccountSync {
   tick(): Promise<void>;
