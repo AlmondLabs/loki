@@ -1,7 +1,7 @@
 import { useCallback, useRef, type CSSProperties, type ReactNode } from "react";
 import { useFlip } from "../kit/use-flip";
 import { Button, Sheet } from "../components";
-import { Icon } from "./icons";
+import { Icon, type IconName } from "./icons";
 import { useHeightVar } from "../shared/use-height-var";
 import { useScrollMemory } from "./session";
 
@@ -217,6 +217,156 @@ export function ConfirmSheet({
           {busy ? (busyAction ?? action) : error ? "Try again" : action}
         </Button>
       </div>
+    </Sheet>
+  );
+}
+
+export function PageShell({
+  left,
+  title,
+  sub,
+  right,
+  banner,
+  progress,
+  inline,
+  memory,
+  flush,
+  flip,
+  scrollStyle,
+  children,
+  after,
+}: {
+  left?: ReactNode;
+  title: ReactNode;
+  sub?: ReactNode;
+  right?: ReactNode;
+  banner?: ReactNode;
+  progress?: number | null;
+  inline?: boolean;
+  memory?: string;
+  flush?: boolean;
+  flip?: string;
+  scrollStyle?: CSSProperties;
+  children: ReactNode;
+  after?: ReactNode;
+}) {
+  return (
+    <div className={PHONE_PAGE}>
+      <TopBar left={left} title={title} sub={sub} right={right} banner={banner} progress={progress} inline={inline} />
+      <Scroll memory={memory} flush={flush} flip={flip} style={scrollStyle}>
+        {children}
+      </Scroll>
+      {after}
+    </div>
+  );
+}
+
+export function EmptyState({
+  headline,
+  body,
+  icon,
+  done = false,
+  status = Boolean(icon),
+  children,
+}: {
+  headline?: ReactNode;
+  body?: ReactNode;
+  icon?: IconName;
+  done?: boolean;
+  status?: boolean;
+  children?: ReactNode;
+}) {
+  return (
+    <div className={`${PHONE_EMPTY} py-6`} style={{ ...safeX(), ...PHONE_TYPE.body }} role={status ? "status" : undefined}>
+      {icon && (
+        <span className={`inline-grid place-items-center mb-1 ${done ? "text-loki-positive" : "text-loki-muted"}`}>
+          <Icon name={icon} size={done ? 30 : 28} />
+        </span>
+      )}
+      {headline && (
+        <p className="m-0 font-bold text-loki-fg" style={PHONE_TYPE.title}>
+          {headline}
+        </p>
+      )}
+      {body && <p className="m-0">{body}</p>}
+      {children}
+    </div>
+  );
+}
+
+export function PhoneSheet({
+  label,
+  title,
+  sub,
+  headAside,
+  error,
+  solid = false,
+  busy = false,
+  onClose,
+  cancelLabel = "Cancel",
+  primary,
+  children,
+}: {
+  label?: string;
+  title?: ReactNode;
+  sub?: ReactNode;
+  headAside?: ReactNode;
+  error?: string | null;
+  solid?: boolean;
+  busy?: boolean;
+  onClose: () => void;
+  cancelLabel?: string | null;
+  primary?: { label: string; tone?: "brass" | "negative" | "positive"; disabled?: boolean; onClick: () => void };
+  children?: ReactNode;
+}) {
+  return (
+    <Sheet
+      label={label ?? (typeof title === "string" ? title : "Sheet")}
+      onClose={busy ? undefined : onClose}
+      placement="bottom"
+      className={solid ? PHONE_SOLID_SHEET : PHONE_SHEET}
+      style={solid ? PHONE_SOLID_SHEET_STYLE : PHONE_SHEET_STYLE}
+    >
+      {(title || sub || headAside) && (
+        <div className="flex items-start gap-3">
+          <div className="flex-1 min-w-0 grid gap-0.5">
+            {title && (
+              <h2 className={`${PHONE_TITLE} m-0`} style={PHONE_TYPE.emph}>
+                {title}
+              </h2>
+            )}
+            {sub && (
+              <p className={`${PHONE_META} m-0`} style={PHONE_TYPE.meta}>
+                {sub}
+              </p>
+            )}
+          </div>
+          {headAside}
+        </div>
+      )}
+      {error && (
+        <p role="alert" className={PHONE_ERROR} style={PHONE_TYPE.meta}>
+          {error}
+        </p>
+      )}
+      {children}
+      {(cancelLabel !== null || primary) &&
+        (primary ? (
+          <div className="grid grid-cols-[1fr_2fr] gap-2">
+            {cancelLabel !== null && (
+              <Button size="touch" tone="paper" disabled={busy} onClick={onClose} className="justify-center">
+                {cancelLabel}
+              </Button>
+            )}
+            <Button size="touch" tone={primary.tone ?? "brass"} disabled={busy || primary.disabled} onClick={primary.onClick} className="justify-center">
+              {primary.label}
+            </Button>
+          </div>
+        ) : (
+          <Button size="touch" tone="paper" block disabled={busy} onClick={onClose} className="justify-center">
+            {cancelLabel}
+          </Button>
+        ))}
     </Sheet>
   );
 }

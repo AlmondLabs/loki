@@ -1,9 +1,8 @@
 import type { AttentionItem } from "../../../core/attention/model.ts";
-import { Button, Sheet } from "../components";
 import type { IconName } from "../shared/icons";
 import { REFUSED, type CardAction, type CardActionKind, type Direction } from "./deck";
 import { SheetRow } from "./home";
-import { PHONE_LIST, PHONE_SHEET, PHONE_SHEET_STYLE } from "./ui";
+import { PHONE_LIST, PhoneSheet } from "./ui";
 
 const NAME: Record<CardActionKind, string> = {
   seen: "Mark as Read",
@@ -49,7 +48,7 @@ export function CardActionsSheet({
   onClose: () => void;
 }) {
   return (
-    <Sheet label={`Actions for ${title}`} onClose={onClose} placement="bottom" className={PHONE_SHEET} style={PHONE_SHEET_STYLE}>
+    <PhoneSheet label={`Actions for ${title}`} onClose={onClose}>
       <ul className={PHONE_LIST}>
         {actions.map((a) => (
           <SheetRow
@@ -62,9 +61,6 @@ export function CardActionsSheet({
           />
         ))}
       </ul>
-      <Button size="touch" tone="paper" block className="justify-center" onClick={onClose}>
-        Cancel
-      </Button>
-    </Sheet>
+    </PhoneSheet>
   );
 }

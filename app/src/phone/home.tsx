@@ -13,23 +13,22 @@ import { avatarUrl } from "../workspace/env";
 import { BADGE } from "../workspace/catch-up";
 import { agentChips } from "../shell/chat-tree";
 import type { SidebarSection } from "../shell/sidebar-model";
-import { Button, Chip, Field, Sheet } from "../components";
+import { Button, Chip, Field } from "../components";
 import { Icon, type IconName } from "./icons";
 import { chatTitle, homeLists, shortcutLine, type HomeAttention, type HomeCounts, type LinkState, type Shortcut } from "./model";
 import type { Me } from "./pair";
 import { navigate, openConversation, type Route } from "./router";
 import { PhoneRow, PRESENCE_DOT, RowIcon, RowSection, SkeletonRows } from "./rows";
 import {
-  PHONE_EMPTY,
+  EmptyState,
   PHONE_ERROR,
   PHONE_ICON_BTN,
   PHONE_LIST,
   PHONE_META,
   PHONE_PAGE,
-  PHONE_SHEET,
-  PHONE_SHEET_STYLE,
   PHONE_TITLE,
   PHONE_TYPE,
+  PhoneSheet,
   Scroll,
   safeX,
   useTopClearance,
@@ -341,20 +340,13 @@ function DeskSections({
         </ul>
       )}
       {empty &&
-        (loaded ? (
-          <p className={`${PHONE_EMPTY} py-6`} style={{ ...safeX(), ...PHONE_TYPE.body }}>
-            No chats yet. New chat starts one: an agent in a folder.
-          </p>
-        ) : (
-          <SkeletonRows label="Reading the chats…" />
-        ))}
+        (loaded ? <EmptyState body="No chats yet. New chat starts one: an agent in a folder." status={false} /> : <SkeletonRows label="Reading the chats…" />)}
       {nothingMatches && (
-        <div className={`${PHONE_EMPTY} py-6`} style={{ ...safeX(), ...PHONE_TYPE.body }}>
-          <p className="m-0">No chats match.</p>
+        <EmptyState body="No chats match." status={false}>
           <Button size="touch" tone="paper" onClick={onClearFilters}>
             Clear Filter
           </Button>
-        </div>
+        </EmptyState>
       )}
     </>
   );
@@ -570,7 +562,7 @@ export function DeskActions({
   if (renaming && onRename)
     return <RenameSheet name={d.title ?? ""} onRename={onRename} onClose={onClose} purpose={d.purpose} onPurpose={onPurpose ?? undefined} />;
   return (
-    <Sheet label={`${chatTitle(d)} actions`} onClose={onClose} placement="bottom" className={PHONE_SHEET} style={PHONE_SHEET_STYLE}>
+    <PhoneSheet label={`${chatTitle(d)} actions`} error={error} onClose={onClose}>
       <div className="flex items-center gap-3 min-w-0">
         <AgentFace name={d.agent_name} src={d.agent_id ? avatarUrl(d.agent_id) : null} size={36} />
         <div className="flex-1 min-w-0 grid gap-0.5">
@@ -599,15 +591,7 @@ export function DeskActions({
           />
         )}
       </ul>
-      {error && (
-        <p role="alert" className={PHONE_ERROR} style={PHONE_TYPE.meta}>
-          {error}
-        </p>
-      )}
-      <Button size="touch" tone="paper" block className="justify-center" onClick={onClose}>
-        Cancel
-      </Button>
-    </Sheet>
+    </PhoneSheet>
   );
 }
 
@@ -660,7 +644,7 @@ function HomeMenu({
 }) {
   const on = labelQuery(query).labels;
   return (
-    <Sheet label="Home menu" onClose={onClose} placement="bottom" className={PHONE_SHEET} style={PHONE_SHEET_STYLE}>
+    <PhoneSheet label="Home menu" cancelLabel="Done" onClose={onClose}>
       <Field
         type="search"
         size="touch"
@@ -704,10 +688,7 @@ function HomeMenu({
         <SheetRow icon="refresh" label="Refresh chats" onClick={onRefresh} />
         <SheetRow icon="archive" label="Archived chats" onClick={() => (onClose(), navigate({ kind: "archive" }))} />
       </ul>
-      <Button size="touch" tone="paper" block onClick={onClose}>
-        Done
-      </Button>
-    </Sheet>
+    </PhoneSheet>
   );
 }
 
@@ -777,15 +758,20 @@ function NewSheet({
     onClose,
   );
   return (
-    <Sheet label="New chat" onClose={onClose} placement="bottom" className={PHONE_SHEET} style={PHONE_SHEET_STYLE}>
-      <div className="flex-1 min-w-0 grid gap-0.5">
-        <div className={PHONE_META} style={PHONE_TYPE.meta}>
-          New chat
+    <PhoneSheet
+      label="New chat"
+      title={
+        <div className="grid gap-0.5">
+          <div className={`${PHONE_META} font-normal`} style={PHONE_TYPE.meta}>
+            New chat
+          </div>
+          <div>{agentName ? `With ${agentName}` : "With an agent"}</div>
         </div>
-        <div className={PHONE_TITLE} style={PHONE_TYPE.emph}>
-          {agentName ? `With ${agentName}` : "With an agent"}
-        </div>
-      </div>
+      }
+      error={error}
+      onClose={onClose}
+      primary={{ label: busy ? "Starting…" : "Start", tone: "brass", disabled: !canStart, onClick: () => void start() }}
+    >
       <AgentPicker agents={agents} agentId={agentId} onPick={setAgentId} />
       <Field
         size="touch"
@@ -803,20 +789,7 @@ function NewSheet({
       />
       <FolderPicker folders={folders} folder={folder} onPick={setFolder} />
       <FolderLine recent={recent} folder={folder} agentName={agentName} />
-      {error && (
-        <p role="alert" className={PHONE_ERROR} style={PHONE_TYPE.meta}>
-          {error}
-        </p>
-      )}
-      <div className="grid grid-cols-[1fr_2fr] gap-2">
-        <Button size="touch" tone="paper" className="justify-center" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button size="touch" tone="brass" className="justify-center" onClick={() => void start()} disabled={!canStart}>
-          {busy ? "Starting…" : "Start"}
-        </Button>
-      </div>
-    </Sheet>
+    </PhoneSheet>
   );
 }
 

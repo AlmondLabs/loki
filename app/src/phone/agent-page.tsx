@@ -15,9 +15,9 @@ import { DeskRow } from "./home";
 import { Icon } from "./icons";
 import { lastSeen, liveDeskCount, liveDesksLabel, memoryFolders, modelBits, stripFrontmatter, type MemoryFolder } from "./model";
 import { navigate } from "./router";
-import { Avatar, PhoneRow, RowIcon, RowSection } from "./rows";
+import { Avatar, PhoneRow, RowIcon, RowSection, SimpleRow } from "./rows";
 import { Button } from "../components";
-import { BackButton, PHONE_EMPTY, PHONE_LIST, PHONE_META, PHONE_PAGE, PHONE_TYPE, Scroll, TopBar, safeX } from "./ui";
+import { BackButton, EmptyState, PHONE_LIST, PHONE_META, PHONE_TYPE, PageShell, safeX } from "./ui";
 import type { ChatSummary, MemoryCommit } from "../../../core/frame-types.ts";
 import { isMainChat, MAIN_CHAT_ID } from "../../../core/chat-scope.ts";
 
@@ -80,32 +80,26 @@ export function AgentPage({
   const running = items.some((i) => i.agent_id === agentId && i.status === "running");
 
   return (
-    <div className={PHONE_PAGE}>
-      <TopBar left={<BackButton onClick={onBack} label={backLabel} />} title={title} banner={banner} />
-      <Scroll memory={`agent:${agentId}`} flush>
-        <Hero agentId={agentId} name={title} details={d} desks={desks} running={running} />
-        <Conversations agentId={agentId} desks={desks} items={items} />
-        {fetched.kind === "reading" && (
-          <p className={`${PHONE_EMPTY} py-6`} style={{ ...safeX(), ...PHONE_TYPE.body }}>
-            Reading the agent…
-          </p>
-        )}
-        {fetched.kind === "unanswered" && (
-          <p className={`${PHONE_EMPTY} py-6`} style={{ ...safeX(), ...PHONE_TYPE.body }}>
-            This agent has no local record on the Mac (a remote or hidden agent), so its memory and skills are not readable here. Its conversations still work.
-          </p>
-        )}
-        {d && (
-          <>
-            <MemoryTree folders={folders} folded={folded} onFold={setFolded} onOpen={openFile} />
-            {(["self", "other"] as const).map((origin) => (
-              <Skills key={origin} origin={origin} skills={d.skills} onOpen={openFile} />
-            ))}
-            <Changes log={log} />
-          </>
-        )}
-      </Scroll>
-    </div>
+    <PageShell left={<BackButton onClick={onBack} label={backLabel} />} title={title} banner={banner} memory={`agent:${agentId}`} flush>
+      <Hero agentId={agentId} name={title} details={d} desks={desks} running={running} />
+      <Conversations agentId={agentId} desks={desks} items={items} />
+      {fetched.kind === "reading" && <EmptyState body="Reading the agent…" status={false} />}
+      {fetched.kind === "unanswered" && (
+        <EmptyState
+          body="This agent has no local record on the Mac (a remote or hidden agent), so its memory and skills are not readable here. Its conversations still work."
+          status={false}
+        />
+      )}
+      {d && (
+        <>
+          <MemoryTree folders={folders} folded={folded} onFold={setFolded} onOpen={openFile} />
+          {(["self", "other"] as const).map((origin) => (
+            <Skills key={origin} origin={origin} skills={d.skills} onOpen={openFile} />
+          ))}
+          <Changes log={log} />
+        </>
+      )}
+    </PageShell>
   );
 }
 
@@ -170,11 +164,7 @@ function Conversations({ agentId, desks, items }: { agentId: string; desks: Chat
           <DeskRow key={x.scope} desk={x} mark={x.conversation_id ? marks.get(x.conversation_id) : undefined} onActions={null} />
         ))}
       </ul>
-      {mine.length === 0 && (
-        <p className={`${PHONE_EMPTY} py-6`} style={{ ...safeX(), ...PHONE_TYPE.body }}>
-          No live chats. Message opens its main chat.
-        </p>
-      )}
+      {mine.length === 0 && <EmptyState body="No live chats. Message opens its main chat." status={false} />}
     </RowSection>
   );
 }
@@ -233,11 +223,7 @@ function MemoryTree({
           </div>
         );
       })}
-      {folders.length === 0 && (
-        <p className={`${PHONE_EMPTY} py-6`} style={{ ...safeX(), ...PHONE_TYPE.body }}>
-          No memory files.
-        </p>
-      )}
+      {folders.length === 0 && <EmptyState body="No memory files." status={false} />}
     </RowSection>
   );
 }
@@ -259,11 +245,7 @@ function Skills({ origin, skills, onOpen }: { origin: "self" | "other"; skills: 
           />
         ))}
       </ul>
-      {list.length === 0 && (
-        <p className={`${PHONE_EMPTY} py-6`} style={{ ...safeX(), ...PHONE_TYPE.body }}>
-          None in memory.
-        </p>
-      )}
+      {list.length === 0 && <EmptyState body="None in memory." status={false} />}
     </RowSection>
   );
 }
@@ -272,64 +254,46 @@ function Changes({ log }: { log: ReturnType<typeof useMemoryLog> }) {
   const { commits, openSha, diffs, showDiff } = log;
   return (
     <RowSection icon="history" title="Changes" count={commits?.length ?? null}>
-      {commits === null && (
-        <p className={`${PHONE_EMPTY} py-6`} style={{ ...safeX(), ...PHONE_TYPE.body }}>
-          Reading the log…
-        </p>
-      )}
-      {commits?.length === 0 && (
-        <p className={`${PHONE_EMPTY} py-6`} style={{ ...safeX(), ...PHONE_TYPE.body }}>
-          No memory commits yet.
-        </p>
-      )}
+      {commits === null && <EmptyState body="Reading the log…" status={false} />}
+      {commits?.length === 0 && <EmptyState body="No memory commits yet." status={false} />}
       <ul className={PHONE_LIST} aria-label="Changes">
         {(commits ?? []).map((c) => {
           const open = openSha === c.sha;
           const diff = diffs[c.sha];
           return (
-            <li key={c.sha} className="data-[open]:bg-loki-well" data-open={open || undefined}>
-              <button
-                type="button"
-                className="loki-phone-row flex-1 min-w-0 flex items-start gap-3 min-h-15 w-full py-2 border-0 bg-transparent text-loki-fg text-left cursor-pointer select-none active:bg-loki-hover"
-                style={safeX()}
-                aria-expanded={open}
-                onClick={() => showDiff(c.sha)}
-              >
-                <RowIcon name="history" />
-                <span className="flex-1 min-w-0 grid gap-0.5">
-                  <span className="line-clamp-2 leading-tight [overflow-wrap:anywhere]" style={PHONE_TYPE.body}>
-                    {c.message}
-                  </span>
-                  <span className="loki-phone-row-preview truncate leading-tight text-loki-muted" style={PHONE_TYPE.body}>
-                    {c.files.length === 1 ? c.files[0] : `${c.files.length} files`}
-                  </span>
-                </span>
-                <span className="loki-phone-row-time flex-none self-start pt-0.5 text-loki-muted whitespace-nowrap tabular-nums" style={PHONE_TYPE.meta}>
-                  {ago(c.at)}
-                </span>
-              </button>
-              {open && (
-                <div
-                  className="max-h-90 overflow-auto overscroll-contain mb-3 py-2 px-3 border border-loki-border rounded-lg bg-loki-code"
-                  style={{
-                    marginLeft: "calc(var(--phone-gutter) + var(--phone-safe-left))",
-                    marginRight: "calc(var(--phone-gutter) + var(--phone-safe-right))",
-                  }}
-                >
-                  {!(c.sha in diffs) && (
-                    <p className={PHONE_META} style={PHONE_TYPE.meta}>
-                      Reading the diff…
-                    </p>
-                  )}
-                  {diff === null && (
-                    <p className={PHONE_META} style={PHONE_TYPE.meta}>
-                      Nothing to show.
-                    </p>
-                  )}
-                  {diff && <Diff text={diff} />}
-                </div>
-              )}
-            </li>
+            <SimpleRow
+              key={c.sha}
+              leading={<RowIcon name="history" />}
+              title={c.message}
+              titleClass="line-clamp-2 leading-tight [overflow-wrap:anywhere]"
+              preview={c.files.length === 1 ? c.files[0] : `${c.files.length} files`}
+              meta={ago(c.at)}
+              expanded={open}
+              onClick={() => showDiff(c.sha)}
+              below={
+                open && (
+                  <div
+                    className="max-h-90 overflow-auto overscroll-contain mb-3 py-2 px-3 border border-loki-border rounded-lg bg-loki-code"
+                    style={{
+                      marginLeft: "calc(var(--phone-gutter) + var(--phone-safe-left))",
+                      marginRight: "calc(var(--phone-gutter) + var(--phone-safe-right))",
+                    }}
+                  >
+                    {!(c.sha in diffs) && (
+                      <p className={PHONE_META} style={PHONE_TYPE.meta}>
+                        Reading the diff…
+                      </p>
+                    )}
+                    {diff === null && (
+                      <p className={PHONE_META} style={PHONE_TYPE.meta}>
+                        Nothing to show.
+                      </p>
+                    )}
+                    {diff && <Diff text={diff} />}
+                  </div>
+                )
+              }
+            />
           );
         })}
       </ul>
@@ -374,52 +338,56 @@ export function FilePage({
   const file = path.split("/").pop() ?? path;
   const dir = path.slice(0, Math.max(0, path.length - file.length - 1));
   return (
-    <div className={PHONE_PAGE}>
-      <TopBar left={<BackButton onClick={onBack} label={agentName} />} title={file} sub={dir ? <span>{dir}/</span> : undefined} banner={banner} />
-      <Scroll>
-        <div className="[overflow-wrap:anywhere]">
-          {content.kind === "reading" && (
-            <p className={PHONE_META} style={PHONE_TYPE.meta}>
-              Reading…
-            </p>
-          )}
-          {content.kind === "unanswered" && (
-            <p className={PHONE_META} style={PHONE_TYPE.meta}>
-              Nothing to show here (binary, too large, or gone).
-            </p>
-          )}
-          {content.kind === "read" && markdown && (
-            <div className="loki-md" style={PHONE_TYPE.body}>
-              <Markdown remarkPlugins={[remarkGfm]} components={SHIFTED_HEADINGS}>
-                {stripFrontmatter(content.value)}
-              </Markdown>
-            </div>
-          )}
-          {content.kind === "read" && !markdown && (
-            <pre className="m-0 font-mono whitespace-pre-wrap [overflow-wrap:anywhere]" style={PHONE_TYPE.meta}>
-              {content.value}
-            </pre>
-          )}
-        </div>
-      </Scroll>
-      <div
-        className="flex-none border-t border-loki-border bg-loki-bg"
-        style={{
-          padding:
-            "var(--phone-space-2) calc(var(--phone-gutter) + var(--phone-safe-right)) calc(var(--phone-space-2) + var(--phone-safe-bottom)) calc(var(--phone-gutter) + var(--phone-safe-left))",
-        }}
-      >
-        <Button
-          size="touch"
-          tone="brass"
-          block
-          className="justify-center"
-          onClick={() => mainChat(agentId, `Please update ${path}: `)}
-          title="Opens the agent's main chat with the request started"
+    <PageShell
+      left={<BackButton onClick={onBack} label={agentName} />}
+      title={file}
+      sub={dir ? <span>{dir}/</span> : undefined}
+      banner={banner}
+      after={
+        <div
+          className="flex-none border-t border-loki-border bg-loki-bg"
+          style={{
+            padding:
+              "var(--phone-space-2) calc(var(--phone-gutter) + var(--phone-safe-right)) calc(var(--phone-space-2) + var(--phone-safe-bottom)) calc(var(--phone-gutter) + var(--phone-safe-left))",
+          }}
         >
-          Ask {agentName} to update this
-        </Button>
+          <Button
+            size="touch"
+            tone="brass"
+            block
+            className="justify-center"
+            onClick={() => mainChat(agentId, `Please update ${path}: `)}
+            title="Opens the agent's main chat with the request started"
+          >
+            Ask {agentName} to update this
+          </Button>
+        </div>
+      }
+    >
+      <div className="[overflow-wrap:anywhere]">
+        {content.kind === "reading" && (
+          <p className={PHONE_META} style={PHONE_TYPE.meta}>
+            Reading…
+          </p>
+        )}
+        {content.kind === "unanswered" && (
+          <p className={PHONE_META} style={PHONE_TYPE.meta}>
+            Nothing to show here (binary, too large, or gone).
+          </p>
+        )}
+        {content.kind === "read" && markdown && (
+          <div className="loki-md" style={PHONE_TYPE.body}>
+            <Markdown remarkPlugins={[remarkGfm]} components={SHIFTED_HEADINGS}>
+              {stripFrontmatter(content.value)}
+            </Markdown>
+          </div>
+        )}
+        {content.kind === "read" && !markdown && (
+          <pre className="m-0 font-mono whitespace-pre-wrap [overflow-wrap:anywhere]" style={PHONE_TYPE.meta}>
+            {content.value}
+          </pre>
+        )}
       </div>
-    </div>
+    </PageShell>
   );
 }

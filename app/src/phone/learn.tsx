@@ -15,11 +15,11 @@ import { Button, sentence } from "../components";
 import { useLeave, type LeaveFrames } from "../kit/leave";
 import { lastInput, prefersReducedMotion } from "../kit/motion";
 import { spring } from "../kit/spring";
-import { Avatar, MenuRow, RowGroup, SkeletonCard, SkeletonRows } from "./rows";
+import { Avatar, MenuRow, RowGroup, SimpleRow, SkeletonCard, SkeletonRows } from "./rows";
 import { navigate, type LearnPage } from "./router";
-import { BackButton, PHONE_EMPTY, PHONE_LIST, PHONE_META, PHONE_PAGE, PHONE_TYPE, Scroll, TopBar, safeX } from "./ui";
+import { BackButton, EmptyState, PHONE_LIST, PHONE_META, PHONE_TYPE, PageShell } from "./ui";
 
-const LEARN_CARD_CLS = "loki-phone-learn-card grid gap-4 p-4 border border-loki-border rounded-xl bg-loki-panel";
+const LEARN_CARD_CLS = "grid gap-4 p-4 border border-loki-border rounded-xl bg-loki-panel";
 const LEARN_ROW_ACTION = "flex-none self-center min-h-11 px-3 border border-loki-border rounded-lg bg-transparent text-loki-fg font-bold cursor-pointer";
 
 export type DeckPass = ReturnType<typeof useDeckPass>;
@@ -57,38 +57,35 @@ function LearnHome({ recall, banner, back }: { recall: LearnModel; banner: React
   const snap = recall.snap;
   const deleted = snap ? snap.rejected.length + snap.dismissed_leads.length : 0;
   return (
-    <div className={PHONE_PAGE}>
-      <TopBar left={back} title="Learn" banner={banner} />
-      <Scroll flush memory="learn">
-        {!snap ? (
-          <SkeletonRows label="Loading Learn…" rows={4} />
-        ) : (
-          <>
-            {snap.cards.length === 0 && snap.leads.length === 0 && !snap.worker.enabled && <Off dailyCap={snap.worker.daily_cap} />}
-            <RowGroup>
-              <MenuRow
-                icon="refresh"
-                label="Review"
-                aside={recall.due ? `${recall.due} due` : snap.cards.length ? "Nothing due" : null}
-                page
-                launch="learn-review"
-                onClick={() => openLearn("review")}
-              />
-              <MenuRow icon="learn" label="Leads" aside={snap.leads.length || null} page launch="learn-leads" onClick={() => openLearn("leads")} />
-              <MenuRow
-                icon="desk"
-                label="Lessons under way"
-                aside={snap.lessons.length || null}
-                page
-                launch="learn-lessons"
-                onClick={() => openLearn("lessons")}
-              />
-              <MenuRow icon="trash" label="Deleted" aside={deleted || null} page launch="learn-deleted" onClick={() => openLearn("deleted")} />
-            </RowGroup>
-          </>
-        )}
-      </Scroll>
-    </div>
+    <PageShell left={back} title="Learn" banner={banner} memory="learn" flush>
+      {!snap ? (
+        <SkeletonRows label="Loading Learn…" rows={4} />
+      ) : (
+        <>
+          {snap.cards.length === 0 && snap.leads.length === 0 && !snap.worker.enabled && <Off dailyCap={snap.worker.daily_cap} />}
+          <RowGroup>
+            <MenuRow
+              icon="refresh"
+              label="Review"
+              aside={recall.due ? `${recall.due} due` : snap.cards.length ? "Nothing due" : null}
+              page
+              launch="learn-review"
+              onClick={() => openLearn("review")}
+            />
+            <MenuRow icon="learn" label="Leads" aside={snap.leads.length || null} page launch="learn-leads" onClick={() => openLearn("leads")} />
+            <MenuRow
+              icon="desk"
+              label="Lessons under way"
+              aside={snap.lessons.length || null}
+              page
+              launch="learn-lessons"
+              onClick={() => openLearn("lessons")}
+            />
+            <MenuRow icon="trash" label="Deleted" aside={deleted || null} page launch="learn-deleted" onClick={() => openLearn("deleted")} />
+          </RowGroup>
+        </>
+      )}
+    </PageShell>
   );
 }
 
@@ -96,44 +93,41 @@ function Review({ recall, pass, banner, back }: { recall: LearnModel; pass: Deck
   const cards = recall.snap?.cards ?? [];
   const { current } = pass;
   return (
-    <div className={PHONE_PAGE}>
-      <TopBar
-        left={back}
-        title="Review"
-        sub={`${recall.due} due · ${cards.length} card${cards.length === 1 ? "" : "s"}${current && pass.total ? ` · ${pass.passed.size + 1} of ${pass.total}` : ""}`}
-        progress={pass.total ? pass.passed.size / pass.total : null}
-        banner={banner}
-      />
-      <Scroll>
-        <div className="grid gap-4" style={{ paddingBottom: "var(--phone-safe-bottom)" }}>
-          {!recall.snap ? (
-            <SkeletonCard compact label="Loading the cards…" />
-          ) : !current && cards.length === 0 && !recall.snap.worker.enabled ? (
-            <Off dailyCap={recall.snap.worker.daily_cap} />
-          ) : !current ? (
-            <Rest cards={cards.length} passed={pass.passed.size} nextDue={pass.nextDue} />
-          ) : (
-            <PhoneCard
-              key={current.card.id}
-              c={current}
-              position={pass.passed.size + 1}
-              total={pass.total}
-              revealed={pass.revealed}
-              onReveal={pass.reveal}
-              onAnswer={(g) => {
-                void recall.grade(current.card.id, g);
-                pass.advance();
-              }}
-              onDelete={() => {
-                void recall.remove(current.card.id);
-                pass.advance();
-              }}
-              onUndo={() => void recall.undo()}
-            />
-          )}
-        </div>
-      </Scroll>
-    </div>
+    <PageShell
+      left={back}
+      title="Review"
+      sub={`${recall.due} due · ${cards.length} card${cards.length === 1 ? "" : "s"}${current && pass.total ? ` · ${pass.passed.size + 1} of ${pass.total}` : ""}`}
+      progress={pass.total ? pass.passed.size / pass.total : null}
+      banner={banner}
+    >
+      <div className="grid gap-4" style={{ paddingBottom: "var(--phone-safe-bottom)" }}>
+        {!recall.snap ? (
+          <SkeletonCard compact label="Loading the cards…" />
+        ) : !current && cards.length === 0 && !recall.snap.worker.enabled ? (
+          <Off dailyCap={recall.snap.worker.daily_cap} />
+        ) : !current ? (
+          <Rest cards={cards.length} passed={pass.passed.size} nextDue={pass.nextDue} />
+        ) : (
+          <PhoneCard
+            key={current.card.id}
+            c={current}
+            position={pass.passed.size + 1}
+            total={pass.total}
+            revealed={pass.revealed}
+            onReveal={pass.reveal}
+            onAnswer={(g) => {
+              void recall.grade(current.card.id, g);
+              pass.advance();
+            }}
+            onDelete={() => {
+              void recall.remove(current.card.id);
+              pass.advance();
+            }}
+            onUndo={() => void recall.undo()}
+          />
+        )}
+      </div>
+    </PageShell>
   );
 }
 
@@ -159,65 +153,61 @@ function Leads({
     if (lesson) onBegin(lesson.agentId, lesson.conversationId, lesson.brief, lesson.title);
   };
   return (
-    <div className={PHONE_PAGE}>
-      <TopBar left={back} title="Leads" sub={snap ? `${leads.length} lead${leads.length === 1 ? "" : "s"}` : undefined} banner={banner} />
-      <Scroll>
-        <div className="grid gap-4" style={{ paddingBottom: "var(--phone-safe-bottom)" }}>
-          {!snap ? (
-            <SkeletonCard compact label="Loading the leads…" />
-          ) : leads.length === 0 ? (
-            <div className={`${PHONE_EMPTY} py-6`} style={{ ...safeX(), ...PHONE_TYPE.body }}>
-              <p className="m-0 font-bold text-loki-fg" style={PHONE_TYPE.emph}>
-                No leads yet
-              </p>
-              <p className="m-0">
-                {snap.worker.enabled
-                  ? "When a chat goes quiet, Learn names what went by in it without being understood: a concept, an acronym, something you took the agent's word for. Each is a lesson away."
-                  : "Leads come from Learn on the Mac, and it is off. Turn it on from the Mac: Learn, or Preferences › Learn."}
-              </p>
-            </div>
-          ) : (
-            leads.map((l) => {
-              const busy = recall.starting === l.id;
-              return (
-                <section key={l.id} aria-label={`Lead: ${l.title}`} className={LEARN_CARD_CLS}>
-                  <Source source={l.source} at={l.created_at} />
-                  <div className="font-bold leading-tight whitespace-pre-wrap [overflow-wrap:anywhere]" style={PHONE_TYPE.title}>
-                    {l.title}
-                  </div>
-                  <p className="m-0 italic text-loki-muted [overflow-wrap:anywhere]" style={PHONE_TYPE.body}>
-                    {l.why}
-                  </p>
-                  <p className={`${PHONE_META} m-0`} style={PHONE_TYPE.meta}>
-                    {DEPTH[l.depth]}
-                  </p>
-                  <Button size="touch" tone="positive" block className="justify-center" disabled={recall.starting !== null} onClick={() => void start(l.id)}>
-                    {busy ? "Starting the lesson…" : "Start the lesson"}
+    <PageShell left={back} title="Leads" sub={snap ? `${leads.length} lead${leads.length === 1 ? "" : "s"}` : undefined} banner={banner}>
+      <div className="grid gap-4" style={{ paddingBottom: "var(--phone-safe-bottom)" }}>
+        {!snap ? (
+          <SkeletonCard compact label="Loading the leads…" />
+        ) : leads.length === 0 ? (
+          <EmptyState
+            headline="No leads yet"
+            body={
+              snap.worker.enabled
+                ? "When a chat goes quiet, Learn names what went by in it without being understood: a concept, an acronym, something you took the agent's word for. Each is a lesson away."
+                : "Leads come from Learn on the Mac, and it is off. Turn it on from the Mac: Learn, or Preferences › Learn."
+            }
+            status={false}
+          />
+        ) : (
+          leads.map((l) => {
+            const busy = recall.starting === l.id;
+            return (
+              <section key={l.id} aria-label={`Lead: ${l.title}`} className={LEARN_CARD_CLS}>
+                <Source source={l.source} at={l.created_at} />
+                <div className="font-bold leading-tight whitespace-pre-wrap [overflow-wrap:anywhere]" style={PHONE_TYPE.title}>
+                  {l.title}
+                </div>
+                <p className="m-0 italic text-loki-muted [overflow-wrap:anywhere]" style={PHONE_TYPE.body}>
+                  {l.why}
+                </p>
+                <p className={`${PHONE_META} m-0`} style={PHONE_TYPE.meta}>
+                  {DEPTH[l.depth]}
+                </p>
+                <Button size="touch" tone="positive" block className="justify-center" disabled={recall.starting !== null} onClick={() => void start(l.id)}>
+                  {busy ? "Starting the lesson…" : "Start the lesson"}
+                </Button>
+                <div className="flex justify-between gap-2 flex-wrap">
+                  <Button size="touch" onClick={() => void recall.dismissLead(l.id)}>
+                    Not This
                   </Button>
-                  <div className="flex justify-between gap-2 flex-wrap">
-                    <Button size="touch" onClick={() => void recall.dismissLead(l.id)}>
-                      Not This
+                  {l.source.agent_id && l.source.conversation_id && (
+                    <Button
+                      size="touch"
+                      tone="paper"
+                      onClick={() => {
+                        const { agent_id: agentId, conversation_id: conversationId } = l.source;
+                        if (agentId && conversationId) onOpen(agentId, conversationId);
+                      }}
+                    >
+                      Where It Came Up
                     </Button>
-                    {l.source.agent_id && l.source.conversation_id && (
-                      <Button
-                        size="touch"
-                        tone="paper"
-                        onClick={() => {
-                          const { agent_id: agentId, conversation_id: conversationId } = l.source;
-                          if (agentId && conversationId) onOpen(agentId, conversationId);
-                        }}
-                      >
-                        Where It Came Up
-                      </Button>
-                    )}
-                  </div>
-                </section>
-              );
-            })
-          )}
-        </div>
-      </Scroll>
-    </div>
+                  )}
+                </div>
+              </section>
+            );
+          })
+        )}
+      </div>
+    </PageShell>
   );
 }
 
@@ -237,39 +227,26 @@ function Lessons({
   const snap = recall.snap;
   const lessons = snap?.lessons ?? [];
   return (
-    <div className={PHONE_PAGE}>
-      <TopBar left={back} title="Lessons under way" banner={banner} />
-      <Scroll flush>
-        {!snap ? (
-          <SkeletonRows label="Loading the lessons…" rows={3} />
-        ) : lessons.length === 0 ? (
-          <div className={`${PHONE_EMPTY} py-6`} style={{ ...safeX(), ...PHONE_TYPE.body }}>
-            <p className="m-0 font-bold text-loki-fg" style={PHONE_TYPE.emph}>
-              No lessons yet
-            </p>
-            <p className="m-0">A lead you start becomes a lesson: a conversation with the agent who was there, kept out of Flow.</p>
-          </div>
-        ) : (
-          <ul className={PHONE_LIST} aria-label="Lessons under way">
-            {lessons.map((s) => (
-              <li key={s.conversation_id} className="relative flex items-stretch">
-                <button
-                  type="button"
-                  className="loki-phone-row flex-1 min-w-0 flex items-center gap-3 min-h-15 w-full py-2 border-0 bg-transparent text-loki-fg text-left cursor-pointer select-none active:bg-loki-hover"
-                  style={safeX()}
-                  onClick={() => onOpen(s.agent_id, s.conversation_id)}
-                >
-                  <Avatar name={s.lead.source.agent_name ?? "agent"} src={avatarUrl(s.agent_id)} />
-                  <span className="flex-1 min-w-0 grid gap-0.5">
-                    <span className="flex items-center gap-1 min-w-0 leading-tight font-normal" style={PHONE_TYPE.emph}>
-                      <span className="min-w-0 truncate">{s.lead.title}</span>
-                    </span>
-                    <span className="loki-phone-row-preview truncate leading-tight text-loki-muted" style={PHONE_TYPE.body}>
-                      {s.lead.source.agent_name ?? "agent"} · {s.empty ? "brief not sent" : `started ${ago(s.started_at)}`}
-                    </span>
-                  </span>
-                </button>
-                {s.empty && (
+    <PageShell left={back} title="Lessons under way" banner={banner} flush>
+      {!snap ? (
+        <SkeletonRows label="Loading the lessons…" rows={3} />
+      ) : lessons.length === 0 ? (
+        <EmptyState
+          headline="No lessons yet"
+          body="A lead you start becomes a lesson: a conversation with the agent who was there, kept out of Flow."
+          status={false}
+        />
+      ) : (
+        <ul className={PHONE_LIST} aria-label="Lessons under way">
+          {lessons.map((s) => (
+            <SimpleRow
+              key={s.conversation_id}
+              leading={<Avatar name={s.lead.source.agent_name ?? "agent"} src={avatarUrl(s.agent_id)} />}
+              title={s.lead.title}
+              preview={`${s.lead.source.agent_name ?? "agent"} · ${s.empty ? "brief not sent" : `started ${ago(s.started_at)}`}`}
+              onClick={() => onOpen(s.agent_id, s.conversation_id)}
+              trailing={
+                s.empty && (
                   <button
                     type="button"
                     className={LEARN_ROW_ACTION}
@@ -278,13 +255,13 @@ function Lessons({
                   >
                     Send the brief
                   </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Scroll>
-    </div>
+                )
+              }
+            />
+          ))}
+        </ul>
+      )}
+    </PageShell>
   );
 }
 
@@ -292,75 +269,60 @@ function Deleted({ recall, banner, back }: { recall: LearnModel; banner: ReactNo
   const snap = recall.snap;
   const cards = snap?.rejected ?? [];
   const leads = snap?.dismissed_leads ?? [];
-  return (
-    <div className={PHONE_PAGE}>
-      <TopBar left={back} title="Deleted" banner={banner} />
-      <Scroll flush>
-        {!snap ? (
-          <SkeletonRows label="Loading what was deleted…" rows={3} />
-        ) : cards.length + leads.length === 0 ? (
-          <div className={`${PHONE_EMPTY} py-6`} style={{ ...safeX(), ...PHONE_TYPE.body }}>
-            <p className="m-0 font-bold text-loki-fg" style={PHONE_TYPE.emph}>
-              Nothing deleted
-            </p>
-            <p className="m-0">A card you delete, or a lead you set aside, waits here in case you want it back.</p>
-          </div>
-        ) : (
-          <>
-            {cards.length > 0 && (
-              <RowGroup title="Cards">
-                {cards.map((r) => (
-                  <DeletedRow key={r.card.id} title={r.card.front} line={`Deleted ${ago(r.at)}`} onRestore={() => void recall.restore(r.card.id)} />
-                ))}
-              </RowGroup>
-            )}
-            {leads.length > 0 && (
-              <RowGroup title="Leads">
-                {leads.map((d) => (
-                  <DeletedRow key={d.lead.id} title={d.lead.title} line={`Set aside ${ago(d.at)}`} onRestore={() => void recall.restoreLead(d.lead.id)} />
-                ))}
-              </RowGroup>
-            )}
-          </>
-        )}
-      </Scroll>
-    </div>
+  const restoreBtn = (title: string, onRestore: () => void) => (
+    <button
+      type="button"
+      className={LEARN_ROW_ACTION}
+      style={{ marginRight: "calc(var(--phone-gutter) + var(--phone-safe-right))" }}
+      onClick={onRestore}
+      aria-label={`Restore ${title}`}
+    >
+      Restore
+    </button>
   );
-}
-
-function DeletedRow({ title, line, onRestore }: { title: string; line: string; onRestore: () => void }) {
   return (
-    <li className="group/item relative flex items-stretch" data-dim="">
-      <div className="loki-phone-row flex-1 min-w-0 flex items-center gap-3 min-h-15 w-full py-2" style={safeX()}>
-        <span className="flex-1 min-w-0 grid gap-0.5 group-data-[dim]/item:opacity-75">
-          <span className="flex items-center gap-1 min-w-0 leading-tight font-normal" style={PHONE_TYPE.emph}>
-            <span className="min-w-0 truncate">{title}</span>
-          </span>
-          <span className="loki-phone-row-preview truncate leading-tight text-loki-muted" style={PHONE_TYPE.body}>
-            {line}
-          </span>
-        </span>
-      </div>
-      <button
-        type="button"
-        className={LEARN_ROW_ACTION}
-        style={{ marginRight: "calc(var(--phone-gutter) + var(--phone-safe-right))" }}
-        onClick={onRestore}
-        aria-label={`Restore ${title}`}
-      >
-        Restore
-      </button>
-    </li>
+    <PageShell left={back} title="Deleted" banner={banner} flush>
+      {!snap ? (
+        <SkeletonRows label="Loading what was deleted…" rows={3} />
+      ) : cards.length + leads.length === 0 ? (
+        <EmptyState headline="Nothing deleted" body="A card you delete, or a lead you set aside, waits here in case you want it back." status={false} />
+      ) : (
+        <>
+          {cards.length > 0 && (
+            <RowGroup title="Cards">
+              {cards.map((r) => (
+                <SimpleRow
+                  key={r.card.id}
+                  dim
+                  title={r.card.front}
+                  preview={`Deleted ${ago(r.at)}`}
+                  trailing={restoreBtn(r.card.front, () => void recall.restore(r.card.id))}
+                />
+              ))}
+            </RowGroup>
+          )}
+          {leads.length > 0 && (
+            <RowGroup title="Leads">
+              {leads.map((d) => (
+                <SimpleRow
+                  key={d.lead.id}
+                  dim
+                  title={d.lead.title}
+                  preview={`Set aside ${ago(d.at)}`}
+                  trailing={restoreBtn(d.lead.title, () => void recall.restoreLead(d.lead.id))}
+                />
+              ))}
+            </RowGroup>
+          )}
+        </>
+      )}
+    </PageShell>
   );
 }
 
 function Off({ dailyCap }: { dailyCap: number }) {
   return (
-    <div className={`${PHONE_EMPTY} py-6`} style={{ ...safeX(), ...PHONE_TYPE.body }}>
-      <p className="m-0 font-bold text-loki-fg" style={PHONE_TYPE.emph}>
-        Learn is off
-      </p>
-      <p className="m-0">{WELCOME_LINE}</p>
+    <EmptyState headline="Learn is off" body={WELCOME_LINE} status={false}>
       <ul className="grid gap-4 m-0 p-0 list-none text-start">
         {welcomeRows(dailyCap).map((row) => (
           <li key={row.icon} className="grid grid-cols-[24px_1fr] gap-3 items-start text-loki-accent">
@@ -375,7 +337,7 @@ function Off({ dailyCap }: { dailyCap: number }) {
       <p className={`${PHONE_META} m-0`} style={PHONE_TYPE.meta}>
         Turn it on from the Mac: Learn, or Preferences › Learn.
       </p>
-    </div>
+    </EmptyState>
   );
 }
 
@@ -384,21 +346,13 @@ const WELCOME_ICON: Record<WelcomeRow["icon"], LucideIcon> = { chats: MessagesSq
 function Rest({ cards, passed, nextDue }: { cards: number; passed: number; nextDue: number | undefined }) {
   const now = useNow();
   if (cards === 0)
-    return (
-      <div className={`${PHONE_EMPTY} py-6`} style={{ ...safeX(), ...PHONE_TYPE.body }}>
-        <p className="m-0 font-bold text-loki-fg" style={PHONE_TYPE.emph}>
-          Nothing to learn yet
-        </p>
-        <p className="m-0">Cards are written in the background from conversations that have gone quiet.</p>
-      </div>
-    );
+    return <EmptyState headline="Nothing to learn yet" body="Cards are written in the background from conversations that have gone quiet." status={false} />;
   return (
-    <div className={`${PHONE_EMPTY} py-6`} style={{ ...safeX(), ...PHONE_TYPE.body }}>
-      <p className="m-0 font-bold text-loki-fg" style={PHONE_TYPE.emph}>
-        {passed ? "Done for now" : "Nothing due"}
-      </p>
-      {nextDue ? <p className="m-0">The next one is due in {describeGap(nextDue - now)}.</p> : null}
-    </div>
+    <EmptyState
+      headline={passed ? "Done for now" : "Nothing due"}
+      body={nextDue ? `The next one is due in ${describeGap(nextDue - now)}.` : undefined}
+      status={false}
+    />
   );
 }
 

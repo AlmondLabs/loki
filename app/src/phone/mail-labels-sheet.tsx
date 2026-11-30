@@ -1,8 +1,8 @@
 import { useEffect, useEffectEvent, useState } from "react";
-import { Button, Chip, Sheet, sentence } from "../components";
+import { Chip, sentence } from "../components";
 import type { AccountLabel } from "../../../core/frame-types.ts";
 import { messageOf } from "../../../core/errors.ts";
-import { PHONE_ERROR, PHONE_META, PHONE_SHEET, PHONE_SHEET_STYLE, PHONE_TITLE, PHONE_TYPE } from "./ui";
+import { PHONE_META, PHONE_TYPE, PhoneSheet } from "./ui";
 
 const SYSTEM_PICKS = new Set(["STARRED", "IMPORTANT"]);
 
@@ -49,10 +49,13 @@ export function MailLabelsSheet({
     else onClose();
   };
   return (
-    <Sheet label="Labels in Gmail" onClose={onClose} placement="bottom" className={PHONE_SHEET} style={PHONE_SHEET_STYLE}>
-      <div className={PHONE_TITLE} style={PHONE_TYPE.emph}>
-        Labels in Gmail
-      </div>
+    <PhoneSheet
+      label="Labels in Gmail"
+      title="Labels in Gmail"
+      error={error}
+      onClose={onClose}
+      primary={{ label: busy ? "Adding…" : "Add", tone: "positive", disabled: !picked.length || busy, onClick: () => void add() }}
+    >
       {labels === null && !error ? (
         <p className={`${PHONE_META} m-0`} style={PHONE_TYPE.meta}>
           Asking Gmail for labels…
@@ -72,17 +75,6 @@ export function MailLabelsSheet({
           </div>
         )
       )}
-      {error && (
-        <p role="alert" className={PHONE_ERROR} style={PHONE_TYPE.meta}>
-          {error}
-        </p>
-      )}
-      <Button size="touch" tone="positive" block className="justify-center" disabled={!picked.length || busy} onClick={() => void add()}>
-        {busy ? "Adding…" : "Add"}
-      </Button>
-      <Button size="touch" tone="paper" block className="justify-center" onClick={onClose}>
-        Cancel
-      </Button>
-    </Sheet>
+    </PhoneSheet>
   );
 }

@@ -8,13 +8,12 @@ import { Icon } from "./icons";
 import { draftKey, useDraft } from "../shared/drafts";
 import { useOutsideReply } from "../shared/outside-replies";
 import { useReplyHold } from "../shared/reply-hold";
-import { PHONE_ICON_BTN, PHONE_SHEET, PHONE_SHEET_STYLE, TopBar } from "./ui";
+import { PHONE_ICON_BTN, PhoneSheet, TopBar } from "./ui";
 import { HandoffPicker } from "../workspace/handoff-picker";
 import { cardActions, otherLanesLine, type CardActionKind, type Via } from "./deck";
 import { ReturnTimeSheet } from "./return-time-sheet";
 import { MailLabelsSheet } from "./mail-labels-sheet";
 import { LaneSheet, LaneTitle } from "./lane-sheet";
-import { Sheet } from "../components";
 import { CardActionsSheet } from "./card-actions";
 import { FlowHint, useFlowHint } from "./flow-hint";
 import { EmptyDeck, Reveal, Stack, UndoButton, dragWords } from "./flow-card";
@@ -399,9 +398,9 @@ function FlowSheets({
         />
       )}
       {handingOff && handoff && (
-        <Sheet label="Hand Off" onClose={() => setHandingOff(null)} placement="bottom" className={PHONE_SHEET} style={PHONE_SHEET_STYLE}>
+        <PhoneSheet label="Hand Off" cancelLabel={null} onClose={() => setHandingOff(null)}>
           <HandoffPicker item={handingOff} source={handoff} touch onCancel={() => setHandingOff(null)} onDone={() => setHandingOff(null)} />
-        </Sheet>
+        </PhoneSheet>
       )}
       {labelling && (
         <MailLabelsSheet load={() => moves.labelsOf(labelling)} onAdd={(ids) => moves.label(labelling, ids, "tap")} onClose={() => setLabelling(null)} />

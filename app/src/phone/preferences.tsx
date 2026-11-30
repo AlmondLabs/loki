@@ -5,54 +5,33 @@ import { PHONE_APPEARANCE, linkWord, routeOf, updateState, type LinkState, type 
 import { currentBuild } from "./update-bar";
 import { useTheme } from "../theme";
 import { FactRow, MenuRow, RowGroup, StateWord } from "./rows";
-import { BackButton, ConfirmSheet, PHONE_FACT, PHONE_GROUP_NOTE, PHONE_PAGE, PHONE_TYPE, Scroll, TopBar, safeX } from "./ui";
+import { BackButton, ConfirmSheet, PHONE_FACT, PHONE_GROUP_NOTE, PHONE_TYPE, PageShell, safeX } from "./ui";
 import { messageOf } from "../../../core/errors.ts";
 import { standalone } from "./edge-swipe";
 
 type ModLink = "connecting" | "open" | "closed";
 
-function Page({
-  title,
-  backLabel,
-  onBack,
-  banner,
-  children,
-}: {
-  title: string;
-  backLabel: string;
-  onBack: () => void;
-  banner?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <div className={PHONE_PAGE}>
-      <TopBar left={<BackButton onClick={onBack} label={backLabel} />} title={title} banner={banner} />
-      <Scroll flush>
-        <div className="grid">{children}</div>
-      </Scroll>
-    </div>
-  );
-}
-
 export function Preferences({ banner, backLabel = "more", onBack }: { banner?: ReactNode; backLabel?: string; onBack: () => void }) {
   const theme = useTheme();
   return (
-    <Page title="Preferences" backLabel={backLabel} onBack={onBack} banner={banner}>
-      <RowGroup title="Appearance" radio>
-        {PHONE_APPEARANCE.map((a) => (
-          <MenuRow
-            key={a.value}
-            icon={a.value === "system" ? "laptop" : a.value === "light" ? "sun" : "moon"}
-            label={a.label}
-            checked={theme.preference === a.value}
-            onClick={() => theme.setPreference(a.value)}
-          />
-        ))}
-      </RowGroup>
-      <p className={PHONE_GROUP_NOTE} style={{ ...safeX(), ...PHONE_TYPE.meta, lineHeight: "var(--phone-leading)" }}>
-        {theme.preference === "system" ? `Following this phone's setting: ${theme.resolved} now.` : `Always ${theme.resolved}.`} Kept on this phone only.
-      </p>
-    </Page>
+    <PageShell left={<BackButton onClick={onBack} label={backLabel} />} title="Preferences" banner={banner} flush>
+      <div className="grid">
+        <RowGroup title="Appearance" radio>
+          {PHONE_APPEARANCE.map((a) => (
+            <MenuRow
+              key={a.value}
+              icon={a.value === "system" ? "laptop" : a.value === "light" ? "sun" : "moon"}
+              label={a.label}
+              checked={theme.preference === a.value}
+              onClick={() => theme.setPreference(a.value)}
+            />
+          ))}
+        </RowGroup>
+        <p className={PHONE_GROUP_NOTE} style={{ ...safeX(), ...PHONE_TYPE.meta, lineHeight: "var(--phone-leading)" }}>
+          {theme.preference === "system" ? `Following this phone's setting: ${theme.resolved} now.` : `Always ${theme.resolved}.`} Kept on this phone only.
+        </p>
+      </div>
+    </PageShell>
   );
 }
 
@@ -98,37 +77,46 @@ export function ConnectionPage({
     setBusy(false);
   };
   return (
-    <Page title="Connection details" backLabel={backLabel} onBack={onBack} banner={banner}>
-      <RowGroup title="Paired Mac">
-        <FactRow label="Status" value={<StateWord state={link === "online" ? "on" : link === "offline" ? "off" : "wait"}>{linkWord(link)}</StateWord>} />
-        <HostSystemRow />
-        <FactRow label="Chats" value={<LinkFact state={modLink} />} />
-        <FactRow label="Address" value={location.host} />
-        <FactRow label="Route" value={routeOf(location.host, location.protocol)} />
-      </RowGroup>
-      <p className={PHONE_GROUP_NOTE} style={{ ...safeX(), ...PHONE_TYPE.meta, lineHeight: "var(--phone-leading)" }}>
-        The link reconnects by itself. The route is the address this page was opened on; the other route (Wi‑Fi or Tailscale) is another address, paired on its
-        own from Preferences › Phone on the Mac.
-      </p>
-      <RowGroup title="This phone">
-        <FactRow label="Name" value={me.name} />
-        <FactRow label="Pairing" value="Paired" />
-        <MenuRow icon="unlink" label="Unpair this phone" danger sheet launch="connection:unpair" onClick={() => (setError(null), setConfirm(true))} />
-      </RowGroup>
-      {confirm && (
-        <ConfirmSheet
-          title="Unpair this phone?"
-          action="Unpair"
-          busyAction="Unpairing…"
-          busy={busy}
-          error={error}
-          onConfirm={() => void unpair()}
-          onClose={() => setConfirm(false)}
-        >
-          This phone forgets the Mac and the Mac forgets it. To pair again, type a fresh code from Preferences › Phone on the Mac.
-        </ConfirmSheet>
-      )}
-    </Page>
+    <PageShell
+      left={<BackButton onClick={onBack} label={backLabel} />}
+      title="Connection details"
+      banner={banner}
+      flush
+      after={
+        confirm && (
+          <ConfirmSheet
+            title="Unpair this phone?"
+            action="Unpair"
+            busyAction="Unpairing…"
+            busy={busy}
+            error={error}
+            onConfirm={() => void unpair()}
+            onClose={() => setConfirm(false)}
+          >
+            This phone forgets the Mac and the Mac forgets it. To pair again, type a fresh code from Preferences › Phone on the Mac.
+          </ConfirmSheet>
+        )
+      }
+    >
+      <div className="grid">
+        <RowGroup title="Paired Mac">
+          <FactRow label="Status" value={<StateWord state={link === "online" ? "on" : link === "offline" ? "off" : "wait"}>{linkWord(link)}</StateWord>} />
+          <HostSystemRow />
+          <FactRow label="Chats" value={<LinkFact state={modLink} />} />
+          <FactRow label="Address" value={location.host} />
+          <FactRow label="Route" value={routeOf(location.host, location.protocol)} />
+        </RowGroup>
+        <p className={PHONE_GROUP_NOTE} style={{ ...safeX(), ...PHONE_TYPE.meta, lineHeight: "var(--phone-leading)" }}>
+          The link reconnects by itself. The route is the address this page was opened on; the other route (Wi‑Fi or Tailscale) is another address, paired on
+          its own from Preferences › Phone on the Mac.
+        </p>
+        <RowGroup title="This phone">
+          <FactRow label="Name" value={me.name} />
+          <FactRow label="Pairing" value="Paired" />
+          <MenuRow icon="unlink" label="Unpair this phone" danger sheet launch="connection:unpair" onClick={() => (setError(null), setConfirm(true))} />
+        </RowGroup>
+      </div>
+    </PageShell>
   );
 }
 
@@ -147,22 +135,29 @@ export function AboutPage({
   const update = updateState(servedBuild, current);
   const [reload, setReload] = useState(false);
   return (
-    <Page title="About loki" backLabel={backLabel} onBack={onBack} banner={banner}>
-      <RowGroup title="Versions">
-        <FactRow label="This page" value={current ?? "Unstamped"} />
-        <FactRow label="The Mac serves" value={servedBuild ?? current ?? "—"} />
-        <MenuRow icon="refresh" label="Reload loki" aside={UPDATE_WORD[update]} sheet launch="about:reload" onClick={() => setReload(true)} />
-      </RowGroup>
-      <RowGroup title="This screen">
-        <FactRow label="Viewport" value={<ViewportFact />} />
-      </RowGroup>
-      <RowGroup title="On the Mac">
-        <li className={`${PHONE_FACT} !block text-loki-muted`} style={{ ...safeX(), ...PHONE_TYPE.body }}>
-          Providers, agents and skills live in loki on the Mac. This phone reads the chats, answers the Inbox and talks to the agents; the Mac does the rest.
-        </li>
-      </RowGroup>
-      {reload && <ReloadSheet state={update} onClose={() => setReload(false)} />}
-    </Page>
+    <PageShell
+      left={<BackButton onClick={onBack} label={backLabel} />}
+      title="About loki"
+      banner={banner}
+      flush
+      after={reload && <ReloadSheet state={update} onClose={() => setReload(false)} />}
+    >
+      <div className="grid">
+        <RowGroup title="Versions">
+          <FactRow label="This page" value={current ?? "Unstamped"} />
+          <FactRow label="The Mac serves" value={servedBuild ?? current ?? "—"} />
+          <MenuRow icon="refresh" label="Reload loki" aside={UPDATE_WORD[update]} sheet launch="about:reload" onClick={() => setReload(true)} />
+        </RowGroup>
+        <RowGroup title="This screen">
+          <FactRow label="Viewport" value={<ViewportFact />} />
+        </RowGroup>
+        <RowGroup title="On the Mac">
+          <li className={`${PHONE_FACT} !block text-loki-muted`} style={{ ...safeX(), ...PHONE_TYPE.body }}>
+            Providers, agents and skills live in loki on the Mac. This phone reads the chats, answers the Inbox and talks to the agents; the Mac does the rest.
+          </li>
+        </RowGroup>
+      </div>
+    </PageShell>
   );
 }
 

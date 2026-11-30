@@ -7,7 +7,7 @@ import { Avatar, PhoneRow, RowIcon, RowSection } from "./rows";
 import { cleanQuery } from "../shared/search";
 import { buildIndex, recentPlaceHits, search, type GroupId, type Hit, type SearchSources } from "./search-index";
 import { recentPlaces, recentSearches, scrollMemory, useScrollMemory } from "./session";
-import { PHONE_EMPTY, PHONE_ICON_BTN, PHONE_LIST, PHONE_PAGE, PHONE_SCROLL, PHONE_TYPE, safeX, useTopClearance } from "./ui";
+import { EmptyState, PHONE_ICON_BTN, PHONE_LIST, PHONE_PAGE, PHONE_SCROLL, PHONE_TYPE, safeX, useTopClearance } from "./ui";
 
 const keepFocusInField = (e: PointerEvent) => e.preventDefault();
 
@@ -182,12 +182,7 @@ export function Search({
               </p>
             </>
           ) : (
-            <div className={`${PHONE_EMPTY} py-6`} style={{ ...safeX(), ...PHONE_TYPE.body }}>
-              <p className="m-0 font-bold text-loki-fg [overflow-wrap:anywhere]" style={PHONE_TYPE.emph}>
-                No matches for “{typed}”
-              </p>
-              <p className="m-0">{COVERAGE}</p>
-            </div>
+            <EmptyState headline={`No matches for “${typed}”`} body={COVERAGE} status={false} />
           )
         ) : (
           <>
@@ -244,12 +239,7 @@ export function Search({
               </Recents>
             )}
             {recent.length === 0 && places.length === 0 ? (
-              <div className={`${PHONE_EMPTY} py-6`} style={{ ...safeX(), ...PHONE_TYPE.body }}>
-                <p className="m-0 font-bold text-loki-fg" style={PHONE_TYPE.emph}>
-                  Search this phone
-                </p>
-                <p className="m-0">{COVERAGE}</p>
-              </div>
+              <EmptyState headline="Search this phone" body={COVERAGE} status={false} />
             ) : (
               <p className={covCls} style={{ ...safeX(), ...PHONE_TYPE.meta, lineHeight: "var(--phone-leading)" }}>
                 {COVERAGE}

@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from "react";
+import { useRef, type CSSProperties, type ReactNode } from "react";
 import { countText } from "../components";
 import { AgentFace } from "../workspace/agent-chip";
 import { Icon, type IconName } from "./icons";
@@ -369,5 +369,89 @@ export function SkeletonCard({ label, compact = false }: { label: string; compac
         <span key={w} aria-hidden className="loki-phone-skel rounded-lg h-3" style={{ width: `${w}%` }} />
       ))}
     </div>
+  );
+}
+
+export function SimpleRow({
+  leading,
+  title,
+  titleClass = "truncate",
+  preview,
+  meta,
+  chevron = false,
+  dim = false,
+  indent = 0,
+  expanded,
+  trailing,
+  below,
+  ariaLabel,
+  onClick,
+}: {
+  leading?: ReactNode;
+  title: ReactNode;
+  titleClass?: string;
+  preview?: ReactNode;
+  meta?: ReactNode;
+  chevron?: boolean;
+  dim?: boolean;
+  indent?: number;
+  expanded?: boolean;
+  trailing?: ReactNode;
+  below?: ReactNode;
+  ariaLabel?: string;
+  onClick?: () => void;
+}) {
+  const pad: CSSProperties = {
+    paddingLeft: "calc(var(--phone-gutter) + var(--phone-safe-left))",
+    paddingRight: trailing ? "var(--phone-space-2)" : "calc(var(--phone-gutter) + var(--phone-safe-right))",
+  };
+  const indentCls = indent === 1 ? "pl-4" : indent >= 2 ? "pl-8" : "";
+  const body = (
+    <>
+      {leading}
+      <span className="flex-1 min-w-0 grid gap-0.5 group-data-[dim]/item:opacity-75">
+        <span className="flex items-start justify-between gap-2">
+          <span className={`flex-1 min-w-0 font-normal ${titleClass}`} style={PHONE_TYPE.emph}>
+            {title}
+          </span>
+          {meta && (
+            <span className="flex-none pt-0.5 text-loki-muted whitespace-nowrap tabular-nums" style={PHONE_TYPE.meta}>
+              {meta}
+            </span>
+          )}
+        </span>
+        {preview && (
+          <span className="text-loki-muted truncate leading-tight" style={PHONE_TYPE.body}>
+            {preview}
+          </span>
+        )}
+      </span>
+      {chevron && <Icon name="chevron-right" size={18} className="text-loki-muted flex-none" />}
+    </>
+  );
+  const cls = "loki-phone-row relative flex-1 min-w-0 flex items-center gap-3 min-h-14 py-2 border-0 bg-transparent text-left text-loki-fg select-none";
+  return (
+    <li className={`group/item relative data-[open]:bg-loki-well ${indentCls}`} data-dim={dim || undefined} data-open={expanded || undefined}>
+      <div className="flex items-stretch">
+        {onClick ? (
+          <button
+            type="button"
+            className={`${cls} cursor-pointer active:bg-loki-hover`}
+            style={pad}
+            aria-label={ariaLabel}
+            aria-expanded={expanded}
+            onClick={onClick}
+          >
+            {body}
+          </button>
+        ) : (
+          <div className={cls} style={pad}>
+            {body}
+          </div>
+        )}
+        {trailing}
+      </div>
+      {below}
+    </li>
   );
 }

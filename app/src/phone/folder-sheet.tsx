@@ -1,8 +1,8 @@
 import { useEffect, useEffectEvent, useState } from "react";
-import { Button, Chip, Sheet } from "../components";
+import { Chip } from "../components";
 import { folderName, shownFolders } from "./new-chat-folders";
 import { messageOf } from "../../../core/errors.ts";
-import { PHONE_ERROR, PHONE_META, PHONE_SHEET, PHONE_SHEET_STYLE, PHONE_TITLE, PHONE_TYPE } from "./ui";
+import { PHONE_META, PHONE_TYPE, PhoneSheet } from "./ui";
 
 const shortPath = (path: string) => path.replace(/^\/Users\/[^/]+/, "~");
 
@@ -51,10 +51,13 @@ export function FolderSheet({
     else onClose();
   };
   return (
-    <Sheet label="Change folder" onClose={onClose} placement="bottom" className={PHONE_SHEET} style={PHONE_SHEET_STYLE}>
-      <div className={PHONE_TITLE} style={PHONE_TYPE.emph}>
-        Change folder
-      </div>
+    <PhoneSheet
+      label="Change folder"
+      title="Change folder"
+      error={error}
+      onClose={onClose}
+      primary={{ label: busy ? "Moving…" : "Move", tone: "positive", disabled: !canMove, onClick: () => void move() }}
+    >
       {state === null ? (
         <p className={`${PHONE_META} m-0`} style={PHONE_TYPE.meta}>
           Asking the Mac for folders…
@@ -90,17 +93,6 @@ export function FolderSheet({
           </p>
         </>
       )}
-      {error && (
-        <p role="alert" className={PHONE_ERROR} style={PHONE_TYPE.meta}>
-          {error}
-        </p>
-      )}
-      <Button size="touch" tone="positive" block className="justify-center" disabled={!canMove} onClick={() => void move()}>
-        {busy ? "Moving…" : "Move"}
-      </Button>
-      <Button size="touch" tone="paper" block className="justify-center" onClick={onClose}>
-        Cancel
-      </Button>
-    </Sheet>
+    </PhoneSheet>
   );
 }

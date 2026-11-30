@@ -2,11 +2,11 @@ import type { AttentionItem } from "../../../core/attention/model.ts";
 import { clockText, timesLabel, untilTime } from "../../../core/attention/lane-times.ts";
 import type { Lane, ResolvedLane } from "../../../core/attention/lanes.ts";
 import type { FlowLane } from "../../../core/attention/use-attention.ts";
-import { Button, Sheet, sentence } from "../components";
+import { sentence } from "../components";
 import { useNow } from "../components/use-now";
 import { Icon } from "./icons";
 import { laneChoices } from "./deck";
-import { PHONE_META, PHONE_SHEET, PHONE_SHEET_STYLE, PHONE_TITLE, PHONE_TYPE } from "./ui";
+import { PHONE_META, PHONE_TYPE, PhoneSheet } from "./ui";
 
 export function LaneTitle({ lane, onOpen }: { lane: ResolvedLane | null; onOpen: () => void }) {
   const name = lane ? sentence(lane.name) : "Flow";
@@ -38,10 +38,7 @@ export function LaneSheet({ flow, items, onClose }: { flow: FlowLane; items: Att
   const now = useNow();
   const details = laneDetails(flow.lanes ?? [], flow.laneId, new Date(now));
   return (
-    <Sheet label="Choose a lane" onClose={onClose} placement="bottom" className={PHONE_SHEET} style={PHONE_SHEET_STYLE}>
-      <div className={PHONE_TITLE} style={PHONE_TYPE.emph}>
-        Lanes
-      </div>
+    <PhoneSheet label="Choose a lane" title="Lanes" onClose={onClose}>
       <div role="radiogroup" aria-label="Lanes">
         {laneChoices(flow.lanes, items).map((c) => {
           const chosen = c.id === (flow.lane?.id ?? "");
@@ -73,9 +70,6 @@ export function LaneSheet({ flow, items, onClose }: { flow: FlowLane; items: Att
           );
         })}
       </div>
-      <Button size="touch" tone="paper" block className="justify-center" onClick={onClose}>
-        Cancel
-      </Button>
-    </Sheet>
+    </PhoneSheet>
   );
 }
