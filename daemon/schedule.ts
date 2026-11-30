@@ -1,11 +1,10 @@
 import type { Context } from "@earendil-works/chord/context";
 import { defineExtension, type Extension } from "@earendil-works/pi-durable";
 import { randomBytes } from "node:crypto";
-import { readFileSync, statSync } from "node:fs";
 import { AgentInfoDoc, ChatDoc } from "./kernel/index.ts";
 import type { Delivery } from "./engine.ts";
 import { piTool, type ChatCall, type ChatTool } from "./chat-tools.ts";
-import { writeJsonAtomic } from "../mod/json-file.ts";
+import { CachedJsonFile, isObj } from "../mod/json-file.ts";
 import type { Report } from "./report.ts";
 
 /** One scheduled task, as the file keeps it (snake_case). A one-time task is `done` once it fires; `cancelled` is a deleted one, kept in the file. */
@@ -198,45 +197,33 @@ function promptOf(task: ScheduledTask, retry: boolean): string {
 }
 
 export class Schedules {
-  private readonly file: string;
   private readonly fire: Fire;
   private readonly report: Report;
   private timer: ReturnType<typeof setInterval> | null = null;
   private ticking = false;
   private readonly quiet = new Map<string, { from: number; to: number }>();
-  private cached: { mtimeMs: number; size: number; tasks: ScheduledTask[] } | null = null;
+  private readonly store: CachedJsonFile<ScheduledTask[]>;
 
   private readonly now: () => Date;
 
   constructor(file: string, fire: Fire, report: Report = () => {}, now: () => Date = () => new Date()) {
-    this.file = file;
     this.fire = fire;
     this.report = report;
     this.now = now;
+    this.store = new CachedJsonFile<ScheduledTask[]>(file, {
+      clone: (tasks) => tasks.map((t) => ({ ...t })),
+      fallback: () => [],
+      writeOpts: { pretty: true },
+      parse: (raw) => (isObj(raw) && Array.isArray(raw.tasks) ? (raw.tasks as ScheduledTask[]) : []),
+    });
   }
 
   list(): ScheduledTask[] {
-    try {
-      const st = statSync(this.file);
-      if (this.cached && this.cached.mtimeMs === st.mtimeMs && this.cached.size === st.size) return this.cached.tasks.map((t) => ({ ...t }));
-      const raw = JSON.parse(readFileSync(this.file, "utf8")) as { tasks?: ScheduledTask[] };
-      const tasks = Array.isArray(raw.tasks) ? raw.tasks : [];
-      this.cached = { mtimeMs: st.mtimeMs, size: st.size, tasks };
-      return tasks.map((t) => ({ ...t }));
-    } catch {
-      this.cached = null;
-      return [];
-    }
+    return this.store.read();
   }
 
   private save(tasks: ScheduledTask[]): void {
-    writeJsonAtomic(this.file, { version: 1, tasks }, { pretty: true });
-    try {
-      const st = statSync(this.file);
-      this.cached = { mtimeMs: st.mtimeMs, size: st.size, tasks: tasks.map((t) => ({ ...t })) };
-    } catch {
-      this.cached = null;
-    }
+    this.store.write(tasks, { version: 1, tasks });
   }
 
   create(t: Omit<ScheduledTask, "id" | "status" | "created_at" | "last_fired_at" | "fire_count">, now = new Date()): ScheduledTask {

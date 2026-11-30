@@ -1,5 +1,5 @@
 import { MOVE_OUT_OF_REACH, MOVE_TIMEOUT_MS, type Replies } from "../core/frames.ts";
-import { readJson, writeJsonAtomic } from "./json-file.ts";
+import { readJsonList, writeJsonAtomic } from "./json-file.ts";
 import type { MovedChat } from "../daemon/chat-move.ts";
 import type { ChatBackend } from "./frames/chat.ts";
 import type { PeerMoves } from "./frames/peers.ts";
@@ -205,14 +205,11 @@ interface Hold {
 }
 
 function readHolds(file: string): Array<[string, Hold]> {
-  const raw = readJson(file);
-  const list = typeof raw === "object" && raw !== null ? (raw as { holds?: unknown }).holds : null;
-  if (!Array.isArray(list)) return [];
-  return list.flatMap((v: unknown) => {
-    if (typeof v !== "object" || v === null) return [];
+  return readJsonList(file, "holds", (v): [string, Hold] | null => {
+    if (typeof v !== "object" || v === null) return null;
     const h = v as Record<string, unknown>;
-    if (typeof h.agent_id !== "string" || typeof h.conversation_id !== "string" || typeof h.to !== "string" || typeof h.at !== "string") return [];
+    if (typeof h.agent_id !== "string" || typeof h.conversation_id !== "string" || typeof h.to !== "string" || typeof h.at !== "string") return null;
     const hold: Hold = { agent_id: h.agent_id, conversation_id: h.conversation_id, to: h.to, at: h.at, ...(h.kept === true ? { kept: true } : {}) };
-    return [[`${hold.agent_id}/${hold.conversation_id}`, hold] as [string, Hold]];
+    return [`${hold.agent_id}/${hold.conversation_id}`, hold];
   });
 }

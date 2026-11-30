@@ -3,7 +3,7 @@ import type { MacAccountView } from "../core/frames.ts";
 import { Listeners } from "../core/listeners.ts";
 import { keyedQueue } from "../core/serial.ts";
 import type { SecretBackend } from "../daemon/credentials.ts";
-import { readJson, writeJsonAtomic } from "./json-file.ts";
+import { readJsonList, writeJsonAtomic } from "./json-file.ts";
 
 export interface AccountRecord extends AccountView {
   backfill: Record<string, unknown>;
@@ -129,9 +129,7 @@ export class Accounts {
 
   constructor(opts: AccountsOptions) {
     this.opts = opts;
-    const raw = readJson(opts.file);
-    const list = typeof raw === "object" && raw !== null ? (raw as { accounts?: unknown }).accounts : null;
-    this.records = Array.isArray(list) ? list.map(parseRecord).filter((r): r is AccountRecord => r !== null) : [];
+    this.records = readJsonList(opts.file, "accounts", parseRecord);
   }
 
   list(): AccountRecord[] {

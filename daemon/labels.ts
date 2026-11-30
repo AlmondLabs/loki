@@ -1,6 +1,5 @@
-import { readFileSync } from "node:fs";
 import { LABEL_COLORS } from "../core/labels.ts";
-import { writeJsonAtomic } from "../mod/json-file.ts";
+import { isObj, readJson, strMap, writeJsonAtomic } from "../mod/json-file.ts";
 
 /** A Mac's label colours for another: each colour, and when the person chose it. */
 export interface LabelColorsSnapshot {
@@ -19,20 +18,13 @@ export class LabelColors {
   constructor(file?: string, now: () => string = () => new Date().toISOString()) {
     this.file = file;
     this.now = now;
-    this.colors = new Map(Object.entries(this.read()));
-    this.changed = new Map(Object.entries(this.readChanged()));
-  }
-
-  private readChanged(): Record<string, string> {
-    try {
-      const parsed: unknown = this.file ? JSON.parse(readFileSync(this.file, "utf8")) : null;
-      const changed = parsed && typeof parsed === "object" ? (parsed as { changed?: unknown }).changed : null;
-      return changed && typeof changed === "object"
-        ? Object.fromEntries(Object.entries(changed).filter((e): e is [string, string] => typeof e[1] === "string"))
-        : {};
-    } catch {
-      return {};
-    }
+    const raw = file ? readJson(file) : null;
+    const rawColors = isObj(raw) && isObj(raw.colors) ? raw.colors : {};
+    const validColors = Object.entries(rawColors).filter(
+      (e): e is [string, number] => typeof e[1] === "number" && Number.isInteger(e[1]) && e[1] >= 0 && e[1] < LABEL_COLORS,
+    );
+    this.colors = new Map(validColors);
+    this.changed = new Map(Object.entries(isObj(raw) ? strMap(raw.changed) : {}));
   }
 
   snapshot(): LabelColorsSnapshot {
@@ -53,17 +45,6 @@ export class LabelColors {
     }
     if (moved) this.save();
     return moved;
-  }
-
-  private read(): Record<string, number> {
-    try {
-      const parsed: unknown = this.file ? JSON.parse(readFileSync(this.file, "utf8")) : null;
-      const colors = parsed && typeof parsed === "object" ? (parsed as { colors?: unknown }).colors : null;
-      if (!colors || typeof colors !== "object") return {};
-      return Object.fromEntries(Object.entries(colors).filter((e): e is [string, number] => Number.isInteger(e[1]) && e[1] >= 0 && e[1] < LABEL_COLORS));
-    } catch {
-      return {};
-    }
   }
 
   private save(): void {

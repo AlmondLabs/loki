@@ -1,7 +1,7 @@
-import { existsSync, statSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { PassSettings } from "../core/attention/protocol.ts";
-import { readJson, writeJsonAtomic } from "../mod/json-file.ts";
+import { CachedJsonFile, readJson, writeJsonAtomic } from "../mod/json-file.ts";
 
 export type { PassSettings };
 
@@ -25,8 +25,6 @@ interface Cursors {
 
 const key = (agentId: string, chatId: string) => `${agentId}/${chatId}`;
 
-const writeJson = (file: string, value: unknown) => writeJsonAtomic(file, value, { pretty: true });
-
 export function normalSettings(
   s: Partial<{ reflection: Partial<PassSettings["reflection"]>; learn: Partial<PassSettings["learn"]>; acp: Partial<PassSettings["acp"]> }> | null,
 ): PassSettings {
@@ -45,11 +43,16 @@ export class PassState {
   readonly settingsFile: string;
   readonly cursorsFile: string;
   private data: Cursors;
-  private cachedSettings: { mtimeMs: number; size: number; value: PassSettings } | null = null;
+  private readonly cachedSettings: CachedJsonFile<PassSettings>;
 
   constructor(stateDir: string) {
     this.settingsFile = join(stateDir, "passes.json");
     this.cursorsFile = join(stateDir, "pass-cursors.json");
+    this.cachedSettings = new CachedJsonFile(this.settingsFile, {
+      parse: (raw) => normalSettings(raw as Parameters<typeof normalSettings>[0]),
+      fallback: () => normalSettings(null),
+      writeOpts: { pretty: true },
+    });
     const read = readJson(this.cursorsFile) as Partial<Cursors> | null;
     this.data = {
       cursors: { reflection: { ...read?.cursors?.reflection }, learn: { ...read?.cursors?.learn } },
@@ -64,26 +67,14 @@ export class PassState {
   }
 
   settings(): PassSettings {
-    try {
-      const st = statSync(this.settingsFile);
-      if (this.cachedSettings && this.cachedSettings.mtimeMs === st.mtimeMs && this.cachedSettings.size === st.size) {
-        return this.cachedSettings.value;
-      }
-      const value = normalSettings(readJson(this.settingsFile) as Parameters<typeof normalSettings>[0]);
-      this.cachedSettings = { mtimeMs: st.mtimeMs, size: st.size, value };
-      return value;
-    } catch {
-      this.cachedSettings = null;
-      return normalSettings(null);
-    }
+    return this.cachedSettings.read();
   }
 
   setSettings(s: Parameters<typeof normalSettings>[0]): PassSettings {
     const now = this.settings();
     const next = normalSettings({ reflection: { ...now.reflection, ...s?.reflection }, learn: { ...now.learn, ...s?.learn }, acp: { ...now.acp, ...s?.acp } });
-    writeJson(this.settingsFile, next);
-    this.cachedSettings = null;
-    return this.settings();
+    this.cachedSettings.write(next);
+    return next;
   }
 
   cursor(job: JobName, agentId: string, chatId: string): number | undefined {
@@ -130,7 +121,7 @@ export class PassState {
   }
 
   private save(): void {
-    writeJson(this.cursorsFile, this.data);
+    writeJsonAtomic(this.cursorsFile, this.data, { pretty: true });
   }
 
   startCursors(chats: ReadonlyArray<{ agentId: string; chatId: string; entries: number }>): void {

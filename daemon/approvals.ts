@@ -1,7 +1,6 @@
 import type { Context } from "@earendil-works/chord/context";
 import { AgentDoc as PiAgentDoc, defineExtension, hook, ToolTask, type Extension, type HookApi } from "@earendil-works/pi-durable";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { readJsonList, writeJsonAtomic } from "../mod/json-file.ts";
 import { NEVER_ALWAYS_TOOLS, type ChatEvent } from "../core/attention/model.ts";
 import { readOnlyRefusal, type ReadOnlyFolders } from "./read-only-gate.ts";
 import { AgentInfoDoc, ChatDoc, type ChatInfo } from "./kernel/index.ts";
@@ -118,8 +117,7 @@ export class Approvals {
 
   private saveAlways(): void {
     if (!this.alwaysPath) return;
-    mkdirSync(dirname(this.alwaysPath), { recursive: true });
-    writeFileSync(this.alwaysPath, `${JSON.stringify({ always: this.always() }, null, 2)}\n`);
+    writeJsonAtomic(this.alwaysPath, { always: this.always() }, { pretty: true, newline: true });
   }
 
   answer(requestId: string, answers: Record<string, unknown>): boolean {
@@ -246,12 +244,4 @@ export class Approvals {
   }
 }
 
-function readAlways(path: string): string[] {
-  if (!existsSync(path)) return [];
-  try {
-    const raw = JSON.parse(readFileSync(path, "utf8")) as { always?: unknown };
-    return Array.isArray(raw.always) ? raw.always.filter((x): x is string => typeof x === "string") : [];
-  } catch {
-    return [];
-  }
-}
+const readAlways = (path: string): string[] => readJsonList(path, "always", (x) => (typeof x === "string" ? x : null));

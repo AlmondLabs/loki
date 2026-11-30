@@ -1,14 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { hostname } from "node:os";
-import { dirname } from "node:path";
 import type { MacIdentity, PeerSummary } from "../core/frame-types.ts";
 import type { SecretBackend } from "../daemon/credentials.ts";
 import { hashToken } from "./devices.ts";
 import { TOO_MANY_WRONG_CODES, type CodeCheck, type CodeStep, type PairingCodes } from "./pairing.ts";
 import { log } from "./log.ts";
-import { writeJsonAtomic } from "./json-file.ts";
+import { isHexToken, readJson, readJsonList, SEEN_WRITE_INTERVAL_MS, strArray, writeJsonAtomic } from "./json-file.ts";
 
 export const PEER_PROTOCOL = 2;
 
@@ -27,13 +26,11 @@ export interface PeerRecord extends PeerHello {
   moves_done?: boolean;
 }
 
-const SEEN_WRITE_INTERVAL_MS = 60_000;
-const TOKEN = /^[a-f0-9]{64}$/;
 const MAC_ID = /^[0-9a-f-]{36}$/i;
 
 export const mintPeerToken = (): string => randomBytes(32).toString("hex");
 
-export const isPeerToken = (v: unknown): v is string => typeof v === "string" && TOKEN.test(v);
+export const isPeerToken = (v: unknown): v is string => isHexToken(v);
 
 export function parsePeerHello(v: unknown): PeerHello | null {
   if (typeof v !== "object" || v === null) return null;
@@ -58,33 +55,20 @@ export class PeerStore {
     this.path = path;
     this.now = opts.now ?? Date.now;
     this.forgottenPath = path.replace(/\.json$/, "") + "-forgotten.json";
-    try {
-      const ids = JSON.parse(readFileSync(this.forgottenPath, "utf8")) as unknown;
-      if (Array.isArray(ids)) this.forgotten = new Set(ids.filter((x): x is string => typeof x === "string"));
-    } catch {
-      this.forgotten = new Set();
-    }
-    try {
-      const parsed = JSON.parse(readFileSync(path, "utf8")) as unknown;
-      if (Array.isArray(parsed))
-        this.peers = parsed.flatMap((r: unknown) => {
-          const hello = parsePeerHello(r);
-          const rec = r as Partial<PeerRecord>;
-          return hello && isHex(rec.token_hash) && typeof rec.paired_at === "string" && typeof rec.last_seen_at === "string"
-            ? [
-                {
-                  ...hello,
-                  token_hash: rec.token_hash,
-                  paired_at: rec.paired_at,
-                  last_seen_at: rec.last_seen_at,
-                  ...(rec.moves_done === true ? { moves_done: true } : {}),
-                },
-              ]
-            : [];
-        });
-    } catch {
-      this.peers = [];
-    }
+    this.forgotten = new Set(strArray(readJson(this.forgottenPath)));
+    this.peers = readJsonList(path, null, (r) => {
+      const hello = parsePeerHello(r);
+      const rec = r as Partial<PeerRecord>;
+      return hello && isHexToken(rec.token_hash) && typeof rec.paired_at === "string" && typeof rec.last_seen_at === "string"
+        ? {
+            ...hello,
+            token_hash: rec.token_hash,
+            paired_at: rec.paired_at,
+            last_seen_at: rec.last_seen_at,
+            ...(rec.moves_done === true ? { moves_done: true } : {}),
+          }
+        : null;
+    });
   }
 
   add(hello: PeerHello, token: string): PeerRecord {
@@ -166,8 +150,7 @@ export class PeerStore {
 
   private persistForgotten(): void {
     try {
-      mkdirSync(dirname(this.forgottenPath), { recursive: true });
-      writeFileSync(this.forgottenPath, JSON.stringify([...this.forgotten], null, 2) + "\n", { mode: 0o600 });
+      writeJsonAtomic(this.forgottenPath, [...this.forgotten], { pretty: true, newline: true, mode: 0o600, pidTemp: true });
     } catch {}
   }
 
@@ -177,8 +160,6 @@ export class PeerStore {
     } catch {}
   }
 }
-
-const isHex = (v: unknown): v is string => typeof v === "string" && /^[a-f0-9]{64}$/.test(v);
 
 export class PeerKeys {
   private readonly secrets: SecretBackend;

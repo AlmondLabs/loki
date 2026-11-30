@@ -1,5 +1,6 @@
-import { accessSync, constants, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
+import { accessSync, constants, statSync } from "node:fs";
+import { delimiter, isAbsolute, join, resolve } from "node:path";
+import { readJsonList, strArray, strMap, writeJsonAtomic } from "../../mod/json-file.ts";
 import { isRecord } from "../tool-kinds.ts";
 
 /** One ACP agent: how loki starts it. `id` names it in a chat's engine and in model handles (`acp:<id>/<model>`). */
@@ -55,23 +56,20 @@ function parseAgent(v: unknown): AcpAgentConfig | null {
   if (!isRecord(v)) return null;
   const { id, name, command, args, env, auth_method, login } = v;
   if (typeof id !== "string" || !/^[a-z0-9][a-z0-9-]*$/.test(id) || typeof command !== "string" || !command) return null;
+  const parsedEnv = strMap(env);
   return {
     id,
     name: typeof name === "string" && name ? name : id,
     command,
-    args: Array.isArray(args) ? args.filter((a): a is string => typeof a === "string") : [],
-    ...(isRecord(env) ? { env: Object.fromEntries(Object.entries(env).filter((e): e is [string, string] => typeof e[1] === "string")) } : {}),
+    args: strArray(args),
+    ...(isRecord(env) ? { env: parsedEnv } : {}),
     ...(typeof auth_method === "string" && auth_method ? { auth_method } : {}),
     ...(typeof login === "string" && login ? { login } : {}),
   };
 }
 
 export function readAcpAgents(file: string | null): AcpAgentConfig[] {
-  let listed: AcpAgentConfig[] = [];
-  try {
-    const parsed: unknown = file ? JSON.parse(readFileSync(file, "utf8")) : null;
-    if (isRecord(parsed) && Array.isArray(parsed.agents)) listed = parsed.agents.map(parseAgent).filter((a): a is AcpAgentConfig => a !== null);
-  } catch {}
+  const listed = file ? readJsonList(file, "agents", parseAgent) : [];
   return [...BUILT_IN_AGENTS.map((b) => listed.find((a) => a.id === b.id) ?? b), ...listed.filter((a) => !builtInAgent(a.id))];
 }
 
@@ -82,8 +80,7 @@ export function acpHandle(handle: string): { agent: string; model: string } | nu
 
 export function writeAcpAgents(file: string, agents: readonly AcpAgentConfig[]): void {
   const own = agents.filter((a) => JSON.stringify(a) !== JSON.stringify(builtInAgent(a.id)));
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, `${JSON.stringify({ agents: own }, null, 2)}\n`);
+  writeJsonAtomic(file, { agents: own }, { pretty: true, newline: true });
 }
 
 export function commandFound(command: string, env: NodeJS.ProcessEnv = process.env): boolean {

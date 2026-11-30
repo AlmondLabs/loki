@@ -1,5 +1,4 @@
 import { randomBytes } from "node:crypto";
-import { statSync } from "node:fs";
 import {
   DEFAULT_GOALS_SETTINGS,
   EMPTY_GOALS_PULSE,
@@ -22,7 +21,7 @@ import {
   type GoalsSnapshot,
 } from "../core/goals.ts";
 import { Listeners } from "../core/listeners.ts";
-import { readJson, writeJsonAtomic } from "../mod/json-file.ts";
+import { CachedJsonFile, isObj } from "../mod/json-file.ts";
 import { sections } from "./section-cache.ts";
 
 const MAX_ENTRIES_PER_GOAL = 50;
@@ -206,15 +205,36 @@ function cloneGoal(g: Goal): Goal {
   };
 }
 
+function cloneStoredGoals(data: StoredGoalsFile): StoredGoalsFile {
+  return {
+    version: 1,
+    goals: data.goals.map(cloneGoal),
+    settings: { ...data.settings },
+    pulse: { ...data.pulse },
+  };
+}
+
 export class GoalsStore {
-  private readonly file: string;
   private readonly now: () => Date;
   private readonly listeners = new Listeners();
-  private cached: { mtimeMs: number; size: number; data: StoredGoalsFile } | null = null;
+  private readonly store: CachedJsonFile<StoredGoalsFile>;
 
   constructor(file: string, now: () => Date = () => new Date()) {
-    this.file = file;
     this.now = now;
+    this.store = new CachedJsonFile(file, {
+      clone: cloneStoredGoals,
+      fallback: () => ({ version: 1, goals: [], settings: { ...DEFAULT_GOALS_SETTINGS }, pulse: { ...EMPTY_GOALS_PULSE } }),
+      writeOpts: { pretty: true },
+      parse: (raw) => {
+        const r = isObj(raw) ? raw : {};
+        return {
+          version: 1,
+          goals: Array.isArray(r.goals) ? r.goals.map(normalizeGoal).filter((g): g is Goal => g !== null) : [],
+          settings: normalizeGoalsSettings(r.settings),
+          pulse: normalizePulseStatus(r.pulse),
+        };
+      },
+    });
   }
 
   onChange(listener: () => void): () => void {
@@ -222,48 +242,11 @@ export class GoalsStore {
   }
 
   private read(): StoredGoalsFile {
-    try {
-      const st = statSync(this.file);
-      if (this.cached && this.cached.mtimeMs === st.mtimeMs && this.cached.size === st.size) {
-        return {
-          version: 1,
-          goals: this.cached.data.goals.map(cloneGoal),
-          settings: { ...this.cached.data.settings },
-          pulse: { ...this.cached.data.pulse },
-        };
-      }
-      const raw = readJson(this.file) as Partial<StoredGoalsFile> | null;
-      const data: StoredGoalsFile = {
-        version: 1,
-        goals: Array.isArray(raw?.goals) ? raw.goals.map(normalizeGoal).filter((g): g is Goal => g !== null) : [],
-        settings: normalizeGoalsSettings(raw?.settings),
-        pulse: normalizePulseStatus(raw?.pulse),
-      };
-      this.cached = { mtimeMs: st.mtimeMs, size: st.size, data };
-      return {
-        version: 1,
-        goals: data.goals.map(cloneGoal),
-        settings: { ...data.settings },
-        pulse: { ...data.pulse },
-      };
-    } catch {
-      this.cached = null;
-      return { version: 1, goals: [], settings: { ...DEFAULT_GOALS_SETTINGS }, pulse: { ...EMPTY_GOALS_PULSE } };
-    }
+    return this.store.read();
   }
 
   private write(data: StoredGoalsFile): void {
-    writeJsonAtomic(this.file, data, { pretty: true });
-    try {
-      const st = statSync(this.file);
-      this.cached = {
-        mtimeMs: st.mtimeMs,
-        size: st.size,
-        data: { version: 1, goals: data.goals.map(cloneGoal), settings: { ...data.settings }, pulse: { ...data.pulse } },
-      };
-    } catch {
-      this.cached = null;
-    }
+    this.store.write(data);
     sections.clear();
     this.listeners.emit();
   }
