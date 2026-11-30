@@ -12,6 +12,8 @@ import { LokiTools, type AcpScripts } from "../daemon/acp/loki-tools.ts";
 import { scriptSandbox } from "../daemon/scripts.ts";
 import type { ChatTool } from "../daemon/chat-tools.ts";
 import { ChatProjection } from "../daemon/chats.ts";
+import { GoalsStore } from "../daemon/goals-store.ts";
+import { goalTools } from "../daemon/goals.ts";
 import { historyTools } from "../daemon/history-tools.ts";
 import { AgentStore, ChatDoc } from "../daemon/kernel/index.ts";
 import { StoreManager } from "../daemon/kernel/stores.ts";
@@ -345,5 +347,41 @@ describe("loki's tools for a chat on an ACP agent (plan 044)", () => {
     });
     expect(big.status).toBe(413);
     tools.forgetAgent("agent-local-ada");
+  });
+
+  test("goal_update validates and applies lead_habit objects and null through MCP", async () => {
+    const goalsDir = mkdtempSync(join(tmpdir(), "loki-acp-goals-"));
+    cleanups.push(() => {
+      rmSync(goalsDir, { recursive: true, force: true });
+      return Promise.resolve();
+    });
+    const goalsStore = new GoalsStore(join(goalsDir, "goals.json"));
+    const goal = goalsStore.create({
+      title: "Protect deep work",
+      horizon: "short",
+      lead_habit: { label: "3 hours/week", per_week: 3 },
+    });
+    goalsStore.toggleHabitCheckin(goal.id, "2026-11-30", true);
+
+    const { tools, conversationId } = await setup(() => Promise.resolve(goalTools(goalsStore)));
+    const loki = await connect(http(tools.serverFor("ada", conversationId) ?? undefined));
+
+    const updated = await loki.callTool({
+      name: "goal_update",
+      arguments: { id: goal.id, lead_habit: { label: "2 hours/week", per_week: 2 } },
+    });
+    expect(updated.isError).not.toBe(true);
+    expect(goalsStore.get(goal.id)?.lead_habit).toEqual({
+      label: "2 hours/week",
+      per_week: 2,
+      checkins: ["2026-11-30"],
+    });
+
+    const cleared = await loki.callTool({
+      name: "goal_update",
+      arguments: { id: goal.id, lead_habit: null },
+    });
+    expect(cleared.isError).not.toBe(true);
+    expect(goalsStore.get(goal.id)?.lead_habit).toBeNull();
   });
 });
