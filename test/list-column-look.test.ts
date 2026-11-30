@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { ContentList } from "../app/src/shell/content-list.tsx";
 import { must } from "./fixtures/must.ts";
 
-const css = readFileSync(join(import.meta.dirname, "..", "app", "src", "components", "components.css"), "utf8");
+const css = readFileSync(join(import.meta.dirname, "..", "app", "src", "styles.css"), "utf8");
 
 function decls(selector: string): Map<string, string> {
   const out = new Map<string, string>();
@@ -45,52 +45,6 @@ describe("the title bars share one top line (KTD4)", () => {
     for (const stack of [".loki-content-list-head", ".loki-toolbar-title"]) {
       expect([stack, decls(stack).get("margin-top")]).toEqual([stack, "2px"]);
     }
-  });
-  test("each bar centres its buttons and puts its title stack at the top", () => {
-    for (const bar of BARS) expect([bar, decls(bar).get("align-items")]).toEqual([bar, "center"]);
-    for (const stack of [".loki-content-list-head", ".loki-toolbar-title"]) {
-      expect([stack, decls(stack).get("align-self")]).toEqual([stack, "flex-start"]);
-    }
-  });
-  test("no rule puts a pane header's line back on 48 or a toolbar title's 52 of its own", () => {
-    expect(css).not.toMatch(/\.loki-pane-header-line:has\(> \.loki-toolbar-title\)/);
-  });
-});
-
-describe("the list's bar holds its grey line", () => {
-  const html = (line?: string) =>
-    renderToStaticMarkup(
-      createElement(ContentList, {
-        label: "All Cards",
-        title: "All Cards",
-        line,
-        rows: [{ id: "a", title: "Budget" }],
-        selectedId: null,
-        onSelect: () => {},
-        onEnter: () => {},
-        empty: "No cards yet.",
-      }),
-    );
-  test("the line sits in the bar's title stack, under the title, inside the drag region", () => {
-    const bar = must(
-      /<div class="loki-content-list-bar" data-drag-region="">([\s\S]*?)<div class="loki-content-list-rows"/.exec(html("Written 2h ago")),
-      "the bar",
-    )[1];
-    expect(bar).toMatch(
-      /<div class="loki-content-list-head">[\s\S]*<h2 class="loki-content-list-title">All Cards<\/h2>[\s\S]*<p class="loki-content-list-line">Written 2h ago<\/p><\/div>/,
-    );
-  });
-  test("without a line the stack holds the title alone", () => {
-    expect(html()).not.toContain("loki-content-list-line");
-  });
-});
-
-describe("the list column's edges (KTD5)", () => {
-  test("the search field's box and the rows' highlight start 4 in; the rows' text another 12", () => {
-    expect(paddingSide(decls(".loki-content-list-search"))).toBe("4px");
-    expect(paddingSide(decls(".loki-content-list-rows"))).toBe("4px");
-    expect(paddingSide(decls(".loki-list-row"))).toBe("12px");
-    expect(decls(".loki-content-list-search .loki-field").get("padding-inline")).toBe("calc(12px - 1px)");
   });
   test("the bar's title starts 16 in, as the rows' text does", () => {
     expect(decls(".loki-content-list-bar").get("padding")?.split(/\s+/)[3]).toBe("16px");

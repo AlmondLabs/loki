@@ -44,15 +44,17 @@ export function MenuItems({ entries }: { entries: MenuEntry[] }) {
         className="justify-between gap-3 data-disabled:pointer-events-auto"
         onClick={() => e.run()}
       >
-        <span className="loki-menu-label">
-          {icons && <span className="loki-menu-icon">{e.icon && <e.icon aria-hidden />}</span>}
+        <span className="inline-flex min-w-0 items-center gap-2">
+          {icons && (
+            <span className="inline-grid size-4 flex-none place-items-center [&_svg]:size-4 [&_svg]:stroke-[1.75]">{e.icon && <e.icon aria-hidden />}</span>
+          )}
           <span>
             {e.label}
             {e.detail && <Meta> {e.detail}</Meta>}
           </span>
         </span>
         {choice && e.checked ? (
-          <span aria-hidden className="loki-menu-check">
+          <span aria-hidden className="text-loki-accent">
             <Glyph icon={CheckIcon} />
           </span>
         ) : (

@@ -5,7 +5,7 @@ import { NAV_ROW_PADDING, NAV_TEXT_INSET } from "../app/src/settings/page-list.t
 import { PANE_INSET } from "../app/src/settings/settings.tsx";
 
 const APP = join(import.meta.dirname, "..", "app", "src");
-const css = readFileSync(join(APP, "components", "components.css"), "utf8");
+const css = readFileSync(join(APP, "styles.css"), "utf8");
 const settings = readFileSync(join(APP, "settings", "settings.tsx"), "utf8");
 const pageList = readFileSync(join(APP, "settings", "page-list.tsx"), "utf8");
 

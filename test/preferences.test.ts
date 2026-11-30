@@ -114,7 +114,7 @@ describe("Preferences: the section list is a vertical tablist of pages (plan 202
     expect(chosen[0]).toContain('data-page="skills"');
     expect(chosen[0]).toContain('tabindex="0"');
     expect(tabs.filter((t) => t.includes('tabindex="-1"'))).toHaveLength(PAGES.length - 1);
-    expect([...out.matchAll(/class="loki-settings-heading">([^<]+)</g)].map((m) => m[1])).toEqual(GROUPS.map((g) => g.title));
+    expect([...out.matchAll(/<div aria-hidden="true" class="pt-3[^"]*">([^<]+)</g)].map((m) => m[1])).toEqual(GROUPS.map((g) => g.title));
   });
 });
 

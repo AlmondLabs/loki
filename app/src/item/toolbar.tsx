@@ -20,10 +20,15 @@ export function ToolbarTitle({
 }) {
   return (
     <div className="loki-toolbar-title">
-      <Title className="loki-toolbar-name" title={onOpen ? undefined : title}>
+      <Title className="m-0 truncate text-base font-semibold text-loki-fg" title={onOpen ? undefined : title}>
         {menu ??
           (onOpen ? (
-            <button type="button" className="loki-toolbar-open" title={openTitle ?? title} onClick={onOpen}>
+            <button
+              type="button"
+              className="max-w-full cursor-default truncate border-0 bg-transparent p-0 text-left text-inherit hover:underline"
+              title={openTitle ?? title}
+              onClick={onOpen}
+            >
               {title}
             </button>
           ) : (
@@ -34,7 +39,7 @@ export function ToolbarTitle({
         {facts.map((p, i) => (
           <span key={`${p.key}-${i}`}>
             {i > 0 && " · "}
-            {p.tone === "attention" && <span aria-hidden className="loki-toolbar-dot" />}
+            {p.tone === "attention" && <span aria-hidden className="mr-1 inline-block size-1.5 rounded-full bg-loki-attention align-middle" />}
             {p.label}
           </span>
         ))}

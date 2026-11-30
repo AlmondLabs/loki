@@ -23,7 +23,7 @@ describe("the approval", () => {
 });
 
 describe("the thread under the floating header and dock", () => {
-  const css = readFileSync(join(import.meta.dirname, "..", "app", "src", "components", "components.css"), "utf8");
+  const css = readFileSync(join(import.meta.dirname, "..", "app", "src", "styles.css"), "utf8");
   test("pads itself by the measured heights", () => {
     expect(css).toMatch(/padding-top: calc\(var\(--loki-header-height\) \+ 20px\);/);
     expect(css).toMatch(/padding-bottom: calc\(var\(--loki-dock-height\) \+ 20px\);/);
@@ -100,7 +100,7 @@ describe("Flow (U6)", () => {
   });
 
   test("an outside Flow card's reply box is the glass capsule", () => {
-    const css = readFileSync(join(import.meta.dirname, "..", "app", "src", "components", "components.css"), "utf8");
+    const css = readFileSync(join(import.meta.dirname, "..", "app", "src", "styles.css"), "utf8");
     expect(css).toMatch(/\.loki-flow-card \[data-reply-box\] \[data-slot="input-group"\] \{[^}]*var\(--loki-glass-strong\)/);
   });
 });
@@ -221,8 +221,8 @@ describe("a Flow card asks one thing at a time (U16)", () => {
         openTitle: "Open Chat (O)",
       }),
     );
-    expect(title).toContain('<button type="button" class="loki-toolbar-open" title="Open Chat (O)">Signups</button>');
-    expect(title).toContain('class="loki-toolbar-dot"');
+    expect(title).toMatch(/<button type="button" class="[^"]*truncate[^"]*" title="Open Chat \(O\)">Signups<\/button>/);
+    expect(title).toContain("bg-loki-attention");
   });
 
   test("the card's moves are its header's, and the box has no row of buttons under it", () => {

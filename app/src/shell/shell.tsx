@@ -660,7 +660,7 @@ export function Shell() {
         >
           <div
             ref={chatSlot}
-            className="loki-list-column-slot"
+            className="flex min-h-0 flex-1 flex-col"
             style={{ position: "absolute", inset: 0, visibility: segment === "chats" ? undefined : "hidden" }}
           >
             <ChatListView
@@ -682,7 +682,11 @@ export function Shell() {
               drafting={drafting}
             />
           </div>
-          <div ref={setListSlot} className="loki-list-column-slot" style={{ position: "absolute", inset: 0, pointerEvents: placeOwner ? undefined : "none" }} />
+          <div
+            ref={setListSlot}
+            className="flex min-h-0 flex-1 flex-col"
+            style={{ position: "absolute", inset: 0, pointerEvents: placeOwner ? undefined : "none" }}
+          />
           {layout.listShown && <ColumnEdge label="Resize list" min={LIST_MIN} max={LIST_MAX} width={layout.list} onWidth={column.setList} />}
         </div>
 

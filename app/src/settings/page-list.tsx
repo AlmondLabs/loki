@@ -60,7 +60,7 @@ export function PageList({ page, onPick, extra }: { page: SettingsPage; onPick: 
         {groups.map(({ g, pages }) => (
           <Fragment key={g.title}>
             {/* A tablist may hold nothing but its tabs (https://www.w3.org/TR/wai-aria-1.2/#tablist), so a group's name is for the eye only. */}
-            <div aria-hidden className="loki-settings-heading">
+            <div aria-hidden className="pt-3 px-2 pb-1 text-xs font-semibold text-loki-muted first:pt-0">
               {g.title}
             </div>
             {pages.map((p) => {
@@ -77,7 +77,7 @@ export function PageList({ page, onPick, extra }: { page: SettingsPage; onPick: 
                   tabIndex={p === stop ? 0 : -1}
                   onClick={() => onPick(p)}
                 >
-                  <span aria-hidden className="loki-settings-row-icon" style={{ background: mark.tint }}>
+                  <span aria-hidden className="grid size-5 flex-none place-items-center rounded-sm text-loki-bg" style={{ background: mark.tint }}>
                     <Icon name={mark.icon} size={14} />
                   </span>
                   {pageTitle(p)}

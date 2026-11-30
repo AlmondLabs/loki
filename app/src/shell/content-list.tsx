@@ -137,9 +137,9 @@ export function ContentList({
   };
 
   return (
-    <section className="loki-content-list" aria-label={label}>
+    <section className="flex min-h-0 flex-1 flex-col" aria-label={label}>
       <ListBar title={title} count={count} line={line} newAction={newAction} />
-      {scope && <div className="loki-content-list-scope">{scope}</div>}
+      {scope && <div className="flex-none px-1 pb-2">{scope}</div>}
       {onQuery && <ListSearch label={label} query={query} onQuery={onQuery} />}
       <div ref={rowsRef} className="loki-content-list-rows" data-divided={divided || undefined}>
         {shown.length === 0 ? (
@@ -214,13 +214,13 @@ function ListBar({ title, count, line, newAction }: Pick<ContentListProps, "titl
     <div className="loki-content-list-bar" data-drag-region="">
       <LeadRoom />
       <div className="loki-content-list-head">
-        <div className="loki-content-list-name">
-          <h2 className="loki-content-list-title">{title}</h2>
-          {count !== null && <span className="loki-content-list-count">{count}</span>}
+        <div className="flex min-w-0 items-baseline gap-2">
+          <h2 className="m-0 min-w-0 truncate text-sm font-bold text-loki-fg">{title}</h2>
+          {count !== null && <span className="flex-none text-xs text-loki-muted tabular-nums">{count}</span>}
         </div>
-        {line && <p className="loki-content-list-line">{line}</p>}
+        {line && <p className="m-0 truncate text-xs text-loki-muted">{line}</p>}
       </div>
-      <div className="loki-content-list-tools">
+      <div className="ml-auto flex items-center gap-1">
         {newAction && (
           <IconButton
             size={24}
@@ -240,7 +240,7 @@ function ListSearch({ label, query, onQuery }: { label: string; query: string; o
   const searchRef = useRef<HTMLInputElement>(null);
   useEffect(() => registerActions({ "list.search": () => searchRef.current?.focus() }), []);
   return (
-    <div className="loki-content-list-search">
+    <div className="loki-content-list-search flex-none px-1 pb-2">
       <Field
         ref={searchRef}
         size="sm"
@@ -262,9 +262,9 @@ function ListSearch({ label, query, onQuery }: { label: string; query: string; o
 
 function ListEmpty({ searching, empty, newAction }: { searching: boolean } & Pick<ContentListProps, "empty" | "newAction">) {
   return (
-    <div className="loki-content-list-empty">
+    <div className="flex flex-col items-center gap-3 px-4 py-8 text-center text-sm text-loki-muted">
       {searching ? (
-        <p className="loki-content-list-empty-title">No Results</p>
+        <p className="m-0 font-semibold">No Results</p>
       ) : (
         <>
           <div>{empty}</div>

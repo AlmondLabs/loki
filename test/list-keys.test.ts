@@ -351,9 +351,9 @@ describe("the list's markup", () => {
   });
   test("the list is a section named for its source, its toolbar the title and a grey count", () => {
     const out = html({ count: 2 });
-    expect(out).toMatch(/^<section class="loki-content-list" aria-label="Friday">/);
-    expect(out).toContain('<h2 class="loki-content-list-title">Friday</h2>');
-    expect(out).toContain('<span class="loki-content-list-count">2</span>');
+    expect(out).toMatch(/^<section class="[^"]*" aria-label="Friday">/);
+    expect(out).toMatch(/<h2 class="[^"]*font-bold text-loki-fg">Friday<\/h2>/);
+    expect(out).toMatch(/<span class="[^"]*text-loki-muted tabular-nums">2<\/span>/);
   });
   test("an empty source shows its sentence and the place's New", () => {
     const out = html({ rows: [], newAction: { label: "New Chat", run: () => {} } });
@@ -367,7 +367,7 @@ describe("the list's markup", () => {
   });
   test("an empty list puts the place's New under its sentence, unless the place keeps it to the toolbar", () => {
     const newAction = { label: "New Agent", run: () => {} };
-    const under = (out: string) => out.split('class="loki-content-list-empty"')[1] ?? "";
+    const under = (out: string) => out.split('class="loki-content-list-rows"')[1] ?? "";
     expect(under(html({ rows: [], newAction }))).toContain(">New Agent</button>");
     const kept = html({ rows: [], newAction, emptyAction: false });
     expect(under(kept)).not.toContain("New Agent");

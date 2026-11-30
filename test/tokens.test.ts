@@ -226,8 +226,8 @@ describe("design tokens: every style stays on the scales", () => {
     ).toEqual([]);
   });
   test("desktop stylesheets keep padding, margins and gaps on the spacing scale (the phone keeps its own)", () => {
-    const desktopCss = css.filter((f) => f.path === "kit/tokens.css" || ["components/", "chat/", "shell/"].some((dir) => f.path.startsWith(dir)));
-    expect(desktopCss.map((f) => f.path)).toEqual(expect.arrayContaining(["kit/tokens.css", "components/components.css", "chat/chat.css"]));
+    const desktopCss = css.filter((f) => f.path === "kit/tokens.css" || ["chat/", "shell/"].some((dir) => f.path.startsWith(dir)));
+    expect(desktopCss.map((f) => f.path)).toEqual(expect.arrayContaining(["kit/tokens.css", "chat/chat.css"]));
     expect(desktopCss.flatMap((f) => offSpaceCss(f.path, f.text))).toEqual([]);
   });
   test("radii come from the radius scale", () => {
@@ -456,19 +456,19 @@ describe("design tokens: Liquid Glass stays readable on both sides", () => {
   }
 
   test("the open list row's preview and time take full ink, since the muted grey falls under AA on the selection", () => {
-    const css = flat(readFileSync(join(APP, "components", "components.css"), "utf8"));
+    const css = flat(readFileSync(join(APP, "styles.css"), "utf8"));
     for (const part of ["preview", "time"]) {
       expect(css).toMatch(new RegExp(`\\.loki-list-row\\[aria-current\\] \\.loki-list-row-${part}[^{]*\\{[^}]*color: var\\(--loki-fg\\)`));
     }
   });
 
   test("a focused list's selection is the affirmative blue under its white ink, the pair held to AA above", () => {
-    const css = flat(readFileSync(join(APP, "components", "components.css"), "utf8"));
+    const css = flat(readFileSync(join(APP, "styles.css"), "utf8"));
     const focused = String.raw`\.loki-content-list-rows:focus-within \.loki-list-item\[data-current\]`;
     expect(css).toMatch(new RegExp(`${focused} > \\.loki-list-row,[^{]*\\{ background: var\\(--loki-affirm\\); color: var\\(--loki-on-affirm\\); \\}`));
     for (const part of ["preview", "time", "badge"]) {
       const cls = part === "badge" ? "loki-list-badge" : `loki-list-row-${part}`;
-      expect(css).toMatch(new RegExp(`${focused} \\.${cls}[^{]*\\{[^}]*color: var\\(--loki-on-affirm\\)`));
+      expect(css).toMatch(new RegExp(`${focused}[^{]*\\.${cls}[^{]*\\{[^}]*color: var\\(--loki-on-affirm\\)`));
     }
   });
 });

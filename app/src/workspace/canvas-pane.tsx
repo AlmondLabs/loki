@@ -167,18 +167,18 @@ export function CanvasPane(props: DeskPaneProps) {
   const subagents = view.subagents ?? NO_SUBAGENTS;
   return (
     <OpenWorker.Provider value={openWorker}>
-      <div className="loki-canvas-pane" ref={paneRef}>
+      <div className="absolute inset-0 flex flex-col bg-loki-bg" ref={paneRef}>
         <PaneHeader
           title={name}
           subtitle={purpose}
           lead={<Icon name="desk" size={18} />}
           aside={
-            <span className="loki-canvas-pane-agent">
+            <span className="inline-flex min-w-0 items-center gap-2 whitespace-nowrap">
               <AgentFace name={agentName} src={agentId ? avatarUrl(agentId) : null} size={18} />
               <span>{agentName ?? "no agent"}</span>
               {live && (
                 <>
-                  <span className="loki-canvas-pane-live" aria-hidden />
+                  <span className="size-2 flex-none rounded-full bg-loki-positive" aria-hidden />
                   <span>{live}</span>
                 </>
               )}
@@ -202,12 +202,12 @@ export function CanvasPane(props: DeskPaneProps) {
           panelId={panelId}
         />
         <OpenChat.Provider value={props.onOpenChat}>
-          <div className="loki-canvas-pane-body">
+          <div className="relative min-h-0 flex-1">
             <div
               id={panelId("messages")}
               role="tabpanel"
               aria-label="Messages"
-              className="loki-canvas-pane-panel loki-canvas-pane-messages"
+              className="loki-canvas-pane-messages absolute inset-0 flex flex-col"
               style={{ visibility: tab === "messages" ? "inherit" : "hidden" }}
               aria-hidden={tab !== "messages"}
               onFocus={(e: FocusEvent) => (threadFocus.current = e.target as HTMLElement)}
@@ -239,7 +239,7 @@ export function CanvasPane(props: DeskPaneProps) {
                 id={panelId("workers")}
                 role="tabpanel"
                 aria-label="Workers"
-                className="loki-canvas-pane-panel loki-canvas-pane-workers"
+                className="absolute inset-0 flex flex-col"
                 style={{ visibility: tab === "workers" ? "inherit" : "hidden" }}
                 aria-hidden={tab !== "workers"}
               >

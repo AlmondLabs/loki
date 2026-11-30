@@ -25,7 +25,7 @@ describe("the label picker", () => {
   });
 
   test("takes no room in the card: its slot above the moves collapses round it", () => {
-    const css = readFileSync(join(import.meta.dirname, "..", "app", "src", "components", "components.css"), "utf8");
+    const css = readFileSync(join(import.meta.dirname, "..", "app", "src", "styles.css"), "utf8");
     const slot = /\.loki-card-picker:has\(> \.loki-label-menu\) \{([^}]*)\}/.exec(css)?.[1] ?? "";
     expect(slot).toContain("height: 0");
     expect(slot).toContain("padding: 0");

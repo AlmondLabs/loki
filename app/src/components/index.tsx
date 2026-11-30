@@ -10,10 +10,11 @@ import type {
   Ref,
   TextareaHTMLAttributes,
 } from "react";
-import { forwardRef, useId, useRef, useState } from "react";
+import { cloneElement, forwardRef, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Toaster, toast } from "sonner";
-import { cx, firstControl } from "./parts";
-import { BottomSheet, PhoneButton, PhoneChip, PhoneIconButton, PhonePopover, PhoneSwitch } from "./phone";
+import { assignRef, cx, firstControl, FOCUSABLE } from "./parts";
+import { useSheetMotion } from "./sheet-motion";
 import { LAYER } from "../kit/layers";
 import { useLeave } from "../kit/leave";
 import { lastInput } from "../kit/motion";
@@ -44,6 +45,14 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const phoneMarkup = (size?: Size) => inLan || size === "touch";
+const PHONE_BTN_SIZE: Record<Size, string> = { sm: "loki-btn--sm", md: "loki-btn--md", touch: "loki-btn--touch" };
+const PHONE_BTN_TONE: Record<Tone, string | null> = {
+  quiet: null,
+  paper: "loki-btn--paper",
+  brass: "loki-btn--brass",
+  positive: "loki-btn--positive",
+  negative: "loki-btn--negative",
+};
 
 const KIND: Record<Tone, "push" | "plain" | "default" | "destructive"> = {
   quiet: "push",
@@ -69,20 +78,16 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   const shortcut = keyTip ? ariaShortcut(keyTip) : undefined;
   if (phoneMarkup(size))
     return (
-      <PhoneButton
+      <button
         ref={ref}
         type={type}
-        tone={tone}
-        size={size}
-        bare={bare}
-        block={block}
-        className={className}
+        className={cx("loki-btn", PHONE_BTN_SIZE[size], PHONE_BTN_TONE[tone], bare && "loki-btn--bare", block && "loki-btn--block", className)}
         title={tip}
         aria-keyshortcuts={shortcut}
         {...rest}
       >
-        {children}
-      </PhoneButton>
+        {capitalChildren(children)}
+      </button>
     );
   const variant = bare && tone !== "positive" ? "ghost" : KIND[tone];
   return (
@@ -118,17 +123,13 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
 ) {
   if (inLan)
     return (
-      <PhoneIconButton
+      <button
         ref={ref}
         type={type}
-        label={label}
-        size={size}
-        tone={tone}
-        hairline={hairline}
-        danger={danger}
-        className={className}
-        style={style}
-        title={title}
+        aria-label={label}
+        title={title ?? label}
+        className={cx("loki-btn", !hairline && "loki-btn--bare", "loki-btn--icon", PHONE_BTN_TONE[tone], danger && "loki-btn--danger", className)}
+        style={{ width: size, height: size, ...style }}
         {...rest}
       />
     );
@@ -165,8 +166,36 @@ export interface ChipProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 export function Chip(props: ChipProps) {
-  if (inLan || props.touch) return <PhoneChip {...props} />;
-  const { active, brass, attention, tone, static: isStatic, touch: _touch, label, float, tag, className, style, children, type = "button", ...rest } = props;
+  const { active, brass, attention, tone, static: isStatic, touch, label, float, tag, className, style, children, type = "button", ...rest } = props;
+  if (inLan || touch) {
+    const cls = cx(
+      "loki-chip",
+      active && "loki-chip--active",
+      brass && "loki-chip--brass",
+      attention && "loki-chip--attention",
+      tone && "loki-chip--tone",
+      (isStatic || tone) && "loki-chip--static",
+      touch && "loki-chip--touch",
+      label && "loki-chip--label",
+      float && "loki-chip--float",
+      tag && "loki-chip--tag",
+      className,
+    );
+    const st = tone ? ({ "--chip-tone": tone, ...style } as CSSProperties) : style;
+    if (isStatic || tone) {
+      const { onClick: _onClick, disabled: _disabled, ...span } = rest as ButtonHTMLAttributes<HTMLButtonElement>;
+      return (
+        <span className={cls} style={st} {...span}>
+          {children}
+        </span>
+      );
+    }
+    return (
+      <button type={type} className={cls} style={st} {...rest}>
+        {children}
+      </button>
+    );
+  }
   const look = cx(
     "h-6 px-2 font-normal",
     (active || brass || attention) && "font-semibold",
@@ -328,6 +357,122 @@ export interface PopoverProps extends Omit<HTMLAttributes<HTMLDivElement>, "role
   ref?: Ref<HTMLDivElement>;
 }
 
+function BottomSheet({ label, onClose, zIndex = LAYER.modal, escape = !!onClose, className, style, cardProps, children }: SheetProps) {
+  const opener = useRef<Element | null>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const veilRef = useRef<HTMLDivElement>(null);
+  const shell = typeof document !== "undefined" ? document.querySelector<HTMLElement>(".loki-phone-shell") : null;
+  useSheetMotion(veilRef, cardRef, onClose, !!shell);
+  useEffect(() => {
+    opener.current = document.activeElement;
+    const card = cardRef.current;
+    // Outside (HTML): focus scrolls what it lands on into view; on the phone that scrolled the whole shell up under the
+    // rising sheet and back, so the sheet seemed to open twice.
+    if (card && !card.contains(document.activeElement)) (firstControl(card) ?? card).focus({ preventScroll: true });
+    return () => {
+      const el = opener.current;
+      if (el instanceof HTMLElement && document.contains(el)) el.focus({ preventScroll: true });
+    };
+  }, []);
+  const sheet: ReactNode = (
+    <div
+      ref={veilRef}
+      className="loki-veil loki-veil--bottom"
+      data-sheet
+      data-grow
+      style={{ zIndex }}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        if (e.target === e.currentTarget) onClose?.();
+      }}
+      onKeyDown={(e) => {
+        if (escape && onClose && e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          onClose();
+        } else if (e.key === "Tab" && !e.defaultPrevented) {
+          const card = cardRef.current;
+          if (!card) return;
+          const stops = [...card.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+            (el) => !el.hasAttribute("disabled") && el.tabIndex >= 0 && el.getClientRects().length > 0,
+          );
+          if (stops.length === 0) return;
+          const first = stops[0];
+          const last = stops[stops.length - 1];
+          const active = document.activeElement;
+          if (e.shiftKey && (active === first || active === card)) {
+            e.preventDefault();
+            last.focus();
+          } else if (!e.shiftKey && active === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      }}
+    >
+      <div
+        ref={cardRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        data-grow
+        className={cx("loki-sheet", "loki-sheet-card", "loki-sheet-card--bottom", className)}
+        style={style}
+        {...cardProps}
+      >
+        {children}
+      </div>
+    </div>
+  );
+  return shell ? createPortal(sheet, shell) : sheet;
+}
+
+function PopoverPanel({
+  panelRef,
+  onClose,
+  initialFocus,
+  onKeyDown,
+  ...rest
+}: HTMLAttributes<HTMLDivElement> & { panelRef?: Ref<HTMLDivElement>; onClose: () => void; initialFocus?: () => HTMLElement | null | undefined }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const latest = useRef({ onClose, initialFocus });
+  useEffect(() => {
+    latest.current = { onClose, initialFocus };
+  });
+  useEffect(() => {
+    const node = ref.current;
+    const wrapper = node?.parentElement ?? null;
+    latest.current.initialFocus?.()?.focus({ preventScroll: true });
+    const away = (e: PointerEvent) => {
+      if (e.target instanceof Node && !wrapper?.contains(e.target)) latest.current.onClose();
+    };
+    window.addEventListener("pointerdown", away, true);
+    return () => {
+      window.removeEventListener("pointerdown", away, true);
+      const a = document.activeElement;
+      if (!a || a === document.body || node?.contains(a)) wrapper?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+    };
+  }, []);
+  return (
+    <div
+      ref={(el) => {
+        ref.current = el;
+        assignRef(panelRef, el);
+      }}
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        onKeyDown?.(e);
+        if (e.defaultPrevented || e.key !== "Escape") return;
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }}
+      {...rest}
+    />
+  );
+}
+
 export function Popover({
   trigger,
   open,
@@ -345,20 +490,27 @@ export function Popover({
   const grows = open && lastInput() === "pointer";
   if (inLan || touch)
     return (
-      <PhonePopover
-        trigger={trigger}
-        open={open}
-        onOpenChange={onOpenChange}
-        anchor={anchor}
-        side={side}
-        width={width}
-        initialFocus={initialFocus}
-        ref={ref}
-        className={className}
-        style={style}
-        grows={grows}
-        {...rest}
-      />
+      <>
+        {cloneElement(trigger, {
+          "aria-haspopup": rest.role,
+          "aria-expanded": open,
+          onClick: (e: MouseEvent<HTMLButtonElement>) => {
+            trigger.props.onClick?.(e);
+            onOpenChange(!open);
+          },
+        })}
+        {open && (
+          <PopoverPanel
+            panelRef={ref}
+            onClose={() => onOpenChange(false)}
+            initialFocus={initialFocus}
+            className={cx("loki-popover", side === "above" && "loki-popover--above", className)}
+            data-grow={grows || undefined}
+            style={{ [anchor]: 8, width, transformOrigin: `${side === "above" ? "bottom" : "top"} ${anchor}`, ...style }}
+            {...rest}
+          />
+        )}
+      </>
     );
   return (
     <UiPopover open={open} onOpenChange={(next) => onOpenChange(next)}>
@@ -379,7 +531,7 @@ export function Popover({
 
 export function Kbd({ children, className, ...rest }: HTMLAttributes<HTMLSpanElement>) {
   return (
-    <span aria-hidden className={cx("loki-kbd", className)} {...rest}>
+    <span aria-hidden className={cx("ml-1 rounded-sm border border-loki-border px-1 font-mono text-xs font-normal text-loki-muted", className)} {...rest}>
       {children}
     </span>
   );
@@ -411,7 +563,7 @@ export function Dot({
 }) {
   return (
     <span
-      className={cx("loki-dot", pulse && "loki-pulse", halo && "loki-dot--halo", className)}
+      className={cx("inline-block flex-none box-border rounded-full", pulse && "loki-pulse", halo && "outline outline-1 outline-loki-panel", className)}
       style={{ width: size, height: size, background: ring ? "transparent" : color, border: `1px solid ${color}`, ...style }}
       {...rest}
     />
@@ -420,8 +572,16 @@ export function Dot({
 
 export function Empty({ title, children, card, className, ...rest }: HTMLAttributes<HTMLDivElement> & { title: ReactNode; card?: boolean }) {
   return (
-    <div className={cx("loki-empty", card && "loki-empty--card", className)} {...rest}>
-      <Title>{title}</Title>
+    <div
+      className={cx(
+        "mx-auto text-center text-loki-muted",
+        card ? "max-w-none rounded-xl border border-loki-border bg-loki-panel p-8" : "max-w-md",
+        "[&_button]:mt-3 [&_p]:mt-2 [&_p]:mb-0 [&_p]:text-sm [&_p]:leading-relaxed",
+        className,
+      )}
+      {...rest}
+    >
+      <Title className="text-2xl leading-tight">{title}</Title>
       {children}
     </div>
   );
@@ -475,14 +635,12 @@ export function Switch({
   small?: boolean;
   hideLabel?: boolean;
 }) {
-  if (!inLan)
-    return (
-      <label className={cx("inline-flex cursor-pointer items-center gap-2", small ? "text-xs" : "text-sm", on ? "text-foreground" : "text-muted-foreground")}>
-        <UiSwitch checked={on} onCheckedChange={() => onToggle()} aria-label={hideLabel ? label : undefined} size={small ? "sm" : "default"} />
-        {!hideLabel && label}
-      </label>
-    );
-  return <PhoneSwitch on={on} onToggle={onToggle} label={label} small={small} hideLabel={hideLabel} />;
+  return (
+    <label className={cx("inline-flex cursor-pointer items-center gap-2", small ? "text-xs" : "text-sm", on ? "text-foreground" : "text-muted-foreground")}>
+      <UiSwitch checked={on} onCheckedChange={() => onToggle()} aria-label={hideLabel ? label : undefined} size={small ? "sm" : "default"} />
+      {!hideLabel && label}
+    </label>
+  );
 }
 
 export const countText = (n: number): string => (n > 99 ? "99+" : String(n));
@@ -505,7 +663,7 @@ export function rowStatus({
 
 export function ListIcon({ name }: { name: IconName }) {
   return (
-    <span aria-hidden className="loki-list-icon">
+    <span aria-hidden className="inline-grid size-5 flex-none place-items-center text-inherit">
       <Icon name={name} size={16} />
     </span>
   );
@@ -594,7 +752,7 @@ export function ListRow({
         }
       >
         {lead ? (
-          <span className="loki-list-row-lead">
+          <span className="loki-list-row-lead relative inline-flex flex-none">
             {lead}
             {liveDot}
           </span>
@@ -646,16 +804,16 @@ export function ListSection({
 }) {
   const inner = (
     <>
-      {onToggle && <Icon name="chevron-down" size={12} className={cx("loki-list-section-chev", !open && "loki-list-section-chev--folded")} />}
+      {onToggle && <Icon name="chevron-down" size={12} className={cx("transition-transform duration-120", !open && "-rotate-90")} />}
       {face ?? (icon && <Icon name={icon} size={14} />)}
-      <span className="loki-list-section-title">{title}</span>
-      {count != null && count > 0 && <span className="loki-list-section-count">{countText(count)}</span>}
+      <span className="min-w-0 truncate">{title}</span>
+      {count != null && count > 0 && <span className="text-xs font-normal text-loki-muted">{countText(count)}</span>}
     </>
   );
   return (
-    <section className="loki-list-section" aria-label={title}>
+    <section className="m-0 mb-2" aria-label={title}>
       <div className="loki-list-section-head">
-        <h2 className="loki-list-section-heading">
+        <h2 className="m-0 min-w-0 flex-1 text-inherit font-normal">
           {onToggle ? (
             <button type="button" className="loki-list-section-toggle" aria-expanded={open} onClick={onToggle}>
               {inner}
@@ -664,7 +822,7 @@ export function ListSection({
             <span className="loki-list-section-toggle">{inner}</span>
           )}
         </h2>
-        {aside && <span className="loki-list-section-aside">{aside}</span>}
+        {aside && <span className="inline-flex flex-none items-center gap-1 text-xs text-loki-muted">{aside}</span>}
         {actions && <span className="loki-list-section-actions">{actions}</span>}
       </div>
       {open && children && <ul className="loki-list">{children}</ul>}
@@ -721,7 +879,7 @@ export function TabRow<T extends string>({
             {t.icon && <Icon name={t.icon} size={14} />}
             {t.label}
             {t.status?.glyph}
-            {t.count != null && t.count > 0 && <span className="loki-tab-count">{countText(t.count)}</span>}
+            {t.count != null && t.count > 0 && <span className="text-xs font-normal text-loki-muted">{countText(t.count)}</span>}
             {t.status && (
               <span id={`${described}-${t.id}`} hidden>
                 {t.status.words}
@@ -775,12 +933,12 @@ export function PaneHeader<T extends string>({
         <LeadRoom />
         {line ?? (
           <>
-            {lead && <span className="loki-pane-header-lead">{lead}</span>}
-            <h1 id={titleId} className="loki-pane-title">
+            {lead && <span className="inline-flex flex-none text-loki-fg">{lead}</span>}
+            <h1 id={titleId} className="m-0 min-w-0 truncate text-base font-bold text-loki-fg">
               {title}
             </h1>
-            {aside && <span className="loki-meta loki-pane-header-aside">{aside}</span>}
-            {actions && <span className="loki-pane-header-actions">{actions}</span>}
+            {aside && <span className="loki-meta min-w-0">{aside}</span>}
+            {actions && <span className="ml-auto flex flex-none items-center gap-1">{actions}</span>}
           </>
         )}
       </div>
@@ -793,10 +951,10 @@ export function PaneHeader<T extends string>({
 
 export function EmptyPane({ icon, title, children, className, ...rest }: HTMLAttributes<HTMLDivElement> & { icon?: IconName; title: ReactNode }) {
   return (
-    <div className={cx("loki-empty-pane", className)} {...rest}>
-      <div className="loki-empty">
-        {icon && <Icon name={icon} size={28} className="loki-empty-pane-icon" />}
-        <Title>{title}</Title>
+    <div className={cx("grid min-h-0 flex-1 place-items-center box-border px-6 py-8", className)} {...rest}>
+      <div className="mx-auto max-w-md text-center text-loki-muted [&_button]:mt-3 [&_p]:mt-2 [&_p]:mb-0 [&_p]:text-sm [&_p]:leading-relaxed">
+        {icon && <Icon name={icon} size={28} className="mx-auto mb-3 text-loki-muted" />}
+        <Title className="text-2xl leading-tight">{title}</Title>
         {children}
       </div>
     </div>

@@ -159,8 +159,9 @@ describe("desk pane: the hidden tab hides all of it", () => {
 
   test("the Workers panel starts below the pane header rather than sharing Messages' header overlap class", () => {
     const src = readFileSync(new URL("../app/src/workspace/canvas-pane.tsx", import.meta.url), "utf8");
-    expect(src).toContain('id={panelId("workers")}');
-    expect(src).toContain("loki-canvas-pane-workers");
+    const workersPanel = src.split('id={panelId("workers")}')[1] ?? "";
+    expect(workersPanel).toBeTruthy();
+    expect(workersPanel).not.toContain("loki-canvas-pane-messages");
     expect(src.match(/loki-canvas-pane-messages/g)).toHaveLength(1);
   });
 });
