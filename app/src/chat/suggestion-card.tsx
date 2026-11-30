@@ -11,6 +11,7 @@ import type { SuggestionAction } from "../../../core/frames.ts";
 import type { Suggestion, SuggestionTarget } from "../../../core/frame-types.ts";
 import { Button, Chip, Field, IconButton, Meta, Row, Sheet, sentence } from "../components";
 import { Icon } from "../shared/icons";
+import { PHONE_SOLID_SHEET, PHONE_SOLID_SHEET_STYLE } from "../phone/ui";
 import { MARKDOWN_COMPONENTS } from "./markdown-image";
 import { buildSearchIndex, rankHits, type Indexed } from "../shared/search";
 import { isMainChat } from "../../../core/chat-scope.ts";
@@ -220,7 +221,7 @@ export function SuggestionChip({ source, rt, blocked = null, touch = false, tick
             {settled.map(([id, t]) => (
               <div
                 key={id}
-                className="loki-suggestion flex items-center gap-2 border-t border-loki-border px-4 py-2 font-sans text-sm text-loki-fg first:border-t-0"
+                className="flex items-center gap-2 border-t border-loki-border px-4 py-2 font-sans text-sm text-loki-fg first:border-t-0 in-[.loki-phone]:px-3 in-[.loki-phone]:py-2"
                 role="status"
               >
                 <span className="min-w-0 font-semibold wrap-anywhere">{t.title}</span>
@@ -266,7 +267,7 @@ const stopEvent = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
 function SuggestionPanel({ touch, count, onClose, children }: { touch: boolean; count: number; onClose: () => void; children: ReactNode }) {
   const head = (
-    <div className="loki-suggestion-modal-head flex items-center gap-3 border-b border-loki-border py-3 pr-3 pl-4">
+    <div className="flex items-center gap-3 border-b border-loki-border py-3 pr-3 pl-4 in-[.loki-phone]:pt-1 in-[.loki-phone]:pr-2 in-[.loki-phone]:pb-2 in-[.loki-phone]:pl-3">
       <span className="text-base font-bold text-loki-fg">Suggestions</span>
       {count > 0 && <Meta>{`${count} waiting`}</Meta>}
       <span className="flex-1" />
@@ -280,7 +281,7 @@ function SuggestionPanel({ touch, count, onClose, children }: { touch: boolean; 
     // shell's root, would otherwise swipe the Inbox card underneath.
     return (
       <div className="contents" onPointerDown={stopEvent} onPointerMove={stopEvent} onPointerUp={stopEvent} onPointerCancel={stopEvent}>
-        <Sheet label="Suggestions" onClose={onClose} placement="bottom" className="loki-phone-sheet loki-suggestion-sheet">
+        <Sheet label="Suggestions" onClose={onClose} placement="bottom" className={PHONE_SOLID_SHEET} style={PHONE_SOLID_SHEET_STYLE}>
           {head}
           {children}
         </Sheet>
@@ -332,7 +333,7 @@ export function SuggestionCardView({
   const off = busy || sending || !!blocked;
   return (
     <div
-      className="loki-suggestion border-t border-loki-border px-4 py-2 font-sans text-sm text-loki-fg first:border-t-0"
+      className="border-t border-loki-border px-4 py-2 font-sans text-sm text-loki-fg first:border-t-0 in-[.loki-phone]:px-3 in-[.loki-phone]:py-2"
       data-suggestion={s.id}
       data-open={open || undefined}
     >

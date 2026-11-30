@@ -37,6 +37,13 @@
   --color-loki-mark-slack: var(--loki-mark-slack);
   --color-loki-mark-mail: var(--loki-mark-mail);
   --color-loki-mark-jira: var(--loki-mark-jira);
+  --color-phone-link: var(--phone-link);
+  --color-phone-affirm: var(--phone-affirm);
+  --color-phone-on-affirm: var(--phone-on-affirm);
+  --color-phone-unread: var(--phone-unread);
+  --color-phone-on-unread: var(--phone-on-unread);
+  --color-phone-nav-active: var(--phone-nav-active);
+  --color-phone-presence: var(--phone-presence);
   --font-loki: var(--loki-font);
   --font-loki-display: var(--loki-display);
   --font-loki-label: var(--loki-label);
@@ -2012,5 +2019,416 @@ img.loki-emoji,
 @media (hover: none) {
   .loki-bubble-copy {
     opacity: 0.55;
+  }
+}
+
+html:has(.loki-phone-shell),
+html:has(.loki-phone-shell) body {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.loki-phone-shell {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+  background: var(--loki-bg);
+  transition: background-color 200ms ease-out;
+}
+@supports (height: 100svh) {
+  .loki-phone-shell {
+    height: 100svh;
+  }
+}
+@supports (height: 100dvh) {
+  .loki-phone-shell {
+    height: 100dvh;
+  }
+}
+.loki-phone-shell[data-keyboard] {
+  top: var(--phone-viewport-top, 0px);
+  bottom: auto;
+  height: var(--phone-viewport-height, 100%);
+  --phone-safe-bottom: 0px;
+}
+.loki-phone-shell[data-keyboard] .loki-phone-notice {
+  display: none;
+}
+.loki-phone-shell[data-edge-drag] {
+  background: var(--phone-behind);
+}
+.loki-phone-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  transform-origin: 50% 0;
+  transition:
+    transform var(--spring-smooth-ms) var(--spring-smooth),
+    border-radius var(--spring-smooth-ms) var(--spring-smooth);
+}
+.loki-phone-shell[data-edge-drag] > .loki-phone-main {
+  background: var(--loki-bg);
+  box-shadow: var(--phone-lift-shadow);
+}
+.loki-phone-shell:not([data-screen="tab"]) > .loki-phone-main {
+  touch-action: pan-y pinch-zoom;
+}
+.loki-phone-shell:has(> .loki-veil--bottom:not([data-leaving])) {
+  background: var(--phone-behind);
+}
+.loki-phone-shell:has(> .loki-veil--bottom:not([data-leaving])) > .loki-phone-main {
+  overflow: hidden;
+  background: var(--loki-bg);
+  border-radius: var(--phone-radius-md);
+  transform: translateY(calc(var(--phone-safe-top) + 8px)) scale(0.94);
+}
+.loki-phone-shell[data-sheet-drag] > .loki-phone-main {
+  transition: none;
+}
+.loki-phone-shell:has(> .loki-veil--bottom:not([data-leaving])) > .loki-phone-dock {
+  opacity: 0;
+}
+.loki-phone {
+  --loki-focus-flash: var(--phone-focus);
+}
+.loki-phone :is(button, a, summary, select, [role="button"], [tabindex]):focus-visible {
+  outline: 2px solid var(--loki-muted);
+  outline-offset: 2px;
+  animation: loki-focus-flash 1s ease-out;
+}
+.loki-phone :is(input, textarea):focus-visible,
+.loki-phone .loki-phone-search-input:focus-visible,
+.loki-phone-search-field:focus-within {
+  outline: 2px solid transparent;
+  animation: none;
+}
+.loki-phone [data-phone-heading]:focus-visible {
+  outline-color: transparent;
+  animation: none;
+}
+.loki-phone button,
+.loki-phone a,
+.loki-phone [role="button"] {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.loki-phone-scroll::after {
+  content: "";
+  display: block;
+  height: var(--phone-nav-clearance, 0px);
+}
+.loki-phone-page:has(> .loki-phone-compose) .loki-phone-scroll::after {
+  height: calc(max(var(--phone-nav-clearance, 0px), var(--phone-safe-bottom)) + 56px + var(--phone-space-3));
+}
+.loki-phone-rail,
+.loki-phone-chips {
+  scrollbar-width: none;
+}
+.loki-phone-rail::-webkit-scrollbar,
+.loki-phone-chips::-webkit-scrollbar {
+  display: none;
+}
+.loki-phone-page[hidden] {
+  display: none;
+}
+.loki-phone-convo-body [data-thread-scroll] {
+  padding-top: calc(var(--phone-top-clearance) + var(--phone-space-4)) !important;
+  padding-bottom: calc(var(--loki-dock-height) + var(--phone-space-4)) !important;
+}
+.loki-phone-card [data-thread-scroll] {
+  touch-action: pan-y;
+  padding-bottom: calc(var(--loki-dock-height) + var(--phone-space-2)) !important;
+  scroll-padding-bottom: var(--loki-dock-height);
+}
+.loki-phone-convo-body .loki-latest-chip,
+.loki-phone-card .loki-latest-chip {
+  bottom: calc(var(--loki-dock-height) + var(--phone-space-3)) !important;
+}
+.loki-phone .loki-dock [data-slot="input-group"],
+.loki-phone .loki-popover {
+  border-color: transparent;
+  background: var(--loki-glass-strong);
+  -webkit-backdrop-filter: var(--loki-glass-blur);
+  backdrop-filter: var(--loki-glass-blur);
+  box-shadow:
+    inset 0 0.5px 0 var(--loki-glass-hi),
+    0 0 0 0.5px var(--loki-glass-edge),
+    var(--loki-shadow-float);
+}
+.loki-phone
+  :is(
+    .loki-msg-action,
+    .loki-file-chip-remove,
+    .loki-steps-line,
+    .loki-steps-failure,
+    .loki-chip.loki-suggestion-chip,
+    .loki-model-close,
+    .loki-phone-thread .loki-chip--float
+  ) {
+  position: relative;
+}
+.loki-phone .loki-msg-action::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+.loki-phone .loki-file-chip-remove::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+}
+.loki-phone :is(.loki-steps-line, .loki-steps-failure)::after {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
+}
+.loki-phone .loki-chip.loki-suggestion-chip::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+.loki-phone :is(.loki-model-close::after, .loki-phone-thread .loki-chip--float::after) {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
+}
+.loki-phone-card [data-reply-handle] {
+  touch-action: none;
+  cursor: grab;
+}
+.loki-phone-card [data-reply-handle] textarea {
+  pointer-events: none;
+  max-height: calc(var(--phone-touch) - var(--phone-space-2));
+  overflow: hidden;
+}
+.loki-phone .loki-composer-box[data-folded] {
+  flex-direction: row;
+  align-items: center;
+}
+.loki-phone .loki-composer-box[data-folded] > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.loki-phone .loki-phone-card .loki-msg-day-pill-wrap,
+.loki-phone .loki-phone-card .loki-msg-day::before {
+  display: none;
+}
+.loki-phone .loki-msg-body .loki-md pre {
+  max-width: 100%;
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow-x: auto;
+  border-radius: var(--phone-radius-sm);
+  -webkit-overflow-scrolling: touch;
+}
+.loki-phone .loki-msg-body .loki-md :is(pre code, code) {
+  font-size: var(--phone-text-meta);
+  overflow-wrap: anywhere;
+}
+.loki-phone-row:not(:has(.loki-phone-row-preview)) {
+  min-height: var(--phone-touch);
+}
+.loki-phone-row:not(:has(.loki-phone-row-preview)) .loki-phone-row-time {
+  align-self: center;
+  padding-top: 0;
+}
+.loki-phone .loki-sheet-card--bottom {
+  animation: loki-sheet-rise var(--spring-smooth-ms) var(--spring-smooth) both;
+}
+.loki-phone :is(.loki-sheet-card--bottom[data-fits], .loki-model-head) {
+  touch-action: none;
+}
+.loki-phone :is(.loki-composer-send:not(:disabled), .loki-composer-stop),
+.loki-phone-nav-badge {
+  animation: loki-pop var(--spring-bouncy-ms) var(--spring-bouncy);
+}
+.loki-phone .loki-md--live .loki-word {
+  animation: loki-word-in 200ms ease-out;
+}
+.loki-phone [data-arrived],
+.loki-phone-empty[data-done] > :not(.loki-phone-empty-mark) {
+  animation: loki-rise-in var(--spring-smooth-ms) var(--spring-smooth) both;
+}
+.loki-phone-empty[data-done] > .loki-phone-empty-mark {
+  animation: loki-mark-in var(--spring-bouncy-ms) var(--spring-bouncy) both;
+}
+.loki-phone .loki-latest-chip,
+.loki-phone-undo {
+  animation: loki-chip-in var(--spring-smooth-ms) var(--spring-smooth);
+}
+.loki-phone-card[data-refused] {
+  animation: loki-shake 360ms ease-out;
+}
+.loki-phone-skel {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: var(--loki-hover);
+}
+.loki-phone-skel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--loki-panel) 70%, transparent), transparent);
+  animation: loki-skel-sweep 1.4s ease-in-out infinite;
+}
+.loki-phone .loki-banner {
+  animation: loki-banner-in var(--spring-smooth-ms) var(--spring-smooth);
+}
+.loki-phone-learn-card[data-rise] {
+  animation: loki-card-rise var(--spring-smooth-ms) var(--spring-smooth) 60ms both;
+}
+@keyframes loki-live-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+html[data-nav="push"]:has(.loki-phone-shell)::view-transition-old(root) {
+  animation: loki-nav-under-out var(--spring-smooth-ms) var(--spring-smooth) both;
+}
+html[data-nav="push"]:has(.loki-phone-shell)::view-transition-new(root) {
+  animation: loki-nav-in var(--spring-smooth-ms) var(--spring-smooth) both;
+  box-shadow: var(--phone-lift-shadow);
+}
+html[data-nav="pop"]:has(.loki-phone-shell)::view-transition-old(root) {
+  z-index: 1;
+  animation: loki-nav-out var(--nav-ms, var(--spring-smooth-ms)) var(--nav-ease, var(--spring-smooth)) both;
+  box-shadow: var(--phone-lift-shadow);
+}
+html[data-nav="pop"]:has(.loki-phone-shell)::view-transition-new(root) {
+  animation: loki-nav-under-in var(--nav-ms, var(--spring-smooth-ms)) var(--nav-ease, var(--spring-smooth)) both;
+}
+html[data-nav="zoom"] .loki-phone-shell[data-screen="tab"] .loki-phone-flow:not([data-away]) .loki-phone-card[data-role="top"],
+html[data-nav="zoom"] .loki-phone-shell[data-screen="conversation"] > .loki-phone-main {
+  view-transition-name: loki-zoom;
+}
+html[data-nav="zoom"]:has(.loki-phone-shell)::view-transition-group(loki-zoom) {
+  animation-duration: var(--spring-smooth-ms);
+  animation-timing-function: var(--spring-smooth);
+  overflow: clip;
+}
+html[data-nav="zoom"]:has(.loki-phone-shell)::view-transition-old(loki-zoom),
+html[data-nav="zoom"]:has(.loki-phone-shell)::view-transition-new(loki-zoom) {
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  animation-duration: 220ms;
+}
+html[data-nav="zoom"]:has(.loki-phone-shell)::view-transition-old(root),
+html[data-nav="zoom"]:has(.loki-phone-shell)::view-transition-new(root) {
+  animation-duration: 220ms;
+}
+html[data-nav="fade"]:has(.loki-phone-shell)::view-transition-old(root),
+html[data-nav="fade"]:has(.loki-phone-shell)::view-transition-new(root) {
+  animation-duration: 160ms;
+}
+@keyframes loki-pop {
+  from {
+    scale: 0.8;
+  }
+  to {
+    scale: 1;
+  }
+}
+@keyframes loki-sheet-rise {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes loki-nav-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes loki-nav-under-out {
+  to {
+    transform: translateX(-30%);
+    filter: brightness(0.7);
+  }
+}
+@keyframes loki-nav-out {
+  to {
+    transform: translateX(calc(100% - var(--nav-from, 0px)));
+  }
+}
+@keyframes loki-nav-under-in {
+  from {
+    transform: translateX(-30%);
+    filter: brightness(0.7);
+  }
+}
+@keyframes loki-word-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes loki-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes loki-chip-in {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+    scale: 0.9;
+  }
+}
+@keyframes loki-shake {
+  0%,
+  100% {
+    translate: 0;
+  }
+  20% {
+    translate: -8px 0;
+  }
+  40% {
+    translate: 7px 0;
+  }
+  60% {
+    translate: -4px 0;
+  }
+  80% {
+    translate: 2px 0;
+  }
+}
+@keyframes loki-skel-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes loki-mark-in {
+  from {
+    opacity: 0;
+    scale: 0.5;
+  }
+}
+@keyframes loki-banner-in {
+  from {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+}
+@keyframes loki-card-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.97);
   }
 }

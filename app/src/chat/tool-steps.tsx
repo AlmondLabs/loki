@@ -2,6 +2,7 @@ import { createContext, memo, useContext, useEffect, useState } from "react";
 import type { TranscriptRow, WholeRow } from "../../../core/attention/transcript.ts";
 import { Button, Sheet } from "../components";
 import { Icon } from "../shared/icons";
+import { PHONE_SOLID_SHEET, PHONE_SOLID_SHEET_STYLE } from "../phone/ui";
 import {
   isNamedStep,
   lastFailure,
@@ -57,10 +58,10 @@ export function useWhole(row: TranscriptRow): { whole: WholeRow | undefined; sta
   };
 }
 
-const STEPS_NONE = "m-0 text-loki-muted";
-const STEPS_HEADING = "loki-steps-heading m-0 mb-1 text-xs font-semibold text-loki-muted";
+const STEPS_NONE = "m-0 text-loki-muted in-[.loki-phone]:text-sm";
+const STEPS_HEADING = "m-0 mb-1 text-xs font-semibold text-loki-muted in-[.loki-phone]:mb-2 in-[.loki-phone]:text-sm in-[.loki-phone]:font-bold";
 const STEPS_CODE =
-  "loki-steps-code m-0 overflow-auto whitespace-pre-wrap rounded-lg border border-loki-border bg-loki-panel p-2 font-mono text-xs leading-snug text-loki-fg wrap-anywhere data-[failed]:border-loki-negative";
+  "m-0 overflow-auto whitespace-pre-wrap rounded-lg border border-loki-border bg-loki-panel p-2 font-mono text-xs leading-snug text-loki-fg wrap-anywhere data-[failed]:border-loki-negative in-[.loki-phone]:max-h-none in-[.loki-phone]:py-3 in-[.loki-phone]:px-4 in-[.loki-phone]:rounded-xl";
 
 function NotLoaded({ retry }: { retry: () => void }) {
   return (
@@ -120,12 +121,12 @@ export const ToolSteps = memo(
 
 function StepText({ row, line }: { row: TranscriptRow; line: StepLineText }) {
   return (
-    <span className="loki-steps-text grid min-w-0">
-      <span className="loki-steps-verb loki-truncate inline-flex items-baseline gap-2 text-loki-fg">
+    <span className="grid min-w-0 flex-1">
+      <span className="loki-truncate inline-flex items-baseline gap-2 text-loki-fg in-[.loki-phone]:text-base in-[.loki-phone]:in-data-[minor]:text-sm in-[.loki-phone]:in-data-[minor]:text-loki-muted">
         <span className="loki-truncate">{stepVerbOf(row)}</span>
         {stepFailed(row) && <span className="text-loki-negative">Failed</span>}
       </span>
-      <span className="loki-steps-target loki-truncate">{line.title}</span>
+      <span className="loki-truncate in-[.loki-phone]:text-sm in-[.loki-phone]:text-loki-muted">{line.title}</span>
     </span>
   );
 }
@@ -133,7 +134,7 @@ function StepText({ row, line }: { row: TranscriptRow; line: StepLineText }) {
 function StepOneLine({ row, line }: { row: TranscriptRow; line: StepLineText }) {
   return (
     <span className="flex min-w-0 flex-1 items-baseline gap-3">
-      <span className="loki-steps-verb loki-truncate inline-flex items-baseline gap-2 text-loki-fg">{line.title}</span>
+      <span className="loki-truncate inline-flex items-baseline gap-2 text-loki-fg">{line.title}</span>
       <span className={`ml-auto flex-none text-xs ${stepFailed(row) ? "text-loki-negative" : "text-loki-muted"}`} data-failed={stepFailed(row) || undefined}>
         {line.tag}
       </span>
@@ -151,7 +152,7 @@ function EventResult({ row }: { row: TranscriptRow }) {
   if (state === "failed") return <NotLoaded retry={retry} />;
   if (!whole?.detail && !row.command) return <p className={STEPS_NONE}>Nothing more was recorded for this step.</p>;
   return (
-    <div className="loki-steps-detail mt-1 mr-0 mb-2 ml-6 grid gap-2">
+    <div className="mt-1 mr-0 mb-2 ml-6 grid gap-2 in-[.loki-phone]:m-0 in-[.loki-phone]:gap-4 in-[.loki-phone]:pb-2">
       {row.command && (
         <section>
           <h3 className={STEPS_HEADING}>Command</h3>
@@ -197,11 +198,13 @@ function ToolDetail({ row }: { row: TranscriptRow }) {
   if (state === "failed") return <NotLoaded retry={retry} />;
   if (!t?.input && !t?.output && !t?.description) return <p className={STEPS_NONE}>No input or output was recorded for this step.</p>;
   return (
-    <div className="loki-steps-detail mt-1 mr-0 mb-2 ml-6 grid gap-2">
+    <div className="mt-1 mr-0 mb-2 ml-6 grid gap-2 in-[.loki-phone]:m-0 in-[.loki-phone]:gap-4 in-[.loki-phone]:pb-2">
       {t.description && (
         <section>
           <h3 className={STEPS_HEADING}>Description</h3>
-          <p className="loki-steps-desc m-0 rounded-lg border border-loki-border bg-loki-panel p-2 leading-snug text-loki-fg wrap-anywhere">{t.description}</p>
+          <p className="m-0 rounded-lg border border-loki-border bg-loki-panel p-2 leading-snug text-loki-fg wrap-anywhere in-[.loki-phone]:py-3 in-[.loki-phone]:px-4 in-[.loki-phone]:rounded-xl">
+            {t.description}
+          </p>
         </section>
       )}
       {t.input && (
@@ -266,7 +269,7 @@ function Filters({ rows, value, onChange }: { rows: TranscriptRow[]; value: Filt
 function StepLine({ row, line, size, twoLines = false }: { row: TranscriptRow; line: StepLineText; size: number; twoLines?: boolean }) {
   return (
     <>
-      <Icon name={line.icon} size={size} className="loki-steps-icon mt-px flex-none" />
+      <Icon name={line.icon} size={size} className="mt-px flex-none in-[.loki-phone]:mt-0 in-[.loki-phone]:text-loki-muted" />
       {twoLines ? <StepText row={row} line={line} /> : <StepOneLine row={row} line={line} />}
     </>
   );
@@ -305,31 +308,48 @@ function StepsSheet({ rows, title, start, onClose }: { rows: TranscriptRow[]; ti
   const step = at === null ? null : rows[at];
   const lines = stepLines(rows);
   return (
-    <Sheet label={step ? stepName(step) : title} onClose={onClose} placement="bottom" className="loki-phone-sheet loki-steps-sheet">
-      <div className="loki-steps-head">
-        <span aria-hidden className="loki-steps-grip" />
-        <div className="loki-steps-bar">
+    <Sheet label={step ? stepName(step) : title} onClose={onClose} placement="bottom" className={PHONE_SOLID_SHEET} style={PHONE_SOLID_SHEET_STYLE}>
+      <div className="grid justify-items-center gap-2 touch-none">
+        <span aria-hidden className="w-9 h-1 rounded-full bg-loki-control-border" />
+        <div className="w-full grid grid-cols-[44px_minmax(0,1fr)] items-center gap-3 pb-3">
           {step ? (
-            <button type="button" className="loki-steps-round" aria-label="Back to the steps" onClick={() => setAt(null)}>
+            <button
+              type="button"
+              className="grid place-items-center w-11 h-11 p-0 border-0 rounded-full bg-loki-hover text-loki-fg cursor-pointer"
+              aria-label="Back to the steps"
+              onClick={() => setAt(null)}
+            >
               <Icon name="back" size={20} />
             </button>
           ) : (
-            <button type="button" className="loki-steps-round" aria-label="Close" onClick={onClose}>
+            <button
+              type="button"
+              className="grid place-items-center w-11 h-11 p-0 border-0 rounded-full bg-loki-hover text-loki-fg cursor-pointer"
+              aria-label="Close"
+              onClick={onClose}
+            >
               <Icon name="close" size={20} />
             </button>
           )}
-          <h2 className="loki-steps-title">{step ? stepTitle(stepName(step)) : title}</h2>
+          <h2 className="m-0 truncate text-left font-bold" style={{ fontSize: "var(--phone-text-emph)" }}>
+            {step ? stepTitle(stepName(step)) : title}
+          </h2>
         </div>
       </div>
       {step ? (
         <StepDetail row={step} />
       ) : (
-        <ol className="loki-steps-timeline">
+        <ol className="list-none m-0 p-0 pb-2 [&>li]:relative [&>li+li]:before:content-[''] [&>li+li]:before:absolute [&>li+li]:before:left-5 [&>li+li]:before:-top-3 [&>li+li]:before:w-px [&>li+li]:before:h-6 [&>li+li]:before:bg-loki-border">
           {rows.map((row, k) => (
             <li key={k}>
-              <button type="button" className="loki-steps-step" data-minor={!isNamedStep(row) || undefined} onClick={() => setAt(k)}>
+              <button
+                type="button"
+                className="flex w-full min-h-16 items-center gap-4 py-2 px-3 border-0 rounded-xl bg-transparent text-loki-fg text-left cursor-pointer active:bg-loki-hover data-[minor]:min-h-13"
+                data-minor={!isNamedStep(row) || undefined}
+                onClick={() => setAt(k)}
+              >
                 <StepLine row={row} line={lines[k]} size={20} twoLines />
-                <Icon name="chevron-right" size={18} className="loki-steps-open-chev" />
+                <Icon name="chevron-right" size={18} className="flex-none self-center text-loki-muted" />
               </button>
             </li>
           ))}

@@ -5,7 +5,7 @@ import { PHONE_APPEARANCE, linkWord, routeOf, updateState, type LinkState, type 
 import { currentBuild } from "./update-bar";
 import { useTheme } from "../theme";
 import { FactRow, MenuRow, RowGroup, StateWord } from "./rows";
-import { BackButton, ConfirmSheet, Scroll, TopBar } from "./ui";
+import { BackButton, ConfirmSheet, PHONE_FACT, PHONE_GROUP_NOTE, PHONE_PAGE, PHONE_TYPE, Scroll, TopBar, safeX } from "./ui";
 import { messageOf } from "../../../core/errors.ts";
 import { standalone } from "./edge-swipe";
 
@@ -25,10 +25,10 @@ function Page({
   children: ReactNode;
 }) {
   return (
-    <div className="loki-phone-page">
+    <div className={PHONE_PAGE}>
       <TopBar left={<BackButton onClick={onBack} label={backLabel} />} title={title} banner={banner} />
       <Scroll flush>
-        <div className="loki-phone-groups">{children}</div>
+        <div className="grid">{children}</div>
       </Scroll>
     </div>
   );
@@ -49,7 +49,7 @@ export function Preferences({ banner, backLabel = "more", onBack }: { banner?: R
           />
         ))}
       </RowGroup>
-      <p className="loki-phone-group-note">
+      <p className={PHONE_GROUP_NOTE} style={{ ...safeX(), ...PHONE_TYPE.meta, lineHeight: "var(--phone-leading)" }}>
         {theme.preference === "system" ? `Following this phone's setting: ${theme.resolved} now.` : `Always ${theme.resolved}.`} Kept on this phone only.
       </p>
     </Page>
@@ -106,7 +106,7 @@ export function ConnectionPage({
         <FactRow label="Address" value={location.host} />
         <FactRow label="Route" value={routeOf(location.host, location.protocol)} />
       </RowGroup>
-      <p className="loki-phone-group-note">
+      <p className={PHONE_GROUP_NOTE} style={{ ...safeX(), ...PHONE_TYPE.meta, lineHeight: "var(--phone-leading)" }}>
         The link reconnects by itself. The route is the address this page was opened on; the other route (Wi‑Fi or Tailscale) is another address, paired on its
         own from Preferences › Phone on the Mac.
       </p>
@@ -157,7 +157,7 @@ export function AboutPage({
         <FactRow label="Viewport" value={<ViewportFact />} />
       </RowGroup>
       <RowGroup title="On the Mac">
-        <li className="loki-phone-fact loki-phone-fact--prose">
+        <li className={`${PHONE_FACT} !block text-loki-muted`} style={{ ...safeX(), ...PHONE_TYPE.body }}>
           Providers, agents and skills live in loki on the Mac. This phone reads the chats, answers the Inbox and talks to the agents; the Mac does the rest.
         </li>
       </RowGroup>

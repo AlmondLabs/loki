@@ -432,17 +432,32 @@ export function Conversation({
 
           {onApprove && !proposals && (
             <div
-              className="loki-conversation-footer relative flex flex-wrap items-center gap-2"
+              data-approve-footer=""
+              className="relative flex flex-wrap items-center gap-2"
               style={{ padding: `0 calc(12px + ${g.right}) calc(12px + ${g.bottom}) calc(12px + ${g.left})` }}
             >
               {(() => {
                 const approve = (
-                  <Button key="approve" size="touch" tone="positive" className="loki-approve" onClick={() => onApprove("allow")} kbd={hints?.approve}>
+                  <Button
+                    key="approve"
+                    size="touch"
+                    tone="positive"
+                    className="flex-1 min-h-11 rounded-xl border-phone-affirm bg-phone-affirm text-phone-on-affirm font-bold justify-center"
+                    onClick={() => onApprove("allow")}
+                    kbd={hints?.approve}
+                  >
                     Approve
                   </Button>
                 );
                 const deny = (
-                  <Button key="deny" size="touch" tone="negative" className="loki-deny" onClick={() => onApprove("deny")} kbd={hints?.deny}>
+                  <Button
+                    key="deny"
+                    size="touch"
+                    tone="negative"
+                    className="flex-1 min-h-11 rounded-xl border-loki-border bg-loki-hover text-loki-negative font-bold justify-center"
+                    onClick={() => onApprove("deny")}
+                    kbd={hints?.deny}
+                  >
                     Deny
                   </Button>
                 );
@@ -451,7 +466,7 @@ export function Conversation({
                     key="always"
                     size="touch"
                     tone="paper"
-                    className="loki-approve-always"
+                    className="order-3 basis-full min-h-11 border-0 bg-transparent text-loki-muted justify-center"
                     onClick={() => onApprove("always")}
                     title="Allow this tool from now on, in every chat (Preferences › Chat takes it back)"
                   >

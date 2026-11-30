@@ -4,7 +4,7 @@ import { Button, Field } from "../components";
 import { DeskActions, DeskRow, type ArchiveChat, type RenameChatTitle } from "./home";
 import { archiveList } from "./model";
 import { SkeletonRows } from "./rows";
-import { BackButton, Scroll, TopBar } from "./ui";
+import { BackButton, PHONE_EMPTY, PHONE_LIST, PHONE_PAGE, PHONE_TYPE, Scroll, TopBar, safeX } from "./ui";
 import type { ChatSummary } from "../../../core/frame-types.ts";
 
 export function Archive({
@@ -29,7 +29,7 @@ export function Archive({
   const all = useMemo(() => archiveList(desks, null, ""), [desks]);
   const shown = useMemo(() => archiveList(desks, null, query), [desks, query]);
   return (
-    <div className="loki-phone-page">
+    <div className={PHONE_PAGE}>
       <TopBar
         left={<BackButton onClick={onBack} label={backLabel} />}
         title="Archived chats"
@@ -38,11 +38,12 @@ export function Archive({
       />
       <Scroll memory="archive" flush>
         {all.length > 0 && (
-          <div className="loki-phone-filter">
+          <div className="pt-3 pb-2" style={safeX()}>
             <Field
               type="search"
               size="touch"
               name="archive-filter"
+              className="w-full box-border"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Filter archived chats"
@@ -57,7 +58,7 @@ export function Archive({
             />
           </div>
         )}
-        <ul aria-label="Archived chats" className="loki-phone-list">
+        <ul aria-label="Archived chats" className={PHONE_LIST}>
           {shown.map((d) => (
             <DeskRow key={d.scope} desk={d} mark={undefined} onActions={() => setActing(d)} />
           ))}
@@ -65,14 +66,16 @@ export function Archive({
         {!loaded && desks.length === 0 ? (
           <SkeletonRows label="Reading the chats…" />
         ) : all.length === 0 ? (
-          <div className="loki-phone-empty">
-            <p className="loki-phone-headline">No archived chats</p>
-            <p>A chat you archive, here or on the Mac, waits here until you open or restore it.</p>
+          <div className={`${PHONE_EMPTY} py-6`} style={{ ...safeX(), ...PHONE_TYPE.body }}>
+            <p className="m-0 font-bold text-loki-fg" style={PHONE_TYPE.emph}>
+              No archived chats
+            </p>
+            <p className="m-0">A chat you archive, here or on the Mac, waits here until you open or restore it.</p>
           </div>
         ) : (
           shown.length === 0 && (
-            <div className="loki-phone-empty">
-              <p>No archived chats match.</p>
+            <div className={`${PHONE_EMPTY} py-6`} style={{ ...safeX(), ...PHONE_TYPE.body }}>
+              <p className="m-0">No archived chats match.</p>
               <Button size="touch" tone="paper" onClick={() => setQuery("")}>
                 Clear Filter
               </Button>

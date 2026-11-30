@@ -420,3 +420,125 @@ input[type="range"].loki-slider {
   width: 100%;
   accent-color: var(--loki-accent);
 }
+
+html:has(.loki-phone-shell) {
+  --phone-behind: #000;
+  --phone-lift-shadow: -12px 0 32px rgb(0 0 0 / 0.3);
+}
+.loki-phone {
+  --phone-top-clearance: 0px;
+  --loki-bg: #000000;
+  --loki-panel: #1c1c1e;
+  --loki-panel-header: #1c1c1e;
+  --loki-fg: #ffffff;
+  --loki-attention: #e0262e;
+  --loki-on-attention: #ffffff;
+  --loki-well: #1c1c1e;
+  --loki-bubble: #1c1c1e;
+  --loki-shadow-sheet: 0 -4px 24px rgba(0, 0, 0, 0.45);
+  --loki-shadow-float: 0 10px 28px rgba(0, 0, 0, 0.35);
+  --loki-glass: rgba(30, 30, 32, 0.66);
+  --loki-glass-strong: rgba(30, 30, 32, 0.8);
+  --loki-glass-hi: rgba(255, 255, 255, 0.1);
+  --loki-glass-blur: blur(20px) saturate(180%);
+  --phone-link: var(--loki-accent);
+  --phone-unread: var(--loki-attention);
+  --phone-on-unread: var(--loki-on-attention);
+  --phone-presence: var(--loki-positive);
+  --phone-affirm: var(--loki-affirm);
+  --phone-on-affirm: var(--loki-on-affirm);
+  --phone-focus: var(--loki-accent);
+  --phone-nav-active: rgba(255, 255, 255, 0.16);
+  --phone-text-micro: 11px;
+  --phone-text-tab: 11px;
+  --phone-text-meta: 13px;
+  --phone-text-body: 15px;
+  --phone-text-emph: 17px;
+  --phone-text-title: 20px;
+  --phone-text-large: 28px;
+  --phone-leading: 1.4;
+  --phone-leading-tight: 1.25;
+  --phone-radius-sm: 8px;
+  --phone-radius-md: 12px;
+  --phone-radius-pill: 999px;
+  --phone-space-1: 4px;
+  --phone-space-2: 8px;
+  --phone-space-3: 12px;
+  --phone-space-4: 16px;
+  --phone-space-6: 24px;
+  --phone-gutter: 16px;
+  --phone-touch: 44px;
+  --phone-layer-bar: 10;
+  --phone-layer-nav: 110;
+  --phone-layer-toast: 300;
+  --phone-ease: cubic-bezier(0.2, 0, 0, 1);
+  --phone-dur-fast: 120ms;
+  --phone-safe-top: env(safe-area-inset-top, 0px);
+  --phone-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --phone-safe-left: env(safe-area-inset-left, 0px);
+  --phone-safe-right: env(safe-area-inset-right, 0px);
+  background: var(--loki-bg);
+  color: var(--loki-fg);
+  font-family: var(--loki-font);
+  font-size: var(--phone-text-body);
+  line-height: var(--phone-leading);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+:root[data-theme="light"] .loki-phone {
+  --loki-bg: #f2f2f7;
+  --loki-panel: #ffffff;
+  --loki-panel-header: #f2f2f7;
+  --loki-hover: #e5e5ea;
+  --loki-border: #d1d1d6;
+  --loki-fg: #000000;
+  --loki-attention: #e0262e;
+  --loki-on-attention: #ffffff;
+  --loki-bubble: #ffffff;
+  --loki-shadow-sheet: 0 -4px 24px rgba(0, 0, 0, 0.14);
+  --loki-glass: rgba(250, 250, 252, 0.72);
+  --loki-glass-strong: rgba(250, 250, 252, 0.86);
+  --loki-glass-hi: rgba(255, 255, 255, 0.9);
+  --loki-glass-blur: blur(20px) saturate(180%);
+  --phone-nav-active: rgba(0, 0, 0, 0.08);
+}
+@supports (font: -apple-system-body) {
+  @media (hover: none) and (pointer: coarse) {
+    html:has(.loki-phone-shell) {
+      font: -apple-system-body;
+    }
+    .loki-phone {
+      --phone-text-micro: clamp(10px, calc(11rem / 17), 16px);
+      --phone-text-meta: clamp(12px, calc(13rem / 17), 19px);
+      --phone-text-body: clamp(14px, calc(15rem / 17), 22px);
+      --phone-text-emph: clamp(15px, calc(17rem / 17), 25px);
+      --phone-text-title: clamp(18px, calc(20rem / 17), 30px);
+      --phone-text-large: clamp(24px, calc(28rem / 17), 40px);
+    }
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .loki-phone,
+  :root[data-theme] .loki-phone {
+    --loki-glass: var(--loki-panel);
+    --loki-glass-strong: var(--loki-panel);
+    --loki-glass-blur: none;
+  }
+}
+@media (prefers-contrast: more) {
+  .loki-phone,
+  :root[data-theme] .loki-phone {
+    --loki-border: var(--loki-control-border);
+    --loki-glass: var(--loki-panel);
+    --loki-glass-strong: var(--loki-panel);
+    --loki-glass-hi: transparent;
+    --loki-glass-edge: var(--loki-control-border);
+    --loki-glass-blur: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loki-phone {
+    --phone-dur-fast: 0ms;
+  }
+}

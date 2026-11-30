@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type Ref, type RefObje
 import { Chip, Field, IconButton, Meta, Row, Sheet, sentence } from "../components";
 import { Icon } from "../shared/icons";
 import { formatKeys } from "../shell/keymap";
+import { PHONE_SOLID_SHEET, PHONE_SOLID_SHEET_STYLE } from "../phone/ui";
 import {
   REASONING_EFFORTS,
   harnessOf,
@@ -87,7 +88,7 @@ export function effortLabel(effort: ReasoningEffort): string {
 }
 
 const status = (text: string) => (
-  <p role="status" className="loki-model-status">
+  <p role="status" className="m-0 px-3 py-2 text-xs text-loki-muted">
     {text}
   </p>
 );
@@ -166,7 +167,8 @@ export function ModelPill({
   return (
     <Chip
       ref={ref}
-      className="loki-model-pill min-h-7 min-w-0 flex-initial px-2 font-semibold text-loki-fg"
+      data-model-pill=""
+      className="relative min-h-7 min-w-0 flex-initial px-2 font-semibold text-loki-fg in-[.loki-phone]:min-h-9 in-[.loki-phone]:pr-3 in-[.loki-phone]:pl-4 in-[.loki-phone]:after:content-[''] in-[.loki-phone]:after:absolute in-[.loki-phone]:after:-inset-1"
       onClick={onClick}
       aria-haspopup="dialog"
       aria-expanded={open}
@@ -175,11 +177,19 @@ export function ModelPill({
       title="Choose the model for this conversation"
     >
       {busy ? (
-        <span className="loki-model-pill-name min-w-0 truncate">Switching…</span>
+        <span data-model-pill-name="" className="min-w-0 truncate">
+          Switching…
+        </span>
       ) : (
         <>
-          <span className="loki-model-pill-name min-w-0 truncate">{name}</span>
-          {said && <span className="loki-model-pill-effort flex-none font-normal text-loki-muted">{said}</span>}
+          <span data-model-pill-name="" className="min-w-0 truncate">
+            {name}
+          </span>
+          {said && (
+            <span data-model-pill-effort="" className="flex-none font-normal text-loki-muted">
+              {said}
+            </span>
+          )}
         </>
       )}
       <Icon name="chevron-down" size={12} className="text-loki-muted" />
@@ -249,11 +259,13 @@ export function ModelChoices({
       data-choice={id}
       data-model-item=""
       onClick={pick}
-      className="loki-model-row items-center gap-2"
+      className="items-center gap-2 in-[.loki-phone]:min-h-11 in-[.loki-phone]:py-3 in-[.loki-phone]:px-4 in-[.loki-phone]:bg-transparent in-[.loki-phone]:active:bg-loki-hover"
     >
       <span className="grid min-w-0 flex-1 gap-px">
-        <span className="loki-model-name truncate text-sm font-semibold text-loki-fg">{name}</span>
-        {line && <span className="loki-model-line truncate text-xs text-loki-muted">{line}</span>}
+        <span data-model-name="" className="truncate text-sm font-semibold text-loki-fg in-[.loki-phone]:text-base">
+          {name}
+        </span>
+        {line && <span className="truncate text-xs text-loki-muted">{line}</span>}
       </span>
       {checked && <Icon name="check" size={glyph} className="flex-none text-loki-accent" />}
     </Row>
@@ -262,7 +274,7 @@ export function ModelChoices({
     option(group.handle, nameInHarness(group, shown), shown.id === null ? modelLine(group) : agentLine(group), group.handle === current, () =>
       onPick(selectionOf(preferredModelEntry(group, currentEffort))),
     );
-  const cardClass = "loki-model-card overflow-hidden rounded-lg border border-loki-border bg-loki-panel";
+  const cardClass = "overflow-hidden rounded-lg border border-loki-border bg-loki-panel in-[.loki-phone]:rounded-xl";
   let content;
   if (!entries) content = status(loading ? "Loading models…" : "No models from the harness");
   else if (view === "more") {
@@ -292,7 +304,7 @@ export function ModelChoices({
               const heading = i === 0 || found[i - 1].handle.split("/")[0] !== provider;
               return [
                 heading && provider !== group.handle && (
-                  <div key={`${provider}-label`} role="presentation" className="loki-label loki-model-provider px-2 pt-2 pb-0.5">
+                  <div key={`${provider}-label`} role="presentation" className="loki-label px-2 pt-2 pb-0.5 in-[.loki-phone]:pt-2 in-[.loki-phone]:px-4">
                     {provider}
                   </div>
                 ),
@@ -307,7 +319,7 @@ export function ModelChoices({
     content = (
       <>
         {tabs.length > 1 && (
-          <div role="tablist" aria-label="Harness" className="loki-model-tabs flex gap-0.5 rounded-lg bg-loki-well p-0.5">
+          <div role="tablist" aria-label="Harness" className="flex gap-0.5 rounded-lg bg-loki-well p-0.5 in-[.loki-phone]:rounded-xl">
             {tabs.map((t) => {
               const on = t.id === shown.id;
               return (
@@ -320,7 +332,7 @@ export function ModelChoices({
                   tabIndex={on ? 0 : -1}
                   data-harness={t.id ?? "loki"}
                   {...(on ? { "data-model-item": "" } : {})}
-                  className={`loki-model-tab min-w-0 flex-1 cursor-pointer truncate rounded-md border-0 px-2 font-sans text-xs font-semibold ${
+                  className={`min-w-0 flex-1 cursor-pointer truncate rounded-md border-0 px-2 font-sans text-xs font-semibold in-[.loki-phone]:min-h-11 ${
                     on
                       ? "bg-loki-panel text-loki-fg"
                       : t.locked
@@ -346,8 +358,15 @@ export function ModelChoices({
         )}
         {more.length > 0 && (
           <div className={cardClass}>
-            <Row flush role="menuitem" data-choice="more" data-model-item="" onClick={() => onView("more")} className="loki-model-row items-center gap-2">
-              <span className="loki-model-link-label flex-1 text-sm font-semibold text-loki-fg">More models</span>
+            <Row
+              flush
+              role="menuitem"
+              data-choice="more"
+              data-model-item=""
+              onClick={() => onView("more")}
+              className="items-center gap-2 in-[.loki-phone]:min-h-11 in-[.loki-phone]:py-3 in-[.loki-phone]:px-4"
+            >
+              <span className="flex-1 text-sm font-semibold text-loki-fg in-[.loki-phone]:text-base">More models</span>
               <Icon name="chevron-right" size={glyph} className="flex-none text-loki-muted" />
             </Row>
           </div>
@@ -369,7 +388,7 @@ export function ModelChoices({
                   aria-checked={on}
                   data-choice={effort}
                   data-model-item=""
-                  className={`loki-model-effort min-h-6 cursor-pointer rounded-full border px-2 font-sans text-xs text-loki-fg ${
+                  className={`min-h-6 cursor-pointer rounded-full border px-2 font-sans text-xs text-loki-fg in-[.loki-phone]:min-h-11 in-[.loki-phone]:px-4 ${
                     on ? "border-loki-accent bg-loki-accent-soft font-semibold" : "border-loki-border bg-loki-panel hover:bg-loki-hover"
                   }`}
                   onClick={() => onPick(selectionOf(entry))}
@@ -386,25 +405,42 @@ export function ModelChoices({
 
   return (
     <div className="flex min-h-0 flex-col">
-      <div className="loki-model-head">
-        {touch && <span aria-hidden className="loki-model-grip" />}
-        <div className="loki-model-bar grid items-center gap-1 px-2 pt-2 pb-1" style={{ gridTemplateColumns: "28px 1fr 28px" }}>
+      <div className={touch ? "loki-model-head grid justify-items-center gap-2" : "loki-model-head"}>
+        {touch && <span aria-hidden data-model-grip="" className="w-9 h-1 rounded-full bg-loki-control-border" />}
+        <div
+          className="grid w-full items-center gap-1 px-2 pt-2 pb-1 in-[.loki-phone]:p-0 in-[.loki-phone]:pb-3"
+          style={{ gridTemplateColumns: touch ? "44px 1fr 44px" : "28px 1fr 28px" }}
+        >
           {view !== "models" ? (
-            <IconButton size={touch ? 36 : 24} label="Back to models" className="loki-model-close" onClick={() => onView("models")}>
+            <IconButton
+              size={touch ? 36 : 24}
+              label="Back to models"
+              className="loki-model-close relative justify-self-start in-[.loki-phone]:rounded-full in-[.loki-phone]:bg-loki-hover in-[.loki-phone]:text-loki-fg"
+              onClick={() => onView("models")}
+            >
               <Icon name="back" size={glyph} />
             </IconButton>
           ) : touch ? (
-            <IconButton size={36} label="Close" className="loki-model-close" onClick={onClose}>
+            <IconButton
+              size={36}
+              label="Close"
+              className="loki-model-close relative justify-self-start rounded-full bg-loki-hover text-loki-fg"
+              onClick={onClose}
+            >
               <Icon name="close" size={glyph} />
             </IconButton>
           ) : (
-            <span aria-hidden className="loki-model-spacer size-6" />
+            <span aria-hidden className="size-6" />
           )}
-          <h2 className="loki-model-title m-0 text-center font-sans text-sm font-bold text-loki-fg">{title}</h2>
-          <span aria-hidden className="loki-model-spacer size-6" />
+          <h2 className="m-0 text-center font-sans text-sm font-bold text-loki-fg in-[.loki-phone]:text-base">{title}</h2>
+          <span aria-hidden className={touch ? "size-11" : "size-6"} />
         </div>
       </div>
-      <div className="loki-model-body grid min-h-0 auto-rows-max gap-2 overflow-y-auto px-2 pt-1 pb-2" role="menu" aria-label={title}>
+      <div
+        className="grid min-h-0 auto-rows-max gap-2 overflow-y-auto px-2 pt-1 pb-2 in-[.loki-phone]:gap-3 in-[.loki-phone]:p-0"
+        role="menu"
+        aria-label={title}
+      >
         {content}
       </div>
       {!touch && (
@@ -509,7 +545,7 @@ function ModelPickerOpen({ touch = false, current, currentEffort, entries, start
     />
   );
   const sheet = (
-    <Sheet label="Select model" onClose={onClose} placement="bottom" className="loki-phone-sheet loki-model-sheet">
+    <Sheet label="Select model" onClose={onClose} placement="bottom" className={PHONE_SOLID_SHEET} style={PHONE_SOLID_SHEET_STYLE}>
       <div ref={ref} onKeyDown={onKeyDown}>
         {body}
       </div>

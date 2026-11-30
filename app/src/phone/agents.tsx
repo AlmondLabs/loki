@@ -69,7 +69,7 @@ export function Agents({
   const shown = agentsShown(rows, filter);
   const running = rows.filter((r) => r.running).length;
   return (
-    <div className="loki-phone-page">
+    <div className="loki-phone-page relative flex-1 min-h-0 flex flex-col">
       <TopBar
         title="Agents"
         sub={
@@ -84,7 +84,12 @@ export function Agents({
       />
       <Scroll memory="agents" flush>
         {rows.length > 0 && (
-          <div role="group" aria-label="Show" className="loki-phone-chips loki-phone-filter">
+          <div
+            role="group"
+            aria-label="Show"
+            className="loki-phone-chips flex gap-2 overflow-x-auto pt-3 pb-2"
+            style={{ paddingLeft: "calc(var(--phone-gutter) + var(--phone-safe-left))", paddingRight: "calc(var(--phone-gutter) + var(--phone-safe-right))" }}
+          >
             {AGENT_FILTERS.map((f) => (
               <Chip key={f.id} touch active={filter === f.id} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
                 {f.label}
@@ -92,7 +97,7 @@ export function Agents({
             ))}
           </div>
         )}
-        <ul aria-label="Agents" className="loki-phone-list">
+        <ul aria-label="Agents" className="list-none m-0 p-0">
           {shown.map((r) => (
             <AgentRow key={r.id} row={r} api={api} />
           ))}
@@ -100,20 +105,45 @@ export function Agents({
         {rows.length === 0 ? (
           !loaded ? (
             link === "offline" ? (
-              <p className="loki-phone-empty">The Mac is unreachable. Agents show once it answers.</p>
+              <p
+                className="grid justify-items-center gap-3 m-0 py-6 text-loki-muted text-center"
+                style={{
+                  fontSize: "var(--phone-text-body)",
+                  paddingLeft: "calc(var(--phone-gutter) + var(--phone-safe-left))",
+                  paddingRight: "calc(var(--phone-gutter) + var(--phone-safe-right))",
+                }}
+              >
+                The Mac is unreachable. Agents show once it answers.
+              </p>
             ) : (
               <SkeletonRows label="Asking the Mac…" />
             )
           ) : (
-            <div className="loki-phone-empty">
-              <p className="loki-phone-headline">No agents yet</p>
-              <p>Make one in loki on the Mac; it shows here at once.</p>
+            <div
+              className="grid justify-items-center gap-3 m-0 py-6 text-loki-muted text-center"
+              style={{
+                fontSize: "var(--phone-text-body)",
+                paddingLeft: "calc(var(--phone-gutter) + var(--phone-safe-left))",
+                paddingRight: "calc(var(--phone-gutter) + var(--phone-safe-right))",
+              }}
+            >
+              <p className="m-0 font-bold text-loki-fg" style={{ fontSize: "var(--phone-text-emph)" }}>
+                No agents yet
+              </p>
+              <p className="m-0">Make one in loki on the Mac; it shows here at once.</p>
             </div>
           )
         ) : (
           shown.length === 0 && (
-            <div className="loki-phone-empty">
-              <p>{filter === "running" ? "No agent is working right now." : "Nothing waits on you."}</p>
+            <div
+              className="grid justify-items-center gap-3 m-0 py-6 text-loki-muted text-center"
+              style={{
+                fontSize: "var(--phone-text-body)",
+                paddingLeft: "calc(var(--phone-gutter) + var(--phone-safe-left))",
+                paddingRight: "calc(var(--phone-gutter) + var(--phone-safe-right))",
+              }}
+            >
+              <p className="m-0">{filter === "running" ? "No agent is working right now." : "Nothing waits on you."}</p>
               <Button size="touch" tone="paper" onClick={() => setFilter("all")}>
                 Show All Agents
               </Button>

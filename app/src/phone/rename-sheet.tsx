@@ -3,6 +3,8 @@ import { Button, Field, Sheet } from "../components";
 import { DESK_NAME_MAX, cleanDeskName } from "../shell/sidebar-model";
 import { cleanPurpose, saveRename } from "../workspace/rename-chat";
 
+import { PHONE_ERROR, PHONE_SHEET, PHONE_SHEET_STYLE, PHONE_TITLE, PHONE_TYPE } from "./ui";
+
 export function RenameSheet({
   name,
   onRename,
@@ -56,9 +58,12 @@ export function RenameSheet({
     }
   };
   return (
-    <Sheet label="Rename chat" onClose={onClose} placement="bottom" className="loki-phone-sheet">
-      <div className="loki-phone-title">Rename chat</div>
+    <Sheet label="Rename chat" onClose={onClose} placement="bottom" className={PHONE_SHEET} style={PHONE_SHEET_STYLE}>
+      <div className={PHONE_TITLE} style={PHONE_TYPE.emph}>
+        Rename chat
+      </div>
       <form
+        className="grid gap-3"
         onSubmit={(e) => {
           e.preventDefault();
           void save();
@@ -67,6 +72,7 @@ export function RenameSheet({
         <Field
           ref={fieldRef}
           size="touch"
+          className="w-full box-border"
           name="desk-name"
           aria-label="Chat name"
           enterKeyHint="done"
@@ -85,6 +91,7 @@ export function RenameSheet({
         {onPurpose && (
           <Field
             size="touch"
+            className="w-full box-border"
             name="desk-purpose"
             aria-label="Chat purpose"
             placeholder="What this chat is for"
@@ -101,14 +108,14 @@ export function RenameSheet({
         )}
       </form>
       {error && (
-        <p role="alert" className="loki-phone-error">
+        <p role="alert" className={PHONE_ERROR} style={PHONE_TYPE.meta}>
           {error}
         </p>
       )}
-      <Button size="touch" tone="positive" block disabled={!canSave} onClick={() => void save()}>
+      <Button size="touch" tone="positive" block className="justify-center" disabled={!canSave} onClick={() => void save()}>
         {busy ? "Saving…" : "Save"}
       </Button>
-      <Button size="touch" tone="paper" block onClick={onClose}>
+      <Button size="touch" tone="paper" block className="justify-center" onClick={onClose}>
         Cancel
       </Button>
     </Sheet>

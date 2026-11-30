@@ -3,6 +3,7 @@ import type { AttentionItem } from "../../../core/attention/model.ts";
 import type { MessageLayout, TranscriptRow } from "../chat/transcript";
 import { avatarUrl } from "../workspace/env";
 import { dayLabel, unreadBoundary } from "../shared/thread";
+import { PHONE_TYPE } from "./ui";
 
 export function useThreadLayout(
   chat: { agentId: string; conversationId: string; agentName: string | null | undefined },
@@ -18,8 +19,12 @@ export function useThreadLayout(
 
 export function ThreadNotice({ text, status = false }: { text: string; status?: boolean }) {
   return (
-    <div className="loki-phone-notice" role={status ? "status" : undefined}>
-      <span className="loki-phone-ellipsis">{text}</span>
+    <div
+      className="loki-phone-notice flex-none flex items-center min-w-0 mx-3 mt-1 py-1 px-3 border border-loki-border rounded-full text-loki-muted"
+      style={{ fontSize: PHONE_TYPE.meta.fontSize, lineHeight: "var(--phone-leading)" }}
+      role={status ? "status" : undefined}
+    >
+      <span className="min-w-0 truncate">{text}</span>
     </div>
   );
 }

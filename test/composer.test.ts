@@ -27,7 +27,7 @@ function elements(node: ReactNode): Array<ReactElement<Record<string, unknown>>>
 }
 const choice = (tree: ReactNode, id: string) => elements(tree).find((e) => e.props["data-choice"] === id);
 const barLabels = (html: string) => {
-  const bar = html.slice(html.indexOf('class="loki-composer-bar'));
+  const bar = html.slice(html.indexOf('data-composer-bar=""'));
   return [...bar.matchAll(/<button[^>]*aria-label="([^"]+)"/g)].map((m) => m[1]);
 };
 
@@ -54,8 +54,8 @@ describe("the phone's message box's bottom row", () => {
     const html = conversation(true);
     expect(barLabels(html)).toEqual(["Attach files", "Model: Opus 5.5, medium effort", "Send"]);
     expect(html.indexOf('class="loki-composer-box')).toBeLessThan(html.indexOf("loki-composer-text"));
-    expect(html.indexOf("loki-composer-text")).toBeLessThan(html.indexOf('class="loki-composer-bar'));
-    expect(html).toMatch(/class="loki-model-pill-name[^"]*">Opus 5\.5<\/span><span class="loki-model-pill-effort[^"]*">Medium<\/span>/);
+    expect(html.indexOf("loki-composer-text")).toBeLessThan(html.indexOf('data-composer-bar=""'));
+    expect(html).toMatch(/data-model-pill-name=""[^>]*>Opus 5\.5<\/span><span data-model-pill-effort=""[^>]*>Medium<\/span>/);
     expect(html).not.toContain('aria-label="model"');
     expect(html).not.toContain("reasoning effort:");
   });
@@ -63,7 +63,7 @@ describe("the phone's message box's bottom row", () => {
   test("the permission mode sits beside the model pill, inside the box, not in the row under it", () => {
     const html = conversation(true, "", { mode: "standard" });
     expect(barLabels(html)).toEqual(["Attach files", "Model: Opus 5.5, medium effort", "standard, permission mode", "Send"]);
-    expect(html).not.toContain("loki-conversation-footer");
+    expect(html).not.toContain('data-approve-footer=""');
   });
 
   test("the mic sits between the pill and send, only where dictation works", () => {
@@ -111,8 +111,8 @@ describe("the desktop's message box", () => {
     const html = conversation(false);
     expect(html).toContain('data-composer="messages"');
     expect(boxLabels(html)).toEqual(["Attach Files"]);
-    expect(html).not.toContain("loki-model-pill");
-    expect(html).not.toContain("loki-composer-bar");
+    expect(html).not.toContain('data-model-pill=""');
+    expect(html).not.toContain('data-composer-bar=""');
     const typed = conversation(false, "ship it");
     expect(boxLabels(typed)).toEqual(["Attach Files", "Send"]);
     expect(must(/<button[^>]*aria-label="Send"[^>]*>/.exec(typed), "the Send button")[0]).not.toContain('disabled=""');
@@ -122,7 +122,7 @@ describe("the desktop's message box", () => {
     const html = conversation(false, "", { mode: "standard" });
     expect(boxLabels(html)).toEqual(["Attach Files"]);
     expect(html).not.toContain("permission mode");
-    expect(html).not.toContain("loki-conversation-footer");
+    expect(html).not.toContain('data-approve-footer=""');
   });
 
   test("while the agent works, an empty box shows Stop; typing brings send back (it queues); no handler, no Stop", () => {
@@ -225,7 +225,7 @@ describe("select model", () => {
   test("the list shows the short list with a check on the current model, More models ›, then its efforts", () => {
     const html = renderToStaticMarkup(ModelChoices({ ...props, view: "models" }));
     expect(html).toContain(">Select model<");
-    const names = [...html.matchAll(/class="loki-model-name[^"]*">([^<]+)</g)].map((m) => m[1]);
+    const names = [...html.matchAll(/data-model-name=""[^>]*>([^<]+)</g)].map((m) => m[1]);
     expect(names).toEqual(["Opus 5.5", "Sonnet 5"]);
     expect(html).toMatch(/aria-checked="true"[^>]*data-choice="anthropic\/claude-opus-5-5"/);
     expect(html).toContain(">More models<");
@@ -251,7 +251,7 @@ describe("select model", () => {
     (must(choice(ModelChoices({ ...props, view: "models", onView: (v) => views.push(v) }), "more"), "the more choice").props.onClick as () => void)();
     expect(views).toEqual(["more"]);
     const html = renderToStaticMarkup(ModelChoices({ ...props, view: "more" }));
-    const names = [...html.matchAll(/class="loki-model-name[^"]*">([^<]+)</g)].map((m) => m[1]);
+    const names = [...html.matchAll(/data-model-name=""[^>]*>([^<]+)</g)].map((m) => m[1]);
     expect(names).toEqual(["ollama/llama-5", "GPT-6"]);
   });
 
@@ -283,10 +283,10 @@ describe("select model", () => {
       ["claude-code", "Claude Code", false, false],
       ["codex", "Codex", false, false],
     ]);
-    expect([...html.matchAll(/class="loki-model-name[^"]*">([^<]+)</g)].map((m) => m[1])).toEqual(["Opus 5.5", "Sonnet 5"]);
+    expect([...html.matchAll(/data-model-name=""[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(["Opus 5.5", "Sonnet 5"]);
     const claude = renderToStaticMarkup(ModelChoices({ ...props, entries: ACP, current: "acp:claude-code/sonnet", currentEffort: "max", view: "models" }));
     expect(tabsOf(claude).find((t) => t[2])?.[0]).toBe("claude-code");
-    expect([...claude.matchAll(/class="loki-model-name[^"]*">([^<]+)</g)].map((m) => m[1])).toEqual(["Default", "Sonnet"]);
+    expect([...claude.matchAll(/data-model-name=""[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(["Default", "Sonnet"]);
     expect(claude).not.toContain(">More models<");
     expect([...claude.matchAll(/role="radio"[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(["Low", "Max"]);
   });
@@ -352,7 +352,7 @@ describe("select model", () => {
     const closed: number[] = [];
     const phone = ModelChoices({ ...props, view: "models", touch: true, onClose: () => closed.push(1) });
     const html = renderToStaticMarkup(phone);
-    expect(html).toContain("loki-model-grip");
+    expect(html).toContain('data-model-grip=""');
     expect(html.indexOf('aria-label="Close"')).toBeLessThan(html.indexOf(">Select model<"));
     (
       must(
@@ -362,7 +362,7 @@ describe("select model", () => {
     )();
     expect(closed).toEqual([1]);
     const desk = renderToStaticMarkup(ModelChoices({ ...props, view: "models" }));
-    expect(desk).not.toContain("loki-model-grip");
+    expect(desk).not.toContain('data-model-grip=""');
     expect(desk).not.toContain('aria-label="Close"');
   });
 });

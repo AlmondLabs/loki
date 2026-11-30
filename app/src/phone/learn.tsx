@@ -17,7 +17,10 @@ import { lastInput, prefersReducedMotion } from "../kit/motion";
 import { spring } from "../kit/spring";
 import { Avatar, MenuRow, RowGroup, SkeletonCard, SkeletonRows } from "./rows";
 import { navigate, type LearnPage } from "./router";
-import { BackButton, Scroll, TopBar } from "./ui";
+import { BackButton, PHONE_EMPTY, PHONE_LIST, PHONE_META, PHONE_PAGE, PHONE_TYPE, Scroll, TopBar, safeX } from "./ui";
+
+const LEARN_CARD_CLS = "loki-phone-learn-card grid gap-4 p-4 border border-loki-border rounded-xl bg-loki-panel";
+const LEARN_ROW_ACTION = "flex-none self-center min-h-11 px-3 border border-loki-border rounded-lg bg-transparent text-loki-fg font-bold cursor-pointer";
 
 export type DeckPass = ReturnType<typeof useDeckPass>;
 
@@ -54,7 +57,7 @@ function LearnHome({ recall, banner, back }: { recall: LearnModel; banner: React
   const snap = recall.snap;
   const deleted = snap ? snap.rejected.length + snap.dismissed_leads.length : 0;
   return (
-    <div className="loki-phone-page">
+    <div className={PHONE_PAGE}>
       <TopBar left={back} title="Learn" banner={banner} />
       <Scroll flush memory="learn">
         {!snap ? (
@@ -93,7 +96,7 @@ function Review({ recall, pass, banner, back }: { recall: LearnModel; pass: Deck
   const cards = recall.snap?.cards ?? [];
   const { current } = pass;
   return (
-    <div className="loki-phone-page">
+    <div className={PHONE_PAGE}>
       <TopBar
         left={back}
         title="Review"
@@ -102,9 +105,9 @@ function Review({ recall, pass, banner, back }: { recall: LearnModel; pass: Deck
         banner={banner}
       />
       <Scroll>
-        <div className="loki-phone-learn">
+        <div className="grid gap-4" style={{ paddingBottom: "var(--phone-safe-bottom)" }}>
           {!recall.snap ? (
-            <SkeletonCard label="Loading the cards…" />
+            <SkeletonCard compact label="Loading the cards…" />
           ) : !current && cards.length === 0 && !recall.snap.worker.enabled ? (
             <Off dailyCap={recall.snap.worker.daily_cap} />
           ) : !current ? (
@@ -156,16 +159,18 @@ function Leads({
     if (lesson) onBegin(lesson.agentId, lesson.conversationId, lesson.brief, lesson.title);
   };
   return (
-    <div className="loki-phone-page">
+    <div className={PHONE_PAGE}>
       <TopBar left={back} title="Leads" sub={snap ? `${leads.length} lead${leads.length === 1 ? "" : "s"}` : undefined} banner={banner} />
       <Scroll>
-        <div className="loki-phone-learn">
+        <div className="grid gap-4" style={{ paddingBottom: "var(--phone-safe-bottom)" }}>
           {!snap ? (
-            <SkeletonCard label="Loading the leads…" />
+            <SkeletonCard compact label="Loading the leads…" />
           ) : leads.length === 0 ? (
-            <div className="loki-phone-empty">
-              <p className="loki-phone-headline">No leads yet</p>
-              <p>
+            <div className={`${PHONE_EMPTY} py-6`} style={{ ...safeX(), ...PHONE_TYPE.body }}>
+              <p className="m-0 font-bold text-loki-fg" style={PHONE_TYPE.emph}>
+                No leads yet
+              </p>
+              <p className="m-0">
                 {snap.worker.enabled
                   ? "When a chat goes quiet, Learn names what went by in it without being understood: a concept, an acronym, something you took the agent's word for. Each is a lesson away."
                   : "Leads come from Learn on the Mac, and it is off. Turn it on from the Mac: Learn, or Preferences › Learn."}
@@ -175,22 +180,21 @@ function Leads({
             leads.map((l) => {
               const busy = recall.starting === l.id;
               return (
-                <section key={l.id} aria-label={`Lead: ${l.title}`} className="loki-phone-learn-card">
+                <section key={l.id} aria-label={`Lead: ${l.title}`} className={LEARN_CARD_CLS}>
                   <Source source={l.source} at={l.created_at} />
-                  <div className="loki-phone-learn-front">{l.title}</div>
-                  <p className="loki-phone-lead-why">{l.why}</p>
-                  <p className="loki-phone-meta">{DEPTH[l.depth]}</p>
-                  <Button
-                    size="touch"
-                    tone="positive"
-                    block
-                    className="loki-phone-lead-start"
-                    disabled={recall.starting !== null}
-                    onClick={() => void start(l.id)}
-                  >
+                  <div className="font-bold leading-tight whitespace-pre-wrap [overflow-wrap:anywhere]" style={PHONE_TYPE.title}>
+                    {l.title}
+                  </div>
+                  <p className="m-0 italic text-loki-muted [overflow-wrap:anywhere]" style={PHONE_TYPE.body}>
+                    {l.why}
+                  </p>
+                  <p className={`${PHONE_META} m-0`} style={PHONE_TYPE.meta}>
+                    {DEPTH[l.depth]}
+                  </p>
+                  <Button size="touch" tone="positive" block className="justify-center" disabled={recall.starting !== null} onClick={() => void start(l.id)}>
                     {busy ? "Starting the lesson…" : "Start the lesson"}
                   </Button>
-                  <div className="loki-phone-learn-foot">
+                  <div className="flex justify-between gap-2 flex-wrap">
                     <Button size="touch" onClick={() => void recall.dismissLead(l.id)}>
                       Not This
                     </Button>
@@ -233,27 +237,34 @@ function Lessons({
   const snap = recall.snap;
   const lessons = snap?.lessons ?? [];
   return (
-    <div className="loki-phone-page">
+    <div className={PHONE_PAGE}>
       <TopBar left={back} title="Lessons under way" banner={banner} />
       <Scroll flush>
         {!snap ? (
           <SkeletonRows label="Loading the lessons…" rows={3} />
         ) : lessons.length === 0 ? (
-          <div className="loki-phone-empty">
-            <p className="loki-phone-headline">No lessons yet</p>
-            <p>A lead you start becomes a lesson: a conversation with the agent who was there, kept out of Flow.</p>
+          <div className={`${PHONE_EMPTY} py-6`} style={{ ...safeX(), ...PHONE_TYPE.body }}>
+            <p className="m-0 font-bold text-loki-fg" style={PHONE_TYPE.emph}>
+              No lessons yet
+            </p>
+            <p className="m-0">A lead you start becomes a lesson: a conversation with the agent who was there, kept out of Flow.</p>
           </div>
         ) : (
-          <ul className="loki-phone-list" aria-label="Lessons under way">
+          <ul className={PHONE_LIST} aria-label="Lessons under way">
             {lessons.map((s) => (
-              <li key={s.conversation_id} className="loki-phone-row-item">
-                <button type="button" className="loki-phone-row" onClick={() => onOpen(s.agent_id, s.conversation_id)}>
+              <li key={s.conversation_id} className="relative flex items-stretch">
+                <button
+                  type="button"
+                  className="loki-phone-row flex-1 min-w-0 flex items-center gap-3 min-h-15 w-full py-2 border-0 bg-transparent text-loki-fg text-left cursor-pointer select-none active:bg-loki-hover"
+                  style={safeX()}
+                  onClick={() => onOpen(s.agent_id, s.conversation_id)}
+                >
                   <Avatar name={s.lead.source.agent_name ?? "agent"} src={avatarUrl(s.agent_id)} />
-                  <span className="loki-phone-row-copy">
-                    <span className="loki-phone-row-title">
-                      <span className="loki-phone-ellipsis">{s.lead.title}</span>
+                  <span className="flex-1 min-w-0 grid gap-0.5">
+                    <span className="flex items-center gap-1 min-w-0 leading-tight font-normal" style={PHONE_TYPE.emph}>
+                      <span className="min-w-0 truncate">{s.lead.title}</span>
                     </span>
-                    <span className="loki-phone-row-preview">
+                    <span className="loki-phone-row-preview truncate leading-tight text-loki-muted" style={PHONE_TYPE.body}>
                       {s.lead.source.agent_name ?? "agent"} · {s.empty ? "brief not sent" : `started ${ago(s.started_at)}`}
                     </span>
                   </span>
@@ -261,7 +272,8 @@ function Lessons({
                 {s.empty && (
                   <button
                     type="button"
-                    className="loki-phone-row-action"
+                    className={LEARN_ROW_ACTION}
+                    style={{ marginRight: "calc(var(--phone-gutter) + var(--phone-safe-right))" }}
                     onClick={() => onBegin(s.agent_id, s.conversation_id, lessonBrief(s.lead), learnTitle(s.lead.title))}
                   >
                     Send the brief
@@ -281,15 +293,17 @@ function Deleted({ recall, banner, back }: { recall: LearnModel; banner: ReactNo
   const cards = snap?.rejected ?? [];
   const leads = snap?.dismissed_leads ?? [];
   return (
-    <div className="loki-phone-page">
+    <div className={PHONE_PAGE}>
       <TopBar left={back} title="Deleted" banner={banner} />
       <Scroll flush>
         {!snap ? (
           <SkeletonRows label="Loading what was deleted…" rows={3} />
         ) : cards.length + leads.length === 0 ? (
-          <div className="loki-phone-empty">
-            <p className="loki-phone-headline">Nothing deleted</p>
-            <p>A card you delete, or a lead you set aside, waits here in case you want it back.</p>
+          <div className={`${PHONE_EMPTY} py-6`} style={{ ...safeX(), ...PHONE_TYPE.body }}>
+            <p className="m-0 font-bold text-loki-fg" style={PHONE_TYPE.emph}>
+              Nothing deleted
+            </p>
+            <p className="m-0">A card you delete, or a lead you set aside, waits here in case you want it back.</p>
           </div>
         ) : (
           <>
@@ -316,16 +330,24 @@ function Deleted({ recall, banner, back }: { recall: LearnModel; banner: ReactNo
 
 function DeletedRow({ title, line, onRestore }: { title: string; line: string; onRestore: () => void }) {
   return (
-    <li className="loki-phone-row-item" data-dim>
-      <div className="loki-phone-row">
-        <span className="loki-phone-row-copy">
-          <span className="loki-phone-row-title">
-            <span className="loki-phone-ellipsis">{title}</span>
+    <li className="group/item relative flex items-stretch" data-dim="">
+      <div className="loki-phone-row flex-1 min-w-0 flex items-center gap-3 min-h-15 w-full py-2" style={safeX()}>
+        <span className="flex-1 min-w-0 grid gap-0.5 group-data-[dim]/item:opacity-75">
+          <span className="flex items-center gap-1 min-w-0 leading-tight font-normal" style={PHONE_TYPE.emph}>
+            <span className="min-w-0 truncate">{title}</span>
           </span>
-          <span className="loki-phone-row-preview">{line}</span>
+          <span className="loki-phone-row-preview truncate leading-tight text-loki-muted" style={PHONE_TYPE.body}>
+            {line}
+          </span>
         </span>
       </div>
-      <button type="button" className="loki-phone-row-action" onClick={onRestore} aria-label={`Restore ${title}`}>
+      <button
+        type="button"
+        className={LEARN_ROW_ACTION}
+        style={{ marginRight: "calc(var(--phone-gutter) + var(--phone-safe-right))" }}
+        onClick={onRestore}
+        aria-label={`Restore ${title}`}
+      >
         Restore
       </button>
     </li>
@@ -334,21 +356,25 @@ function DeletedRow({ title, line, onRestore }: { title: string; line: string; o
 
 function Off({ dailyCap }: { dailyCap: number }) {
   return (
-    <div className="loki-phone-empty">
-      <p className="loki-phone-headline">Learn is off</p>
-      <p>{WELCOME_LINE}</p>
-      <ul className="loki-phone-welcome">
+    <div className={`${PHONE_EMPTY} py-6`} style={{ ...safeX(), ...PHONE_TYPE.body }}>
+      <p className="m-0 font-bold text-loki-fg" style={PHONE_TYPE.emph}>
+        Learn is off
+      </p>
+      <p className="m-0">{WELCOME_LINE}</p>
+      <ul className="grid gap-4 m-0 p-0 list-none text-start">
         {welcomeRows(dailyCap).map((row) => (
-          <li key={row.icon}>
+          <li key={row.icon} className="grid grid-cols-[24px_1fr] gap-3 items-start text-loki-accent">
             <Glyph icon={WELCOME_ICON[row.icon]} size={22} />
-            <span>
-              <b>{row.head}</b>
+            <span className="grid gap-1 text-loki-muted">
+              <b className="text-loki-fg font-semibold">{row.head}</b>
               <span>{row.line}</span>
             </span>
           </li>
         ))}
       </ul>
-      <p className="loki-phone-meta">Turn it on from the Mac: Learn, or Preferences › Learn.</p>
+      <p className={`${PHONE_META} m-0`} style={PHONE_TYPE.meta}>
+        Turn it on from the Mac: Learn, or Preferences › Learn.
+      </p>
     </div>
   );
 }
@@ -359,29 +385,37 @@ function Rest({ cards, passed, nextDue }: { cards: number; passed: number; nextD
   const now = useNow();
   if (cards === 0)
     return (
-      <div className="loki-phone-empty">
-        <p className="loki-phone-headline">Nothing to learn yet</p>
-        <p>Cards are written in the background from conversations that have gone quiet.</p>
+      <div className={`${PHONE_EMPTY} py-6`} style={{ ...safeX(), ...PHONE_TYPE.body }}>
+        <p className="m-0 font-bold text-loki-fg" style={PHONE_TYPE.emph}>
+          Nothing to learn yet
+        </p>
+        <p className="m-0">Cards are written in the background from conversations that have gone quiet.</p>
       </div>
     );
   return (
-    <div className="loki-phone-empty">
-      <p className="loki-phone-headline">{passed ? "Done for now" : "Nothing due"}</p>
-      {nextDue ? <p>The next one is due in {describeGap(nextDue - now)}.</p> : null}
+    <div className={`${PHONE_EMPTY} py-6`} style={{ ...safeX(), ...PHONE_TYPE.body }}>
+      <p className="m-0 font-bold text-loki-fg" style={PHONE_TYPE.emph}>
+        {passed ? "Done for now" : "Nothing due"}
+      </p>
+      {nextDue ? <p className="m-0">The next one is due in {describeGap(nextDue - now)}.</p> : null}
     </div>
   );
 }
 
 function Source({ source, at, fresh = null, tags = [] }: { source: CardSource; at: string | null; fresh?: string | null; tags?: string[] }) {
   return (
-    <div className="loki-phone-learn-source">
+    <div className="flex items-center gap-3 min-w-0">
       <Avatar name={source.agent_name ?? "agent"} src={source.agent_id ? avatarUrl(source.agent_id) : null} size={36} />
-      <div className="loki-phone-row-copy">
-        <span className="loki-phone-learn-who">
-          <span className="loki-phone-ellipsis">{source.agent_name ?? "A conversation"}</span>
-          {fresh && <span className="loki-phone-learn-tag">{fresh}</span>}
+      <div className="flex-1 min-w-0 grid gap-0.5">
+        <span className="flex items-center gap-2 min-w-0 font-bold" style={PHONE_TYPE.body}>
+          <span className="min-w-0 truncate">{source.agent_name ?? "A conversation"}</span>
+          {fresh && (
+            <span className="flex-none px-2 rounded-full bg-loki-accent-soft text-phone-link font-bold leading-4.5" style={PHONE_TYPE.micro}>
+              {fresh}
+            </span>
+          )}
         </span>
-        <span className="loki-phone-row-preview">
+        <span className="loki-phone-row-preview truncate leading-tight text-loki-muted" style={PHONE_TYPE.body}>
           {source.title ?? "A conversation"}
           {at ? ` · ${ago(at)}` : ""}
           {tags.length ? ` · ${tags.join(", ")}` : ""}
@@ -450,38 +484,48 @@ function PhoneCard({
     away.finished.then(round, round);
   };
   return (
-    <section ref={ref} aria-label={`Card ${position} of ${total}`} className="loki-phone-learn-card" data-rise={rises || undefined}>
+    <section ref={ref} aria-label={`Card ${position} of ${total}`} className={LEARN_CARD_CLS} data-rise={rises || undefined}>
       <Source
         source={c.card.source}
         at={c.card.source.at}
         fresh={isNew(c.schedule) ? "New" : updatedSinceReview(c) ? `Updated ${ago(c.card.updated_at)}` : null}
         tags={c.card.tags}
       />
-      <div className="loki-phone-learn-front">{c.card.front}</div>
+      <div className="font-bold leading-tight whitespace-pre-wrap [overflow-wrap:anywhere]" style={PHONE_TYPE.title}>
+        {c.card.front}
+      </div>
       {revealed ? (
-        <div className="loki-phone-learn-back">{c.card.back}</div>
+        <div className="pt-3 border-t border-loki-border whitespace-pre-wrap [overflow-wrap:anywhere]" style={PHONE_TYPE.body}>
+          {c.card.back}
+        </div>
       ) : (
-        <Button size="touch" tone="paper" block onClick={reveal}>
+        <Button size="touch" tone="paper" block className="justify-center" onClick={reveal}>
           Show the Answer
         </Button>
       )}
       {revealed && (
-        <div className="loki-phone-learn-grades">
+        <div className="grid grid-cols-2 gap-2">
           {ANSWERS.map(({ grade, label }) => (
             <button
               key={grade}
               type="button"
-              className={grade >= 3 ? "loki-phone-decide-btn loki-phone-decide-btn--affirm" : "loki-phone-decide-btn"}
+              className={
+                grade >= 3
+                  ? "min-h-13 px-3 border border-phone-affirm rounded-xl bg-phone-affirm text-phone-on-affirm font-bold cursor-pointer grid place-content-center gap-0.5 transition active:scale-95"
+                  : "min-h-13 px-3 border border-loki-border rounded-xl bg-loki-hover text-loki-fg font-bold cursor-pointer grid place-content-center gap-0.5 transition active:scale-95 active:bg-loki-selection"
+              }
               aria-label={`${label}, next in ${gaps[grade]}`}
               onClick={() => leave(THROW(grade >= 3 ? 1 : -1), () => onAnswer(grade))}
             >
-              <span className="loki-phone-learn-grade">{sentence(label)}</span>
-              <span className="loki-phone-learn-gap">{gaps[grade]}</span>
+              <span style={PHONE_TYPE.emph}>{sentence(label)}</span>
+              <span className="font-normal opacity-85 tabular-nums" style={PHONE_TYPE.meta}>
+                {gaps[grade]}
+              </span>
             </button>
           ))}
         </div>
       )}
-      <div className="loki-phone-learn-foot">
+      <div className="flex justify-between gap-2 flex-wrap">
         <Button size="touch" tone="negative" onClick={() => leave(DROP, onDelete)}>
           Delete Card
         </Button>

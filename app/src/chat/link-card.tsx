@@ -23,15 +23,15 @@ function LinkCardFor({ ask, onAnswer }: { ask: LinkAsk; onAnswer: (answers: Reco
   return (
     <div
       data-link
-      className="loki-question grid flex-none gap-2 overflow-y-auto border-t border-loki-accent bg-loki-brass-soft px-5 py-2"
+      className="grid flex-none gap-2 overflow-y-auto border-t border-loki-accent bg-loki-brass-soft px-5 py-2 in-[.loki-phone]:mx-3 in-[.loki-phone]:mt-2 in-[.loki-phone]:p-3 in-[.loki-phone]:border in-[.loki-phone]:border-loki-border in-[.loki-phone]:rounded-xl in-[.loki-phone]:bg-loki-panel"
       style={{ maxHeight: "38%" }}
     >
       <div className="flex flex-wrap items-baseline gap-2">
-        <span className="loki-label loki-question-kicker text-loki-accent">Wants to message another chat</span>
-        <span className="loki-question-text font-sans text-sm font-semibold text-loki-fg">{to}</span>
+        <span className="loki-label text-loki-accent in-[.loki-phone]:text-loki-fg">Wants to message another chat</span>
+        <span className="font-sans text-sm font-semibold text-loki-fg in-[.loki-phone]:font-bold">{to}</span>
       </div>
       <pre
-        className="loki-approval-input m-0 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-loki-border bg-loki-well p-3 text-xs text-loki-fg"
+        className="m-0 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-loki-border bg-loki-well p-3 text-xs text-loki-fg in-[.loki-phone]:max-h-[15vh]"
         style={{ maxHeight: 140 }}
       >
         {ask.text}
@@ -52,7 +52,7 @@ function LinkCardFor({ ask, onAnswer }: { ask: LinkAsk; onAnswer: (answers: Reco
         <Button size="sm" onClick={() => answer(false)}>
           Deny
         </Button>
-        <Button size="sm" tone="positive" className="loki-question-answer" onClick={() => answer(true)}>
+        <Button size="sm" tone="positive" className="in-[.loki-phone]:min-h-11 in-[.loki-phone]:px-4" onClick={() => answer(true)}>
           Allow
         </Button>
       </div>

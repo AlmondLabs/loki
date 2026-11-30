@@ -51,9 +51,9 @@ describe("the phone's chat list", () => {
 
   test("waiting on you, the count; running, the pulsing dot; a chat away from its agent's Mac, the laptop", () => {
     const waiting = attentionItem("conv-1", { status: "question", unread: true });
-    expect(html(createElement(DeskRow, { desk: desk(), mark: waiting, onActions: null }))).toMatch(/loki-phone-badge">1</);
+    expect(html(createElement(DeskRow, { desk: desk(), mark: waiting, onActions: null }))).toMatch(/bg-phone-unread[^>]*>1</);
     const running = attentionItem("conv-1", { status: "running" });
-    expect(html(createElement(DeskRow, { desk: desk(), mark: running, onActions: null }))).toContain("loki-phone-row-live");
+    expect(html(createElement(DeskRow, { desk: desk(), mark: running, onActions: null }))).toContain("loki-live-pulse");
     const homes = { here: BOOK, of: () => ({ mac: BOOK, name: "MacBook" }) };
     const away = html(createElement(DeskRow, { desk: desk({ home: MINI, home_name: "Mac mini" }), mark: undefined, onActions: null, homes }));
     expect(away).toContain('title="lives on Mac mini, away from its agent');

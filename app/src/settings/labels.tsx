@@ -52,7 +52,7 @@ function LabelRow({ label, list, api, onError }: { label: LabelView; list: Label
   return (
     <div role="group" aria-label={`${label.name}, ${chats}`} className="grid gap-2" style={{ padding: "12px 0" }}>
       <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3">
-        <span aria-hidden className="loki-label-dot size-1.5 flex-none rounded-full" style={{ background: labelColor(label.name, list) }} />
+        <span aria-hidden className="size-1.5 flex-none rounded-full" style={{ background: labelColor(label.name, list) }} />
         <span className="min-w-0">
           <strong>{label.name}</strong>
           <span className="loki-meta" style={{ marginLeft: 8 }}>

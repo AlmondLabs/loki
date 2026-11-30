@@ -143,7 +143,7 @@ describe("the Inbox card's suggestions (plan 049)", () => {
   });
   test("the card's head says how many wait, as a button", () => {
     const html = inPage(createElement(Card, { item: item(), role: "top", style: {}, suggestions: 2, onSuggestions: () => {} }));
-    expect(html).toMatch(/<button[^>]*loki-phone-card-suggestions[^>]*>2 suggestions<\/button>/);
+    expect(html).toMatch(/<button[^>]*>2 suggestions<\/button>/);
   });
   test("without them the card draws none", () => {
     expect(render(item(), actions())).not.toContain("loki-suggestions");

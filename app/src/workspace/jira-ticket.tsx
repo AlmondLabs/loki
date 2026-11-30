@@ -40,7 +40,13 @@ function NewMark({ title }: { title?: string }) {
 }
 
 function Quiet({ touch, children }: { touch: boolean; children: ReactNode }) {
-  return touch ? <span className="loki-phone-meta">{children}</span> : <Meta wrap>{children}</Meta>;
+  return touch ? (
+    <span className="text-loki-muted" style={{ fontSize: "var(--phone-text-meta)" }}>
+      {children}
+    </span>
+  ) : (
+    <Meta wrap>{children}</Meta>
+  );
 }
 
 export function JiraTicketHead({ ticket, touch = false, line, right }: { ticket: JiraCardTicket; touch?: boolean; line?: ReactNode; right?: ReactNode }) {
@@ -100,7 +106,9 @@ function JiraFields({ ticket, touch }: { ticket: JiraCardTicket; touch: boolean 
     >
       {rows.map((f) => (
         <div key={f.key} className="contents">
-          <dt className={touch ? "loki-phone-meta" : "loki-meta"}>{sentence(f.label)}</dt>
+          <dt className={touch ? "text-loki-muted" : "loki-meta"} style={touch ? { fontSize: "var(--phone-text-meta)" } : undefined}>
+            {sentence(f.label)}
+          </dt>
           <dd className="m-0 flex min-w-0 flex-col gap-0.5">
             <span className="flex min-w-0 items-baseline gap-2 wrap-anywhere">
               <FieldValue field={f.key} fields={fields} />

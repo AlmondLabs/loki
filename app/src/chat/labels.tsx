@@ -46,7 +46,7 @@ export function LabelChips({
       <span className="ml-1 inline-flex min-w-0 flex-none flex-nowrap items-center gap-1" title={labels.join(", ")}>
         <span className="sr-only">{`labels: ${labels.join(", ")}`}</span>
         {shown.map((name) => (
-          <span key={name} aria-hidden className="loki-label-dot size-1.5 flex-none rounded-full" style={{ background: labelColor(name, list) }} />
+          <span key={name} aria-hidden className="size-1.5 flex-none rounded-full" data-label-dot="" style={{ background: labelColor(name, list) }} />
         ))}
         {labels.length > shown.length && (
           <span aria-hidden className="text-xs text-loki-muted">
@@ -66,7 +66,7 @@ export function LabelChips({
         const style = { "--label-tone": tone, maxWidth: 120, lineHeight: "18px", background: `color-mix(in srgb, ${tone} 16%, transparent)` } as CSSProperties;
         const inner = (
           <>
-            <span aria-hidden className="loki-label-dot size-1.5 flex-none rounded-full" style={{ background: tone }} />
+            <span aria-hidden className="size-1.5 flex-none rounded-full" data-label-dot="" style={{ background: tone }} />
             {name}
           </>
         );
@@ -178,7 +178,7 @@ export function LabelEditor({
           const on = labels.includes(name);
           return (
             <button key={name} type="button" role="checkbox" aria-checked={on} className={optionClass} disabled={!on && full} onClick={() => toggle(name)}>
-              <span aria-hidden className="loki-label-dot size-2 flex-none rounded-full" style={{ background: labelColor(name, list) }} />
+              <span aria-hidden className="size-2 flex-none rounded-full" data-label-dot="" style={{ background: labelColor(name, list) }} />
               <span className="min-w-0 flex-1 truncate">{name}</span>
               {on && <Icon name="check" size={14} className="flex-none text-loki-accent" />}
             </button>

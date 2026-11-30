@@ -2,6 +2,10 @@ import { useRef, type ReactNode } from "react";
 import { countText } from "../components";
 import { AgentFace } from "../workspace/agent-chip";
 import { Icon, type IconName } from "./icons";
+import { PHONE_FACT, PHONE_GROUP, PHONE_GROUP_TITLE, PHONE_ICON_BTN, PHONE_LIST, PHONE_TYPE, safeX } from "./ui";
+
+export const PRESENCE_DOT =
+  "absolute -right-0.5 -bottom-0.5 w-3 h-3 box-border rounded-full border-2 border-loki-muted bg-loki-bg ring-2 ring-loki-panel data-[on=true]:border-phone-presence data-[on=true]:bg-phone-presence";
 
 export function useHold(onHold: (() => void) | null | undefined) {
   const hold = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -30,16 +34,16 @@ export function useHold(onHold: (() => void) | null | undefined) {
 
 export function Avatar({ name, src, size = 36, presence }: { name: string | null | undefined; src: string | null; size?: number; presence?: boolean }) {
   return (
-    <span className="loki-phone-avatar">
+    <span className="relative inline-grid flex-none">
       <AgentFace name={name} src={src} size={size} />
-      {presence !== undefined && <span aria-hidden className="loki-phone-presence" data-on={presence} />}
+      {presence !== undefined && <span aria-hidden className={PRESENCE_DOT} data-on={presence} />}
     </span>
   );
 }
 
 export function RowIcon({ name }: { name: IconName }) {
   return (
-    <span aria-hidden className="loki-phone-row-icon">
+    <span aria-hidden className="grid place-items-center flex-none w-9 h-9 text-loki-fg group-data-[quiet]:text-loki-muted group-data-[dim]/item:opacity-75">
       <Icon name={name} size={22} />
     </span>
   );
@@ -83,10 +87,11 @@ export function PhoneRow({
   const hold = useHold(onActions);
   const count = badge != null && badge > 0 ? badge : null;
   return (
-    <li className="loki-phone-row-item" data-dim={dim || undefined} data-flip={flip}>
+    <li className="group/item relative flex items-stretch" data-dim={dim || undefined} data-flip={flip}>
       <button
         type="button"
-        className={unread ? "loki-phone-row loki-phone-row--unread" : "loki-phone-row"}
+        className="loki-phone-row flex-1 min-w-0 flex items-center gap-3 min-h-15 w-full py-2 border-0 bg-transparent text-loki-fg text-left cursor-pointer select-none [-webkit-touch-callout:none] active:bg-loki-hover"
+        style={safeX()}
         data-launch={launch}
         aria-label={label}
         onClick={hold.tap(onOpen)}
@@ -102,25 +107,44 @@ export function PhoneRow({
         }}
       >
         {lead}
-        <span className="loki-phone-row-copy">
-          <span className="loki-phone-row-title">
-            <span className="loki-phone-ellipsis">{title}</span>
+        <span className="flex-1 min-w-0 grid gap-0.5 group-data-[dim]/item:opacity-75">
+          <span
+            className={unread ? "flex items-center gap-1 min-w-0 leading-tight font-bold" : "flex items-center gap-1 min-w-0 leading-tight font-normal"}
+            style={PHONE_TYPE.emph}
+          >
+            <span className="min-w-0 truncate">{title}</span>
             {flags}
           </span>
-          {preview && <span className="loki-phone-row-preview">{preview}</span>}
+          {preview && (
+            <span className="loki-phone-row-preview truncate leading-tight text-loki-muted" style={PHONE_TYPE.body}>
+              {preview}
+            </span>
+          )}
         </span>
         {count !== null ? (
-          <span className="loki-phone-badge">{countText(count)}</span>
+          <span
+            className="flex-none min-w-6 h-5.5 px-2 box-border rounded-full bg-phone-unread text-phone-on-unread font-bold leading-5.5 text-center tabular-nums"
+            style={PHONE_TYPE.meta}
+          >
+            {countText(count)}
+          </span>
         ) : live ? (
-          <span aria-hidden className="loki-phone-row-live" />
+          <span
+            aria-hidden
+            className="w-2 h-2 flex-none mx-1 rounded-full bg-loki-positive"
+            style={{ animation: "loki-live-pulse 1.6s ease-in-out infinite" }}
+          />
         ) : time ? (
-          <span className="loki-phone-row-time">{time}</span>
+          <span className="loki-phone-row-time flex-none self-start pt-0.5 text-loki-muted whitespace-nowrap tabular-nums" style={PHONE_TYPE.meta}>
+            {time}
+          </span>
         ) : null}
       </button>
       {onActions && (
         <button
           type="button"
-          className="loki-phone-row-more loki-phone-icon-btn"
+          className={`${PHONE_ICON_BTN} absolute top-1/2 -translate-y-1/2 bg-loki-panel opacity-0 pointer-events-none focus-visible:opacity-100 focus-visible:pointer-events-auto`}
+          style={{ right: "calc(var(--phone-space-1) + var(--phone-safe-right))" }}
           aria-label={actionsLabel ?? "Actions"}
           aria-haspopup="dialog"
           onClick={onActions}
@@ -158,33 +182,47 @@ export function RowSection({
   const inner = (
     <>
       {lead ?? <Icon name={icon} size={18} />}
-      <span className="loki-phone-section-title">
+      <span className="flex-1 min-w-0 font-bold leading-tight" style={PHONE_TYPE.emph}>
         {title}
-        {aside && <span className="loki-phone-section-aside"> · {aside}</span>}
+        {aside && <span className="font-normal text-loki-muted"> · {aside}</span>}
       </span>
-      {count != null && count > 0 && <span className="loki-phone-section-count">{countText(count)}</span>}
+      {count != null && count > 0 && (
+        <span className="text-loki-muted tabular-nums" style={PHONE_TYPE.meta}>
+          {countText(count)}
+        </span>
+      )}
       {(onTitle ?? onToggle) && (
         <Icon
           name={onTitle ? "chevron-right" : "chevron-down"}
           size={18}
-          className={onToggle && !open ? "loki-phone-section-chev loki-phone-section-chev--folded" : "loki-phone-section-chev"}
+          className={onToggle && !open ? "text-loki-muted transition-transform -rotate-90" : "text-loki-muted transition-transform"}
         />
       )}
     </>
   );
+  const btnCls = "flex items-center gap-2 w-full min-h-11 pt-3 pb-1 border-0 bg-transparent text-loki-fg text-left";
   return (
-    <section className="loki-phone-section" aria-label={title}>
-      <h2 className="loki-phone-section-head" data-flip={`head:${title}`}>
+    <section className="pb-2" aria-label={title}>
+      <h2 className="m-0 font-normal" data-flip={`head:${title}`}>
         {onTitle ? (
-          <button type="button" className="loki-phone-section-btn" data-launch={`section:${title}`} aria-label={titleLabel} onClick={onTitle}>
+          <button
+            type="button"
+            className={`${btnCls} cursor-pointer`}
+            style={safeX()}
+            data-launch={`section:${title}`}
+            aria-label={titleLabel}
+            onClick={onTitle}
+          >
             {inner}
           </button>
         ) : onToggle ? (
-          <button type="button" className="loki-phone-section-btn" aria-expanded={open} onClick={onToggle}>
+          <button type="button" className={`${btnCls} cursor-pointer`} style={safeX()} aria-expanded={open} onClick={onToggle}>
             {inner}
           </button>
         ) : (
-          <span className="loki-phone-section-btn">{inner}</span>
+          <span className={`${btnCls} cursor-default`} style={safeX()}>
+            {inner}
+          </span>
         )}
       </h2>
       {open && children}
@@ -194,9 +232,13 @@ export function RowSection({
 
 export function RowGroup({ title, radio = false, children }: { title?: string; radio?: boolean; children: ReactNode }) {
   return (
-    <section className="loki-phone-group" aria-label={title}>
-      {title && <h2 className="loki-phone-group-title">{title}</h2>}
-      <ul className="loki-phone-list" role={radio ? "radiogroup" : undefined} aria-label={radio ? title : undefined}>
+    <section className={PHONE_GROUP} data-grouped="" aria-label={title}>
+      {title && (
+        <h2 className={PHONE_GROUP_TITLE} style={{ ...safeX(), ...PHONE_TYPE.meta }}>
+          {title}
+        </h2>
+      )}
+      <ul className={PHONE_LIST} role={radio ? "radiogroup" : undefined} aria-label={radio ? title : undefined}>
         {children}
       </ul>
     </section>
@@ -226,12 +268,14 @@ export function MenuRow({
   launch?: string;
   onClick: () => void;
 }) {
-  const cls = danger ? "loki-phone-menu-row loki-phone-menu-row--danger" : "loki-phone-menu-row";
   return (
     <li role={checked === undefined ? undefined : "none"}>
       <button
         type="button"
-        className={cls}
+        className={`group/row flex items-center gap-3 w-full min-h-13 px-1 border-0 border-b border-loki-border bg-transparent text-left cursor-pointer active:bg-loki-hover disabled:text-loki-muted disabled:cursor-default in-data-[grouped]:border-b-0 ${
+          danger ? "text-loki-negative" : "text-loki-fg"
+        }`}
+        style={{ ...PHONE_TYPE.emph, ...safeX() }}
         data-launch={launch}
         role={checked === undefined ? undefined : "radio"}
         aria-checked={checked}
@@ -240,10 +284,14 @@ export function MenuRow({
         onClick={onClick}
       >
         <Icon name={icon} size={22} />
-        <span className="loki-phone-menu-row-label">{label}</span>
-        {aside != null && aside !== false && <span className="loki-phone-menu-row-aside">{aside}</span>}
-        {page && <Icon name="chevron-right" size={18} className="loki-phone-menu-row-chev" />}
-        {checked !== undefined && <Icon name="check" size={20} className="loki-phone-menu-row-check" />}
+        <span className="flex-1 min-w-0 truncate group-aria-[checked=true]/row:font-bold">{label}</span>
+        {aside != null && aside !== false && (
+          <span className="text-loki-muted" style={PHONE_TYPE.body}>
+            {aside}
+          </span>
+        )}
+        {page && <Icon name="chevron-right" size={18} className="text-loki-muted" />}
+        {checked !== undefined && <Icon name="check" size={20} className="text-phone-link invisible group-aria-[checked=true]/row:visible" />}
       </button>
     </li>
   );
@@ -251,17 +299,21 @@ export function MenuRow({
 
 export function FactRow({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <li className="loki-phone-fact">
-      <span className="loki-phone-fact-label">{label}</span>
-      <span className="loki-phone-fact-value">{value}</span>
+    <li className={PHONE_FACT} style={{ ...safeX(), ...PHONE_TYPE.body }}>
+      <span className="flex-none text-loki-fg">{label}</span>
+      <span className="flex-[1_1_6em] min-w-0 text-right text-loki-muted [overflow-wrap:anywhere] tabular-nums">{value}</span>
     </li>
   );
 }
 
 export function StateWord({ state, children }: { state: "on" | "wait" | "off"; children: ReactNode }) {
   return (
-    <span className="loki-phone-state">
-      <span aria-hidden className="loki-phone-state-dot" data-state={state} />
+    <span className="inline-flex items-center gap-2">
+      <span
+        aria-hidden
+        className="w-2.5 h-2.5 box-border border-2 border-loki-muted rounded-full data-[state=on]:border-phone-presence data-[state=on]:bg-phone-presence data-[state=off]:border-loki-negative"
+        data-state={state}
+      />
       {children}
     </span>
   );
@@ -277,15 +329,15 @@ const SKELETON_WIDTHS = [
 
 export function SkeletonRows({ label, rows = 4 }: { label: string; rows?: number }) {
   return (
-    <div className="loki-phone-skeleton" role="status">
-      <span className="loki-phone-sr-only">{label}</span>
-      <ul aria-hidden className="loki-phone-list">
+    <div className="pointer-events-none" style={{ animation: "loki-word-in 240ms ease-out 300ms both" }} role="status">
+      <span className="sr-only">{label}</span>
+      <ul aria-hidden className={PHONE_LIST}>
         {SKELETON_WIDTHS.slice(0, rows).map(([title, preview]) => (
-          <li key={`${title}-${preview}`} className="loki-phone-row">
-            <span className="loki-phone-skel loki-phone-skel--face" />
-            <span className="loki-phone-row-copy">
-              <span className="loki-phone-skel loki-phone-skel--line" style={{ width: `${title}%` }} />
-              <span className="loki-phone-skel loki-phone-skel--line loki-phone-skel--thin" style={{ width: `${preview}%` }} />
+          <li key={`${title}-${preview}`} className="loki-phone-row flex items-center gap-3 min-h-15 w-full py-2" style={safeX()}>
+            <span className="loki-phone-skel flex-none w-9 h-9 rounded-full" />
+            <span className="flex-1 min-w-0 grid gap-0.5">
+              <span className="loki-phone-skel rounded-lg h-3" style={{ width: `${title}%` }} />
+              <span className="loki-phone-skel rounded-lg h-2.5 mt-1" style={{ width: `${preview}%` }} />
             </span>
           </li>
         ))}
@@ -294,19 +346,27 @@ export function SkeletonRows({ label, rows = 4 }: { label: string; rows?: number
   );
 }
 
-export function SkeletonCard({ label }: { label: string }) {
+export function SkeletonCard({ label, compact = false }: { label: string; compact?: boolean }) {
   return (
-    <div className="loki-phone-skeleton loki-phone-skel-card" role="status">
-      <span className="loki-phone-sr-only">{label}</span>
-      <div aria-hidden className="loki-phone-skel-card-head">
-        <span className="loki-phone-skel loki-phone-skel--face" />
-        <span className="loki-phone-row-copy">
-          <span className="loki-phone-skel loki-phone-skel--line" style={{ width: "46%" }} />
-          <span className="loki-phone-skel loki-phone-skel--line loki-phone-skel--thin" style={{ width: "68%" }} />
+    <div
+      className={
+        compact
+          ? "pointer-events-none grid gap-3 m-0 p-4 border border-loki-border rounded-xl bg-loki-panel"
+          : "pointer-events-none grid gap-3 m-3 p-4 border border-loki-border rounded-3xl bg-loki-panel"
+      }
+      style={{ animation: "loki-word-in 240ms ease-out 300ms both" }}
+      role="status"
+    >
+      <span className="sr-only">{label}</span>
+      <div aria-hidden className="flex items-center gap-3 mb-2">
+        <span className="loki-phone-skel flex-none w-9 h-9 rounded-full" />
+        <span className="flex-1 min-w-0 grid gap-0.5">
+          <span className="loki-phone-skel rounded-lg h-3" style={{ width: "46%" }} />
+          <span className="loki-phone-skel rounded-lg h-2.5 mt-1" style={{ width: "68%" }} />
         </span>
       </div>
       {[92, 84, 88, 52].map((w) => (
-        <span key={w} aria-hidden className="loki-phone-skel loki-phone-skel--line" style={{ width: `${w}%` }} />
+        <span key={w} aria-hidden className="loki-phone-skel rounded-lg h-3" style={{ width: `${w}%` }} />
       ))}
     </div>
   );

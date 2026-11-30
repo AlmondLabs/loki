@@ -85,7 +85,7 @@ describe("chips (R3)", () => {
 describe("a sidebar row's labels", () => {
   test("only the colours, three and +N, with every name in the tooltip and for a screen reader", () => {
     const html = renderToStaticMarkup(createElement(LabelChips, { labels: ["infra", "billing", "q3", "ops"], list: LIST, max: 3, dots: true }));
-    expect(html.match(/class="loki-label-dot[^"]*"/g)).toHaveLength(3);
+    expect(html.match(/data-label-dot=""/g)).toHaveLength(3);
     expect(html).toContain('title="infra, billing, q3, ops"');
     expect(html).toContain('<span class="sr-only">labels: infra, billing, q3, ops</span>');
     expect(html).toContain(">+1<");

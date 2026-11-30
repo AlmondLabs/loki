@@ -30,7 +30,7 @@ import { threadLine } from "./model";
 import { navigate, openConversation, replace } from "./router";
 import { Avatar } from "./rows";
 import { draftKey, useDraft } from "../shared/drafts";
-import { useTopClearance } from "./ui";
+import { PHONE_CIRCLE, PHONE_ERROR, PHONE_LIST, PHONE_SHEET, PHONE_SHEET_STYLE, PHONE_TYPE, safeX, useTopClearance } from "./ui";
 import { phoneCommand } from "../../../core/attention/commands.ts";
 
 const noop = () => {};
@@ -177,7 +177,7 @@ export function ConversationScreen({
         onActions={() => setActionsOpen(true)}
         links={
           view.links?.length || view.subagents?.length ? (
-            <div className="loki-phone-links loki-chat-strips">
+            <div className="pt-2 loki-chat-strips">
               <WorkersHeader subagents={view.subagents} activeChat={activeWorker} touch />
               {view.links?.length ? (
                 <LinkHeader links={linksSeenFrom(view.links, rt)} onClose={onCloseLink ? (id) => onCloseLink(rt, id) : undefined} touch />
@@ -186,7 +186,7 @@ export function ConversationScreen({
           ) : null
         }
       />
-      <div className="loki-phone-thread loki-phone-convo-body">
+      <div className="loki-phone-convo-body relative flex-1 min-h-0 flex flex-col">
         {message.wrap(
           <ScreenThread
             chats={chats}
@@ -229,8 +229,14 @@ export function ConversationScreen({
       </div>
       {message.sheet}
       {actionsOpen && (
-        <Sheet label={`${thread.title ?? agentName} actions`} onClose={() => setActionsOpen(false)} placement="bottom" className="loki-phone-sheet">
-          <ul className="loki-phone-list">
+        <Sheet
+          label={`${thread.title ?? agentName} actions`}
+          onClose={() => setActionsOpen(false)}
+          placement="bottom"
+          className={PHONE_SHEET}
+          style={PHONE_SHEET_STYLE}
+        >
+          <ul className={PHONE_LIST}>
             {canSee && <SheetRow icon="check" label="Mark as read" onClick={() => (onSeen(rt), setActionsOpen(false))} />}
             {canUndo && <SheetRow icon="history" label="Mark as unread" onClick={() => (onNotDone(item), setActionsOpen(false))} />}
             {pinned !== null && onPin && (
@@ -271,11 +277,11 @@ export function ConversationScreen({
             />
           </ul>
           {archiving.error && (
-            <p role="alert" className="loki-phone-error">
+            <p role="alert" className={PHONE_ERROR} style={PHONE_TYPE.meta}>
               {archiving.error}
             </p>
           )}
-          <Button size="touch" tone="paper" block onClick={() => setActionsOpen(false)}>
+          <Button size="touch" tone="paper" block className="justify-center" onClick={() => setActionsOpen(false)}>
             Cancel
           </Button>
         </Sheet>
@@ -351,27 +357,47 @@ function ThreadHeader({
   const line = threadLine({ status: view.status, approval: view.pending, question: view.question, waiting, desk: thread.title });
   const working = view.status !== "idle";
   return (
-    <header ref={top} className="loki-phone-topbar loki-phone-convo-head">
-      <div className="loki-phone-convo-row">
-        <button type="button" className="loki-phone-circle" onClick={onBack} aria-label={`Back to ${backLabel}`}>
+    <header
+      ref={top}
+      className="absolute top-0 inset-x-0 pointer-events-none [&>*]:pointer-events-auto"
+      style={{
+        zIndex: "var(--phone-layer-bar)",
+        ...safeX(),
+        paddingTop: "calc(var(--phone-space-1) + var(--phone-safe-top))",
+        paddingBottom: "var(--phone-space-1)",
+        background: "linear-gradient(var(--loki-bg) 75%, transparent)",
+      }}
+    >
+      <div className="flex items-center gap-2 min-h-13">
+        <button type="button" className={PHONE_CIRCLE} onClick={onBack} aria-label={`Back to ${backLabel}`}>
           <Icon name="back" size={22} />
         </button>
-        <h1 className="loki-phone-convo-heading" data-phone-heading tabIndex={-1}>
+        <h1 className="flex-1 min-w-0 m-0 grid justify-items-center" data-phone-heading tabIndex={-1}>
           <button
             type="button"
-            className="loki-phone-convo-who"
+            className="flex items-center gap-2 max-w-full min-h-11 px-2 border-0 rounded-full bg-transparent text-loki-fg text-left cursor-pointer transition active:scale-95 active:bg-loki-hover"
             onClick={() => navigate({ kind: "agent", agentId: thread.agentId })}
             aria-label={`${name}${line ? `, ${line}` : ""}. Open profile`}
           >
             <Avatar name={thread.agentName} src={avatarUrl(thread.agentId)} size={32} presence={working} />
-            <span className="loki-phone-convo-copy">
-              <span className="loki-phone-convo-name loki-phone-ellipsis">{name}</span>
-              {line && <span className="loki-phone-convo-line loki-phone-ellipsis">{line}</span>}
-              {purpose && <span className="loki-phone-convo-line loki-phone-ellipsis">{purpose}</span>}
+            <span className="min-w-0 grid">
+              <span className="min-w-0 truncate font-bold leading-tight text-loki-fg" style={PHONE_TYPE.emph}>
+                {name}
+              </span>
+              {line && (
+                <span className="min-w-0 truncate leading-tight text-loki-muted" style={PHONE_TYPE.meta}>
+                  {line}
+                </span>
+              )}
+              {purpose && (
+                <span className="min-w-0 truncate leading-tight text-loki-muted" style={PHONE_TYPE.meta}>
+                  {purpose}
+                </span>
+              )}
             </span>
           </button>
         </h1>
-        <button type="button" className="loki-phone-circle" onClick={onActions} aria-label="Conversation actions" aria-haspopup="dialog">
+        <button type="button" className={PHONE_CIRCLE} onClick={onActions} aria-label="Conversation actions" aria-haspopup="dialog">
           <Icon name="more" size={22} />
         </button>
       </div>

@@ -286,7 +286,7 @@ describe("the pane's seam", () => {
   test("the desktop draws the Proposal, with no footer buttons", () => {
     const out = pane();
     expect(out).toContain('data-proposal="approval"');
-    expect(out).not.toContain("loki-approve");
+    expect(out).not.toContain('data-approve-footer=""');
   });
 
   test("the phone keeps its own card", () => {

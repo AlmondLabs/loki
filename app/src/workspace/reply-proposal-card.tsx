@@ -190,7 +190,7 @@ export function ReplyProposalCards({ source, rt, blocked = null, touch = false, 
       ))}
       {sent.map((p) => (
         <li key={p.id}>
-          <div className="loki-suggestion border-t border-loki-border px-4 py-2 font-sans text-sm text-loki-fg first:border-t-0" data-reply={p.id} data-sent>
+          <div className="border-t border-loki-border px-4 py-2 font-sans text-sm text-loki-fg first:border-t-0" data-reply={p.id} data-sent>
             <div className="text-xs text-loki-muted" role="status">
               {sentText(p)}
             </div>
@@ -300,7 +300,7 @@ function ReplyProposalCard({
   const keys = (e: KeyboardEvent) => e.stopPropagation();
   return (
     <div
-      className="loki-suggestion border-t border-loki-border px-4 py-2 font-sans text-sm text-loki-fg first:border-t-0"
+      className="border-t border-loki-border px-4 py-2 font-sans text-sm text-loki-fg first:border-t-0"
       data-reply={p.id}
       onPointerDown={stopEvent}
       onPointerMove={stopEvent}

@@ -675,20 +675,20 @@ describe("the phone's top bar floats over its screen (plan 2026-11-16-0959, U3)"
 
   test("back and actions sit in glass groups; the title is bare text between them", async () => {
     const html = await bar({ left: createElement("button", { id: "back" }), right: createElement("button", { id: "act" }) });
-    expect(html).toMatch(/<div class="loki-phone-topbar-group">\s*<button id="back">/);
-    expect(html).toMatch(/<div class="loki-phone-topbar-group loki-phone-topbar-actions">\s*<button id="act">/);
-    expect(must(/<h1[^>]*>Agents<\/h1>/.exec(html), "the title")[0]).not.toContain("topbar-group");
+    expect(html).toMatch(/<div class="[^"]*\bglass\b[^"]*">\s*<button id="back">/);
+    expect(html).toMatch(/<div class="[^"]*\bglass\b[^"]*gap-1">\s*<button id="act">/);
+    expect(must(/<h1[^>]*>Agents<\/h1>/.exec(html), "the title")[0]).not.toContain("glass");
   });
 
   test("a screen's banner and a pass's progress ride in the floating layer, so the clearance counts them", async () => {
     const html = await bar({ banner: createElement("p", { id: "banner" }, "Mac unreachable"), progress: 0.5 });
     const header = must(/<header[\s\S]*<\/header>/.exec(html), "the header")[0];
     expect(header).toContain('id="banner"');
-    expect(header).toContain("loki-phone-progress-fill");
-    expect(header.indexOf('id="banner"')).toBeLessThan(header.indexOf("loki-phone-progress"));
+    expect(header).toContain("scaleX(0.500)");
+    expect(header.indexOf('id="banner"')).toBeLessThan(header.indexOf("scaleX(0.500)"));
   });
 
   test("a bar with nothing beside the title draws no empty groups", async () => {
-    expect(await bar({})).not.toContain("loki-phone-topbar-group");
+    expect(await bar({})).not.toContain("glass");
   });
 });

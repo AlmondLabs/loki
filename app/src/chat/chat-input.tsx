@@ -422,7 +422,7 @@ export function ComposerBar({
   const glyph = touch ? 20 : 16;
   const round = "loki-composer-round relative flex-none rounded-full";
   return (
-    <div className="loki-composer-bar flex min-w-0 items-center gap-1">
+    <div data-composer-bar="" className="flex min-w-0 items-center gap-1 in-[.loki-phone]:gap-2">
       {attach && (
         <IconButton
           size={size}
@@ -436,7 +436,7 @@ export function ComposerBar({
         </IconButton>
       )}
       {tools}
-      <span className="loki-composer-end ml-auto flex flex-none items-center gap-1">
+      <span data-composer-end="" className="ml-auto flex flex-none items-center gap-1 in-[.loki-phone]:gap-2">
         {dictation && (
           <IconButton
             size={size}
