@@ -42,10 +42,9 @@ describe("Preferences and every tab row on Liquid Glass (U8)", () => {
     expect(must(/\.loki-segmented > button\[aria-pressed="true"\] \{([^}]*)\}/.exec(css), "the chosen segment")[1]).toContain("var(--loki-segment)");
   });
 
-  test("a tab row is shadcn's Tabs in a capsule that hugs its tabs; the pane header's track is glass, the chosen tab lit", () => {
+  test("a tab row is Base UI's Tabs in a capsule that hugs its tabs; the pane header's track is glass, the chosen tab lit", () => {
     const components = readFileSync(join(APP, "components", "index.tsx"), "utf8");
-    expect(components).toMatch(/<TabsList aria-label=\{label\} activateOnFocus className="loki-tabs [^"]*rounded-full/);
-    expect(readFileSync(join(APP, "ui", "tabs.tsx"), "utf8")).toContain("w-fit");
+    expect(components).toMatch(/<TabsPrimitive\.List[\s\S]*aria-label=\{label\}[\s\S]*activateOnFocus[\s\S]*className="loki-tabs [^"]*w-fit[^"]*rounded-full/);
     expect(must(/\.loki-pane-header \.loki-tab\[aria-selected="true"\] \{([^}]*)\}/.exec(css), "the chosen tab")[1]).toContain("var(--loki-selection)");
   });
 

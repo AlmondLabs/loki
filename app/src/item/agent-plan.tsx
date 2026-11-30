@@ -1,6 +1,7 @@
-import { CheckCircle2Icon, CircleDotIcon, CircleIcon } from "lucide-react";
+import { Collapsible } from "@base-ui/react/collapsible";
+import { CheckCircle2Icon, ChevronsUpDownIcon, CircleDotIcon, CircleIcon } from "lucide-react";
 import type { PlanItem } from "../../../core/attention/transcript.ts";
-import { Plan, PlanContent, PlanDescription, PlanHeader, PlanTitle, PlanTrigger } from "@/ui/ai-elements/plan";
+import { Button } from "@/ui/button";
 import { cn } from "@/lib/utils";
 
 const MARK: Record<PlanItem["status"], { Icon: typeof CircleIcon; className: string; word: string }> = {
@@ -13,15 +14,22 @@ export const planProgress = (items: readonly PlanItem[]): string => `${items.fil
 
 export function AgentPlan({ items }: { items: readonly PlanItem[] }) {
   return (
-    <Plan data-plan defaultOpen={false} className="gap-2 py-3">
-      <PlanHeader className="px-4">
+    <Collapsible.Root
+      data-plan
+      defaultOpen={false}
+      className="flex flex-col gap-2 overflow-hidden rounded-xl bg-card py-3 text-sm text-card-foreground ring-1 ring-foreground/10"
+    >
+      <div className="flex items-start justify-between gap-1 px-4">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <PlanTitle className="text-sm">Plan</PlanTitle>
-          <PlanDescription className="text-xs">{planProgress(items)}</PlanDescription>
+          <div className="text-sm leading-snug font-semibold">Plan</div>
+          <div className="text-xs text-balance text-muted-foreground">{planProgress(items)}</div>
         </div>
-        <PlanTrigger className="size-7" />
-      </PlanHeader>
-      <PlanContent className="px-4">
+        <Collapsible.Trigger className="size-7" render={<Button size="icon" variant="ghost" />}>
+          <ChevronsUpDownIcon className="size-4" />
+          <span className="sr-only">Toggle plan</span>
+        </Collapsible.Trigger>
+      </div>
+      <Collapsible.Panel className="px-4">
         <ol className="m-0 flex list-none flex-col gap-2 p-0">
           {items.map((item, i) => {
             const mark = MARK[item.status];
@@ -33,7 +41,7 @@ export function AgentPlan({ items }: { items: readonly PlanItem[] }) {
             );
           })}
         </ol>
-      </PlanContent>
-    </Plan>
+      </Collapsible.Panel>
+    </Collapsible.Root>
   );
 }

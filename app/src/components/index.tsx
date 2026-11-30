@@ -22,12 +22,11 @@ import { Icon, type IconName } from "../shared/icons";
 import { capitalChildren, capitalFirst } from "../kit/words";
 import { ariaShortcut } from "../shell/keymap";
 import { inLan } from "../workspace/env";
+import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
+import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
+import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
 import { Button as UiButton } from "@/ui/button";
-import { Switch as UiSwitch } from "@/ui/switch";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/ui/input-group";
 import { Badge } from "@/ui/badge";
-import { Popover as UiPopover, PopoverContent, PopoverTrigger } from "@/ui/popover";
-import { Tabs, TabsList, TabsTrigger } from "@/ui/tabs";
 import { Dialog, DialogOverlay, DialogPopup, DialogPortal, DialogViewport } from "@/ui/dialog";
 import { SearchIcon } from "lucide-react";
 
@@ -236,12 +235,28 @@ export type FieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & F
 export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field({ size, mono, bare, inline, className, style, ...rest }, ref) {
   if (rest.type === "search" && !inLan && !bare && !inline && size !== "touch")
     return (
-      <InputGroup className={cx("h-7 rounded-full border-transparent bg-loki-hover dark:bg-loki-hover", className)} style={style}>
-        <InputGroupAddon className="pl-3 text-muted-foreground">
+      <div
+        data-slot="input-group"
+        role="group"
+        className={cx("group/input-group relative flex h-7 w-full min-w-0 items-center rounded-full border border-transparent bg-loki-hover", className)}
+        style={style}
+      >
+        <div
+          data-slot="input-group-addon"
+          className="order-first flex h-auto cursor-text items-center justify-center gap-2 py-1 pl-3 text-sm font-semibold text-muted-foreground select-none"
+        >
           <SearchIcon aria-hidden className="size-3.5" />
-        </InputGroupAddon>
-        <InputGroupInput ref={ref} className={cx("text-sm", mono && "font-mono")} {...rest} />
-      </InputGroup>
+        </div>
+        <input
+          ref={ref}
+          data-slot="input-group-control"
+          className={cx(
+            "h-8 w-full min-w-0 flex-1 border-0 bg-transparent px-2 py-1 text-sm placeholder:text-muted-foreground disabled:pointer-events-none disabled:opacity-50",
+            mono && "font-mono",
+          )}
+          {...rest}
+        />
+      </div>
     );
   return <input ref={ref} className={fieldClass({ size, mono, bare, inline }, className)} style={style} {...rest} />;
 });
@@ -513,19 +528,30 @@ export function Popover({
       </>
     );
   return (
-    <UiPopover open={open} onOpenChange={(next) => onOpenChange(next)}>
-      <PopoverTrigger render={trigger} aria-haspopup={rest.role} />
-      <PopoverContent
-        ref={ref}
-        side={side === "above" ? "top" : "bottom"}
-        align={anchor === "right" ? "end" : "start"}
-        sideOffset={6}
-        initialFocus={initialFocus ? () => initialFocus() ?? true : true}
-        className={cx("loki-popover loki-popover--anchored gap-0 p-0", !grows && "data-open:animate-none", className)}
-        style={{ width, ...style }}
-        {...rest}
-      />
-    </UiPopover>
+    <PopoverPrimitive.Root open={open} onOpenChange={(next) => onOpenChange(next)}>
+      <PopoverPrimitive.Trigger render={trigger} aria-haspopup={rest.role} />
+      <PopoverPrimitive.Portal>
+        <PopoverPrimitive.Positioner
+          side={side === "above" ? "top" : "bottom"}
+          align={anchor === "right" ? "end" : "start"}
+          sideOffset={6}
+          className="isolate z-toast"
+        >
+          <PopoverPrimitive.Popup
+            ref={ref}
+            data-slot="popover-content"
+            initialFocus={initialFocus ? () => initialFocus() ?? true : true}
+            className={cx(
+              "loki-popover loki-popover--anchored flex w-72 origin-(--transform-origin) flex-col gap-0 rounded-lg bg-popover p-0 text-sm text-popover-foreground shadow-float ring-1 ring-foreground/10 outline-hidden duration-100 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+              !grows && "data-open:animate-none",
+              className,
+            )}
+            style={{ width, ...style }}
+            {...rest}
+          />
+        </PopoverPrimitive.Positioner>
+      </PopoverPrimitive.Portal>
+    </PopoverPrimitive.Root>
   );
 }
 
@@ -637,7 +663,19 @@ export function Switch({
 }) {
   return (
     <label className={cx("inline-flex cursor-pointer items-center gap-2", small ? "text-xs" : "text-sm", on ? "text-foreground" : "text-muted-foreground")}>
-      <UiSwitch checked={on} onCheckedChange={() => onToggle()} aria-label={hideLabel ? label : undefined} size={small ? "sm" : "default"} />
+      <SwitchPrimitive.Root
+        data-slot="switch"
+        data-size={small ? "sm" : "default"}
+        checked={on}
+        onCheckedChange={() => onToggle()}
+        aria-label={hideLabel ? label : undefined}
+        className="peer group/switch relative inline-flex shrink-0 items-center rounded-full border border-transparent transition-colors after:absolute after:-inset-x-3 after:-inset-y-2 data-[size=default]:h-4 data-[size=default]:w-7 data-[size=sm]:h-3 data-[size=sm]:w-5 data-checked:bg-primary data-unchecked:bg-input data-disabled:cursor-not-allowed data-disabled:opacity-50"
+      >
+        <SwitchPrimitive.Thumb
+          data-slot="switch-thumb"
+          className="pointer-events-none block rounded-full bg-loki-on-affirm shadow-low transition-transform group-data-[size=default]/switch:size-3.5 group-data-[size=sm]/switch:size-2.5 group-data-[size=default]/switch:data-checked:translate-x-3 group-data-[size=sm]/switch:data-checked:translate-x-2 data-unchecked:translate-x-0"
+        />
+      </SwitchPrimitive.Root>
       {!hideLabel && label}
     </label>
   );
@@ -858,23 +896,31 @@ export function TabRow<T extends string>({
 }) {
   const described = useId();
   return (
-    <Tabs
+    <TabsPrimitive.Root
+      data-slot="tabs"
+      data-orientation="horizontal"
       value={current}
       onValueChange={(value: unknown) => {
         const next = tabs.find((t) => t.id === value);
         if (next) onChange(next.id);
       }}
-      className="contents"
+      className="contents group/tabs"
     >
-      <TabsList aria-label={label} activateOnFocus className="loki-tabs h-auto gap-0.5 rounded-full p-0.5">
+      <TabsPrimitive.List
+        data-slot="tabs-list"
+        aria-label={label}
+        activateOnFocus
+        className="loki-tabs group/tabs-list inline-flex h-auto w-fit items-center justify-center gap-0.5 rounded-full bg-muted p-0.5 text-muted-foreground"
+      >
         {tabs.map((t) => (
-          <TabsTrigger
+          <TabsPrimitive.Tab
             key={t.id}
+            data-slot="tabs-trigger"
             value={t.id}
             aria-controls={panelId?.(t.id)}
             title={t.status?.words}
             aria-describedby={t.status ? `${described}-${t.id}` : undefined}
-            className="loki-tab flex-none gap-2 rounded-full px-3 dark:data-active:border-transparent"
+            className="loki-tab relative inline-flex h-full flex-none items-center justify-center gap-2 rounded-full border border-transparent px-3 py-0.5 text-sm font-semibold whitespace-nowrap text-foreground/60 transition-all hover:text-foreground data-active:bg-background data-active:text-foreground data-active:shadow-low dark:text-muted-foreground dark:hover:text-foreground dark:data-active:bg-input/30 dark:data-active:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
           >
             {t.icon && <Icon name={t.icon} size={14} />}
             {t.label}
@@ -885,10 +931,10 @@ export function TabRow<T extends string>({
                 {t.status.words}
               </span>
             )}
-          </TabsTrigger>
+          </TabsPrimitive.Tab>
         ))}
-      </TabsList>
-    </Tabs>
+      </TabsPrimitive.List>
+    </TabsPrimitive.Root>
   );
 }
 

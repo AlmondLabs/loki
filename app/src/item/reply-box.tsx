@@ -1,8 +1,6 @@
 import { useState, type ChangeEvent, type KeyboardEvent, type ReactNode, type SyntheticEvent } from "react";
 import { SendIcon } from "lucide-react";
 import { Button } from "@/ui/button";
-import { InputGroup, InputGroupTextarea } from "@/ui/input-group";
-import { PromptInputFooter, PromptInputSubmit, PromptInputTools } from "@/ui/ai-elements/prompt-input";
 import { sentence } from "../components";
 
 export interface ReplyField {
@@ -43,22 +41,30 @@ export function ItemReplyBox({
 }) {
   return (
     <div data-composer data-reply-box className="flex flex-col gap-2">
-      <InputGroup className="h-auto flex-col items-stretch rounded-xl bg-card">
+      <div
+        data-slot="input-group"
+        role="group"
+        className="group/input-group relative flex h-auto w-full min-w-0 flex-col items-stretch rounded-xl border border-input bg-card"
+      >
         <div data-target className="min-w-0 px-3 pt-2 text-xs text-muted-foreground">
           {typeof target === "string" ? WORDS.line(target) : target}
         </div>
         <div className="relative flex flex-col">
           {mentions}
-          <InputGroupTextarea
+          <textarea
+            data-slot="input-group-control"
             rows={isMail ? 4 : 2}
-            className="max-h-48 min-h-12 px-3 pt-2 text-sm"
+            className="flex field-sizing-content max-h-48 min-h-12 w-full flex-1 resize-none border-0 bg-transparent px-3 pt-2 text-sm shadow-none ring-0 placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
             {...field}
             placeholder={field.placeholder && WORDS.line(field.placeholder)}
           />
         </div>
         <SignatureAndQuote signature={signature} quote={quote} disabled={field.disabled} />
-        <PromptInputFooter className="px-2 pb-2">
-          <PromptInputTools className="min-w-0">
+        <div
+          data-slot="input-group-addon"
+          className="order-last flex h-auto w-full items-center justify-between gap-1 px-2 pb-2 text-sm font-semibold text-muted-foreground select-none"
+        >
+          <div className="flex min-w-0 items-center gap-1">
             {discard && (
               <Button
                 size="sm"
@@ -71,21 +77,23 @@ export function ItemReplyBox({
                 {WORDS.discard}
               </Button>
             )}
-          </PromptInputTools>
-          <PromptInputTools>
-            <PromptInputSubmit
+          </div>
+          <div className="flex items-center gap-1">
+            <Button
               type="button"
-              className="rounded-2xl"
+              size="icon-sm"
+              variant="default"
+              className="rounded-2xl shadow-none"
               aria-label={send.busy ? WORDS.sending : WORDS.send}
               title={WORDS.sendTitle(send.title, send.keys)}
               disabled={send.disabled}
               onClick={send.onSend}
             >
-              <SendIcon />
-            </PromptInputSubmit>
-          </PromptInputTools>
-        </PromptInputFooter>
-      </InputGroup>
+              <SendIcon className="size-4" />
+            </Button>
+          </div>
+        </div>
+      </div>
       {error && (
         <p role="alert" className="m-0 text-xs text-destructive">
           {error}

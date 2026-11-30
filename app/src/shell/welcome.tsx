@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { Button, Field, Sheet, TextArea, Title } from "../components";
 import type { ConnectProvider } from "../../../core/attention/protocol.ts";
 import { PERSONA_HINT } from "../agents/new-agent";
+import { Progress as ProgressPrimitive } from "@base-ui/react/progress";
 import { Providers } from "../settings/providers";
 import { isConnected } from "../settings/provider-model";
-import { Progress } from "@/ui/progress";
 import { platform, type Platform } from "../workspace/env";
 import type { DaemonStatus, NeedsNode, Preparing, WelcomeStep } from "./bootstrap";
 import { formatKeys } from "./keymap";
@@ -275,7 +275,11 @@ export function Preparation({ preparing, error, busy, onRetry }: { preparing: Pr
   return (
     <div className="grid gap-2">
       <div style={{ fontSize: "var(--text-sm)", color: "var(--loki-fg)", lineHeight: 1.5 }}>{`Downloading ${what}`}</div>
-      <Progress value={percent} aria-label={`Downloading ${what}`} />
+      <ProgressPrimitive.Root value={percent} aria-label={`Downloading ${what}`} className="flex flex-wrap gap-3">
+        <ProgressPrimitive.Track className="relative flex h-1 w-full items-center overflow-x-hidden rounded-full bg-muted">
+          <ProgressPrimitive.Indicator className="h-full bg-primary transition-all" />
+        </ProgressPrimitive.Track>
+      </ProgressPrimitive.Root>
       <div className="loki-meta loki-meta--wrap">{far}</div>
       <div className="loki-meta loki-meta--wrap" style={{ lineHeight: 1.5 }}>
         loki checks it against the checksum it was built with before it runs anything.

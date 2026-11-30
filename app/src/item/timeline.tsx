@@ -17,17 +17,8 @@ import { prefersReducedMotion } from "../kit/motion";
 import { ArrowDownIcon } from "lucide-react";
 import type { TranscriptRow } from "../../../core/attention/transcript.ts";
 import { Button } from "@/ui/button";
-import {
-  MessageScroller,
-  MessageScrollerButton,
-  MessageScrollerContent,
-  MessageScrollerItem,
-  MessageScrollerProvider,
-  MessageScrollerViewport,
-  useMessageScroller,
-  useMessageScrollerScrollable,
-} from "@/ui/message-scroller";
-import { Trace, TraceLine, TraceTitle } from "@/ui/trace";
+import { cn } from "@/lib/utils";
+import { MessageScroller as MS, useMessageScroller, useMessageScrollerScrollable } from "@shadcn/react/message-scroller";
 import type { ThreadHandle, ThreadProps } from "../chat/conversation";
 import { ThreadError } from "../chat/thread-error";
 import { ThreadAnnouncer } from "../chat/thread-announcer";
@@ -35,7 +26,7 @@ import { StepsLoad } from "../chat/tool-steps";
 import { CommandRow, useArrivedFrom } from "../chat/transcript";
 import { findStart, keepStart, openStart, threadId } from "../chat/transcript-window";
 import { threadEntries, threadTurns, thoughtsIntoWork, type TurnPart } from "./entries";
-import { ChangeEntry, DayMarker, EventEntry, NewMarker } from "./event-entry";
+import { ChangeEntry, DayMarker, EventEntry, NewMarker, Trace, TraceLine, TraceTitle } from "./event-entry";
 import { chatEntries, type ItemEntry } from "./item-view";
 import { ChatMessage } from "./message-entry";
 import { Work, samePlan, stretchPlan } from "./work";
@@ -59,9 +50,9 @@ const singleRow = (row: TranscriptRow): [TranscriptRow] => {
 
 export const Timeline = forwardRef<ThreadHandle, Omit<ThreadProps, "phone">>(function Timeline(props, ref) {
   return (
-    <MessageScrollerProvider autoScroll defaultScrollPosition="end">
+    <MS.Provider autoScroll defaultScrollPosition="end">
       <ThreadBody {...props} handle={ref} />
-    </MessageScrollerProvider>
+    </MS.Provider>
   );
 });
 
@@ -210,9 +201,10 @@ function ThreadBody({
     }
   };
   return (
-    <MessageScroller data-new-thread className="flex-1">
-      <MessageScrollerViewport
+    <MS.Root data-new-thread data-slot="message-scroller" className="group/message-scroller relative flex size-full min-h-0 flex-1 flex-col overflow-hidden">
+      <MS.Viewport
         ref={viewportRef}
+        data-slot="message-scroller-viewport"
         preserveScrollOnPrepend
         onScroll={(ev: UIEvent<HTMLDivElement>) => {
           const el = ev.currentTarget;
@@ -236,10 +228,14 @@ function ThreadBody({
         onTouchMove={rest.moved}
         data-thread-scroll
         // Outside (Chrome): its scroll anchoring would move the row being read a second time, after the thread's own.
-        className="[overflow-anchor:none]"
+        className="size-full min-h-0 min-w-0 scroll-fade-b scrollbar-thin scrollbar-gutter-stable overflow-y-auto overscroll-contain contain-content [overflow-anchor:none] data-autoscrolling:scrollbar-thumb-transparent data-autoscrolling:scrollbar-track-transparent data-pending-scroll:invisible"
         style={style}
       >
-        <MessageScrollerContent ref={contentRef} className="mx-auto w-full max-w-3xl gap-4 py-5 text-sm text-foreground">
+        <MS.Content
+          ref={contentRef}
+          data-slot="message-scroller-content"
+          className="mx-auto flex h-max min-h-full w-full max-w-3xl flex-col gap-4 py-5 text-sm text-foreground"
+        >
           {!rows && !loadFailed && <p className="m-0 text-xs text-muted-foreground">{home ? `Loading from ${home}…` : "Loading the thread…"}</p>}
           {!rows && loadFailed && (
             <div role="alert" className="flex items-center gap-2 text-xs text-destructive">
@@ -256,9 +252,9 @@ function ThreadBody({
             {entries.map((e) => (
               // Outside (shadcn): MessageScrollerItem skips drawing rows off screen, and their stand-in height would change
               // as each one scrolled into view above you, with nothing to put your place back.
-              <MessageScrollerItem key={e.key} messageId={e.key} className="[content-visibility:visible]">
+              <MS.Item key={e.key} messageId={e.key} data-slot="message-scroller-item" className="min-w-0 shrink-0 [content-visibility:visible]">
                 {draw(e)}
-              </MessageScrollerItem>
+              </MS.Item>
             ))}
           </StepsLoad.Provider>
           {tail}
@@ -271,20 +267,25 @@ function ThreadBody({
           )}
           {error && <ThreadError error={error} rows={list} onRetry={status === "idle" ? onRetry : undefined} onKeepHere={onKeepHere} />}
           <ThreadAnnouncer status={status} waiting={waiting} rows={list} who={who} />
-        </MessageScrollerContent>
-      </MessageScrollerViewport>
-      <MessageScrollerButton
+        </MS.Content>
+      </MS.Viewport>
+      <MS.Button
+        data-slot="message-scroller-button"
+        direction="end"
         onClick={() => {
           foldAtEnd.current = true;
         }}
-        size="sm"
-        className="gap-2 rounded-full px-3 shadow-float"
+        render={<Button variant="secondary" size="sm" />}
+        className={cn(
+          "absolute inset-s-1/2 -translate-x-1/2 gap-2 rounded-full border-border bg-background px-3 text-foreground shadow-float transition-[translate,scale,opacity] duration-(--spring-smooth-ms) ease-(--spring-smooth) hover:bg-muted hover:text-foreground",
+          "data-[active=false]:pointer-events-none data-[active=false]:scale-95 data-[active=false]:opacity-0 data-[active=true]:translate-y-0 data-[active=true]:scale-100 data-[active=true]:opacity-100 data-[direction=end]:bottom-4 data-[direction=end]:data-[active=false]:translate-y-full",
+        )}
         aria-label={fresh > 0 ? `Jump to ${fresh} new ${fresh === 1 ? "message" : "messages"}` : "Jump to latest"}
       >
         <ArrowDownIcon data-icon="inline-start" />
         {fresh > 0 ? `${fresh} New` : "Latest"}
-      </MessageScrollerButton>
-    </MessageScroller>
+      </MS.Button>
+    </MS.Root>
   );
 }
 

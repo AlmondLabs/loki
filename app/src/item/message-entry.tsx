@@ -2,11 +2,10 @@ import { memo, useEffect, useState, type ReactNode } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { CheckIcon, CopyIcon, FileIcon } from "lucide-react";
+import { Streamdown } from "streamdown";
 import type { FileRef, TranscriptRow } from "../../../core/attention/transcript.ts";
 import type { SlackReaction } from "../../../core/frame-types.ts";
-import { Attachment, AttachmentContent, AttachmentDescription, AttachmentGroup, AttachmentMedia, AttachmentTitle, AttachmentTrigger } from "@/ui/attachment";
 import { Button } from "@/ui/button";
-import { Message, MessageActions, MessageContent, MessageResponse } from "@/ui/ai-elements/message";
 import { cn } from "@/lib/utils";
 import { chatImageUrl, inDesktop } from "../workspace/env";
 import { revealItemInDir } from "../shell/desktop";
@@ -135,6 +134,15 @@ function Face({ who, src }: { who: string; src: string | null }) {
   );
 }
 
+const AssistantMarkdown = memo(
+  ({ text, animating }: { text: string; animating: boolean }) => (
+    <Streamdown className="loki-md size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0" isAnimating={animating} animated components={MARKDOWN_COMPONENTS}>
+      {text}
+    </Streamdown>
+  ),
+  (prev, next) => prev.text === next.text && prev.animating === next.animating,
+);
+
 export const ChatMessage = memo(function ChatMessage({
   row: m,
   last,
@@ -154,39 +162,48 @@ export const ChatMessage = memo(function ChatMessage({
   const copyable = !!text && !writing;
   if (m.role === "user")
     return (
-      <Message from="user" data-row="user" data-queued={m.queued ? "true" : undefined} data-arrived={arrived || undefined} className="group/row max-w-[75%]">
+      <div
+        data-row="user"
+        data-queued={m.queued ? "true" : undefined}
+        data-arrived={arrived || undefined}
+        className="group/row is-user group ml-auto flex w-full max-w-[75%] flex-col justify-end gap-2"
+      >
         <div className="relative ml-auto w-fit max-w-full">
           {copyable && (
             <span className="absolute top-1/2 right-full mr-1 -translate-y-1/2">
               <CopyAsMarkdown text={text} />
             </span>
           )}
-          <MessageContent title={time ?? undefined} className={cn("rounded-3xl! bg-accent! px-4! py-2!", m.queued && "border border-dashed border-ring")}>
+          <div
+            title={time ?? undefined}
+            className={cn(
+              "ml-auto flex w-fit max-w-full min-w-0 flex-col gap-2 overflow-hidden rounded-3xl! bg-accent! px-4! py-2! text-sm text-foreground",
+              m.queued && "border border-dashed border-ring",
+            )}
+          >
             <UserContent row={m} />
-          </MessageContent>
+          </div>
         </div>
         {m.queued && (
-          <MessageActions className="justify-end text-xs text-muted-foreground">
+          <div className="flex items-center justify-end gap-1 text-xs text-muted-foreground">
             <Button variant="link" size="xs" onClick={() => onCancelQueued?.(m)} disabled={!onCancelQueued} className="h-auto px-0">
               Queued · sends when this turn ends{onCancelQueued ? " · Take Back" : ""}
             </Button>
-          </MessageActions>
+          </div>
         )}
-      </Message>
+      </div>
     );
   return (
-    <Message from="assistant" data-row={m.role} data-arrived={arrived || undefined} className="group/row relative max-w-full">
-      <MessageContent className="text-sm">
-        <MessageResponse className="loki-md" isAnimating={writing} animated components={MARKDOWN_COMPONENTS}>
-          {text}
-        </MessageResponse>
-      </MessageContent>
+    <div data-row={m.role} data-arrived={arrived || undefined} className="group/row is-assistant group relative flex w-full max-w-full flex-col gap-2">
+      <div className="flex w-fit max-w-full min-w-0 flex-col gap-2 overflow-hidden text-sm text-foreground">
+        <AssistantMarkdown text={text} animating={writing} />
+      </div>
       {copyable && (
-        <MessageActions title={time ?? undefined} className="absolute top-0 left-full ml-1">
+        <div title={time ?? undefined} className="absolute top-0 left-full ml-1 flex items-center gap-1">
           <CopyAsMarkdown text={text} />
-        </MessageActions>
+        </div>
       )}
-    </Message>
+    </div>
   );
 });
 
@@ -239,11 +256,14 @@ function UserContent({ row: m }: { row: TranscriptRow }) {
         </div>
       )}
       {m.files && m.files.length > 0 && (
-        <AttachmentGroup>
+        <div
+          data-slot="attachment-group"
+          className="flex min-w-0 scroll-fade-x snap-x snap-mandatory scroll-px-1 scrollbar-none gap-3 overflow-x-auto overscroll-x-contain py-1"
+        >
           {m.files.map((f) => (
             <FileAttachment key={f.path} file={f} />
           ))}
-        </AttachmentGroup>
+        </div>
       )}
       {m.text && <UserMarkdown text={m.text} />}
     </div>
@@ -253,15 +273,30 @@ function UserContent({ row: m }: { row: TranscriptRow }) {
 function FileAttachment({ file }: { file: FileRef }) {
   const reveal = () => void revealItemInDir(file.path).catch((err: unknown) => console.warn("loki: reveal file", err));
   return (
-    <Attachment size="sm" title={file.path}>
-      <AttachmentMedia>
+    <div
+      data-slot="attachment"
+      data-size="sm"
+      data-orientation="horizontal"
+      title={file.path}
+      className="group/attachment relative flex w-fit max-w-full min-w-40 flex-none shrink-0 snap-start items-center gap-2 rounded-xl border bg-card px-2 py-1 text-xs text-card-foreground focus-within:ring-1 focus-within:ring-ring/50 has-[>a,>button]:hover:bg-muted/50"
+    >
+      <div
+        data-slot="attachment-media"
+        className="relative flex aspect-square w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted text-foreground [&_svg]:size-4"
+      >
         <FileIcon />
-      </AttachmentMedia>
-      <AttachmentContent>
-        <AttachmentTitle>{file.name}</AttachmentTitle>
-        {file.size !== undefined && <AttachmentDescription>{fileSize(file.size)}</AttachmentDescription>}
-      </AttachmentContent>
-      {inDesktop && <AttachmentTrigger aria-label={`Show ${file.name} in its folder`} onClick={reveal} />}
-    </Attachment>
+      </div>
+      <div data-slot="attachment-content" className="max-w-full min-w-0 flex-1 leading-tight">
+        <span data-slot="attachment-title" className="block max-w-full min-w-0 truncate font-semibold">
+          {file.name}
+        </span>
+        {file.size !== undefined && (
+          <span data-slot="attachment-description" className="mt-0.5 block max-w-full min-w-0 truncate text-xs text-muted-foreground">
+            {fileSize(file.size)}
+          </span>
+        )}
+      </div>
+      {inDesktop && <button type="button" className="absolute inset-0 z-10" aria-label={`Show ${file.name} in its folder`} onClick={reveal} />}
+    </div>
   );
 }

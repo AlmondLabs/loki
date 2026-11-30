@@ -6,8 +6,6 @@ import type { ReplyAttachment, ReplyProposal } from "../../../core/frame-types.t
 import { Button } from "@/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/ui/dialog";
 import { Input } from "@/ui/input";
-import { Textarea } from "@/ui/textarea";
-import { Suggestion as SuggestionChip, Suggestions as SuggestionChips } from "@/ui/ai-elements/suggestion";
 import { cn } from "@/lib/utils";
 import {
   STILL_GOES,
@@ -297,7 +295,8 @@ export function ReplyProposalView({
         {editing ? (
           <div className="relative">
             {mentions.list}
-            <Textarea
+            <textarea
+              data-slot="textarea"
               ref={field}
               value={card.text}
               rows={4}
@@ -312,6 +311,7 @@ export function ReplyProposalView({
                 if (!mentions.onKeyDown(e)) keys(e);
               }}
               aria-label="Reply text"
+              className="flex field-sizing-content min-h-16 w-full rounded-lg border border-input bg-transparent px-2 py-2 text-sm placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50"
               {...mentions.field}
             />
             {mentions.marks}
@@ -352,12 +352,22 @@ export function ReplyProposalView({
 
 export function QuickReplyChips({ options, onPick }: { options: readonly string[]; onPick: (text: string) => void }) {
   return (
-    <SuggestionChips role="group" aria-label="Quick replies" className="py-1" onKeyDown={replyKeyDown(options, onPick)}>
-      {options.map((option, i) => (
-        <SuggestionChip key={option} suggestion={option} onClick={onPick} title={`Send “${option}” (${i + 1})`} className="px-3">
-          {option}
-        </SuggestionChip>
-      ))}
-    </SuggestionChips>
+    <div role="group" aria-label="Quick replies" className="w-full overflow-x-auto whitespace-nowrap py-1" onKeyDown={replyKeyDown(options, onPick)}>
+      <div className="flex w-max flex-nowrap items-center gap-2">
+        {options.map((option, i) => (
+          <Button
+            key={option}
+            type="button"
+            size="sm"
+            variant="outline"
+            title={`Send “${option}” (${i + 1})`}
+            onClick={() => onPick(option)}
+            className="cursor-pointer rounded-full px-3"
+          >
+            {option}
+          </Button>
+        ))}
+      </div>
+    </div>
   );
 }

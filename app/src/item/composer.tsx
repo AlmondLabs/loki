@@ -2,9 +2,7 @@ import { forwardRef, type ReactNode } from "react";
 import { ArrowUpIcon, FileIcon, MicIcon, PlusIcon, SquareIcon, XIcon } from "lucide-react";
 import type { TranscriptRow } from "../../../core/attention/transcript.ts";
 import { isFileAttachment } from "../../../core/attention/content.ts";
-import { InputGroup, InputGroupTextarea } from "@/ui/input-group";
-import { PromptInputButton } from "@/ui/ai-elements/prompt-input";
-import { Queue, QueueItem, QueueItemAction, QueueItemActions, QueueItemContent, QueueItemIndicator, QueueList } from "@/ui/ai-elements/queue";
+import { Button } from "@/ui/button";
 import { useMessageBox, type MessageBoxProps } from "../chat/chat-input";
 import { dictateTitle } from "../chat/use-dictation";
 import { fileSize } from "../chat/attachments";
@@ -56,10 +54,16 @@ function MessagesBox({
             <PlusIcon aria-hidden />
           </button>
         )}
-        <InputGroup data-listening={listening || undefined} className="loki-composer-capsule h-auto min-w-0 flex-1 flex-col items-stretch bg-card">
+        <div
+          data-slot="input-group"
+          role="group"
+          data-listening={listening || undefined}
+          className="loki-composer-capsule group/input-group relative flex h-auto w-full min-w-0 flex-1 flex-col items-stretch rounded-lg border border-input bg-card"
+        >
           <Attachments box={box} />
           <div className="flex items-end">
-            <InputGroupTextarea
+            <textarea
+              data-slot="input-group-control"
               rows={1}
               name="message"
               // Outside (macOS): iCloud Passwords ignores autocomplete=off but skips a textarea that calls itself a search
@@ -78,7 +82,7 @@ function MessagesBox({
               aria-controls={props["aria-controls"]}
               aria-activedescendant={props["aria-activedescendant"]}
               aria-expanded={props["aria-expanded"]}
-              className="loki-composer-field max-h-36 min-w-0 flex-1 text-sm"
+              className="loki-composer-field flex field-sizing-content max-h-36 min-h-8 w-full min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-2 text-sm shadow-none ring-0 placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
               {...field}
             />
             <span className="loki-composer-act">
@@ -124,7 +128,7 @@ function MessagesBox({
               )}
             </span>
           </div>
-        </InputGroup>
+        </div>
       </div>
       {onImages && <input ref={picker} type="file" multiple hidden onChange={onPicked} />}
       {dictation.error && (
@@ -144,29 +148,49 @@ function MessagesBox({
 function QueuedList({ queued, onCancelQueued }: { queued: readonly TranscriptRow[]; onCancelQueued?: (text: string) => void }) {
   if (queued.length === 0) return null;
   return (
-    <Queue aria-label="Queued messages" className="rounded-lg border bg-card px-1 py-1">
-      <QueueList>
-        {queued.map((row, k) => (
-          <QueueItem key={`${k}-${row.text}`} className="flex-row items-center gap-2">
-            <QueueItemIndicator />
-            <QueueItemContent>{row.text}</QueueItemContent>
-            <span className="shrink-0 text-xs text-muted-foreground">Sends when this turn ends</span>
-            {onCancelQueued && (
-              <QueueItemActions>
-                <QueueItemAction
-                  aria-label={`Take back "${row.text}"`}
-                  title="Take Back"
-                  className="opacity-40 focus-visible:opacity-100"
-                  onClick={() => onCancelQueued(row.text)}
-                >
-                  <XIcon />
-                </QueueItemAction>
-              </QueueItemActions>
-            )}
-          </QueueItem>
-        ))}
-      </QueueList>
-    </Queue>
+    <div aria-label="Queued messages" className="flex flex-col gap-2 rounded-lg border border-border bg-card px-1 py-1 shadow-low">
+      <div className="mt-2 -mb-1 max-h-40 overflow-y-auto pr-4">
+        <ul>
+          {queued.map((row, k) => (
+            <li key={`${k}-${row.text}`} className="group flex flex-row items-center gap-2 rounded-md px-3 py-1 text-sm hover:bg-muted">
+              <span className="mt-0.5 inline-block size-2.5 rounded-full border border-muted-foreground/50" />
+              <span className="line-clamp-1 grow break-words text-muted-foreground">{row.text}</span>
+              <span className="shrink-0 text-xs text-muted-foreground">Sends when this turn ends</span>
+              {onCancelQueued && (
+                <div className="flex gap-1">
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    aria-label={`Take back "${row.text}"`}
+                    title="Take Back"
+                    className="size-auto rounded p-1 text-muted-foreground opacity-40 transition-opacity hover:bg-muted-foreground/10 hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100"
+                    onClick={() => onCancelQueued(row.text)}
+                  >
+                    <XIcon />
+                  </Button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+function RemoveIconButton({ label, onClick, className = "" }: { label: string; onClick: () => void; className?: string }) {
+  return (
+    <Button
+      type="button"
+      size="icon-xs"
+      variant="ghost"
+      aria-label={label}
+      onClick={onClick}
+      className={`size-6 rounded-sm p-0 shadow-none [&>svg:not([class*='size-'])]:size-3.5 ${className}`}
+    >
+      <XIcon />
+    </Button>
   );
 }
 
@@ -182,21 +206,12 @@ function Attachments({ box }: { box: ReturnType<typeof useMessageBox> }) {
                 <FileIcon className="size-4 text-muted-foreground" aria-hidden />
                 <span className="loki-truncate max-w-40">{a.name}</span>
                 <span className="text-muted-foreground">{fileSize(a.size)}</span>
-                <PromptInputButton size="icon-xs" aria-label={`Remove ${a.name}`} onClick={() => remove(a)}>
-                  <XIcon />
-                </PromptInputButton>
+                <RemoveIconButton label={`Remove ${a.name}`} onClick={() => remove(a)} />
               </span>
             ) : (
               <span key={a.id} className="relative inline-block">
                 <img src={a.url} alt="" className="block h-14 max-w-30 rounded-sm border object-cover" />
-                <PromptInputButton
-                  size="icon-xs"
-                  aria-label={"Remove Image"}
-                  onClick={() => remove(a)}
-                  className="absolute -top-2 -right-2 rounded-full border bg-card"
-                >
-                  <XIcon />
-                </PromptInputButton>
+                <RemoveIconButton label="Remove Image" onClick={() => remove(a)} className="absolute -top-2 -right-2 rounded-full border bg-card" />
               </span>
             ),
           )}
@@ -210,11 +225,7 @@ function Attachments({ box }: { box: ReturnType<typeof useMessageBox> }) {
               <FileIcon className="size-4 text-muted-foreground" aria-hidden />
               <span className="loki-truncate max-w-40">{u.name}</span>
               <span className={u.error ? "text-destructive" : "text-muted-foreground"}>{u.error ? "Failed" : `${Math.round(u.share * 100)}%`}</span>
-              {u.error && (
-                <PromptInputButton size="icon-xs" aria-label={`Remove ${u.name}`} onClick={() => box.dismissUpload(u.id)}>
-                  <XIcon />
-                </PromptInputButton>
-              )}
+              {u.error && <RemoveIconButton label={`Remove ${u.name}`} onClick={() => box.dismissUpload(u.id)} />}
             </span>
           ))}
         </div>

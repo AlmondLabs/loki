@@ -1,13 +1,49 @@
-import { useContext, useState } from "react";
-import { CircleDotIcon, CornerUpLeftIcon, RefreshCwIcon } from "lucide-react";
+import { useContext, useState, type ComponentProps, type ReactNode } from "react";
+import { Collapsible } from "@base-ui/react/collapsible";
+import { BookmarkIcon, ChevronRightIcon, CircleDotIcon, CornerUpLeftIcon, RefreshCwIcon } from "lucide-react";
 import type { TranscriptRow } from "../../../core/attention/transcript.ts";
 import { COMPACTED_TEXT } from "../../../core/attention/thread.ts";
-import { Checkpoint, CheckpointIcon, CheckpointTrigger } from "@/ui/ai-elements/checkpoint";
-import { Marker, MarkerContent, MarkerIcon } from "@/ui/marker";
-import { Trace, TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger, TraceLine, TraceTitle } from "@/ui/trace";
+import { Button } from "@/ui/button";
+import { cn } from "@/lib/utils";
 import { clockLabel } from "../shared/thread";
 import { EventDetail } from "../chat/tool-steps";
-import { SubagentEventRow, kindedEvent, OpenChat, SUGGESTED, suggestedSource } from "../chat/transcript";
+import { Marker, MarkerContent, MarkerIcon, SubagentEventRow, kindedEvent, OpenChat, SUGGESTED, suggestedSource } from "../chat/transcript";
+
+export function TraceLine({ status, className, children }: { status?: "running" | "error" | "pending"; className?: string; children: ReactNode }) {
+  return (
+    <span
+      data-slot="trace-line"
+      data-status={status}
+      className={cn(
+        "flex w-fit max-w-full min-w-0 items-center gap-2 text-sm text-muted-foreground in-[a,button]:cursor-pointer in-[a:hover,button:hover]:text-foreground data-[status=running]:*:data-[slot=trace-title]:shimmer",
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+export function TraceTitle({ children }: { children: ReactNode }) {
+  return (
+    <span data-slot="trace-title" className="min-w-0 truncate motion-reduce:shimmer-none">
+      {children}
+    </span>
+  );
+}
+
+export function Trace({ className, ...props }: ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="trace"
+      className={cn(
+        "flex w-full min-w-0 flex-col gap-2 *:has-[>[data-slot=trace-line]]:flex *:has-[>[data-slot=trace-line]]:w-fit *:has-[>[data-slot=trace-line]]:max-w-full *:has-[>[data-slot=trace-line]]:min-w-0 *:has-[>[data-slot=trace-line]]:rounded-md *:has-[>[data-slot=trace-line]]:text-left",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
 
 export function DayMarker({ label }: { label: string }) {
   return (
@@ -80,18 +116,20 @@ export function EventEntry({ row: m, arrived }: { row: TranscriptRow; arrived: b
   if (m.text === COMPACTED_TEXT)
     return (
       <div data-row="event" data-checkpoint data-arrived={arrived || undefined} className="flex flex-col gap-2">
-        <Checkpoint className="text-xs">
-          <CheckpointIcon />
-          <CheckpointTrigger
-            size="xs"
+        <div className="flex items-center gap-1 overflow-hidden text-xs text-muted-foreground">
+          <BookmarkIcon className="size-4 shrink-0" />
+          <Button
+            size="sm"
+            variant="ghost"
             aria-expanded={open}
             onClick={() => setOpen(!open)}
             className="text-muted-foreground"
             disabled={!m.detail && m.row === undefined}
           >
             {m.text}
-          </CheckpointTrigger>
-        </Checkpoint>
+          </Button>
+          <span role="separator" className="h-px flex-1 bg-border" />
+        </div>
         {open && <EventDetail row={m} />}
       </div>
     );
@@ -106,14 +144,24 @@ export function EventEntry({ row: m, arrived }: { row: TranscriptRow; arrived: b
     );
   return (
     <Trace data-row="event" data-arrived={arrived || undefined}>
-      <TraceCollapsible open={open} onOpenChange={setOpen}>
-        <TraceCollapsibleTrigger>
+      <Collapsible.Root open={open} onOpenChange={setOpen} className="flex w-full min-w-0 flex-col">
+        <Collapsible.Trigger className="group/trace-collapsible-trigger flex w-fit max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-md text-left text-muted-foreground hover:text-foreground">
           <TraceLine>
             <TraceTitle>{title}</TraceTitle>
           </TraceLine>
-        </TraceCollapsibleTrigger>
-        <TraceCollapsibleContent>{open && <EventDetail row={m} />}</TraceCollapsibleContent>
-      </TraceCollapsible>
+          <span
+            aria-hidden
+            className="-ml-1 flex size-4 shrink-0 items-center justify-center transition-transform group-aria-expanded/trace-collapsible-trigger:rotate-90"
+          >
+            <ChevronRightIcon className="size-4" />
+          </span>
+        </Collapsible.Trigger>
+        <Collapsible.Panel className="min-w-0 overflow-hidden">
+          <div className="mt-2 mb-1 ml-2 min-w-0 border-l pr-1 pl-4 leading-relaxed wrap-break-word text-muted-foreground">
+            {open && <EventDetail row={m} />}
+          </div>
+        </Collapsible.Panel>
+      </Collapsible.Root>
     </Trace>
   );
 }
