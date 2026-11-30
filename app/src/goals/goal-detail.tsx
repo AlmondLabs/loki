@@ -182,6 +182,38 @@ function GoalSuggestedBanner({ onDelete, onAdopt }: { onDelete: () => void; onAd
   );
 }
 
+export function GoalNotes({ goal, showEmpty = false }: { goal: Goal; showEmpty?: boolean }) {
+  return (
+    <>
+      {goal.why && (
+        <div className="grid gap-1">
+          <span className="loki-label">Outcome</span>
+          <p className={GOAL_BODY}>{goal.why}</p>
+        </div>
+      )}
+
+      {goal.next_step && (
+        <div className="grid gap-1">
+          <span className="loki-label">Next step</span>
+          <p className={GOAL_BODY}>{goal.next_step}</p>
+        </div>
+      )}
+
+      {(goal.obstacle || goal.fallback_plan) && (
+        <div className="grid gap-1">
+          <span className="loki-label">Obstacle and fallback (WOOP)</span>
+          {goal.obstacle && <p className={GOAL_BODY}>{`Obstacle: ${goal.obstacle}`}</p>}
+          {goal.fallback_plan && <p className={GOAL_BODY}>{`If-then plan: ${goal.fallback_plan}`}</p>}
+        </div>
+      )}
+
+      {showEmpty && !goal.why && !goal.next_step && !goal.obstacle && (
+        <Meta wrap>Add an outcome, next step, or obstacle so loki can prep concrete moves for you.</Meta>
+      )}
+    </>
+  );
+}
+
 function GoalSummaryCard({
   goal,
   healthLabel,
@@ -232,41 +264,21 @@ function GoalSummaryCard({
         </div>
       )}
 
-      {goal.why && (
-        <div className="grid gap-1">
-          <span className="loki-label">Outcome</span>
-          <p className={GOAL_BODY}>{goal.why}</p>
-        </div>
-      )}
-
-      {goal.next_step && (
-        <div className="grid gap-1">
-          <span className="loki-label">Next step</span>
-          <p className={GOAL_BODY}>{goal.next_step}</p>
-        </div>
-      )}
-
-      {(goal.obstacle || goal.fallback_plan) && (
-        <div className="grid gap-1">
-          <span className="loki-label">Obstacle and fallback (WOOP)</span>
-          {goal.obstacle && <p className={GOAL_BODY}>{`Obstacle: ${goal.obstacle}`}</p>}
-          {goal.fallback_plan && <p className={GOAL_BODY}>{`If-then plan: ${goal.fallback_plan}`}</p>}
-        </div>
-      )}
-
-      {!goal.why && !goal.next_step && !goal.obstacle && <Meta wrap>Add an outcome, next step, or obstacle so loki can prep concrete moves for you.</Meta>}
+      <GoalNotes goal={goal} showEmpty />
     </div>
   );
 }
 
-function GoalHabitCard({
+export function GoalHabitCard({
   label,
   week,
   onToggleHabit,
+  touch = false,
 }: {
   label: string;
   week: ReturnType<typeof weeklyHabitProgress>;
   onToggleHabit: (day: string, done: boolean) => void;
+  touch?: boolean;
 }) {
   return (
     <div className={`${GOAL_CARD} grid gap-3`}>
@@ -279,12 +291,12 @@ function GoalHabitCard({
           {week.done >= week.target ? "Target met" : `${week.target - week.done} left`}
         </Chip>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {week.days.map((d) => (
           <button
             key={d.day}
             type="button"
-            className={`inline-flex size-8 cursor-pointer items-center justify-center rounded-md border text-xs font-semibold transition-colors ${
+            className={`inline-flex ${touch ? "min-h-11 min-w-11" : "size-8"} cursor-pointer items-center justify-center rounded-md border text-xs font-semibold transition-colors ${
               d.done
                 ? "border-loki-positive bg-loki-positive text-loki-on-affirm"
                 : d.today
@@ -305,13 +317,14 @@ function GoalHabitCard({
   );
 }
 
-function GoalChildrenCard({
+export function GoalChildrenCard({
   items,
   allGoals,
   summaryLabel,
   now,
   onAddChild,
   onSelectGoal,
+  touch = false,
 }: {
   items: readonly GoalDescendant[];
   allGoals: readonly Goal[];
@@ -319,15 +332,17 @@ function GoalChildrenCard({
   now: number;
   onAddChild: () => void;
   onSelectGoal: (id: string) => void;
+  touch?: boolean;
 }) {
+  const indent = (depth: number) => (touch ? (depth >= 3 ? "pl-8" : depth === 2 ? "pl-4" : "") : depth >= 3 ? "ml-8" : depth === 2 ? "ml-4" : "");
   return (
     <div className={`${GOAL_CARD} grid gap-2`}>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="grid gap-0.5">
           <span className="loki-label">Supporting goals</span>
-          <Meta>{summaryLabel ?? "No supporting goals yet"}</Meta>
+          <Meta>{summaryLabel ? (touch ? `Supporting goals · ${summaryLabel}` : summaryLabel) : "No supporting goals yet"}</Meta>
         </div>
-        <Button size="sm" onClick={onAddChild}>
+        <Button size={touch ? "touch" : "sm"} onClick={onAddChild}>
           Add Supporting Goal
         </Button>
       </div>
@@ -337,7 +352,7 @@ function GoalChildrenCard({
             <button
               key={child.id}
               type="button"
-              className={`${GOAL_SUBROW} ${depth >= 3 ? "ml-8" : depth === 2 ? "ml-4" : ""}`}
+              className={`${GOAL_SUBROW} ${touch ? "min-h-11" : ""} ${indent(depth)}`}
               data-depth={depth > 1 ? Math.min(depth, 3) : undefined}
               onClick={() => onSelectGoal(child.id)}
             >
@@ -354,16 +369,18 @@ function GoalChildrenCard({
   );
 }
 
-function GoalProgressCard({
+export function GoalProgressCard({
   entries,
   now,
   onLogProgress,
   onOpenChat,
+  touch = false,
 }: {
   entries: Goal["entries"];
   now: number;
   onLogProgress: (note: string) => Promise<boolean>;
-  onOpenChat: (agentId: string, conversationId: string) => void;
+  onOpenChat?: (agentId: string, conversationId: string) => void;
+  touch?: boolean;
 }) {
   const [note, setNote] = useState("");
   const [savingNote, setSavingNote] = useState(false);
@@ -383,16 +400,16 @@ function GoalProgressCard({
   return (
     <div className={`${GOAL_CARD} grid gap-3`}>
       <span className="loki-label">Progress and evidence</span>
-      <div className="flex items-center gap-2">
+      <div className={touch ? "grid gap-2" : "flex items-center gap-2"}>
         <Field
-          size="sm"
-          className="flex-1"
+          size={touch ? "touch" : "sm"}
+          className={touch ? undefined : "flex-1"}
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder="Log a milestone, step completed, or blocker"
           onKeyDown={(e) => e.key === "Enter" && void submitNote()}
         />
-        <Button size="sm" tone="positive" onClick={() => void submitNote()} disabled={savingNote || !note.trim()}>
+        <Button size={touch ? "touch" : "sm"} tone="positive" block={touch} onClick={() => void submitNote()} disabled={savingNote || !note.trim()}>
           {savingNote ? "Logging…" : "Log Progress"}
         </Button>
       </div>
@@ -409,7 +426,7 @@ function GoalProgressCard({
               </div>
               <div className="flex items-center gap-2">
                 <Meta>{entrySourceLabel(entry.source)}</Meta>
-                {entry.chat_id && entry.agent_id && (
+                {entry.chat_id && entry.agent_id && onOpenChat && (
                   <Button size="sm" bare tone="brass" onClick={() => onOpenChat(entry.agent_id ?? "", entry.chat_id ?? "")}>
                     View Chat
                   </Button>

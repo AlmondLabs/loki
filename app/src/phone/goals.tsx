@@ -13,14 +13,14 @@ import {
   type GoalHorizon,
 } from "../../../core/goals.ts";
 import { goalRowPreview, resolveDiscoverAgentId } from "../goals/views";
+import { GoalChildrenCard, GoalHabitCard, GoalNotes, GoalProgressCard } from "../goals/goal-detail";
 import { buildOptionLabels } from "../goals/goal-editor-sheet";
 import { Button, Chip, Field, TextArea } from "../components";
 import { useNow } from "../components/use-now";
 import type { GoalsModel } from "../shell/use-goals";
-import { ago } from "../shared/ago";
 import { Icon } from "./icons";
 import { RowGroup, SimpleRow, SkeletonRows } from "./rows";
-import { BackButton, EmptyState, PHONE_ICON_BTN, PHONE_LIST, PHONE_META, PHONE_TYPE, PageShell, PhoneSheet } from "./ui";
+import { BackButton, EmptyState, PHONE_ICON_BTN, PHONE_META, PHONE_TYPE, PageShell, PhoneSheet } from "./ui";
 
 export function PhoneGoals({
   goals,
@@ -272,128 +272,23 @@ export function PhoneGoalDetail({
             </div>
           </div>
         )}
-        <PhoneGoalNotes goal={goal} />
-        {goal.lead_habit && week && <PhoneGoalHabit label={goal.lead_habit.label} week={week} onToggleHabit={onToggleHabit} />}
+        <GoalNotes goal={goal} />
+        {goal.lead_habit && week && <GoalHabitCard label={goal.lead_habit.label} week={week} onToggleHabit={onToggleHabit} touch />}
         {showChildren && (
-          <div className="grid gap-2">
-            <div className={PHONE_META} style={PHONE_TYPE.meta}>
-              {summaryLabel ? `Supporting goals · ${summaryLabel}` : "No supporting goals yet"}
-            </div>
-            {subtree.descendants.length > 0 && (
-              <ul className={PHONE_LIST}>
-                {subtree.descendants.map(({ goal: child, depth }) => (
-                  <SimpleRow
-                    key={child.id}
-                    indent={depth - 1}
-                    title={child.title}
-                    meta={goalHealth(child, now, goals).label}
-                    preview={HORIZON_LABEL[child.horizon]}
-                    onClick={() => onSelectGoal(child.id)}
-                  />
-                ))}
-              </ul>
-            )}
-            <Button size="touch" tone="paper" block onClick={() => onAddChild(goal)}>
-              Add Supporting Goal
-            </Button>
-          </div>
+          <GoalChildrenCard
+            items={subtree.descendants}
+            allGoals={goals}
+            summaryLabel={summaryLabel}
+            now={now}
+            onAddChild={() => onAddChild(goal)}
+            onSelectGoal={onSelectGoal}
+            touch
+          />
         )}
-        <PhoneGoalProgress onLogProgress={onLogProgress} />
-        <PhoneGoalEntries entries={goal.entries} now={now} />
+        <GoalProgressCard entries={goal.entries} now={now} onLogProgress={onLogProgress} touch />
         <PhoneGoalFooter status={goal.status} onAchieve={onAchieve} onDelete={onDelete} />
       </div>
     </PageShell>
-  );
-}
-
-function PhoneGoalNotes({ goal }: { goal: Goal }) {
-  if (!goal.why && !goal.next_step && !goal.obstacle) return null;
-  return (
-    <div className="grid gap-2">
-      {goal.why && (
-        <p className="m-0 text-loki-fg [overflow-wrap:anywhere]" style={PHONE_TYPE.body}>
-          {goal.why}
-        </p>
-      )}
-      {goal.next_step && <p className={`${PHONE_META} m-0`} style={PHONE_TYPE.meta}>{`Next: ${goal.next_step}`}</p>}
-      {goal.obstacle && (
-        <p className={`${PHONE_META} m-0`} style={PHONE_TYPE.meta}>
-          {`Obstacle: ${goal.obstacle}${goal.fallback_plan ? ` -> ${goal.fallback_plan}` : ""}`}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function PhoneGoalHabit({
-  label,
-  week,
-  onToggleHabit,
-}: {
-  label: string;
-  week: ReturnType<typeof weeklyHabitProgress>;
-  onToggleHabit: (day: string, done: boolean) => void;
-}) {
-  return (
-    <div className="grid gap-2">
-      <div className={PHONE_META} style={PHONE_TYPE.meta}>{`${label} (${week.done}/${week.target} this week)`}</div>
-      <div className="flex flex-wrap gap-2">
-        {week.days.map((d) => (
-          <Chip key={d.day} touch active={d.done} onClick={() => onToggleHabit(d.day, !d.done)}>
-            {d.label}
-          </Chip>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function PhoneGoalProgress({ onLogProgress }: { onLogProgress: (note: string) => Promise<boolean> }) {
-  const [note, setNote] = useState("");
-  const [saving, setSaving] = useState(false);
-
-  const submit = async () => {
-    const clean = note.trim();
-    if (!clean || saving) return;
-    setSaving(true);
-    try {
-      if (await onLogProgress(clean)) setNote("");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div className="grid gap-2">
-      <Field
-        size="touch"
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-        placeholder="Log progress note"
-        onKeyDown={(e) => e.key === "Enter" && void submit()}
-      />
-      <Button size="touch" tone="paper" block onClick={() => void submit()} disabled={saving || !note.trim()}>
-        {saving ? "Logging…" : "Log Progress"}
-      </Button>
-    </div>
-  );
-}
-
-function PhoneGoalEntries({ entries, now }: { entries: Goal["entries"]; now: number }) {
-  if (entries.length === 0) return null;
-  return (
-    <div className="grid gap-2">
-      {[...entries].reverse().map((e) => (
-        <div key={e.id} className="grid gap-1">
-          <div className="text-loki-fg" style={PHONE_TYPE.body}>
-            {e.note}
-          </div>
-          <div className={PHONE_META} style={PHONE_TYPE.meta}>
-            {ago(e.at, now)}
-          </div>
-        </div>
-      ))}
-    </div>
   );
 }
 

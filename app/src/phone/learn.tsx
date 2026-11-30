@@ -1,15 +1,13 @@
 import { useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { GaugeIcon, MessagesSquareIcon, RepeatIcon, type LucideIcon } from "lucide-react";
 import { useNow } from "../components/use-now";
 import { ANSWERS, describeGap, isNew, previews, type Grade } from "../../../core/learn/fsrs.ts";
-import { learnTitle, updatedSinceReview, type CardSource, type CardWithSchedule, type Lead } from "../../../core/learn/model.ts";
+import { learnTitle, updatedSinceReview, type CardSource, type CardWithSchedule } from "../../../core/learn/model.ts";
 import { lessonBrief } from "../../../core/learn/extract.ts";
 import type { Learn as LearnModel } from "../shell/use-learn";
+import { LeadDetail, LearnIntro } from "../learn/learn-parts";
 import type { useDeckPass } from "../learn/use-deck-pass";
 import { ago } from "../shared/ago";
-import { Glyph } from "../shared/icons";
-import { WELCOME_LINE, welcomeRows, type WelcomeRow } from "../learn/welcome";
 import { avatarUrl } from "../workspace/env";
 import { Button, sentence } from "../components";
 import { useLeave, type LeaveFrames } from "../kit/leave";
@@ -17,7 +15,7 @@ import { lastInput, prefersReducedMotion } from "../kit/motion";
 import { spring } from "../kit/spring";
 import { Avatar, MenuRow, RowGroup, SimpleRow, SkeletonCard, SkeletonRows } from "./rows";
 import { navigate, type LearnPage } from "./router";
-import { BackButton, EmptyState, PHONE_LIST, PHONE_META, PHONE_TYPE, PageShell } from "./ui";
+import { BackButton, EmptyState, PHONE_LIST, PHONE_TYPE, PageShell } from "./ui";
 
 const LEARN_CARD_CLS = "grid gap-4 p-4 border border-loki-border rounded-xl bg-loki-panel";
 const LEARN_ROW_ACTION = "flex-none self-center min-h-11 px-3 border border-loki-border rounded-lg bg-transparent text-loki-fg font-bold cursor-pointer";
@@ -62,7 +60,11 @@ function LearnHome({ recall, banner, back }: { recall: LearnModel; banner: React
         <SkeletonRows label="Loading Learn…" rows={4} />
       ) : (
         <>
-          {snap.cards.length === 0 && snap.leads.length === 0 && !snap.worker.enabled && <Off dailyCap={snap.worker.daily_cap} />}
+          {snap.cards.length === 0 && snap.leads.length === 0 && !snap.worker.enabled && (
+            <div className="px-4 py-4">
+              <LearnIntro worker={snap.worker} />
+            </div>
+          )}
           <RowGroup>
             <MenuRow
               icon="refresh"
@@ -104,7 +106,7 @@ function Review({ recall, pass, banner, back }: { recall: LearnModel; pass: Deck
         {!recall.snap ? (
           <SkeletonCard compact label="Loading the cards…" />
         ) : !current && cards.length === 0 && !recall.snap.worker.enabled ? (
-          <Off dailyCap={recall.snap.worker.daily_cap} />
+          <LearnIntro worker={recall.snap.worker} />
         ) : !current ? (
           <Rest cards={cards.length} passed={pass.passed.size} nextDue={pass.nextDue} />
         ) : (
@@ -130,8 +132,6 @@ function Review({ recall, pass, banner, back }: { recall: LearnModel; pass: Deck
     </PageShell>
   );
 }
-
-const DEPTH: Record<Lead["depth"], string> = { primer: "A primer · one sitting", course: "A course · several sittings" };
 
 function Leads({
   recall,
@@ -168,43 +168,17 @@ function Leads({
             status={false}
           />
         ) : (
-          leads.map((l) => {
-            const busy = recall.starting === l.id;
-            return (
-              <section key={l.id} aria-label={`Lead: ${l.title}`} className={LEARN_CARD_CLS}>
-                <Source source={l.source} at={l.created_at} />
-                <div className="font-bold leading-tight whitespace-pre-wrap [overflow-wrap:anywhere]" style={PHONE_TYPE.title}>
-                  {l.title}
-                </div>
-                <p className="m-0 italic text-loki-muted [overflow-wrap:anywhere]" style={PHONE_TYPE.body}>
-                  {l.why}
-                </p>
-                <p className={`${PHONE_META} m-0`} style={PHONE_TYPE.meta}>
-                  {DEPTH[l.depth]}
-                </p>
-                <Button size="touch" tone="positive" block className="justify-center" disabled={recall.starting !== null} onClick={() => void start(l.id)}>
-                  {busy ? "Starting the lesson…" : "Start the lesson"}
-                </Button>
-                <div className="flex justify-between gap-2 flex-wrap">
-                  <Button size="touch" onClick={() => void recall.dismissLead(l.id)}>
-                    Not This
-                  </Button>
-                  {l.source.agent_id && l.source.conversation_id && (
-                    <Button
-                      size="touch"
-                      tone="paper"
-                      onClick={() => {
-                        const { agent_id: agentId, conversation_id: conversationId } = l.source;
-                        if (agentId && conversationId) onOpen(agentId, conversationId);
-                      }}
-                    >
-                      Where It Came Up
-                    </Button>
-                  )}
-                </div>
-              </section>
-            );
-          })
+          leads.map((l) => (
+            <LeadDetail
+              key={l.id}
+              lead={l}
+              starting={recall.starting}
+              onStart={() => void start(l.id)}
+              onDismiss={() => void recall.dismissLead(l.id)}
+              onOpen={onOpen}
+              touch
+            />
+          ))
         )}
       </div>
     </PageShell>
@@ -319,29 +293,6 @@ function Deleted({ recall, banner, back }: { recall: LearnModel; banner: ReactNo
     </PageShell>
   );
 }
-
-function Off({ dailyCap }: { dailyCap: number }) {
-  return (
-    <EmptyState headline="Learn is off" body={WELCOME_LINE} status={false}>
-      <ul className="grid gap-4 m-0 p-0 list-none text-start">
-        {welcomeRows(dailyCap).map((row) => (
-          <li key={row.icon} className="grid grid-cols-[24px_1fr] gap-3 items-start text-loki-accent">
-            <Glyph icon={WELCOME_ICON[row.icon]} size={22} />
-            <span className="grid gap-1 text-loki-muted">
-              <b className="text-loki-fg font-semibold">{row.head}</b>
-              <span>{row.line}</span>
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p className={`${PHONE_META} m-0`} style={PHONE_TYPE.meta}>
-        Turn it on from the Mac: Learn, or Preferences › Learn.
-      </p>
-    </EmptyState>
-  );
-}
-
-const WELCOME_ICON: Record<WelcomeRow["icon"], LucideIcon> = { chats: MessagesSquareIcon, spaced: RepeatIcon, budget: GaugeIcon };
 
 function Rest({ cards, passed, nextDue }: { cards: number; passed: number; nextDue: number | undefined }) {
   const now = useNow();

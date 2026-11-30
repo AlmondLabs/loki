@@ -299,34 +299,38 @@ export function LeadDetail({
   onStart,
   onDismiss,
   onOpen,
+  touch = false,
 }: {
   lead: Lead;
   starting: string | null;
   onStart: () => void;
   onDismiss: () => void;
   onOpen: (agentId: string, conversationId: string) => void;
+  touch?: boolean;
 }) {
   const { agent_id: agentId, conversation_id: conversationId } = lead.source;
+  const size = touch ? "touch" : "sm";
   return (
-    <section aria-label={`Lead: ${lead.title}`} className={DETAIL_LAYOUT} style={DETAIL}>
+    <section aria-label={`Lead: ${lead.title}`} className={DETAIL_LAYOUT} style={touch ? { ...DETAIL, padding: 16 } : DETAIL}>
       <LeadSource lead={lead} at={lead.created_at} />
       <div style={TITLE}>{lead.title}</div>
       <div style={{ ...BODY, color: "var(--loki-muted)", fontStyle: "italic" }}>{lead.why}</div>
       <div className={MOVES_LAYOUT} style={MOVES}>
         <Button
-          size="sm"
+          size={size}
           tone="positive"
+          block={touch}
           onClick={onStart}
           disabled={starting !== null}
-          title="A [Learn] conversation with this agent: the chat opens, the brief goes out, the agent begins"
+          title={touch ? undefined : "A [Learn] conversation with this agent: the chat opens, the brief goes out, the agent begins"}
         >
           {starting === lead.id ? "Starting…" : "Start the Lesson"}
         </Button>
-        <Button size="sm" onClick={onDismiss} title="Learn remembers not to propose this again">
+        <Button size={size} onClick={onDismiss} title={touch ? undefined : "Learn remembers not to propose this again"}>
           Not This
         </Button>
         {agentId && conversationId && (
-          <Button size="sm" bare onClick={() => onOpen(agentId, conversationId)}>
+          <Button size={size} bare={!touch} tone={touch ? "paper" : undefined} onClick={() => onOpen(agentId, conversationId)}>
             Where It Came Up
           </Button>
         )}
