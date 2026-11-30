@@ -43,7 +43,6 @@ import { ChangeFolder, type FolderApi } from "../workspace/new-workspace";
 import { conversationDirName } from "../../../core/chat-scope.ts";
 import { HomeMark } from "./home-mark";
 import { prefersReducedMotion } from "../kit/motion";
-import "./chat-sidebar.css";
 import { popUpMenu, NATIVE_MENUS, type MenuEntry } from "./native-menu";
 import { FilterPills, type FilterPill } from "./filter-pills";
 import { ActivityIcon, BellIcon, CircleDotIcon, MessagesSquareIcon, type LucideIcon } from "lucide-react";
@@ -243,9 +242,12 @@ export function ChatList({
     ...rows.map(chatRow),
   ];
 
+  const pillClass =
+    "absolute left-1/2 z-10 inline-flex -translate-x-1/2 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border-0 bg-loki-attention px-3 py-1 font-sans text-xs font-bold text-loki-on-attention shadow-float";
+
   return (
     <>
-      <div ref={wrapRef} className="loki-sidebar-body" onScrollCapture={measure}>
+      <div ref={wrapRef} className="relative flex min-h-0 flex-1 flex-col" onScrollCapture={measure}>
         <ContentList
           ref={ref}
           key={`${source.id}:${stateFilter?.state ?? "all"}`}
@@ -276,7 +278,7 @@ export function ChatList({
         {pills.up && (
           <button
             type="button"
-            className="loki-sidebar-pill loki-sidebar-pill--up"
+            className={pillClass}
             style={{ top: pills.top + 8 }}
             onClick={() => reveal(pills.up)}
             aria-label="Scroll up to a chat that needs you"
@@ -288,12 +290,7 @@ export function ChatList({
           </button>
         )}
         {pills.down && (
-          <button
-            type="button"
-            className="loki-sidebar-pill loki-sidebar-pill--down"
-            onClick={() => reveal(pills.down)}
-            aria-label="Scroll down to a chat that needs you"
-          >
+          <button type="button" className={`${pillClass} bottom-2`} onClick={() => reveal(pills.down)} aria-label="Scroll down to a chat that needs you">
             <span aria-hidden>
               <Glyph icon={ArrowDownIcon} size={12} inline />
             </span>{" "}

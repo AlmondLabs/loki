@@ -249,17 +249,28 @@ export const ChatInput = forwardRef<HTMLTextAreaElement, MessageBoxProps>(functi
   } = props;
   const box = useMessageBox(props, ref);
   const { images, uploads, uploading, failedUpload, remove, picker, dictation, listening, interim, startDictation, send, field, onPicked } = box;
+  const fileChipClass =
+    "loki-file-chip inline-flex min-h-8 items-center gap-2 rounded-lg border border-loki-border bg-loki-panel px-2 py-1 text-left text-sm leading-snug text-loki-fg data-[failed]:border-loki-negative";
   return (
-    <div className="loki-composer-box" data-listening={listening || undefined} data-folded={folded || undefined}>
+    <div
+      className="loki-composer-box relative flex min-w-0 flex-1 flex-col gap-1 rounded-xl border border-loki-control-border bg-loki-well p-1 transition-colors focus-within:border-loki-muted data-[listening]:border-loki-accent"
+      data-listening={listening || undefined}
+      data-folded={folded || undefined}
+    >
       {!folded && (images.length > 0 || uploads.length > 0) && (
-        <div data-attachments className="loki-composer-images">
+        <div data-attachments className="flex flex-wrap gap-2 px-1 pt-1">
           {images.map((a, i) =>
             isFileAttachment(a) ? (
-              <span key={a.id} className="loki-file-chip" title={a.path}>
+              <span key={a.id} className={fileChipClass} style={{ maxWidth: 260 }} title={a.path}>
                 <Icon name="file" size={16} />
-                <span className="loki-file-chip-name">{a.name}</span>
-                <span className="loki-file-chip-size">{fileSize(a.size)}</span>
-                <button type="button" className="loki-file-chip-remove" onClick={() => remove(a)} aria-label={`Remove ${a.name}`}>
+                <span className="min-w-0 truncate font-semibold">{a.name}</span>
+                <span className="flex-none text-xs text-loki-muted tabular-nums">{fileSize(a.size)}</span>
+                <button
+                  type="button"
+                  className="loki-file-chip-remove ml-0.5 size-5 flex-none cursor-pointer rounded-full border-0 bg-transparent p-0 text-sm leading-5 text-loki-muted hover:bg-loki-border hover:text-loki-fg"
+                  onClick={() => remove(a)}
+                  aria-label={`Remove ${a.name}`}
+                >
                   ×
                 </button>
               </span>
@@ -291,12 +302,17 @@ export const ChatInput = forwardRef<HTMLTextAreaElement, MessageBoxProps>(functi
             ),
           )}
           {uploads.map((u) => (
-            <span key={u.id} className="loki-file-chip" data-failed={u.error ? true : undefined} title={u.error}>
+            <span key={u.id} className={fileChipClass} style={{ maxWidth: 260 }} data-failed={u.error ? true : undefined} title={u.error}>
               <Icon name="file" size={16} />
-              <span className="loki-file-chip-name">{u.name}</span>
-              <span className="loki-file-chip-size">{u.error ? "failed" : `${Math.round(u.share * 100)}%`}</span>
+              <span className="min-w-0 truncate font-semibold">{u.name}</span>
+              <span className="flex-none text-xs text-loki-muted tabular-nums">{u.error ? "failed" : `${Math.round(u.share * 100)}%`}</span>
               {u.error && (
-                <button type="button" className="loki-file-chip-remove" onClick={() => box.dismissUpload(u.id)} aria-label={`Remove ${u.name}`}>
+                <button
+                  type="button"
+                  className="loki-file-chip-remove ml-0.5 size-5 flex-none cursor-pointer rounded-full border-0 bg-transparent p-0 text-sm leading-5 text-loki-muted hover:bg-loki-border hover:text-loki-fg"
+                  onClick={() => box.dismissUpload(u.id)}
+                  aria-label={`Remove ${u.name}`}
+                >
                   ×
                 </button>
               )}
@@ -305,12 +321,12 @@ export const ChatInput = forwardRef<HTMLTextAreaElement, MessageBoxProps>(functi
         </div>
       )}
       {failedUpload && (
-        <span role="status" className="loki-meta loki-meta--negative loki-file-error">
+        <span role="status" className="loki-meta loki-meta--negative block px-2 pt-1">
           {failedUpload.name}: {failedUpload.error}
         </span>
       )}
       <TextArea
-        className="loki-composer-text"
+        className="loki-composer-text min-h-0 border-0 bg-transparent px-2 py-1 leading-5"
         rows={1}
         name="message"
         // Outside (macOS): iCloud Passwords ignores autocomplete=off but skips a textarea that calls itself a search
@@ -336,7 +352,7 @@ export const ChatInput = forwardRef<HTMLTextAreaElement, MessageBoxProps>(functi
           disabled={stopping}
           label={stopping ? "Stopping" : "Stop"}
           title={stopping ? "Stopping…" : "Stop the agent's turn"}
-          className="loki-composer-round loki-composer-stop"
+          className="loki-composer-round loki-composer-stop relative flex-none rounded-full border-loki-fg bg-loki-fg text-loki-bg disabled:opacity-50"
         >
           <Icon name="stop" size={20} />
         </IconButton>
@@ -404,15 +420,23 @@ export function ComposerBar({
 }) {
   const size = touch ? 36 : 28;
   const glyph = touch ? 20 : 16;
+  const round = "loki-composer-round relative flex-none rounded-full";
   return (
-    <div className="loki-composer-bar">
+    <div className="loki-composer-bar flex min-w-0 items-center gap-1">
       {attach && (
-        <IconButton size={size} hairline label="Attach files" onClick={attach.onClick} disabled={disabled} className="loki-composer-round loki-composer-attach">
+        <IconButton
+          size={size}
+          hairline
+          label="Attach files"
+          onClick={attach.onClick}
+          disabled={disabled}
+          className={`${round} loki-composer-attach text-loki-fg`}
+        >
           <Icon name="plus" size={glyph} />
         </IconButton>
       )}
       {tools}
-      <span className="loki-composer-end">
+      <span className="loki-composer-end ml-auto flex flex-none items-center gap-1">
         {dictation && (
           <IconButton
             size={size}
@@ -422,7 +446,7 @@ export function ComposerBar({
             label={dictation.listening ? "Stop dictating" : "Dictate"}
             aria-pressed={dictation.listening}
             title={dictation.title}
-            className="loki-composer-round"
+            className={round}
           >
             <Icon name="mic" size={glyph} />
             {dictation.listening && <Dot pulse size={6} color="var(--loki-accent)" aria-hidden style={{ position: "absolute", top: 3, right: 3 }} />}
@@ -435,7 +459,7 @@ export function ComposerBar({
             disabled={stop.stopping}
             label={stop.stopping ? "Stopping" : "Stop"}
             title={stop.stopping ? "Stopping…" : "Stop the agent's turn"}
-            className="loki-composer-round loki-composer-stop"
+            className={`${round} loki-composer-stop border-loki-fg bg-loki-fg text-loki-bg disabled:opacity-50`}
           >
             <Icon name="stop" size={glyph} />
           </IconButton>
@@ -447,7 +471,7 @@ export function ComposerBar({
             disabled={disabled || !canSend}
             label={sendLabel}
             title={sendTitle ?? sendLabel}
-            className="loki-composer-round loki-composer-send"
+            className={`${round} loki-composer-send disabled:bg-loki-hover disabled:text-loki-muted disabled:opacity-100`}
           >
             <Icon name="send" size={glyph} />
           </IconButton>

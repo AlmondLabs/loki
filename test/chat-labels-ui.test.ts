@@ -71,13 +71,13 @@ describe("chips (R3)", () => {
 
   test("a row shows two and +N; header chips are buttons that pick the label; none shows nothing", () => {
     const row = renderToStaticMarkup(createElement(LabelChips, { labels: ["infra", "billing", "q3", "ops"], list: LIST, max: 2 }));
-    expect([...row.matchAll(/class="loki-label-chip"[^>]*>.*?<\/span>([^<]+)</g)].map((m) => m[1])).toEqual(["infra", "billing"]);
+    expect([...row.matchAll(/class="loki-label-chip[^"]*"[^>]*>.*?<\/span>([^<]+)</g)].map((m) => m[1])).toEqual(["infra", "billing"]);
     expect(row).toContain(">+2<");
     expect(row).toContain('title="q3, ops"');
     expect(row).not.toContain("<button");
     const picked: string[] = [];
     const header = createElement(LabelChips, { labels: ["infra"], list: LIST, onPick: (n: string) => picked.push(n) });
-    expect(renderToStaticMarkup(header)).toContain('<button type="button" class="loki-label-chip"');
+    expect(renderToStaticMarkup(header)).toMatch(/<button type="button" class="loki-label-chip[^"]*"/);
     expect(renderToStaticMarkup(createElement(LabelChips, { labels: [], list: LIST }))).toBe("");
   });
 });
@@ -85,7 +85,7 @@ describe("chips (R3)", () => {
 describe("a sidebar row's labels", () => {
   test("only the colours, three and +N, with every name in the tooltip and for a screen reader", () => {
     const html = renderToStaticMarkup(createElement(LabelChips, { labels: ["infra", "billing", "q3", "ops"], list: LIST, max: 3, dots: true }));
-    expect(html.match(/class="loki-label-dot"/g)).toHaveLength(3);
+    expect(html.match(/class="loki-label-dot[^"]*"/g)).toHaveLength(3);
     expect(html).toContain('title="infra, billing, q3, ops"');
     expect(html).toContain('<span class="sr-only">labels: infra, billing, q3, ops</span>');
     expect(html).toContain(">+1<");
@@ -97,7 +97,7 @@ describe("the labels… picker (R1)", () => {
   test("the chat's own labels first, ticked; then the rest; a field to find or make one", () => {
     const html = renderToStaticMarkup(createElement(LabelEditor, { current: ["infra"], list: LIST, onChange: () => Promise.resolve(null) }));
     expect(html).toContain('aria-label="Find or create a label"');
-    const options = [...html.matchAll(/role="checkbox" aria-checked="(true|false)".*?loki-label-option-name">([^<]+)</g)].map((m) => [m[2], m[1]]);
+    const options = [...html.matchAll(/role="checkbox" aria-checked="(true|false)"[^>]*><span[^>]*><\/span><span[^>]*>([^<]+)</g)].map((m) => [m[2], m[1]]);
     expect(options).toEqual([
       ["infra", "true"],
       ["billing", "false"],

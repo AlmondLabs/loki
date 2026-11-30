@@ -9,7 +9,6 @@ import type { GoalsModel } from "../shell/use-goals";
 import { GoalDetail } from "./goal-detail";
 import { GoalDiscoverSheet } from "./goal-discover-sheet";
 import { GoalEditorSheet } from "./goal-editor-sheet";
-import "./goals.css";
 import {
   GOALS_VIEW_LABEL,
   defaultHorizonForView,
@@ -142,7 +141,7 @@ export function Goals({
   };
 
   const detail = (
-    <div ref={detailRef} tabIndex={-1} className="loki-goals-detail" onPointerDown={(e) => e.stopPropagation()}>
+    <div ref={detailRef} tabIndex={-1} className="flex h-full min-w-0 flex-col bg-loki-bg" onPointerDown={(e) => e.stopPropagation()}>
       <GoalsDetailPane
         isEmptyLoaded={state.isEmptyLoaded}
         discoverAgentId={state.discoverAgentId}

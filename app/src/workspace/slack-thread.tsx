@@ -14,7 +14,7 @@ import { clockLabel, dayLabel, dayPills } from "../shared/thread";
 import { scrollWithin } from "../shared/scroll-within";
 import { AgentFace } from "./agent-chip";
 import { chatImageUrl, openExternal } from "./env";
-import { LinkedText, openableHref } from "./mail-html";
+import { MAIL_LINK, LinkedText, openableHref } from "./mail-html";
 import { fileSize } from "./mail-thread";
 import type { ThreadControls } from "./outside-card";
 import { keyFor, registerActions } from "../shell/keymap";
@@ -66,7 +66,7 @@ function keyed<T>(items: readonly T[], length: (item: T) => number): Array<[stri
 }
 
 function Span({ s }: { s: SlackSpan }): ReactNode {
-  if (s.kind === "mention") return <span className="loki-mention">{s.text}</span>;
+  if (s.kind === "mention") return <span className="loki-mention rounded-md bg-loki-brass-soft px-0.5 font-semibold">{s.text}</span>;
   if (s.kind === "emoji") return s.image ? <img className="loki-emoji" src={s.image} alt={s.text} title={s.text} /> : <span title={s.text}>{s.text}</span>;
   let out: ReactNode;
   if (s.kind === "link") {
@@ -74,7 +74,7 @@ function Span({ s }: { s: SlackSpan }): ReactNode {
       s.text
     ) : (
       <a
-        className="loki-mail-link"
+        className={MAIL_LINK}
         href={s.url}
         title={s.url}
         onClick={(e) => {
@@ -85,7 +85,7 @@ function Span({ s }: { s: SlackSpan }): ReactNode {
         {s.text}
       </a>
     );
-  } else out = s.code ? <code className="loki-slack-code">{s.text}</code> : <LinkedText text={s.text} />;
+  } else out = s.code ? <code className="rounded-sm bg-loki-code px-1 py-px font-mono text-xs">{s.text}</code> : <LinkedText text={s.text} />;
   if (s.strike) out = <s>{out}</s>;
   if (s.italic) out = <em>{out}</em>;
   if (s.bold) out = <strong>{out}</strong>;
@@ -100,13 +100,13 @@ export function Blocks({ blocks }: { blocks: readonly SlackBlock[] }) {
   return keyed(blocks, (b) => b.spans.reduce((n, s) => n + s.text.length, 0)).map(([key, b]) => {
     if (b.kind === "code")
       return (
-        <pre key={key} className="loki-slack-pre">
+        <pre key={key} className="my-1 whitespace-pre-wrap rounded-md border border-loki-border bg-loki-well p-2 font-mono text-xs wrap-anywhere">
           {b.spans.map((s) => s.text).join("")}
         </pre>
       );
     const Tag = b.kind === "quote" ? "blockquote" : "div";
     return (
-      <Tag key={key} className={b.kind === "quote" ? "loki-slack-quote" : undefined}>
+      <Tag key={key} className={b.kind === "quote" ? "m-0 border-l-4 border-loki-border pl-3" : undefined}>
         <Spans spans={b.spans} />
       </Tag>
     );
@@ -117,19 +117,19 @@ export function AppAttachment({ a }: { a: SlackAttachment }) {
   return (
     <>
       {a.pretext && <Blocks blocks={a.pretext} />}
-      <div className="loki-slack-attachment" style={a.color ? { borderLeftColor: a.color } : undefined}>
+      <div className="mt-1 border-l-4 border-loki-border py-0.5 pl-3" style={a.color ? { borderLeftColor: a.color } : undefined}>
         {a.title && (
-          <div className="loki-slack-attachment-title">
+          <div className="font-semibold">
             <Spans spans={a.title} />
           </div>
         )}
         {a.body && <Blocks blocks={a.body} />}
         {a.fields && (
-          <dl className="loki-slack-fields">
+          <dl className="mt-1 mb-0 grid gap-x-4 gap-y-1" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))" }}>
             {a.fields.map((f) => (
               <div key={f.title}>
-                <dt>{f.title}</dt>
-                <dd>
+                <dt className="font-semibold">{f.title}</dt>
+                <dd className="m-0">
                   <Blocks blocks={f.value} />
                 </dd>
               </div>
@@ -154,24 +154,37 @@ export function previewSize(p: { width: number; height: number }): { width: numb
 
 function SlackPreview({ f, preview, where }: { f: SlackFile; preview: NonNullable<SlackFile["preview"]>; where: string }) {
   const link = f.link;
-  const picture = <img src={chatImageUrl(preview.name)} alt={f.name} loading="lazy" {...previewSize(preview)} />;
+  const picture = (
+    <img
+      src={chatImageUrl(preview.name)}
+      alt={f.name}
+      loading="lazy"
+      className="block h-auto max-w-full rounded-lg border border-loki-border bg-loki-well"
+      {...previewSize(preview)}
+    />
+  );
   return (
-    <figure className="loki-slack-preview">
+    <figure className="m-0 flex max-w-full flex-col gap-0.5">
       {link ? (
-        <button type="button" title={`Open ${f.name} in ${where}`} onClick={() => openExternal(link)}>
+        <button
+          type="button"
+          className="max-w-full cursor-pointer self-start border-0 bg-transparent p-0"
+          title={`Open ${f.name} in ${where}`}
+          onClick={() => openExternal(link)}
+        >
           {picture}
         </button>
       ) : (
         picture
       )}
-      <figcaption>{f.name}</figcaption>
+      <figcaption className="text-xs text-loki-muted">{f.name}</figcaption>
     </figure>
   );
 }
 
 export function SlackFiles({ files, where }: { files: readonly SlackFile[]; where: string }) {
   return (
-    <div className="loki-slack-files">
+    <div className="mt-1 flex flex-wrap gap-2">
       {keyed(files, () => 1).map(([key, f]) => {
         if (f.gone)
           return (
@@ -246,12 +259,16 @@ function repliesLabel(m: OutsideMessage, canOpen: boolean): string | null {
   return m.replies ? replies(m.replies) : null;
 }
 
+const SLACK_REPLIES = "mt-0.5 text-xs font-semibold text-loki-accent";
+const SLACK_LOAD =
+  "block cursor-pointer rounded-lg border border-loki-border bg-transparent px-2 py-1 font-inherit text-xs font-semibold text-loki-accent disabled:cursor-default disabled:text-loki-muted";
+
 export function SlackReplies({ m, onOpen }: { m: OutsideMessage; onOpen?: () => void }) {
   const label = repliesLabel(m, onOpen !== undefined);
   if (!label) return null;
-  if (!onOpen) return <div className="loki-slack-replies">{label}</div>;
+  if (!onOpen) return <div className={SLACK_REPLIES}>{label}</div>;
   return (
-    <button type="button" className="loki-slack-replies loki-slack-open" onClick={onOpen}>
+    <button type="button" className={`${SLACK_REPLIES} cursor-pointer border-0 bg-transparent p-0 font-inherit`} onClick={onOpen}>
       {label}
     </button>
   );
@@ -289,7 +306,7 @@ export function HoverBar({ reacting }: { reacting: RowReacting }) {
 
 export function ReactionRefused({ text }: { text: string }) {
   return (
-    <p className="loki-emoji-note" role="status">
+    <p className="text-xs text-loki-muted" role="status">
       {text}
     </p>
   );
@@ -328,9 +345,9 @@ function SlackRow({
       </span>
       <div className="loki-msg-copy">
         <SlackHead m={m} first={first} dayNote={dayNote} />
-        <div className="loki-msg-body loki-slack-text">{m.body ? <Blocks blocks={m.body} /> : <SlackText text={m.text} />}</div>
+        <div className="loki-msg-body whitespace-pre-wrap">{m.body ? <Blocks blocks={m.body} /> : <SlackText text={m.text} />}</div>
         {m.attachments && (
-          <div className="loki-msg-body loki-slack-text">
+          <div className="loki-msg-body whitespace-pre-wrap">
             {keyed(m.attachments, () => 1).map(([key, a]) => (
               <AppAttachment key={key} a={a} />
             ))}
@@ -368,7 +385,7 @@ function LoadButton({
   const more = direction === "before" ? window?.more_before : window?.more_after;
   if (!controls || more === undefined || !hasMore(more)) return null;
   return (
-    <button type="button" className="loki-slack-load" disabled={controls.busy !== null} onClick={onLoad}>
+    <button type="button" className={`${SLACK_LOAD} my-2`} disabled={controls.busy !== null} onClick={onLoad}>
       {loadLabel(direction, more, controls.busy === direction)}
     </button>
   );
@@ -552,9 +569,9 @@ export function SlackThread({
   const loadLater = useFollowNewest(top, opening, messages, controls, stays);
   const reactingOn = useReacting(messages, newest, jira ? null : controls);
   return (
-    <div className="loki-slack-thread" ref={top}>
+    <div className="flex flex-col" ref={top}>
       {controls?.back && (
-        <button type="button" className="loki-slack-load loki-slack-back" onClick={controls.back}>
+        <button type="button" className={`${SLACK_LOAD} mt-0 mb-2`} onClick={controls.back}>
           Back to the Conversation
         </button>
       )}
@@ -579,7 +596,7 @@ export function SlackThread({
         </Fragment>
       ))}
       <LoadButton direction="after" window={window} controls={controls} onLoad={loadLater} />
-      {messages.at(-1)?.more_after === true && <div className="loki-slack-more">More messages in the channel since</div>}
+      {messages.at(-1)?.more_after === true && <div className="mt-3 text-center text-xs text-loki-muted">More messages in the channel since</div>}
     </div>
   );
 }

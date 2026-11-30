@@ -319,11 +319,11 @@ describe("drawing a Slack card's body", () => {
       }),
     );
     expect(html).toContain("<strong>done</strong>");
-    expect(html).toContain('<strong><a class="loki-mail-link" href="https://x.test/pr"');
+    expect(html).toMatch(/<strong><a[^>]*href="https:\/\/x\.test\/pr"/);
     expect(html).not.toContain("slack://open");
     expect(html).toContain('<img class="loki-emoji" src="https://emoji.example.test/shipit.png"');
-    expect(html).toContain('<blockquote class="loki-slack-quote">quoted</blockquote>');
-    expect(html).toContain('<pre class="loki-slack-pre">npm test</pre>');
+    expect(html).toMatch(/<blockquote[^>]*>quoted<\/blockquote>/);
+    expect(html).toMatch(/<pre[^>]*>npm test<\/pre>/);
     expect(html).toContain('style="border-left-color:#2eb886"');
   });
 
@@ -334,7 +334,7 @@ describe("drawing a Slack card's body", () => {
         newest: "a",
       }),
     );
-    expect(html).toContain('<span class="loki-mention">@channel</span>');
+    expect(html).toMatch(/<span class="loki-mention[^"]*">@channel<\/span>/);
     expect(html).toContain("3 replies");
     expect(html).toContain('class="loki-slack-reply"');
     expect(html).toContain("More messages in the channel since");
@@ -386,10 +386,10 @@ describe("drawing a Slack card's body", () => {
 
   test("a post whose replies are all read still opens its thread; without a way to open it, it only counts them", () => {
     const html = draw([m("p", "Ravi", 0, { replies: 4 })], { view: "channel", thread_ts: null, more_before: false, more_after: false });
-    expect(html).toMatch(/<button[^>]*loki-slack-open[^>]*>4 replies<\/button>/);
+    expect(html).toMatch(/<button[^>]*>4 replies<\/button>/);
     const old = renderToStaticMarkup(createElement(SlackThread, { messages: [m("p", "Ravi", 0, { replies: 4 })], newest: "p" }));
     expect(old).toContain("4 replies");
-    expect(old).not.toContain("loki-slack-open");
+    expect(old).not.toContain("<button");
   });
 
   test("a load in flight says so on its button and holds both", () => {
@@ -494,7 +494,7 @@ describe("reactions on a Slack card (plan 079)", () => {
   test("pills show each emoji and its count, the person's own marked, and a react button where the card can react", () => {
     const html = draw([m("a", "Ravi", 0, { reactions })], { load: () => {}, openThread: () => {}, busy: null, react: () => {} });
     expect(html).toContain('aria-pressed="true"');
-    expect(html.match(/class="loki-slack-reaction"/g)).toHaveLength(3);
+    expect(html.match(/class="loki-slack-reaction[^"]*"/g)).toHaveLength(3);
     expect(html).toContain("👀</span><span>2</span>");
     expect(html).toContain('src="https://example.test/shipit.png"');
     expect(html).toContain("<span>:mystery:</span>");
@@ -577,7 +577,6 @@ describe("files on a Slack card (plan 080)", () => {
         ],
       }),
     );
-    expect(html).toContain('class="loki-slack-files"');
     expect(html).toContain('title="Open invoice.pdf in Slack"');
     expect(html).toContain("PDF · 2.0 KB");
     expect(html).toContain("file deleted");
@@ -616,7 +615,7 @@ describe("files on a Slack card (plan 080)", () => {
     vi.unstubAllGlobals();
     expect(html).toContain(`/chat-images/${"a".repeat(32)}.png`);
     expect(html).toContain('width="360" height="200"');
-    expect(html).toContain("<figcaption>site.png</figcaption>");
+    expect(html).toMatch(/<figcaption[^>]*>site\.png<\/figcaption>/);
     expect(html).not.toContain("loki-chip");
   });
 

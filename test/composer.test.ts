@@ -55,7 +55,7 @@ describe("the phone's message box's bottom row", () => {
     expect(barLabels(html)).toEqual(["Attach files", "Model: Opus 5.5, medium effort", "Send"]);
     expect(html.indexOf('class="loki-composer-box')).toBeLessThan(html.indexOf("loki-composer-text"));
     expect(html.indexOf("loki-composer-text")).toBeLessThan(html.indexOf('class="loki-composer-bar'));
-    expect(html).toMatch(/class="loki-model-pill-name">Opus 5\.5<\/span><span class="loki-model-pill-effort">Medium<\/span>/);
+    expect(html).toMatch(/class="loki-model-pill-name[^"]*">Opus 5\.5<\/span><span class="loki-model-pill-effort[^"]*">Medium<\/span>/);
     expect(html).not.toContain('aria-label="model"');
     expect(html).not.toContain("reasoning effort:");
   });
@@ -225,7 +225,7 @@ describe("select model", () => {
   test("the list shows the short list with a check on the current model, More models ›, then its efforts", () => {
     const html = renderToStaticMarkup(ModelChoices({ ...props, view: "models" }));
     expect(html).toContain(">Select model<");
-    const names = [...html.matchAll(/class="loki-model-name">([^<]+)</g)].map((m) => m[1]);
+    const names = [...html.matchAll(/class="loki-model-name[^"]*">([^<]+)</g)].map((m) => m[1]);
     expect(names).toEqual(["Opus 5.5", "Sonnet 5"]);
     expect(html).toMatch(/aria-checked="true"[^>]*data-choice="anthropic\/claude-opus-5-5"/);
     expect(html).toContain(">More models<");
@@ -251,7 +251,7 @@ describe("select model", () => {
     (must(choice(ModelChoices({ ...props, view: "models", onView: (v) => views.push(v) }), "more"), "the more choice").props.onClick as () => void)();
     expect(views).toEqual(["more"]);
     const html = renderToStaticMarkup(ModelChoices({ ...props, view: "more" }));
-    const names = [...html.matchAll(/class="loki-model-name">([^<]+)</g)].map((m) => m[1]);
+    const names = [...html.matchAll(/class="loki-model-name[^"]*">([^<]+)</g)].map((m) => m[1]);
     expect(names).toEqual(["ollama/llama-5", "GPT-6"]);
   });
 
@@ -283,10 +283,10 @@ describe("select model", () => {
       ["claude-code", "Claude Code", false, false],
       ["codex", "Codex", false, false],
     ]);
-    expect([...html.matchAll(/class="loki-model-name">([^<]+)</g)].map((m) => m[1])).toEqual(["Opus 5.5", "Sonnet 5"]);
+    expect([...html.matchAll(/class="loki-model-name[^"]*">([^<]+)</g)].map((m) => m[1])).toEqual(["Opus 5.5", "Sonnet 5"]);
     const claude = renderToStaticMarkup(ModelChoices({ ...props, entries: ACP, current: "acp:claude-code/sonnet", currentEffort: "max", view: "models" }));
     expect(tabsOf(claude).find((t) => t[2])?.[0]).toBe("claude-code");
-    expect([...claude.matchAll(/class="loki-model-name">([^<]+)</g)].map((m) => m[1])).toEqual(["Default", "Sonnet"]);
+    expect([...claude.matchAll(/class="loki-model-name[^"]*">([^<]+)</g)].map((m) => m[1])).toEqual(["Default", "Sonnet"]);
     expect(claude).not.toContain(">More models<");
     expect([...claude.matchAll(/role="radio"[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(["Low", "Max"]);
   });

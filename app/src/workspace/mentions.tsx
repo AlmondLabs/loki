@@ -12,6 +12,7 @@ import {
 } from "react";
 import { Meta, sentence } from "../components";
 import { caretOffset, fitLeft } from "../shared/caret-offset";
+import { MAIL_SUGGEST_ROW } from "./mail-address";
 
 export interface MentionChoice {
   key: string;
@@ -188,10 +189,10 @@ export function useMentions({
             tabIndex={-1}
             role="option"
             aria-selected={i === at}
-            className="loki-mail-suggest-row"
+            className={MAIL_SUGGEST_ROW}
             onPointerDown={pickBeforeBlur(c)}
           >
-            <span className="loki-mail-suggest-name">{c.label}</span>
+            <span className="font-semibold">{c.label}</span>
             {c.sub && <Meta>{c.sub}</Meta>}
           </button>
         ))}

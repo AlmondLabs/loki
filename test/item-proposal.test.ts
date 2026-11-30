@@ -121,7 +121,7 @@ describe("a reply proposal", () => {
         onDecide: decide,
       }),
     );
-    expect(out).toContain('<span class="loki-mention" data-mention="U5">@Grace Lee</span> and @grace, look');
+    expect(out).toMatch(/<span class="loki-mention[^"]*" data-mention="U5">@Grace Lee<\/span> and @grace, look/);
   });
 
   test("says whom a Gmail mention adds to cc and whom a Slack mention will not reach (R11, R22)", () => {

@@ -127,8 +127,8 @@ export function GoalDetail({
         </div>
       </header>
 
-      <div className="flex-1 min-h-0" style={{ overflowY: "auto", padding: "20px 20px 32px" }}>
-        <div className="grid gap-4 loki-goal-detail-column">
+      <div className="flex-1 min-h-0 overflow-y-auto px-5 pt-5 pb-8">
+        <div className="grid gap-4" style={{ maxWidth: 760 }}>
           {goal.status === "suggested" && <GoalSuggestedBanner onDelete={onDelete} onAdopt={onAdopt} />}
           <GoalSummaryCard
             goal={goal}
@@ -158,9 +158,14 @@ export function GoalDetail({
   );
 }
 
+const GOAL_CARD = "rounded-xl border border-loki-border bg-loki-panel p-4";
+const GOAL_BODY = "m-0 text-sm leading-normal text-loki-fg whitespace-pre-wrap wrap-anywhere";
+export const GOAL_SUBROW =
+  "flex cursor-pointer items-center justify-between gap-2 rounded-md border border-loki-border bg-loki-well px-3 py-2 text-left text-sm text-loki-fg transition-colors hover:bg-loki-hover";
+
 function GoalSuggestedBanner({ onDelete, onAdopt }: { onDelete: () => void; onAdopt: () => void }) {
   return (
-    <div className="loki-goal-card flex flex-wrap items-center justify-between gap-3">
+    <div className={`${GOAL_CARD} flex flex-wrap items-center justify-between gap-3`}>
       <div className="grid gap-1 min-w-0 flex-1">
         <div className="loki-label">Suggested from your recent conversations</div>
         <Meta wrap>Adopt this candidate to track it and let loki proactively help, or dismiss it if it is not a priority.</Meta>
@@ -197,7 +202,7 @@ function GoalSummaryCard({
   onSelectGoal: (id: string) => void;
 }) {
   return (
-    <div className="loki-goal-card grid gap-3">
+    <div className={`${GOAL_CARD} grid gap-3`}>
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Chip static tone={toneColor}>
@@ -230,22 +235,22 @@ function GoalSummaryCard({
       {goal.why && (
         <div className="grid gap-1">
           <span className="loki-label">Outcome</span>
-          <p className="loki-goal-body">{goal.why}</p>
+          <p className={GOAL_BODY}>{goal.why}</p>
         </div>
       )}
 
       {goal.next_step && (
         <div className="grid gap-1">
           <span className="loki-label">Next step</span>
-          <p className="loki-goal-body">{goal.next_step}</p>
+          <p className={GOAL_BODY}>{goal.next_step}</p>
         </div>
       )}
 
       {(goal.obstacle || goal.fallback_plan) && (
         <div className="grid gap-1">
           <span className="loki-label">Obstacle and fallback (WOOP)</span>
-          {goal.obstacle && <p className="loki-goal-body">{`Obstacle: ${goal.obstacle}`}</p>}
-          {goal.fallback_plan && <p className="loki-goal-body">{`If-then plan: ${goal.fallback_plan}`}</p>}
+          {goal.obstacle && <p className={GOAL_BODY}>{`Obstacle: ${goal.obstacle}`}</p>}
+          {goal.fallback_plan && <p className={GOAL_BODY}>{`If-then plan: ${goal.fallback_plan}`}</p>}
         </div>
       )}
 
@@ -264,7 +269,7 @@ function GoalHabitCard({
   onToggleHabit: (day: string, done: boolean) => void;
 }) {
   return (
-    <div className="loki-goal-card grid gap-3">
+    <div className={`${GOAL_CARD} grid gap-3`}>
       <div className="flex items-center justify-between gap-2">
         <div className="grid gap-0.5">
           <span className="loki-label">{label}</span>
@@ -279,7 +284,13 @@ function GoalHabitCard({
           <button
             key={d.day}
             type="button"
-            className="loki-goal-habit-day"
+            className={`inline-flex size-8 cursor-pointer items-center justify-center rounded-md border text-xs font-semibold transition-colors ${
+              d.done
+                ? "border-loki-positive bg-loki-positive text-loki-on-affirm"
+                : d.today
+                  ? "border-loki-accent bg-loki-well text-loki-muted"
+                  : "border-loki-control-border bg-loki-well text-loki-muted"
+            }`}
             data-done={d.done || undefined}
             data-today={d.today || undefined}
             aria-pressed={d.done}
@@ -310,7 +321,7 @@ function GoalChildrenCard({
   onSelectGoal: (id: string) => void;
 }) {
   return (
-    <div className="loki-goal-card grid gap-2">
+    <div className={`${GOAL_CARD} grid gap-2`}>
       <div className="flex items-center justify-between gap-2">
         <div className="grid gap-0.5">
           <span className="loki-label">Supporting goals</span>
@@ -326,7 +337,7 @@ function GoalChildrenCard({
             <button
               key={child.id}
               type="button"
-              className="loki-goal-subrow"
+              className={`${GOAL_SUBROW} ${depth >= 3 ? "ml-8" : depth === 2 ? "ml-4" : ""}`}
               data-depth={depth > 1 ? Math.min(depth, 3) : undefined}
               onClick={() => onSelectGoal(child.id)}
             >
@@ -370,7 +381,7 @@ function GoalProgressCard({
   };
 
   return (
-    <div className="loki-goal-card grid gap-3">
+    <div className={`${GOAL_CARD} grid gap-3`}>
       <span className="loki-label">Progress and evidence</span>
       <div className="flex items-center gap-2">
         <Field
@@ -389,11 +400,11 @@ function GoalProgressCard({
       {entries.length === 0 ? (
         <Meta wrap>No evidence logged yet. Reflection and your chats also record progress here automatically.</Meta>
       ) : (
-        <ul className="loki-goal-timeline">
+        <ul className="m-0 grid list-none gap-2 p-0">
           {[...entries].reverse().map((entry) => (
-            <li key={entry.id} className="loki-goal-entry">
+            <li key={entry.id} className="grid gap-0.5 border-t border-loki-border py-2 first:border-t-0 first:pt-0">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="loki-goal-entry-note">{entry.note}</span>
+                <span className="text-sm leading-snug text-loki-fg wrap-anywhere">{entry.note}</span>
                 <Meta>{ago(entry.at, now)}</Meta>
               </div>
               <div className="flex items-center gap-2">

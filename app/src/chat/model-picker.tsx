@@ -166,7 +166,7 @@ export function ModelPill({
   return (
     <Chip
       ref={ref}
-      className="loki-model-pill"
+      className="loki-model-pill min-h-7 min-w-0 flex-initial px-2 font-semibold text-loki-fg"
       onClick={onClick}
       aria-haspopup="dialog"
       aria-expanded={open}
@@ -175,14 +175,14 @@ export function ModelPill({
       title="Choose the model for this conversation"
     >
       {busy ? (
-        <span className="loki-model-pill-name">Switching…</span>
+        <span className="loki-model-pill-name min-w-0 truncate">Switching…</span>
       ) : (
         <>
-          <span className="loki-model-pill-name">{name}</span>
-          {said && <span className="loki-model-pill-effort">{said}</span>}
+          <span className="loki-model-pill-name min-w-0 truncate">{name}</span>
+          {said && <span className="loki-model-pill-effort flex-none font-normal text-loki-muted">{said}</span>}
         </>
       )}
-      <Icon name="chevron-down" size={12} className="loki-model-pill-chev" />
+      <Icon name="chevron-down" size={12} className="text-loki-muted" />
     </Chip>
   );
 }
@@ -241,18 +241,28 @@ export function ModelChoices({
   const title = view === "more" ? "More models" : "Select model";
   const glyph = touch ? 20 : 16;
   const option = (id: string, name: string, line: string | null, checked: boolean, pick: () => void) => (
-    <Row key={id} flush role="menuitemradio" aria-checked={checked} data-choice={id} data-model-item="" onClick={pick} className="loki-model-row">
-      <span className="loki-model-copy">
-        <span className="loki-model-name">{name}</span>
-        {line && <span className="loki-model-line">{line}</span>}
+    <Row
+      key={id}
+      flush
+      role="menuitemradio"
+      aria-checked={checked}
+      data-choice={id}
+      data-model-item=""
+      onClick={pick}
+      className="loki-model-row items-center gap-2"
+    >
+      <span className="grid min-w-0 flex-1 gap-px">
+        <span className="loki-model-name truncate text-sm font-semibold text-loki-fg">{name}</span>
+        {line && <span className="loki-model-line truncate text-xs text-loki-muted">{line}</span>}
       </span>
-      {checked && <Icon name="check" size={glyph} className="loki-model-check" />}
+      {checked && <Icon name="check" size={glyph} className="flex-none text-loki-accent" />}
     </Row>
   );
   const groupOption = (group: ModelGroup) =>
     option(group.handle, nameInHarness(group, shown), shown.id === null ? modelLine(group) : agentLine(group), group.handle === current, () =>
       onPick(selectionOf(preferredModelEntry(group, currentEffort))),
     );
+  const cardClass = "loki-model-card overflow-hidden rounded-lg border border-loki-border bg-loki-panel";
   let content;
   if (!entries) content = status(loading ? "Loading models…" : "No models from the harness");
   else if (view === "more") {
@@ -276,13 +286,13 @@ export function ModelChoices({
         {found.length === 0 ? (
           status("No model matches")
         ) : (
-          <div className="loki-model-card" role="group" aria-label="More models">
+          <div className={cardClass} role="group" aria-label="More models">
             {found.flatMap((group, i) => {
               const provider = group.handle.split("/")[0];
               const heading = i === 0 || found[i - 1].handle.split("/")[0] !== provider;
               return [
                 heading && provider !== group.handle && (
-                  <div key={`${provider}-label`} role="presentation" className="loki-label loki-model-provider">
+                  <div key={`${provider}-label`} role="presentation" className="loki-label loki-model-provider px-2 pt-2 pb-0.5">
                     {provider}
                   </div>
                 ),
@@ -297,7 +307,7 @@ export function ModelChoices({
     content = (
       <>
         {tabs.length > 1 && (
-          <div role="tablist" aria-label="Harness" className="loki-model-tabs">
+          <div role="tablist" aria-label="Harness" className="loki-model-tabs flex gap-0.5 rounded-lg bg-loki-well p-0.5">
             {tabs.map((t) => {
               const on = t.id === shown.id;
               return (
@@ -310,7 +320,14 @@ export function ModelChoices({
                   tabIndex={on ? 0 : -1}
                   data-harness={t.id ?? "loki"}
                   {...(on ? { "data-model-item": "" } : {})}
-                  className="loki-model-tab"
+                  className={`loki-model-tab min-w-0 flex-1 cursor-pointer truncate rounded-md border-0 px-2 font-sans text-xs font-semibold ${
+                    on
+                      ? "bg-loki-panel text-loki-fg"
+                      : t.locked
+                        ? "cursor-default bg-transparent text-loki-muted opacity-45"
+                        : "bg-transparent text-loki-muted hover:text-loki-fg"
+                  }`}
+                  style={{ minHeight: 26, ...(on ? { boxShadow: "var(--loki-shadow-low)" } : null) }}
                   title={t.locked ? "Fixed once the chat has started; start a new chat to change" : undefined}
                   onClick={() => !t.locked && onHarness(t.id)}
                 >
@@ -323,21 +340,21 @@ export function ModelChoices({
         {short.length === 0 ? (
           status(`${shown.name} has not listed its models yet`)
         ) : (
-          <div className="loki-model-card" role="group" aria-label={`${shown.name} models`}>
+          <div className={cardClass} role="group" aria-label={`${shown.name} models`}>
             {short.map(groupOption)}
           </div>
         )}
         {more.length > 0 && (
-          <div className="loki-model-card">
-            <Row flush role="menuitem" data-choice="more" data-model-item="" onClick={() => onView("more")} className="loki-model-row">
-              <span className="loki-model-link-label">More models</span>
-              <Icon name="chevron-right" size={glyph} className="loki-model-chev" />
+          <div className={cardClass}>
+            <Row flush role="menuitem" data-choice="more" data-model-item="" onClick={() => onView("more")} className="loki-model-row items-center gap-2">
+              <span className="loki-model-link-label flex-1 text-sm font-semibold text-loki-fg">More models</span>
+              <Icon name="chevron-right" size={glyph} className="flex-none text-loki-muted" />
             </Row>
           </div>
         )}
         {efforts.length > 1 && (
-          <div role="radiogroup" aria-label="Effort" className="loki-model-efforts">
-            <span aria-hidden className="loki-label loki-model-efforts-label">
+          <div role="radiogroup" aria-label="Effort" className="flex flex-wrap items-center gap-1 px-0.5 pt-0.5">
+            <span aria-hidden className="loki-label mr-1">
               Effort
             </span>
             {efforts.map((entry) => {
@@ -352,7 +369,9 @@ export function ModelChoices({
                   aria-checked={on}
                   data-choice={effort}
                   data-model-item=""
-                  className="loki-model-effort"
+                  className={`loki-model-effort min-h-6 cursor-pointer rounded-full border px-2 font-sans text-xs text-loki-fg ${
+                    on ? "border-loki-accent bg-loki-accent-soft font-semibold" : "border-loki-border bg-loki-panel hover:bg-loki-hover"
+                  }`}
                   onClick={() => onPick(selectionOf(entry))}
                 >
                   {sentence(effortLabel(effort))}
@@ -366,10 +385,10 @@ export function ModelChoices({
   }
 
   return (
-    <div className="loki-model">
+    <div className="flex min-h-0 flex-col">
       <div className="loki-model-head">
         {touch && <span aria-hidden className="loki-model-grip" />}
-        <div className="loki-model-bar">
+        <div className="loki-model-bar grid items-center gap-1 px-2 pt-2 pb-1" style={{ gridTemplateColumns: "28px 1fr 28px" }}>
           {view !== "models" ? (
             <IconButton size={touch ? 36 : 24} label="Back to models" className="loki-model-close" onClick={() => onView("models")}>
               <Icon name="back" size={glyph} />
@@ -379,17 +398,17 @@ export function ModelChoices({
               <Icon name="close" size={glyph} />
             </IconButton>
           ) : (
-            <span aria-hidden className="loki-model-spacer" />
+            <span aria-hidden className="loki-model-spacer size-6" />
           )}
-          <h2 className="loki-model-title">{title}</h2>
-          <span aria-hidden className="loki-model-spacer" />
+          <h2 className="loki-model-title m-0 text-center font-sans text-sm font-bold text-loki-fg">{title}</h2>
+          <span aria-hidden className="loki-model-spacer size-6" />
         </div>
       </div>
-      <div className="loki-model-body" role="menu" aria-label={title}>
+      <div className="loki-model-body grid min-h-0 auto-rows-max gap-2 overflow-y-auto px-2 pt-1 pb-2" role="menu" aria-label={title}>
         {content}
       </div>
       {!touch && (
-        <div role="presentation" className="loki-model-foot">
+        <div role="presentation" className="border-t border-loki-border px-2 py-1">
           <Meta>{`${scopeLabel} · ${tabs.filter((t) => !t.locked).length > 1 && view === "models" ? "←→ harness · " : ""}↑↓ ${formatKeys("enter")} · ${formatKeys("escape")}`}</Meta>
         </div>
       )}

@@ -77,10 +77,10 @@ export function workerConversation(
 }
 
 function StatusGlyph({ status }: { status: SubagentStatus }) {
-  if (status === "running") return <LoaderCircleIcon size={12} className="loki-worker-status animate-spin" aria-hidden />;
-  if (status === "error") return <CircleAlertIcon size={12} className="loki-worker-status" aria-hidden />;
-  if (status === "stopped") return <SquareIcon size={12} className="loki-worker-status" aria-hidden />;
-  return <CheckIcon size={12} className="loki-worker-status" aria-hidden />;
+  if (status === "running") return <LoaderCircleIcon size={12} className="animate-spin" aria-hidden />;
+  if (status === "error") return <CircleAlertIcon size={12} aria-hidden />;
+  if (status === "stopped") return <SquareIcon size={12} aria-hidden />;
+  return <CheckIcon size={12} aria-hidden />;
 }
 
 export function WorkersPanel({
@@ -134,10 +134,18 @@ export function WorkersPanel({
     onSelectChat(subagents[nextIndex].chat_id);
     pillsRef.current?.querySelectorAll<HTMLButtonElement>(".loki-worker-pill")[nextIndex]?.focus();
   };
+  const stepBtn =
+    "inline-grid size-6 cursor-pointer place-items-center rounded-full border border-loki-border bg-loki-panel p-0 text-loki-muted hover:bg-loki-hover hover:text-loki-fg";
   return (
-    <div className="loki-workers-pane">
-      <div className="loki-workers-bar">
-        <div ref={pillsRef} className="loki-workers-pills" role="group" aria-label="Workers" onKeyDown={onPillsKeyDown}>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="loki-workers-bar flex flex-none items-center gap-2 border-b border-loki-border bg-loki-well px-4 py-2">
+        <div
+          ref={pillsRef}
+          className="loki-workers-pills flex min-w-0 flex-1 items-center gap-2 overflow-x-auto"
+          role="group"
+          aria-label="Workers"
+          onKeyDown={onPillsKeyDown}
+        >
           {subagents.map((s) => {
             const selected = s.chat_id === active.chat_id;
             const label = s.name || subagentDisplayName(s.id);
@@ -146,52 +154,50 @@ export function WorkersPanel({
               <button
                 key={s.chat_id}
                 type="button"
-                className="loki-worker-pill"
+                className={`loki-worker-pill inline-flex flex-none cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border bg-loki-panel px-3 py-1 text-xs hover:bg-loki-hover hover:text-loki-fg ${
+                  selected ? "border-loki-accent font-semibold text-loki-fg" : "border-loki-border text-loki-muted"
+                }`}
                 data-status={s.status}
                 aria-pressed={selected}
                 title={s.description}
                 onClick={() => onSelectChat(s.chat_id)}
               >
-                <StatusGlyph status={s.status} />
+                <span className={s.status === "error" ? "text-loki-negative" : s.status === "done" ? "text-loki-positive" : undefined}>
+                  <StatusGlyph status={s.status} />
+                </span>
                 <span>{label}</span>
-                {modelLabel && <span className="loki-worker-pill-meta">{modelLabel}</span>}
+                {modelLabel && <span className="text-loki-muted">{modelLabel}</span>}
                 {s.read_only && <LockIcon size={10} aria-label="Read-only" />}
               </button>
             );
           })}
         </div>
         {subagents.length > 1 && (
-          <div className="loki-workers-nav">
-            <span className="loki-workers-count" aria-live="polite">
+          <div className="flex flex-none items-center gap-1">
+            <span className="px-1 text-xs text-loki-muted tabular-nums" aria-live="polite">
               {activeIndex + 1} / {subagents.length}
             </span>
             <button
               type="button"
-              className="loki-worker-step"
+              className={stepBtn}
               aria-label="Previous Worker"
               title={`Previous Worker (${keyFor("worker.prev")})`}
               onClick={() => step(-1)}
             >
               <ChevronLeftIcon size={14} aria-hidden />
             </button>
-            <button
-              type="button"
-              className="loki-worker-step"
-              aria-label="Next Worker"
-              title={`Next Worker (${keyFor("worker.next")})`}
-              onClick={() => step(1)}
-            >
+            <button type="button" className={stepBtn} aria-label="Next Worker" title={`Next Worker (${keyFor("worker.next")})`} onClick={() => step(1)}>
               <ChevronRightIcon size={14} aria-hidden />
             </button>
           </div>
         )}
       </div>
-      <div className="loki-worker-meta">
+      <div className="flex items-center gap-2 border-b border-loki-border px-4 py-2 text-xs text-loki-muted">
         <span className="truncate">{active.description}</span>
         {active.read_only && <span>· Read-only</span>}
         {active.branch && <span>· {active.branch}</span>}
       </div>
-      <div className="loki-workers-thread">
+      <div className="flex min-h-0 flex-1 flex-col">
         <WorkerThread
           key={active.chat_id}
           catchUp={catchUp}

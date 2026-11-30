@@ -357,7 +357,9 @@ describe("a described step's line and what opens under it (plan 2026-11-23-1851,
       detail: "42 passed",
     };
     const out = renderToStaticMarkup(createElement(StepDetail, { row }));
-    expect(out).toContain('<h3 class="loki-steps-heading">Command</h3><pre class="loki-steps-code">env -i HOME=/h uv run pytest -q tests/a.py</pre>');
+    expect(out).toMatch(
+      /<h3 class="loki-steps-heading[^"]*">Command<\/h3><pre[^>]*class="loki-steps-code[^"]*"[^>]*>env -i HOME=\/h uv run pytest -q tests\/a\.py<\/pre>/,
+    );
     expect(times(out, "env -i HOME=/h uv run pytest -q tests/a.py")).toBe(1);
     expect(out.indexOf(">Command<")).toBeLessThan(out.indexOf(">Result<"));
     expect(out).toContain("42 passed");
@@ -371,7 +373,7 @@ describe("a described step's line and what opens under it (plan 2026-11-23-1851,
       tool: { name: "subagent", description: "Reproduce the login loop", input: prompt, output: "Reproduced." },
     };
     const out = renderToStaticMarkup(createElement(StepDetail, { row }));
-    expect(out).toContain(`<h3 class="loki-steps-heading">Asked</h3><pre class="loki-steps-code">${prompt}</pre>`);
+    expect(out).toMatch(new RegExp(`<h3 class="loki-steps-heading[^"]*">Asked</h3><pre[^>]*class="loki-steps-code[^"]*"[^>]*>${prompt}</pre>`));
     expect(times(out, prompt)).toBe(1);
     expect(out.indexOf(">Asked<")).toBeLessThan(out.indexOf(">Output<"));
   });

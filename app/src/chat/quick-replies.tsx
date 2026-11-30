@@ -35,7 +35,7 @@ export function QuickReplies({
 }) {
   return (
     <div
-      className={column ? "loki-quick-replies loki-quick-replies--column" : "loki-quick-replies"}
+      className={column ? "loki-quick-replies--column flex flex-wrap gap-2 pt-2" : "flex flex-wrap gap-2 pt-2"}
       role="group"
       aria-label="Quick replies"
       onKeyDown={touch ? undefined : replyKeyDown(options, onPick)}
@@ -45,12 +45,12 @@ export function QuickReplies({
           key={option}
           tone="brass"
           size={touch ? "touch" : "sm"}
-          className="loki-quick-reply"
+          className="max-w-full"
           title={`Send “${option}”`}
           onClick={() => onPick(option)}
           kbd={touch ? undefined : String(i + 1)}
         >
-          <span className="loki-quick-reply-text">{option}</span>
+          <span className="truncate">{option}</span>
         </Button>
       ))}
     </div>

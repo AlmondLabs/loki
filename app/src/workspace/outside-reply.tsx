@@ -6,7 +6,8 @@ import { Button, Meta, TextArea } from "../components";
 import { ItemReplyBox } from "../item/reply-box";
 import { KEYMAP, chordIds, cmdHeld, formatKeys, keyFor, type Platform } from "../shell/keymap";
 import { keyboard } from "./env";
-import { MailAddressLine, addressOf, asRecipient, startAddressing, suggest } from "./mail-address";
+import { MAIL_WHO_BTN, MailAddressLine, addressOf, asRecipient, startAddressing, suggest } from "./mail-address";
+import { MAIL_QUOTE_TOGGLE } from "./mail-html";
 import { useMentions, type MentionSource } from "./mentions";
 import { firstLine } from "./mail-thread";
 import type { OpenedThread } from "./deck-moves";
@@ -368,7 +369,7 @@ function MailReplyExtras({ ctrl, quote, touch }: { ctrl: ReplyController; quote:
       ? "The mail goes under your note, with its files"
       : "The mail you answer goes quoted under your reply";
   return (
-    <div className={cn(meta.framed && "loki-mail-compose-extra", "flex flex-col gap-1")}>
+    <div className={cn(meta.framed && "px-2 pb-2 text-xs", "flex flex-col gap-1")}>
       {meta.hasSignature && (
         <div className="flex min-w-0 items-baseline gap-2">
           {meta.signature ? (
@@ -380,7 +381,7 @@ function MailReplyExtras({ ctrl, quote, touch }: { ctrl: ReplyController; quote:
           )}
           <button
             type="button"
-            className="loki-mail-line-who flex-none"
+            className={`${MAIL_WHO_BTN} flex-none`}
             disabled={off}
             onClick={() => shown && setMail({ ...shown, signature: !meta.signature })}
           >
@@ -392,7 +393,7 @@ function MailReplyExtras({ ctrl, quote, touch }: { ctrl: ReplyController; quote:
         <>
           <button
             type="button"
-            className="loki-mail-quote-toggle"
+            className={MAIL_QUOTE_TOGGLE}
             aria-expanded={quoteOpen}
             aria-label="Show the quoted mail"
             title={quoteTitle}
@@ -401,7 +402,10 @@ function MailReplyExtras({ ctrl, quote, touch }: { ctrl: ReplyController; quote:
             •••
           </button>
           {quoteOpen && (
-            <div className="loki-mail-quote" style={{ fontSize: meta.size }}>
+            <div
+              className="overflow-auto whitespace-pre-wrap border-l-2 border-loki-border pl-2 text-loki-muted wrap-anywhere"
+              style={{ maxHeight: 160, fontSize: meta.size }}
+            >
               {quote}
             </div>
           )}
@@ -442,7 +446,7 @@ function OutsideReplyFooter({
 }) {
   const model = footerModel(ctrl, facts, touch, onUndo);
   return (
-    <div className={cn(model.framed && "loki-mail-compose-foot", "flex items-center gap-2")}>
+    <div className={cn(model.framed && "border-t border-loki-border px-2 py-1", "flex items-center gap-2")}>
       <Button size={model.size} tone="positive" disabled={model.sendDisabled} onClick={() => void ctrl.send()} kbd={model.sendKbd} title={model.sendTitle}>
         {model.sendText}
       </Button>
@@ -478,13 +482,13 @@ function OutsideReplyFooter({
 function composerLayout(ctrl: ReplyController, compose: MailCompose | null, touch: boolean, folded: boolean) {
   const { meta, busy, error } = ctrl;
   return {
-    rootClass: meta.framed ? "loki-mail-compose" : undefined,
+    rootClass: meta.framed ? "loki-mail-compose flex flex-col rounded-lg border border-loki-control-border bg-loki-well" : undefined,
     rootStyle: meta.framed ? undefined : { display: "flex", flexDirection: "column" as const, gap: touch ? "var(--phone-space-2)" : 8 },
-    headClass: meta.framed ? "loki-mail-compose-head" : undefined,
+    headClass: meta.framed ? "border-b border-loki-border px-2 py-1" : undefined,
     showHead: meta.isMail && !folded,
     textSize: touch ? ("touch" as const) : ("sm" as const),
     textBare: meta.framed,
-    textClass: meta.framed ? "loki-mail-compose-text" : undefined,
+    textClass: meta.framed ? "p-2" : undefined,
     rows: folded ? 1 : touch ? 4 : 3,
     showExtras: meta.isMail && !!compose && !folded,
     showFooter: !folded || busy,

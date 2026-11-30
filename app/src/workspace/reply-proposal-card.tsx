@@ -190,8 +190,8 @@ export function ReplyProposalCards({ source, rt, blocked = null, touch = false, 
       ))}
       {sent.map((p) => (
         <li key={p.id}>
-          <div className="loki-suggestion" data-reply={p.id} data-sent>
-            <div className="loki-suggestion-note" role="status">
+          <div className="loki-suggestion border-t border-loki-border px-4 py-2 font-sans text-sm text-loki-fg first:border-t-0" data-reply={p.id} data-sent>
+            <div className="text-xs text-loki-muted" role="status">
               {sentText(p)}
             </div>
           </div>
@@ -228,7 +228,7 @@ function ReplyFiles({
       {files.map((f) => {
         const on = kept.includes(f);
         return (
-          <li key={f.name} className="loki-suggestion-note flex flex-wrap items-center gap-2" data-file={f.name}>
+          <li key={f.name} className="flex flex-wrap items-center gap-2 text-xs text-loki-muted" data-file={f.name}>
             <span style={{ textDecoration: on ? undefined : "line-through" }}>{fileText(f)}</span>
             {attached.includes(f.name) ? (
               <span>Already on the ticket</span>
@@ -263,16 +263,16 @@ function ReplyNotes({ sending, reason, blocked }: { sending: boolean; reason: st
   return (
     <>
       {sending && (
-        <div className="loki-suggestion-note" role="status">
+        <div className="text-xs text-loki-muted" role="status">
           Sending…
         </div>
       )}
       {reason && (
-        <div className="loki-suggestion-note" data-refused role="alert">
+        <div className="text-xs text-loki-negative" data-refused role="alert">
           {reason}
         </div>
       )}
-      {blocked && <div className="loki-suggestion-note">{sending ? STILL_GOES : blocked}</div>}
+      {blocked && <div className="text-xs text-loki-muted">{sending ? STILL_GOES : blocked}</div>}
     </>
   );
 }
@@ -299,26 +299,32 @@ function ReplyProposalCard({
   const size = touch ? "touch" : "sm";
   const keys = (e: KeyboardEvent) => e.stopPropagation();
   return (
-    <div className="loki-suggestion" data-reply={p.id} onPointerDown={stopEvent} onPointerMove={stopEvent} onPointerUp={stopEvent}>
-      <div className="loki-suggestion-head" style={{ cursor: "default" }}>
-        <span className="loki-suggestion-kicker">{sentence(kickerOf(p))}</span>
-        <span className="loki-suggestion-title">
+    <div
+      className="loki-suggestion border-t border-loki-border px-4 py-2 font-sans text-sm text-loki-fg first:border-t-0"
+      data-reply={p.id}
+      onPointerDown={stopEvent}
+      onPointerMove={stopEvent}
+      onPointerUp={stopEvent}
+    >
+      <div className="grid w-full min-w-0 items-baseline gap-x-2 gap-y-0.5 py-0.5 text-left" style={{ gridTemplateColumns: "auto 1fr" }}>
+        <span className="flex-none text-xs font-bold text-loki-accent">{sentence(kickerOf(p))}</span>
+        <span className="min-w-0 font-semibold wrap-anywhere">
           {quotedSubject(p)} · {p.account_label}
         </span>
-        <span className="loki-suggestion-target" data-people={peopleChanged(p) ? "changed" : undefined}>
+        <span className="col-start-2 min-w-0 text-xs text-loki-muted wrap-anywhere" data-people={peopleChanged(p) ? "changed" : undefined}>
           {recipientsText(p)}
         </span>
       </div>
-      <div className="loki-suggestion-body">
+      <div className="grid gap-2 py-1">
         {[...destinationNotes(p), ...mentionNotes(p, card.mentions)].map((note) => (
-          <div key={note} className="loki-suggestion-note" data-destination-note>
+          <div key={note} className="text-xs text-loki-muted" data-destination-note>
             {note}
           </div>
         ))}
         {p.kind === "ticket" && (
           <Field size={size} value={card.title} disabled={off} onChange={(e) => card.setTitle(e.target.value)} onKeyDown={keys} aria-label="Ticket title" />
         )}
-        <div className="loki-mention-field">
+        <div className="relative">
           {mentions.list}
           <TextArea
             ref={field}
@@ -350,7 +356,7 @@ function ReplyProposalCard({
           size={size}
         />
         <ReplyNotes sending={card.sending} reason={card.reason} blocked={blocked} />
-        <div className="loki-suggestion-actions">
+        <div className="flex flex-wrap items-center gap-2">
           {card.sending ? (
             <Button ref={undoRef} size={size} disabled={card.busy || !!blocked} onClick={card.undo} data-action="undo">
               Undo

@@ -39,10 +39,15 @@ function MessageRow({ m, folded }: { m: OutsideMessage; folded: boolean }) {
   );
   if (!open)
     return (
-      <button type="button" className="loki-mail-fold" onClick={() => setOpened(true)} aria-expanded={false}>
+      <button
+        type="button"
+        className="loki-mail-fold flex min-w-0 cursor-pointer items-baseline gap-2 rounded-lg border border-loki-border bg-transparent px-3 py-2 text-left font-inherit text-inherit hover:bg-loki-hover"
+        onClick={() => setOpened(true)}
+        aria-expanded={false}
+      >
         {who}
         {m.at && <Meta>{ago(m.at)}</Meta>}
-        <span className="loki-mail-fold-line" style={{ fontSize: size }}>
+        <span className="min-w-0 flex-1 truncate text-loki-muted" style={{ fontSize: size }}>
           {firstLine(m.text)}
         </span>
       </button>

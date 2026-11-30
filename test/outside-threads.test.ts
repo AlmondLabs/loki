@@ -1501,7 +1501,7 @@ describe("a Jira card shaped like the ticket (plan 089)", () => {
     expect(html).toContain(">Labels<");
     expect(html).toContain("security, keys");
     expect(html).not.toContain(">Sprint<");
-    expect(html.match(/loki-jira-new[^>]*>New</g)?.length).toBe(1);
+    expect(html.match(/text-loki-negative[^>]*>New</g)?.length).toBe(1);
     expect(html).toContain("Was In progress · Ada Lovelace · ");
   });
   test("a labels change says what they were, parted by commas, and a status that had none says was none", () => {
@@ -1645,7 +1645,7 @@ describe("a Jira card's comments look like a Slack card's messages (plan 091)", 
 
   test("faces on the first comment of each run, one name per run, clock times, day pills and the New line", () => {
     const html = draw();
-    expect(html).toContain("loki-slack-thread");
+    expect(html).toContain("loki-slack-row");
     expect(html.match(/data-first="true"/g)).toHaveLength(3);
     expect(html.match(/<img[^>]*src="https:\/\/avatar-management\.example\/ada\/48"/g)).toHaveLength(2);
     expect(html.match(/class="loki-msg-name">Ada Lovelace/g)).toHaveLength(2);
@@ -1659,7 +1659,7 @@ describe("a Jira card's comments look like a Slack card's messages (plan 091)", 
   test("the words are drawn as Slack's blocks, a mention as its pill, and the wash is on the comment that mentions the person", () => {
     const html = draw();
     expect(html).toContain("<strong>bold</strong>");
-    expect(html).toContain('<span class="loki-mention">@Mina Example</span>');
+    expect(html).toMatch(/<span class="loki-mention[^"]*">@Mina Example<\/span>/);
     expect(html.match(/loki-slack-brought/g)).toHaveLength(1);
     expect(html.indexOf("loki-slack-brought")).toBeGreaterThan(html.indexOf("Plan is"));
     expect(html.indexOf("loki-slack-brought")).toBeLessThan(html.indexOf("can you?"));
@@ -1685,7 +1685,7 @@ describe("a Jira card's comments look like a Slack card's messages (plan 091)", 
 
   test("the phone keeps the plain list", () => {
     const html = draw({}, JIRA_FACTS, true);
-    expect(html).not.toContain("loki-slack-thread");
+    expect(html).not.toContain("loki-slack-row");
     expect(html).not.toContain("data-first");
     expect(html).not.toContain("loki-slack-brought");
     expect(html).toContain("@Mina Example can you?");
@@ -1795,7 +1795,7 @@ describe("a Jira card's files say jira where Slack's say Slack (plan 093, U5)", 
     );
     vi.unstubAllGlobals();
     expect(html).toContain(`/chat-images/${"b".repeat(32)}.png`);
-    expect(html).toContain("<figcaption>shot.png</figcaption>");
+    expect(html).toMatch(/<figcaption[^>]*>shot\.png<\/figcaption>/);
     expect(html).toContain('title="Open shot.png in jira"');
     expect(html).not.toContain("in Slack");
   });

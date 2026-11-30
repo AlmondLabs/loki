@@ -12,7 +12,6 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import "./chat.css";
 import { useHeightVar } from "../shared/use-height-var";
 import { useFold } from "../shared/use-fold";
 import { offersAlways, type PendingApproval, type PendingQuestion } from "../../../core/attention/model.ts";
@@ -362,7 +361,7 @@ export function Conversation({
 
           <div
             {...folding.props}
-            className={proposals ? "relative" : "loki-composer"}
+            className={proposals ? "relative" : "loki-composer relative flex"}
             style={proposals ? undefined : { padding: `8px calc(12px + ${g.right}) ${hasFooter ? "8px" : `calc(12px + ${g.bottom})`} calc(12px + ${g.left})` }}
           >
             {describe && (
@@ -432,7 +431,10 @@ export function Conversation({
           {modesInCommand && <OpenScope scope="permissions" open={controls.modeOpen} onOpened={controls.closeMode} />}
 
           {onApprove && !proposals && (
-            <div className="loki-conversation-footer" style={{ padding: `0 calc(12px + ${g.right}) calc(12px + ${g.bottom}) calc(12px + ${g.left})` }}>
+            <div
+              className="loki-conversation-footer relative flex flex-wrap items-center gap-2"
+              style={{ padding: `0 calc(12px + ${g.right}) calc(12px + ${g.bottom}) calc(12px + ${g.left})` }}
+            >
               {(() => {
                 const approve = (
                   <Button key="approve" size="touch" tone="positive" className="loki-approve" onClick={() => onApprove("allow")} kbd={hints?.approve}>
@@ -502,7 +504,7 @@ export function ConversationHeader({
       <div className="min-w-0">
         <Title className="loki-truncate">{title}</Title>
         {purpose && (
-          <div className="loki-chat-purpose" title={purpose}>
+          <div className="mt-0.5 truncate text-xs text-loki-muted" title={purpose}>
             {purpose}
           </div>
         )}
@@ -617,7 +619,7 @@ const PhoneThread = forwardRef<ThreadHandle, Omit<ThreadProps, "phone">>(functio
           <div style={{ color: "var(--loki-muted)", fontSize: "var(--text-xs)" }}>{home ? `Loading from ${home}…` : "Loading the thread…"}</div>
         )}
         {!rows && loadFailed && (
-          <div className="loki-thread-error" role="alert">
+          <div className="mt-3 flex flex-wrap items-center gap-2 font-sans text-xs text-loki-negative wrap-anywhere" role="alert">
             <span>{home ? `Could not load this chat from ${home}` : "Could not load this chat"}</span>
             <Button size="sm" onClick={loadFailed}>
               Try Again
@@ -646,7 +648,7 @@ const PhoneThread = forwardRef<ThreadHandle, Omit<ThreadProps, "phone">>(functio
         )}
         {tail}
         {status === "thinking" && !waiting && (
-          <div className="loki-thinking">
+          <div className="flex items-baseline gap-1 py-1 text-xs text-loki-muted">
             Thinking
             <span className="loki-thinking-dots" aria-hidden>
               <span />

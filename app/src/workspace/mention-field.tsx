@@ -8,7 +8,7 @@ export function MentionText({ text, mentions }: { text: string; mentions: readon
   for (const s of mentionSpans(text, mentions)) {
     if (s.start > at) out.push(text.slice(at, s.start));
     out.push(
-      <span key={s.start} className="loki-mention" data-mention={s.mention.id ?? s.mention.address ?? ""}>
+      <span key={s.start} className="loki-mention rounded-md bg-loki-brass-soft px-0.5 font-semibold" data-mention={s.mention.id ?? s.mention.address ?? ""}>
         {text.slice(s.start, s.end)}
       </span>,
     );
@@ -81,7 +81,7 @@ export function MentionMarks({ text, mentions, field }: { text: string; mentions
   for (const s of spans) {
     if (s.start > at) out.push(text.slice(at, s.start));
     out.push(
-      <mark key={s.start} className="loki-mention-mark">
+      <mark key={s.start} className="border-b-2 border-loki-mention-bar bg-transparent text-transparent">
         {text.slice(s.start, s.end)}
       </mark>,
     );
@@ -89,7 +89,11 @@ export function MentionMarks({ text, mentions, field }: { text: string; mentions
   }
   out.push(`${text.slice(at)}\n`);
   return (
-    <div ref={layer} className="loki-mention-marks" aria-hidden="true">
+    <div
+      ref={layer}
+      className="pointer-events-none absolute top-0 left-0 box-border overflow-hidden whitespace-pre-wrap break-words border-solid border-transparent text-transparent"
+      aria-hidden="true"
+    >
       {out}
     </div>
   );

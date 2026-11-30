@@ -218,7 +218,7 @@ describe("the card", () => {
       }),
     );
     expect(html.match(/<iframe/g)).toHaveLength(1);
-    expect(html.match(/class="loki-mail-msg loki-mail-msg--folded"/g)).toHaveLength(2);
+    expect(html.match(/loki-mail-msg--folded/g)).toHaveLength(2);
     expect(html).toContain("Your bill is ready");
   });
 

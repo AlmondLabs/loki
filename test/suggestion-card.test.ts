@@ -355,7 +355,7 @@ describe("a message sent from a suggestion", () => {
   test("is a chip that opens the chat it came from, when the row names it", () => {
     const linked = { ...event, link: { agent_id: "friday", conversation_id: "data" } };
     const html = draw(linked, () => {});
-    expect(html).toMatch(/<button[^>]*class="loki-suggested-chip"/);
+    expect(html).toMatch(/<button[^>]*class="loki-suggested-chip[^"]*"/);
     expect(html).toContain("Fix the flaky upload test");
   });
   test("names the suggestion without a link when the row does not say where it came from", () => {

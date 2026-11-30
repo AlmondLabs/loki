@@ -47,18 +47,22 @@ function QuestionCardFor({
     });
 
   return (
-    <div data-question className="loki-question">
+    <div
+      data-question
+      className="loki-question grid flex-none gap-2 overflow-y-auto border-t border-loki-accent bg-loki-brass-soft px-5 py-2"
+      style={{ maxHeight: "38%" }}
+    >
       {question.questions.map((q, qi) => {
         const sel = picked[q.question] ?? [];
         const shown = q.options.find((o) => o.label === peek) ?? q.options.find((o) => sel.includes(o.label));
         return (
           <div key={qi} className="grid gap-2">
             <div className="flex flex-wrap items-baseline gap-2">
-              <span className="loki-label loki-question-kicker">
+              <span className="loki-label loki-question-kicker text-loki-accent">
                 {qi === 0 ? (many ? `Asks you · ${question.questions.length}` : "Asks you") : `${qi + 1}`}
               </span>
               {q.header && <span className="loki-label">{q.header}</span>}
-              <span className="loki-question-text">{q.question}</span>
+              <span className="loki-question-text font-sans text-sm font-semibold text-loki-fg">{q.question}</span>
             </div>
             <div
               role={q.multiSelect ? "group" : "radiogroup"}

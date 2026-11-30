@@ -186,7 +186,7 @@ export function ModeSwitch({ mode, modes, controls }: { mode: string | null; mod
       .finally(() => latest.current.controls.closeMode());
   }, [open]);
   return (
-    <span ref={chip} className="loki-mode-anchor">
+    <span ref={chip} className="relative inline-flex min-w-0 flex-initial">
       {native ? (
         <ModeChip className="loki-model-pill loki-mode-pill" mode={mode} modes={modes} busy={controls.changingMode} onClick={controls.toggleMode} />
       ) : (

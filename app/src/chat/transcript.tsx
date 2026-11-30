@@ -281,21 +281,28 @@ export function suggestedSource(m: TranscriptRow): { agent_id: string; conversat
 function SuggestedRow({ row: m, arrived }: { row: TranscriptRow; arrived?: true }) {
   const open = useContext(OpenChat);
   const from = suggestedSource(m);
+  const chipClass =
+    "loki-suggested-chip inline-flex max-w-full items-baseline rounded-full border border-loki-border bg-transparent px-2 py-0.5 font-inherit text-loki-muted";
   const words = (
     <>
       <span aria-hidden>↩ </span>
       {SUGGESTED}
-      {m.summary && <span className="loki-event-aside">{m.summary}</span>}
+      {m.summary && <span className="ml-2 font-sans text-loki-fg opacity-75">{m.summary}</span>}
     </>
   );
   return (
-    <div data-row="event" data-arrived={arrived} className="loki-event-row">
+    <div data-row="event" data-arrived={arrived} className="loki-event-row my-2 text-xs text-loki-muted">
       {open && from ? (
-        <button type="button" className="loki-suggested-chip" onClick={() => open(from.agent_id, from.conversation_id)} title="Open the chat it came from">
+        <button
+          type="button"
+          className={`${chipClass} cursor-pointer hover:border-loki-control-border hover:text-loki-fg`}
+          onClick={() => open(from.agent_id, from.conversation_id)}
+          title="Open the chat it came from"
+        >
           {words}
         </button>
       ) : (
-        <span className="loki-suggested-chip">{words}</span>
+        <span className={chipClass}>{words}</span>
       )}
     </div>
   );
@@ -437,10 +444,10 @@ function DetailEventRow({ row: m, arrived }: { row: TranscriptRow; arrived?: tru
   const [open, setOpen] = useState(false);
   const more = !!m.detail || m.row !== undefined;
   return (
-    <details data-row="event" data-arrived={arrived} className="loki-event-row" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="loki-event-summary" style={{ cursor: more ? "pointer" : "default", listStyle: more ? "disclosure-closed" : "none" }}>
+    <details data-row="event" data-arrived={arrived} className="loki-event-row my-2 text-xs text-loki-muted" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="font-sans" style={{ cursor: more ? "pointer" : "default", listStyle: more ? "disclosure-closed" : "none" }}>
         ⟳ {m.text}
-        {m.summary && <span className="loki-event-aside">{m.summary}</span>}
+        {m.summary && <span className="ml-2 font-sans text-loki-fg opacity-75">{m.summary}</span>}
       </summary>
       {open && more && <EventDetail row={m} />}
     </details>
@@ -600,23 +607,26 @@ export function AssistantBody({ row: m, cursor }: { row: TranscriptRow; cursor: 
 }
 
 function FileChip({ file }: { file: FileRef }) {
+  const chipClass =
+    "loki-file-chip inline-flex min-h-8 items-center gap-2 rounded-lg border border-loki-border bg-loki-panel px-2 py-1 text-left font-inherit text-sm leading-snug text-loki-fg";
   const body = (
     <>
       <Icon name="file" size={16} />
-      <span className="loki-file-chip-name">{file.name}</span>
-      {file.size !== undefined && <span className="loki-file-chip-size">{fileSize(file.size)}</span>}
+      <span className="min-w-0 truncate font-semibold">{file.name}</span>
+      {file.size !== undefined && <span className="flex-none text-xs text-loki-muted tabular-nums">{fileSize(file.size)}</span>}
     </>
   );
   if (!inDesktop)
     return (
-      <span className="loki-file-chip" title={file.path}>
+      <span className={chipClass} style={{ maxWidth: 260 }} title={file.path}>
         {body}
       </span>
     );
   return (
     <button
       type="button"
-      className="loki-file-chip"
+      className={`${chipClass} cursor-pointer hover:border-loki-muted`}
+      style={{ maxWidth: 260 }}
       title={`Show ${file.path} in its folder`}
       onClick={() => void revealItemInDir(file.path).catch((err: unknown) => console.warn("loki: reveal file", err))}
     >
@@ -642,7 +652,7 @@ function UserBody({ row: m }: { row: TranscriptRow }) {
         </div>
       )}
       {m.files && m.files.length > 0 && (
-        <div className="loki-bubble-files" style={{ marginBottom: m.text ? 8 : 0 }}>
+        <div className="flex flex-wrap gap-2" style={{ marginBottom: m.text ? 8 : 0 }}>
           {m.files.map((f) => (
             <FileChip key={f.path} file={f} />
           ))}

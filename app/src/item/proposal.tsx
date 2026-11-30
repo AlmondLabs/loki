@@ -295,7 +295,7 @@ export function ReplyProposalView({
           <Input value={card.title} disabled={off} onChange={(e) => card.setTitle(e.target.value)} onKeyDown={keys} aria-label="Ticket title" />
         )}
         {editing ? (
-          <div className="loki-mention-field">
+          <div className="relative">
             {mentions.list}
             <Textarea
               ref={field}

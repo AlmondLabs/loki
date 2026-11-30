@@ -226,8 +226,8 @@ describe("design tokens: every style stays on the scales", () => {
     ).toEqual([]);
   });
   test("desktop stylesheets keep padding, margins and gaps on the spacing scale (the phone keeps its own)", () => {
-    const desktopCss = css.filter((f) => f.path === "kit/tokens.css" || ["chat/", "shell/"].some((dir) => f.path.startsWith(dir)));
-    expect(desktopCss.map((f) => f.path)).toEqual(expect.arrayContaining(["kit/tokens.css", "chat/chat.css"]));
+    const desktopCss = css.filter((f) => f.path === "kit/tokens.css" || f.path === "styles.css");
+    expect(desktopCss.map((f) => f.path)).toEqual(expect.arrayContaining(["kit/tokens.css", "styles.css"]));
     expect(desktopCss.flatMap((f) => offSpaceCss(f.path, f.text))).toEqual([]);
   });
   test("radii come from the radius scale", () => {
@@ -382,11 +382,11 @@ describe("design tokens: the desktop's faces, focus and radii", () => {
     const field = /textarea\):focus-visible \{([^}]*)\}/.exec(flat(tokens))?.[1] ?? "";
     expect(field).toMatch(/animation: none/);
     const phone = flat(readFileSync(join(import.meta.dirname, "..", "app", "src", "phone", "phone.css"), "utf8"));
-    const chat = flat(readFileSync(join(import.meta.dirname, "..", "app", "src", "chat", "chat.css"), "utf8"));
+    const styles = flat(readFileSync(join(import.meta.dirname, "..", "app", "src", "styles.css"), "utf8"));
     for (const [css, sel] of [
       [phone, ".loki-phone :is(input, textarea):focus-visible"],
       [phone, ".loki-phone-search-field:focus-within"],
-      [chat, ".loki-composer-box:has(.loki-composer-text:focus-visible)"],
+      [styles, ".loki-composer-box:has(.loki-composer-text:focus-visible)"],
     ] as const) {
       const rule = /\{([^}]*)\}/.exec(css.slice(css.indexOf(sel)))?.[1] ?? "";
       expect(rule, sel).toMatch(/animation: none/);

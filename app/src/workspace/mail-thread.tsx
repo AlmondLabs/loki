@@ -73,7 +73,7 @@ export function MailFiles({ files }: { files: readonly MailFile[] }) {
     return { f, key: `${f.name}#${n}` };
   });
   return (
-    <div className="loki-mail-files">
+    <div className="mt-2 flex flex-wrap gap-2">
       {keyed.map(({ f, key }) => (
         <Chip key={key} static title={`${f.name}, ${fileSize(f.size)}: open it from Gmail`}>
           {f.name} <span style={{ color: "var(--loki-muted)" }}>{fileSize(f.size)}</span>
@@ -83,6 +83,8 @@ export function MailFiles({ files }: { files: readonly MailFile[] }) {
   );
 }
 
+const MAIL_MSG = "flex min-w-0 flex-col border-t border-loki-border py-2 first:border-t-0 first:pt-0";
+
 function MailMessage({ m, own, folded, now }: { m: OutsideMessage; own: readonly string[]; folded: boolean; now: Date }) {
   const [opened, setOpened] = useState(false);
   const name = m.mine ? "you" : senderName(m.sender);
@@ -90,22 +92,27 @@ function MailMessage({ m, own, folded, now }: { m: OutsideMessage; own: readonly
   const when = m.at ? mailWhen(m.at, now) : "";
   if (folded && !opened)
     return (
-      <button type="button" className="loki-mail-msg loki-mail-msg--folded" onClick={() => setOpened(true)} aria-expanded={false}>
+      <button
+        type="button"
+        className={`${MAIL_MSG} loki-mail-msg--folded w-full cursor-pointer flex-row items-center gap-2 border-r-0 border-b-0 border-l-0 bg-transparent text-left font-inherit text-sm text-inherit hover:bg-loki-hover`}
+        onClick={() => setOpened(true)}
+        aria-expanded={false}
+      >
         {face}
-        <span className="loki-mail-msg-name">{name}</span>
-        <span className="loki-mail-fold-line">{snippet(m.text)}</span>
+        <span className="flex-none text-sm font-semibold">{name}</span>
+        <span className="min-w-0 flex-1 truncate text-loki-muted">{snippet(m.text)}</span>
         {when && <Meta className="flex-none">{when}</Meta>}
       </button>
     );
   const address = addressIn(m.sender);
   const sentTo = sentToLine(m, own);
   return (
-    <div className="loki-mail-msg">
-      <div className="loki-mail-msg-head">
+    <div className={MAIL_MSG}>
+      <div className="flex min-w-0 items-start gap-2">
         {face}
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-baseline gap-1">
-            <span className="loki-mail-msg-name">{name}</span>
+            <span className="flex-none text-sm font-semibold">{name}</span>
             {address && address !== name && <Meta>&lt;{address}&gt;</Meta>}
           </div>
           {sentTo && <Meta className="block">{sentTo}</Meta>}
@@ -134,7 +141,7 @@ export function MailThread({ messages, own, now }: { messages: readonly OutsideM
   // oxlint-disable-next-line react/purity -- a fresh clock each render is the point: the relative times move on as the view re-renders.
   const clock = now ?? new Date();
   return (
-    <div className="loki-mail-thread">
+    <div className="flex flex-col">
       {messages.map((m, i) => (
         <MailMessage key={m.id} m={m} own={own} folded={i < messages.length - 1} now={clock} />
       ))}

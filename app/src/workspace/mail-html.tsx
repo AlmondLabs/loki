@@ -4,6 +4,9 @@ import { FORWARD_OPENER } from "../../../core/mail-quote.ts";
 import { chatImageUrl, openExternal } from "./env";
 
 export const MAIL_POLICY = "default-src 'none'; img-src https: http: data: cid:; style-src 'unsafe-inline' https:; font-src https: data:";
+export const MAIL_QUOTE_TOGGLE =
+  "self-start cursor-pointer rounded-full border border-loki-border bg-transparent px-2 py-0 font-inherit text-xs leading-4 text-loki-muted hover:bg-loki-hover";
+export const MAIL_LINK = "text-loki-accent underline underline-offset-2";
 
 const MAIL_STYLE = [
   "html{color-scheme:light}",
@@ -189,14 +192,14 @@ export function MailHtml({ html, title, images }: { html: string; title: string;
   const page = (
     <iframe
       ref={frame}
-      className="loki-mail-html"
+      className="block w-full rounded-lg border-0"
       // Outside (HTML): a title shows as a tooltip over the whole mail, so the frame is named by aria-label instead.
       aria-label={title}
       // Outside (WebKit): the Mac's webview runs no listener of loki's inside a frame without scripts, so there a link
       // asks for a new window (base target _blank), which allow-popups lets through for the shell to send to the browser.
       sandbox="allow-same-origin allow-popups"
       srcDoc={doc}
-      style={{ height }}
+      style={{ height, colorScheme: "light" }}
     />
   );
   if (!folds) return page;
@@ -205,7 +208,7 @@ export function MailHtml({ html, title, images }: { html: string; title: string;
       {page}
       <button
         type="button"
-        className="loki-mail-quote-toggle"
+        className={MAIL_QUOTE_TOGGLE}
         aria-expanded={quoteOpen}
         aria-label={quoteOpen ? "Hide the earlier mail" : "Show the earlier mail"}
         title={quoteOpen ? "Hide the earlier mail quoted under this one" : "Show the earlier mail quoted under this one"}
@@ -235,7 +238,7 @@ export function LinkedText({ text }: { text: string }): ReactNode {
     p.href ? (
       <a
         key={p.at}
-        className="loki-mail-link"
+        className={MAIL_LINK}
         href={p.href}
         onClick={(e) => {
           e.preventDefault();

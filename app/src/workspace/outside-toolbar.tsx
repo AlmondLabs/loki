@@ -171,7 +171,7 @@ function OutsideHeadLine({
 }) {
   const parts = [
     what && (
-      <span key="what" className="loki-card-head-what" title={what}>
+      <span key="what" className="min-w-0 truncate text-sm text-loki-fg" title={what}>
         {what}
       </span>
     ),
