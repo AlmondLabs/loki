@@ -494,8 +494,8 @@ describe("reactions on a Slack card (plan 079)", () => {
   test("pills show each emoji and its count, the person's own marked, and a react button where the card can react", () => {
     const html = draw([m("a", "Ravi", 0, { reactions })], { load: () => {}, openThread: () => {}, busy: null, react: () => {} });
     expect(html).toContain('aria-pressed="true"');
-    expect(html.match(/class="loki-slack-reaction[^"]*"/g)).toHaveLength(3);
-    expect(html).toContain("👀</span><span>2</span>");
+    expect(html.match(/aria-pressed="/g)).toHaveLength(3);
+    expect(html).toContain("<span>👀</span>2");
     expect(html).toContain('src="https://example.test/shipit.png"');
     expect(html).toContain("<span>:mystery:</span>");
     expect(html).toContain('class="loki-slack-hoverbar"');
@@ -503,7 +503,7 @@ describe("reactions on a Slack card (plan 079)", () => {
 
   test("where the card cannot react, the pills show but do nothing and there is no hover bar", () => {
     const html = draw([m("a", "Ravi", 0, { reactions })], { load: () => {}, openThread: () => {}, busy: null });
-    expect(html.match(/disabled=""/g)).toHaveLength(3);
+    expect(html.match(/\sdisabled=""/g)).toHaveLength(3);
     expect(html).not.toContain('class="loki-slack-hoverbar"');
   });
 

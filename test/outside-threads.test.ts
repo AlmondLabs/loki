@@ -1382,7 +1382,7 @@ describe("the card", () => {
       }),
     );
     expect(read).toContain("Shipyard");
-    expect(read).toContain(">you<");
+    expect(read).toContain(">You<");
     expect(read).toContain("Looking now");
     const loading = renderToStaticMarkup(createElement(OutsideThread, { facts: FACTS, state: { kind: "loading" } }));
     expect(loading).toContain("Reading the whole thread");
@@ -1452,10 +1452,10 @@ describe("a Jira card (plan 2026-11-10-1451, U5)", () => {
   });
   test("its thread draws each event, the person's own as you, with the New line before the first unread one", () => {
     const html = renderToStaticMarkup(createElement(OutsideThread, { facts: JIRA_FACTS, state: { kind: "read", messages: events } }));
-    expect(html.match(/New since you last read/g)?.length).toBe(1);
-    expect(html.indexOf("New since you last read")).toBeLessThan(html.indexOf("Can you look at the rotation?"));
-    expect(html.indexOf("New since you last read")).toBeGreaterThan(html.indexOf("On it"));
-    expect(html).toContain(">you<");
+    expect(html.match(/New since you last looked/g)?.length).toBe(1);
+    expect(html.indexOf("New since you last looked")).toBeLessThan(html.indexOf("Can you look at the rotation?"));
+    expect(html.indexOf("New since you last looked")).toBeGreaterThan(html.indexOf("On it"));
+    expect(html).toContain(">You<");
     expect(html).toContain("status: To Do → In Progress");
   });
   test("it offers earlier events while the window has more before them", () => {
@@ -1537,7 +1537,7 @@ describe("a Jira card shaped like the ticket (plan 089)", () => {
   test("the comments come last under their count, with the New line before the first unread", () => {
     const html = thread();
     expect(html).toContain("Comments · 2");
-    const order = [">Status<", "Also changed", "Description", "Comments · 2", "On it", "New since you last read", "Can you look at the rotation?"].map((s) =>
+    const order = [">Status<", "Also changed", "Description", "Comments · 2", "On it", "New since you last looked", "Can you look at the rotation?"].map((s) =>
       html.indexOf(s),
     );
     expect(order.every((at) => at >= 0)).toBe(true);
@@ -1553,7 +1553,7 @@ describe("a Jira card shaped like the ticket (plan 089)", () => {
     const html = thread({ kind: "read", messages: JIRA_COMMENTS });
     expect(html).not.toContain("Comments ·");
     expect(html).not.toContain("loki-jira");
-    expect(html).toContain("New since you last read");
+    expect(html).toContain("New since you last looked");
     expect(itemHeader(JIRA_FACTS, { kind: "read", messages: JIRA_COMMENTS })).toContain(">Rotate the keys<");
   });
   test("a Gmail and a Slack card draw no ticket parts", () => {
@@ -1646,14 +1646,13 @@ describe("a Jira card's comments look like a Slack card's messages (plan 091)", 
   test("faces on the first comment of each run, one name per run, clock times, day pills and the New line", () => {
     const html = draw();
     expect(html).toContain("loki-slack-row");
-    expect(html.match(/data-first="true"/g)).toHaveLength(3);
+    expect(html).toContain("data-row-item");
     expect(html.match(/<img[^>]*src="https:\/\/avatar-management\.example\/ada\/48"/g)).toHaveLength(2);
-    expect(html.match(/class="loki-msg-name">Ada Lovelace/g)).toHaveLength(2);
-    expect(html).toContain('<span class="sr-only">Ada Lovelace: </span>');
-    expect(html.match(/<time class="loki-msg-time"/g)).toHaveLength(3);
-    expect(html).toContain("loki-msg-day-pill");
-    expect(html.match(/New since you last read/g)).toHaveLength(1);
-    expect(html.indexOf("New since you last read")).toBeLessThan(html.indexOf("Next day"));
+    expect(html.match(/class="loki-truncate[^"]*">Ada Lovelace</g)).toHaveLength(2);
+    expect(html.match(/<time /g)).toHaveLength(3);
+    expect(html).toContain("data-day-marker");
+    expect(html.match(/New since you last looked/g)).toHaveLength(1);
+    expect(html.indexOf("New since you last looked")).toBeLessThan(html.indexOf("Next day"));
   });
 
   test("the words are drawn as Slack's blocks, a mention as its pill, and the wash is on the comment that mentions the person", () => {
@@ -1678,17 +1677,18 @@ describe("a Jira card's comments look like a Slack card's messages (plan 091)", 
   test("a card from an older Mac, without the ticket, draws its log the same way", () => {
     const html = draw({ ticket: null });
     expect(html).not.toContain("Comments ·");
-    expect(html.match(/data-first="true"/g)).toHaveLength(3);
+    expect(html.match(/>Ada Lovelace</g)).toHaveLength(2);
     expect(html).toContain(">load earlier<");
     expect(html).not.toContain("loki-slack-hoverbar");
   });
 
-  test("the phone keeps the plain list", () => {
+  test("the phone draws the shared item list with touch targets", () => {
     const html = draw({}, JIRA_FACTS, true);
-    expect(html).not.toContain("loki-slack-row");
-    expect(html).not.toContain("data-first");
-    expect(html).not.toContain("loki-slack-brought");
-    expect(html).toContain("@Mina Example can you?");
+    expect(html).toContain("loki-slack-row");
+    expect(html).toContain("min-h-11");
+    expect(html).toContain("loki-slack-brought");
+    expect(html).toContain("@Mina Example");
+    expect(html).toContain("can you?");
   });
 
   test("a Slack card is as it was: the wash on what brought it, the hover bar, and its replies to open", () => {
@@ -1733,15 +1733,16 @@ describe("a Jira card's comment box (plan 2026-11-10-1451, U7)", () => {
   const box: ReplyBoxControl = { text: "On it", mail: null, busy: false, error: null, onText: () => {}, onMail: () => {}, onSend: () => {} };
   test("on the desktop it comments on the ticket, sends on Enter, and says the card stays unread", () => {
     const html = renderToStaticMarkup(createElement(OutsideReply, { facts: JIRA_FACTS, box }));
-    expect(html).toContain('placeholder="Comment on the ticket"');
+    expect(html).toContain("Comment on the ticket");
+    expect(html).toContain('placeholder="Write a comment…"');
     expect(html).toContain(`title="Post it on the ticket as you; the card stays, unread, for your next move (${keyFor("chat.send")})"`);
-    expect(html).not.toContain("loki-mail-compose");
+    expect(html).toContain("data-reply-box");
   });
   test("on the phone it says the comment posts as the person and the card stays; Slack's and mail's lines are as they were", () => {
-    const phone = (facts: OutsideFacts) =>
-      renderToStaticMarkup(createElement(OutsideReply, { facts, touch: true, onSend: () => Promise.resolve({ sent: true, error: null }) }));
+    const phone = (facts: OutsideFacts, folded = false) =>
+      renderToStaticMarkup(createElement(OutsideReply, { facts, touch: true, folded, onSend: () => Promise.resolve({ sent: true, error: null }) }));
     expect(phone(JIRA_FACTS)).toContain("Posts on the ticket as you. The card stays until you read it.");
-    expect(phone(JIRA_FACTS)).toContain('placeholder="Comment on the ticket"');
+    expect(phone(JIRA_FACTS, true)).toContain('placeholder="Comment on the ticket"');
     expect(phone(FACTS)).toContain("Sends as you. The card stays for your next swipe.");
   });
 });

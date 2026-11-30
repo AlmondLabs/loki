@@ -10,15 +10,16 @@ import type {
   SlackSpan,
 } from "../../../core/frame-types.ts";
 import { Chip } from "../components";
-import { clockLabel, dayLabel, dayPills } from "../shared/thread";
+import { DayMarker, NewMarker } from "../item/event-entry";
+import { itemSlackRow } from "../item/outside-rows";
+import { dayLabel, dayPills } from "../shared/thread";
 import { scrollWithin } from "../shared/scroll-within";
-import { AgentFace } from "./agent-chip";
 import { chatImageUrl, openExternal } from "./env";
 import { MAIL_LINK, LinkedText, openableHref } from "./mail-html";
 import { fileSize } from "./mail-thread";
 import type { ThreadControls } from "./outside-card";
 import { keyFor, registerActions } from "../shell/keymap";
-import { Emoji, EmojiPicker, QUICK_EMOJI, Reactions, pickReaction } from "./slack-reactions";
+import { Emoji, EmojiPicker, QUICK_EMOJI, pickReaction } from "./slack-reactions";
 import { SmilePlusIcon } from "lucide-react";
 import { Glyph } from "../shared/icons";
 
@@ -218,7 +219,7 @@ export function SlackFiles({ files, where }: { files: readonly SlackFile[]; wher
 
 const BROADCAST = /(@(?:channel|here|everyone))\b/;
 
-function SlackText({ text }: { text: string }): ReactNode {
+export function SlackText({ text }: { text: string }): ReactNode {
   let at = 0;
   return text.split(BROADCAST).map((part, i) => {
     const key = at;
@@ -231,23 +232,6 @@ function SlackText({ text }: { text: string }): ReactNode {
       <LinkedText key={`text-${key}`} text={part} />
     );
   });
-}
-
-function SlackHead({ m, first, dayNote }: { m: OutsideMessage; first: boolean; dayNote: string | null }) {
-  const name = m.mine ? "you" : m.sender;
-  if (!first) return <span className="sr-only">{name}: </span>;
-  const clock = clockLabel(m.at);
-  const time = clock && dayNote ? `${dayNote} at ${clock}` : clock;
-  return (
-    <div className="loki-msg-name">
-      {name}
-      {time && (
-        <time className="loki-msg-time" dateTime={m.at}>
-          {time}
-        </time>
-      )}
-    </div>
-  );
 }
 
 const replies = (n: number, word = "") => `${String(n)} ${word}${n === 1 ? "reply" : "replies"}`;
@@ -320,49 +304,6 @@ export interface SlackRowAt {
   jira: boolean;
 }
 
-const defaultRow = (m: OutsideMessage, at: SlackRowAt) => <SlackRow m={m} {...at} />;
-
-function SlackRow({
-  m,
-  first,
-  dayNote,
-  onOpen,
-  reacting,
-  jira = false,
-}: {
-  m: OutsideMessage;
-  first: boolean;
-  dayNote: string | null;
-  onOpen?: () => void;
-  reacting?: RowReacting;
-  jira?: boolean;
-}) {
-  return (
-    <div className="loki-msg loki-slack-row" data-first={first ? "true" : undefined}>
-      {reacting && <HoverBar reacting={reacting} />}
-      <span className="loki-msg-face" aria-hidden>
-        {first && <AgentFace name={m.sender} src={m.avatar ?? null} size={36} />}
-      </span>
-      <div className="loki-msg-copy">
-        <SlackHead m={m} first={first} dayNote={dayNote} />
-        <div className="loki-msg-body whitespace-pre-wrap">{m.body ? <Blocks blocks={m.body} /> : <SlackText text={m.text} />}</div>
-        {m.attachments && (
-          <div className="loki-msg-body whitespace-pre-wrap">
-            {keyed(m.attachments, () => 1).map(([key, a]) => (
-              <AppAttachment key={key} a={a} />
-            ))}
-          </div>
-        )}
-        {m.slack_files && <SlackFiles files={m.slack_files} where={jira ? "jira" : "Slack"} />}
-        {!jira && <Reactions reactions={m.reactions ?? []} onToggle={reacting?.toggle} />}
-        {reacting?.refused && <ReactionRefused text={reacting.refused} />}
-        {reacting?.picker}
-        {!jira && <SlackReplies m={m} onOpen={onOpen} />}
-      </div>
-    </div>
-  );
-}
-
 export function loadLabel(direction: "before" | "after", more: number | boolean, busy: boolean): string {
   if (busy) return "loading…";
   if (typeof more === "number") return `${String(more)} ${direction === "before" ? "earlier" : "later"} ${more === 1 ? "reply" : "replies"}`;
@@ -376,39 +317,27 @@ function LoadButton({
   window,
   controls,
   onLoad,
+  touch = false,
 }: {
   direction: "before" | "after";
   window: OutsideWindow | null;
   controls: ThreadControls | null;
   onLoad: () => void;
+  touch?: boolean;
 }) {
   const more = direction === "before" ? window?.more_before : window?.more_after;
   if (!controls || more === undefined || !hasMore(more)) return null;
   return (
-    <button type="button" className={`${SLACK_LOAD} my-2`} disabled={controls.busy !== null} onClick={onLoad}>
+    <button type="button" className={`${SLACK_LOAD} my-2 ${touch ? "min-h-11" : ""}`} disabled={controls.busy !== null} onClick={onLoad}>
       {loadLabel(direction, more, controls.busy === direction)}
     </button>
   );
 }
 
-export function NewLine({ day = null }: { day?: string | null }) {
-  return (
-    <div className="loki-msg-divider" role="separator" aria-label="New since you last read">
-      {day && <span className="loki-msg-divider-day">{day}</span>}
-      <span className="loki-msg-divider-rule" />
-      <span className="loki-msg-divider-new">New</span>
-    </div>
-  );
-}
-
 function RowMarks({ p }: { p: SlackRowPlan }) {
-  if (p.divider) return <NewLine day={p.day} />;
+  if (p.divider) return <NewMarker day={p.day} />;
   if (!p.day) return null;
-  return (
-    <div className="loki-msg-day-pill-wrap loki-slack-day">
-      <span className="loki-msg-day-pill">{p.day}</span>
-    </div>
-  );
+  return <DayMarker label={p.day} />;
 }
 
 const washed = (m: OutsideMessage, jira: boolean) => (jira ? m.mentions_me === true : m.brought === true);
@@ -543,7 +472,8 @@ export function SlackThread({
   controls = null,
   jira = false,
   stays = false,
-  row = defaultRow,
+  touch = false,
+  row,
 }: {
   messages: readonly OutsideMessage[];
   newest: string;
@@ -551,8 +481,10 @@ export function SlackThread({
   controls?: ThreadControls | null;
   jira?: boolean;
   stays?: boolean;
+  touch?: boolean;
   row?: (m: OutsideMessage, at: SlackRowAt) => ReactNode;
 }) {
+  const draw = row ?? itemSlackRow(jira ? "jira" : "slack");
   const pinned = window?.view === "thread" && messages[0]?.id === window.thread_ts ? messages[0] : null;
   const rows = pinned ? messages.slice(1) : messages;
   const plan = planSlackRows(rows);
@@ -571,21 +503,21 @@ export function SlackThread({
   return (
     <div className="flex flex-col" ref={top}>
       {controls?.back && (
-        <button type="button" className={`${SLACK_LOAD} mt-0 mb-2`} onClick={controls.back}>
+        <button type="button" className={`${SLACK_LOAD} mt-0 mb-2 ${touch ? "min-h-11" : ""}`} onClick={controls.back}>
           Back to the Conversation
         </button>
       )}
       {pinned && (
         <div className={washed(pinned, jira) ? "loki-slack-brought" : undefined}>
-          {row(pinned, { first: true, dayNote: null, reacting: reactingOn(pinned), jira })}
+          {draw(pinned, { first: true, dayNote: null, reacting: reactingOn(pinned), jira })}
         </div>
       )}
-      <LoadButton direction="before" window={window} controls={controls} onLoad={loadEarlier} />
+      <LoadButton direction="before" window={window} controls={controls} onLoad={loadEarlier} touch={touch} />
       {rows.map((m, i) => (
         <Fragment key={m.id}>
           <RowMarks p={plan[i]} />
           <div ref={i === focusAt ? focus : undefined} className={rowClass(m, jira)}>
-            {row(m, {
+            {draw(m, {
               first: plan[i].first,
               dayNote: plan[i].dayNote,
               onOpen: controls && !jira && (m.new_replies || m.replies) ? () => controls.openThread(m.id) : undefined,
@@ -595,7 +527,7 @@ export function SlackThread({
           </div>
         </Fragment>
       ))}
-      <LoadButton direction="after" window={window} controls={controls} onLoad={loadLater} />
+      <LoadButton direction="after" window={window} controls={controls} onLoad={loadLater} touch={touch} />
       {messages.at(-1)?.more_after === true && <div className="mt-3 text-center text-xs text-loki-muted">More messages in the channel since</div>}
     </div>
   );

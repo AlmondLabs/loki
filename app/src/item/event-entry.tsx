@@ -47,7 +47,7 @@ export function Trace({ className, ...props }: ComponentProps<"div">) {
 
 export function DayMarker({ label }: { label: string }) {
   return (
-    <Marker variant="separator" role="separator" aria-label={label} className="text-xs font-semibold">
+    <Marker variant="separator" role="separator" aria-label={label} data-day-marker="" className="text-xs font-semibold">
       <MarkerContent>{label}</MarkerContent>
     </Marker>
   );

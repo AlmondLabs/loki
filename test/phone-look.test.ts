@@ -115,11 +115,9 @@ describe("the phone's glass (U1)", () => {
     expect(readPhone("conversation-screen.tsx")).toContain("loki-phone-convo-body relative");
   });
 
-  test("covers U5: interactive controls meet 44-point touch sizing and small faces expand via ::after", () => {
+  test("covers U5: interactive controls meet 44-point touch sizing and suggestion chips expand via ::after", () => {
     expect(readPhone("search.tsx")).toContain("min-h-11");
-    for (const sel of [".loki-phone .loki-msg-action::after", ".loki-phone .loki-chip.loki-suggestion-chip::after"]) {
-      expect(styles).toContain(sel);
-    }
+    expect(styles).toContain(".loki-phone .loki-chip.loki-suggestion-chip::after");
   });
 
   test("covers U4: the jump-to-latest chip sits above the floating dock, where it can be seen and tapped", () => {
@@ -159,8 +157,6 @@ describe("a Flow card that is all message (plan 2026-11-19-2250)", () => {
   });
   test("the card's ⋯ is a full touch target, and its thread shows no day pill (R8, R18)", () => {
     expect(readPhone("flow-card.tsx")).toContain("w-11 h-11");
-    expect(styles).toMatch(
-      /\.loki-phone \.loki-phone-card \.loki-msg-day-pill-wrap,\s*\.loki-phone \.loki-phone-card \.loki-msg-day::before \{\s*display: none;/,
-    );
+    expect(styles).toMatch(/\.loki-phone \.loki-phone-card \[data-day-marker\] \{\s*display: none;/);
   });
 });

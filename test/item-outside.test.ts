@@ -40,11 +40,9 @@ const SLACK = [
 ];
 const read = (messages: OutsideMessage[]) => ({ kind: "read" as const, messages });
 
-describe("the outside thread's seam", () => {
-  test("the plain Slack rows without items, the item's rows with items on", () => {
-    const plain = html(createElement(OutsideThread, { facts: facts(), state: read(SLACK) }));
-    expect(plain).not.toContain("data-row-item");
-    const items = html(createElement(OutsideThread, { facts: facts(), state: read(SLACK), items: true }));
+describe("the unified outside thread", () => {
+  test("draws item rows uniformly", () => {
+    const items = html(createElement(OutsideThread, { facts: facts(), state: read(SLACK) }));
     expect(items).toContain("data-row-item");
     expect(items.match(/data-row="person"/g)?.length).toBe(3);
     expect(items).not.toContain('data-row="user"');
@@ -52,7 +50,7 @@ describe("the outside thread's seam", () => {
   });
 
   test("a run from one sender shows their name once, and the person's own reaction is marked", () => {
-    const out = html(createElement(OutsideThread, { facts: facts(), state: read(SLACK), items: true }));
+    const out = html(createElement(OutsideThread, { facts: facts(), state: read(SLACK) }));
     expect(out.match(/Priya Raman/g)?.length).toBe(1);
     expect(out).toContain('data-mine="true"');
   });
@@ -60,7 +58,7 @@ describe("the outside thread's seam", () => {
   test("a refused reaction says why under its message in the item's rows too", () => {
     const text = "Couldn't remove the reaction: Slack reactions.remove failed: not_authed";
     const controls = { load: () => {}, openThread: () => {}, busy: null, react: () => {}, refusal: { messageId: "1.0", text } };
-    const out = html(createElement(OutsideThread, { facts: facts(), state: { ...read(SLACK), controls }, items: true }));
+    const out = html(createElement(OutsideThread, { facts: facts(), state: { ...read(SLACK), controls } }));
     const drawn = text.replace("'", "&#x27;");
     expect(out.split(drawn)).toHaveLength(2);
     expect(out.indexOf(drawn)).toBeLessThan(out.indexOf("The venue fell through."));
@@ -71,7 +69,6 @@ describe("the outside thread's seam", () => {
       createElement(OutsideThread, {
         facts: facts({ provider: "jira", place: "WEB-412" }),
         state: read([msg("c1", { sender: "Lena", reactions: [{ name: "+1", count: 1, mine: false, emoji: null }] })]),
-        items: true,
       }),
     );
     expect(out).toContain("Lena");
@@ -95,12 +92,12 @@ describe("the outside thread's seam", () => {
     expect(out.match(/<button/g)?.length).toBe(2);
   });
 
-  test("the phone keeps its own list whatever items says", () => {
-    expect(html(createElement(OutsideThread, { facts: facts(), state: read(SLACK), touch: true, items: true }))).not.toContain("data-row-item");
+  test("the phone shares the item list layout", () => {
+    expect(html(createElement(OutsideThread, { facts: facts(), state: read(SLACK), touch: true }))).toContain("data-row-item");
   });
 
   test("while the thread is read, the card's last lines stand in", () => {
-    expect(html(createElement(OutsideThread, { facts: facts(), state: { kind: "loading" }, items: true }))).toContain("Reading the whole thread");
+    expect(html(createElement(OutsideThread, { facts: facts(), state: { kind: "loading" } }))).toContain("Reading the whole thread");
   });
 });
 
@@ -144,8 +141,8 @@ describe("an email thread on the item components", () => {
     expect(out).toContain("to billing@northwind.example");
   });
 
-  test("the seam draws it for a mail card with items on", () => {
-    const out = html(createElement(OutsideThread, { facts: facts({ provider: "gmail", place: null }), state: read(mails), items: true }));
+  test("draws the item mail thread uniformly", () => {
+    const out = html(createElement(OutsideThread, { facts: facts({ provider: "gmail", place: null }), state: read(mails) }));
     expect(out).toContain("data-mail-thread");
   });
 });
@@ -169,15 +166,12 @@ describe("the outside reply box on the Composer", () => {
     people: [],
   };
 
-  test("the plain box without items (the phone's); the Composer with items, saying where a Slack reply goes, with the card's moves under it", () => {
-    const plain = html(createElement(OutsideReply, { facts: facts(), box: box(), actions: createElement("span", null, "the moves") }));
-    expect(plain).not.toContain("data-reply-box");
+  test("says where a Slack reply goes, with the card's moves under it", () => {
     const items = html(
       createElement(OutsideReply, {
         facts: facts({ thread_id: "C1:1.0" }),
         box: box({ text: "Thursday works." }),
         actions: createElement("span", null, "the moves"),
-        items: true,
       }),
     );
     expect(items).toContain("data-reply-box");
@@ -188,11 +182,9 @@ describe("the outside reply box on the Composer", () => {
   });
 
   test("send waits for words, and a failed send says why", () => {
-    const empty = html(createElement(OutsideReply, { facts: facts(), box: box(), items: true }));
+    const empty = html(createElement(OutsideReply, { facts: facts(), box: box() }));
     expect(empty).toMatch(/aria-label="Send"[^>]*disabled|disabled[^>]*aria-label="Send"/);
-    expect(html(createElement(OutsideReply, { facts: facts(), box: box({ text: "x", error: "Slack refused it" }), items: true }))).toContain(
-      "Slack refused it",
-    );
+    expect(html(createElement(OutsideReply, { facts: facts(), box: box({ text: "x", error: "Slack refused it" }) }))).toContain("Slack refused it");
   });
 
   test("a mail's box has its recipients line on top, its signature, the quoted mail and discard; the moves stay on the card", () => {
@@ -203,7 +195,6 @@ describe("the outside reply box on the Composer", () => {
         compose,
         quote: "Your invoice for November is attached.",
         actions: createElement("span", null, "the moves"),
-        items: true,
       }),
     );
     expect(out).toContain("billing@northwind.example");

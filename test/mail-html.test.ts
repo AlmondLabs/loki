@@ -195,7 +195,7 @@ describe("the card", () => {
     );
     expect(html).toContain("<iframe");
     // Outside (WebKit): WebKit shows an iframe's title as a tooltip over the whole mail, so it is named by aria-label.
-    expect(html).toMatch(/<iframe[^>]*aria-label="Mail from DOBIGCLOUD"/);
+    expect(html).toMatch(/<iframe[^>]*aria-label="DOBIGCLOUD&#x27;s message"/);
     expect(html).not.toMatch(/<iframe[^>]*title=/);
     // Outside (WebKit): the Mac's webview hands a clicked link to the shell only from a frame allowed popups.
     expect(html).toContain('sandbox="allow-same-origin allow-popups"');
@@ -218,7 +218,7 @@ describe("the card", () => {
       }),
     );
     expect(html.match(/<iframe/g)).toHaveLength(1);
-    expect(html.match(/loki-mail-msg--folded/g)).toHaveLength(2);
+    expect(html.match(/data-row="folded"/g)).toHaveLength(2);
     expect(html).toContain("Your bill is ready");
   });
 
@@ -235,7 +235,7 @@ describe("the card", () => {
         },
       }),
     );
-    expect(html).not.toContain("loki-mail-fold");
+    expect(html).not.toContain('data-row="folded"');
     expect(html).toContain("one");
     expect(html).toContain('href="https://x.test">https://x.test</a>');
   });

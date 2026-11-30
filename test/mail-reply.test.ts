@@ -827,7 +827,7 @@ describe("the mail reply box as drawn", () => {
   const facts = must(outsideItem("Help").outside, "an outside card");
   const onSend = () => Promise.resolve({ sent: true, error: null });
   test("the recipients line, the box, the signature under it and the folded quote; send names ⌘Enter", () => {
-    const html = renderToStaticMarkup(createElement(OutsideReply, { facts, compose, quote: "Please update", onSend, items: true }));
+    const html = renderToStaticMarkup(createElement(OutsideReply, { facts, compose, quote: "Please update", onSend }));
     expect(html).toContain("To Pinku, cc Ops");
     expect(html).toContain('placeholder="Reply"');
     expect(html).toContain("-- \nAda\nAcme support");
@@ -838,7 +838,7 @@ describe("the mail reply box as drawn", () => {
   test("a reply that did not go: its words, why, and Send Again and Discard, the line in sentence case", () => {
     const note = { outbox_id: "o3-abcdefgh", text: "Thanks, I will look tomorrow\nAda", reason: "Gmail is unreachable", at: "2026-11-12T10:00:00Z" };
     const draw = (touch: boolean, onUnsent?: () => Promise<null>) =>
-      renderToStaticMarkup(createElement(OutsideReply, { facts: { ...facts, not_sent: note }, touch, onUnsent, onSend, items: !touch }));
+      renderToStaticMarkup(createElement(OutsideReply, { facts: { ...facts, not_sent: note }, touch, onUnsent, onSend }));
     const desk = draw(false, () => Promise.resolve(null));
     expect(desk).toContain('role="alert"');
     expect(desk).toContain("Not sent: Gmail is unreachable");
@@ -851,10 +851,10 @@ describe("the mail reply box as drawn", () => {
     expect(draw(false)).toContain("Not sent: Gmail is unreachable");
     expect(draw(false)).not.toContain("Send Again");
     expect(draw(false)).not.toContain("Let it go");
-    expect(renderToStaticMarkup(createElement(OutsideReply, { facts, onSend, items: true }))).not.toContain("Not sent");
+    expect(renderToStaticMarkup(createElement(OutsideReply, { facts, onSend }))).not.toContain("Not sent");
   });
   test("before the line is read it says the reply goes to all, as before", () => {
-    const html = renderToStaticMarkup(createElement(OutsideReply, { facts, onSend, items: true }));
+    const html = renderToStaticMarkup(createElement(OutsideReply, { facts, onSend }));
     expect(html).toContain("Reply to all");
     expect(html).not.toContain("•••");
   });
