@@ -1672,7 +1672,7 @@ describe("the reply card (plan 067, U10; plan 2026-11-14-1134, U7)", () => {
     const phone = html({ source: source([proposal]), rt, touch: true });
     expect(phone).toContain(">Send<");
     expect(phone).toContain(">Reject<");
-    expect(phone).toContain("loki-btn--touch");
+    expect(phone).toContain("min-h-11");
     const slack = html({ source: source([{ ...proposal, provider: "slack", to: [], cc: [], place: "the thread in #ops" }]), rt });
     expect(slack).toContain("in the thread in #ops");
   });
@@ -1698,7 +1698,7 @@ describe("the reply card (plan 067, U10; plan 2026-11-14-1134, U7)", () => {
     expect(phone).toContain("invoice.pdf (482 KB)");
     expect(phone).toContain("hours.csv (300 B)");
     expect(phone).not.toContain("Show in");
-    expect(phone).toMatch(/loki-btn--touch[^>]*data-action="remove-file"/);
+    expect(phone).toMatch(/min-h-11[^>]*data-action="remove-file"/);
     expect(html({ source: source([proposal]), rt })).not.toContain("data-attachments");
   });
 

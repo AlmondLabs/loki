@@ -338,7 +338,7 @@ a:focus-visible {
     .loki-phone .loki-sheet-card--bottom,
     .loki-phone .loki-md--live .loki-word,
     .loki-phone [data-arrived],
-    .loki-phone .loki-banner
+    .loki-phone [data-banner]
   ) {
     animation-name: loki-fade !important;
     animation-duration: 150ms !important;

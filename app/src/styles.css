@@ -194,97 +194,6 @@ body,
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.loki-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  box-sizing: border-box;
-  border: 1px solid var(--loki-control-border);
-  border-radius: var(--radius-lg);
-  background: transparent;
-  color: var(--loki-muted);
-  font-family: var(--loki-font);
-  font-weight: 600;
-  line-height: 1.2;
-  white-space: nowrap;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
-  transition:
-    scale var(--spring-snappy-ms) var(--spring-snappy),
-    background-color 120ms ease-out,
-    border-color 120ms ease-out,
-    color 120ms ease-out;
-}
-.loki-btn:active:not(:disabled) {
-  background: var(--loki-selection);
-}
-:is(.loki-btn, .loki-chip:not(.loki-chip--static)):active:not(:disabled, :focus-visible) {
-  scale: 0.97;
-}
-.loki-btn:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.loki-btn:is([aria-pressed="true"], [aria-current], [aria-selected="true"], [aria-expanded="true"]) {
-  color: var(--loki-fg);
-}
-.loki-btn--sm {
-  min-height: 28px;
-  padding: 0 12px;
-  font-size: var(--text-xs);
-}
-.loki-btn--md {
-  min-height: 36px;
-  padding: 0 12px;
-  font-size: var(--text-sm);
-}
-.loki-btn--touch {
-  min-height: 44px;
-  padding: 0 12px;
-  font-size: var(--text-sm);
-}
-.loki-btn--paper {
-  color: var(--loki-fg);
-}
-.loki-btn--brass {
-  color: var(--loki-accent);
-}
-.loki-btn--brass:is([aria-pressed="true"], [aria-current]) {
-  border-color: var(--loki-accent);
-  background: var(--loki-brass-soft);
-  color: var(--loki-accent);
-}
-.loki-btn--positive {
-  border-color: var(--loki-affirm);
-  background: var(--loki-affirm);
-  color: var(--loki-on-affirm);
-}
-.loki-btn--positive:active:not(:disabled) {
-  background: var(--loki-affirm);
-  filter: brightness(1.1);
-}
-.loki-btn--positive.loki-btn--bare {
-  border-color: var(--loki-affirm);
-}
-.loki-btn--negative {
-  color: var(--loki-negative);
-}
-.loki-btn--bare {
-  border-color: transparent;
-}
-.loki-btn--icon {
-  padding: 0;
-  border-radius: var(--radius-md);
-  font-size: var(--text-xs);
-}
-.loki-btn--block {
-  width: 100%;
-  justify-content: flex-start;
-  text-align: left;
-  white-space: normal;
-}
 
 .loki-nav {
   display: flex;
@@ -308,76 +217,6 @@ body,
 .loki-nav:is([aria-current], [aria-selected="true"]) {
   background: var(--loki-affirm);
   color: var(--loki-on-affirm);
-}
-
-.loki-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  box-sizing: border-box;
-  min-height: 24px;
-  padding: 2px 8px;
-  border: 1px solid var(--loki-control-border);
-  border-radius: var(--loki-radius-pill);
-  background: transparent;
-  color: var(--loki-muted);
-  font-family: var(--loki-font);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  line-height: 1.2;
-  white-space: nowrap;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  flex: 0 0 auto;
-  transition:
-    scale var(--spring-snappy-ms) var(--spring-snappy),
-    background-color 120ms ease-out,
-    border-color 120ms ease-out,
-    color 120ms ease-out;
-}
-.loki-chip:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.loki-chip--active {
-  border-color: var(--loki-fg);
-  background: var(--loki-selection);
-  color: var(--loki-fg);
-}
-.loki-chip--brass {
-  border-color: var(--loki-accent);
-  background: var(--loki-brass-soft);
-  color: var(--loki-accent);
-}
-.loki-chip--attention {
-  border-color: var(--loki-attention);
-  background: var(--loki-attention);
-  color: var(--loki-on-attention);
-  font-weight: 700;
-}
-.loki-chip--tone {
-  color: var(--chip-tone);
-  border-color: var(--chip-tone);
-}
-.loki-chip--static {
-  cursor: default;
-}
-.loki-chip--touch {
-  min-height: 32px;
-  padding: 4px 12px;
-}
-.loki-chip--tag {
-  min-height: 0;
-  padding: 1px 8px;
-  font-size: var(--text-xs);
-}
-.loki-chip[aria-busy="true"] {
-  color: var(--loki-muted);
-  border-color: var(--loki-control-border);
-  cursor: progress;
-}
-.loki-chip--label {
-  font-weight: 600;
 }
 
 .loki-field {
@@ -446,42 +285,6 @@ body,
 textarea.loki-field {
   resize: none;
   overflow-y: auto;
-}
-
-.loki-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  box-sizing: border-box;
-  text-align: left;
-  padding: 4px 8px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-lg);
-  background: transparent;
-  color: var(--loki-fg);
-  font: inherit;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
-  transition: background-color 120ms ease-out;
-}
-.loki-row:is([aria-selected="true"], [aria-checked="true"], [data-selected], [aria-current]) {
-  background: var(--loki-selection);
-}
-.loki-row--dense {
-  padding: 4px 8px;
-  border-radius: var(--radius-md);
-}
-.loki-row--touch {
-  min-height: 44px;
-}
-.loki-row--flush {
-  border-radius: 0;
-  align-items: flex-start;
-}
-.loki-row--flush + .loki-row--flush {
-  border-top-color: var(--loki-border);
 }
 
 .loki-veil {
@@ -628,18 +431,6 @@ textarea.loki-field {
   border: 1px solid var(--loki-border);
   border-radius: var(--radius-md);
 }
-.loki-banner {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  background: var(--loki-panel-header);
-  border-bottom: 1px solid var(--loki-border);
-  color: var(--loki-muted);
-  font-family: var(--loki-font);
-  font-size: var(--text-xs);
-}
 
 .loki-list {
   list-style: none;
@@ -766,42 +557,6 @@ textarea.loki-field {
 }
 .loki-list-item[data-current] .loki-list-row-actions {
   background: color-mix(in srgb, var(--loki-selection), var(--loki-fg) 8%);
-}
-.loki-list-section-head {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 28px;
-  padding: 0 4px 0 0;
-}
-.loki-list-section-toggle {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  width: 100%;
-  box-sizing: border-box;
-  padding: 4px 12px;
-  border: none;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--loki-muted);
-  font-family: var(--loki-font);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  text-align: left;
-}
-button.loki-list-section-toggle {
-  cursor: pointer;
-}
-.loki-list-section-actions {
-  display: flex;
-  gap: 2px;
-  flex: none;
-  opacity: 0;
-  transition: opacity 120ms ease-out;
-}
-.loki-list-section-actions:focus-within {
-  opacity: 1;
 }
 
 .loki-title-strip {
@@ -1462,37 +1217,19 @@ button.loki-list-section-toggle {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .loki-btn:hover:not(:disabled),
   .loki-nav:hover:not([aria-selected="true"]),
-  .loki-row:hover,
   .loki-list-row:hover,
-  button.loki-list-section-toggle:hover,
   .loki-title-btn:hover,
   .loki-place-action:hover,
   .loki-place-fold:hover {
     background: var(--loki-hover);
   }
   .loki-list-row:hover,
-  button.loki-list-section-toggle:hover,
   .loki-title-btn:hover,
   .loki-place-action:hover,
   .loki-place-fold:hover,
-  .loki-chip:hover:not(:disabled):not(.loki-chip--static),
   .loki-segmented > button:hover:not([aria-pressed="true"]) {
     color: var(--loki-fg);
-  }
-  .loki-btn--positive:hover:not(:disabled) {
-    background: var(--loki-affirm);
-    filter: brightness(1.1);
-  }
-  .loki-btn--danger:hover:not(:disabled) {
-    color: var(--loki-negative);
-  }
-  .loki-btn--bare:hover:not(:disabled) {
-    background: var(--loki-hover);
-  }
-  .loki-chip:hover:not(:disabled):not(.loki-chip--static) {
-    border-color: var(--loki-muted);
   }
   .loki-field:hover:not(:disabled) {
     border-color: var(--loki-muted);
@@ -1504,8 +1241,7 @@ button.loki-list-section-toggle {
     border-color: var(--loki-control-border);
     background: var(--loki-well);
   }
-  .loki-list-item:hover .loki-list-row-actions,
-  .loki-list-section-head:hover .loki-list-section-actions {
+  .loki-list-item:hover .loki-list-row-actions {
     opacity: 1;
     pointer-events: auto;
   }
@@ -2278,7 +2014,7 @@ html:has(.loki-phone-shell) body {
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--loki-panel) 70%, transparent), transparent);
   animation: loki-skel-sweep 1.4s ease-in-out infinite;
 }
-.loki-phone .loki-banner {
+.loki-phone [data-banner] {
   animation: loki-banner-in var(--spring-smooth-ms) var(--spring-smooth);
 }
 .loki-phone-learn-card[data-rise] {

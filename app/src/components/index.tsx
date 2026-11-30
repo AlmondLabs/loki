@@ -43,16 +43,6 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   kbd?: ReactNode;
 }
 
-const phoneMarkup = (size?: Size) => inLan || size === "touch";
-const PHONE_BTN_SIZE: Record<Size, string> = { sm: "loki-btn--sm", md: "loki-btn--md", touch: "loki-btn--touch" };
-const PHONE_BTN_TONE: Record<Tone, string | null> = {
-  quiet: null,
-  paper: "loki-btn--paper",
-  brass: "loki-btn--brass",
-  positive: "loki-btn--positive",
-  negative: "loki-btn--negative",
-};
-
 const KIND: Record<Tone, "push" | "plain" | "default" | "destructive"> = {
   quiet: "push",
   paper: "push",
@@ -67,6 +57,13 @@ const BARE_INK: Record<Tone, string> = {
   positive: "text-loki-accent",
   negative: "text-destructive",
 };
+const TOUCH_TONE: Record<Tone, string> = {
+  quiet: "border-loki-control-border text-loki-muted",
+  paper: "border-loki-control-border text-loki-fg",
+  brass: "border-loki-control-border text-loki-accent aria-[pressed=true]:border-loki-accent aria-[pressed=true]:bg-loki-brass-soft",
+  positive: "border-loki-affirm bg-loki-affirm text-loki-on-affirm",
+  negative: "border-loki-control-border text-loki-negative",
+};
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   { tone = "quiet", size = "sm", bare, block, kbd, className, children, type = "button", title, ...rest },
@@ -75,12 +72,19 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   const keyTip = kbd != null && typeof kbd === "string" ? kbd : null;
   const tip = keyTip ? `${title ?? (typeof children === "string" ? capitalFirst(children) : "")} (${keyTip})`.trim() : title;
   const shortcut = keyTip ? ariaShortcut(keyTip) : undefined;
-  if (phoneMarkup(size))
+  if (inLan || size === "touch")
     return (
       <button
         ref={ref}
         type={type}
-        className={cx("loki-btn", PHONE_BTN_SIZE[size], PHONE_BTN_TONE[tone], bare && "loki-btn--bare", block && "loki-btn--block", className)}
+        className={cx(
+          "inline-flex items-center justify-center gap-2 box-border border rounded-lg bg-transparent font-semibold leading-tight whitespace-nowrap cursor-pointer active:scale-95 disabled:opacity-50 disabled:cursor-default",
+          size === "touch" ? "min-h-11 px-3 text-sm" : size === "md" ? "min-h-9 px-3 text-sm" : "min-h-7 px-3 text-xs",
+          TOUCH_TONE[tone],
+          bare && tone !== "positive" && "border-transparent",
+          block && "w-full justify-start text-left whitespace-normal",
+          className,
+        )}
         title={tip}
         aria-keyshortcuts={shortcut}
         {...rest}
@@ -120,18 +124,6 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
   { label, size = 28, tone = "quiet", hairline, danger, className, style, type = "button", title, ...rest },
   ref,
 ) {
-  if (inLan)
-    return (
-      <button
-        ref={ref}
-        type={type}
-        aria-label={label}
-        title={title ?? label}
-        className={cx("loki-btn", !hairline && "loki-btn--bare", "loki-btn--icon", PHONE_BTN_TONE[tone], danger && "loki-btn--danger", className)}
-        style={{ width: size, height: size, ...style }}
-        {...rest}
-      />
-    );
   return (
     <UiButton
       ref={ref}
@@ -168,29 +160,33 @@ export function Chip(props: ChipProps) {
   const { active, brass, attention, tone, static: isStatic, touch, label, float, tag, className, style, children, type = "button", ...rest } = props;
   if (inLan || touch) {
     const cls = cx(
-      "loki-chip",
-      active && "loki-chip--active",
-      brass && "loki-chip--brass",
-      attention && "loki-chip--attention",
-      tone && "loki-chip--tone",
-      (isStatic || tone) && "loki-chip--static",
-      touch && "loki-chip--touch",
-      label && "loki-chip--label",
+      "inline-flex items-center gap-2 box-border rounded-full border bg-transparent text-xs leading-tight whitespace-nowrap flex-none active:scale-95 disabled:opacity-50 disabled:cursor-default",
+      touch ? "min-h-8 px-3 py-1" : "min-h-6 px-2 py-0.5",
+      tag && "min-h-0 py-px px-2",
+      active
+        ? "border-loki-fg bg-loki-selection text-loki-fg"
+        : brass
+          ? "border-loki-accent bg-loki-brass-soft text-loki-accent"
+          : attention
+            ? "border-loki-attention bg-loki-attention text-loki-on-attention font-bold"
+            : "border-loki-control-border text-loki-muted",
+      label ? "font-semibold" : "font-normal",
+      isStatic || tone ? "cursor-default" : "cursor-pointer",
       float && "loki-chip--float",
-      tag && "loki-chip--tag",
+      className?.includes("loki-suggestion-chip") && "loki-chip",
       className,
     );
-    const st = tone ? ({ "--chip-tone": tone, ...style } as CSSProperties) : style;
+    const toned = tone ? { color: tone, borderColor: tone, ...style } : style;
     if (isStatic || tone) {
       const { onClick: _onClick, disabled: _disabled, ...span } = rest as ButtonHTMLAttributes<HTMLButtonElement>;
       return (
-        <span className={cls} style={st} {...span}>
+        <span className={cls} style={toned} {...span}>
           {children}
         </span>
       );
     }
     return (
-      <button type={type} className={cls} style={st} {...rest}>
+      <button type={type} className={cls} style={toned} {...rest}>
         {children}
       </button>
     );
@@ -279,7 +275,13 @@ export const Row = forwardRef<HTMLButtonElement, RowProps>(function Row({ select
       ref={ref}
       type={type}
       data-selected={selected || undefined}
-      className={cx("loki-row", dense && "loki-row--dense", touch && "loki-row--touch", flush && "loki-row--flush", className)}
+      className={cx(
+        "flex items-center gap-2 w-full box-border text-left px-2 py-1 border border-transparent bg-transparent text-loki-fg cursor-pointer transition-colors hover:bg-loki-hover aria-[selected=true]:bg-loki-selection aria-[checked=true]:bg-loki-selection data-[selected]:bg-loki-selection aria-[current]:bg-loki-selection",
+        dense ? "rounded-md" : "rounded-lg",
+        touch && "min-h-11",
+        flush && "rounded-none items-start [&+&]:border-t-loki-border",
+        className,
+      )}
       {...rest}
     />
   );
@@ -625,7 +627,13 @@ export function Banner({ tone = "var(--loki-negative)", children, className, ...
   const ref = useRef<HTMLDivElement>(null);
   useLeave(ref, bannerLeave, 220);
   return (
-    <div ref={ref} role="status" className={cx("loki-banner", className)} {...rest}>
+    <div
+      ref={ref}
+      role="status"
+      data-banner=""
+      className={cx("flex-none flex items-center gap-2 px-3 py-2 bg-loki-panel-header border-b border-loki-border text-loki-muted text-xs", className)}
+      {...rest}
+    >
       <Dot color={tone} />
       <span className="min-w-0">{children}</span>
     </div>
@@ -848,20 +856,21 @@ export function ListSection({
       {count != null && count > 0 && <span className="text-xs font-normal text-loki-muted">{countText(count)}</span>}
     </>
   );
+  const toggleCls = "flex items-center gap-1 w-full box-border py-1 px-3 border-0 rounded-md bg-transparent text-loki-muted text-sm font-semibold text-left";
   return (
     <section className="m-0 mb-2" aria-label={title}>
-      <div className="loki-list-section-head">
+      <div className="group/sec flex items-center gap-1 min-h-7 pr-1">
         <h2 className="m-0 min-w-0 flex-1 text-inherit font-normal">
           {onToggle ? (
-            <button type="button" className="loki-list-section-toggle" aria-expanded={open} onClick={onToggle}>
+            <button type="button" className={`${toggleCls} cursor-pointer hover:bg-loki-hover hover:text-loki-fg`} aria-expanded={open} onClick={onToggle}>
               {inner}
             </button>
           ) : (
-            <span className="loki-list-section-toggle">{inner}</span>
+            <span className={toggleCls}>{inner}</span>
           )}
         </h2>
         {aside && <span className="inline-flex flex-none items-center gap-1 text-xs text-loki-muted">{aside}</span>}
-        {actions && <span className="loki-list-section-actions">{actions}</span>}
+        {actions && <span className="flex flex-none gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover/sec:opacity-100">{actions}</span>}
       </div>
       {open && children && <ul className="loki-list">{children}</ul>}
     </section>
