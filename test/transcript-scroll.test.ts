@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { afterScroll, keepReading, putBackAfterReveal } from "../app/src/chat/use-transcript-scroll.ts";
+import { keepReading, putBackAfterReveal } from "../app/src/item/use-keep-place.ts";
 
 function thread(heights: number[], scrollTop: number) {
   const view = { top: 100 };
@@ -57,22 +57,5 @@ describe("the phone's thread keeps your place once when older rows come in above
     keepReading(t.el, now);
     expect(t.raw.scrollTop).toBe(650);
     expect(reading?.offset).toBe(now?.offset);
-  });
-});
-
-describe("the chat leaves the bottom only when the reader scrolls up", () => {
-  test("near the bottom it follows", () => {
-    expect(afterScroll(10, false, 500, 600).pinned).toBe(true);
-  });
-  test("following, a scroll that lands short of a bottom that grew again goes back down", () => {
-    expect(afterScroll(2000, true, 4747, 4440)).toEqual({ pinned: true, stick: true });
-  });
-  test("scrolling up slowly near the bottom is never pulled back", () => {
-    expect(afterScroll(4, true, 4436, 4440)).toEqual({ pinned: true, stick: false });
-    expect(afterScroll(30, true, 4410, 4436)).toEqual({ pinned: true, stick: false });
-  });
-  test("far enough up it stops following, and once left it does not follow from far away", () => {
-    expect(afterScroll(300, true, 4400, 4440).pinned).toBe(false);
-    expect(afterScroll(300, false, 4500, 4440).pinned).toBe(false);
   });
 });

@@ -22,18 +22,16 @@ import { MessageScroller as MS, useMessageScroller, useMessageScrollerScrollable
 import type { ThreadHandle, ThreadProps } from "../chat/conversation";
 import { ThreadError } from "../chat/thread-error";
 import { ThreadAnnouncer } from "../chat/thread-announcer";
-import { StepsLoad } from "../chat/tool-steps";
 import { CommandRow, useArrivedFrom } from "../chat/transcript";
 import { findStart, keepStart, openStart, threadId } from "../chat/transcript-window";
 import { threadEntries, threadTurns, thoughtsIntoWork, type TurnPart } from "./entries";
 import { ChangeEntry, DayMarker, EventEntry, NewMarker, Trace, TraceLine, TraceTitle } from "./event-entry";
 import { chatEntries, type ItemEntry } from "./item-view";
 import { ChatMessage } from "./message-entry";
-import { Work, samePlan, stretchPlan } from "./work";
+import { StepsLoad, Work, samePlan, stretchPlan } from "./work";
 import { AgentTurn } from "./agent-turn";
 import { useKeepPlace } from "./use-keep-place";
-import { drawnRows, keepsFollowing, lastShown, newSince, nextAbove, restTimer, revealFrom } from "./thread-follow";
-import { isNewSend } from "../chat/use-transcript-scroll";
+import { drawnRows, isNewSend, keepsFollowing, lastShown, newSince, nextAbove, restTimer, revealFrom } from "./thread-follow";
 
 const TIME_GAP = 15 * 60_000;
 

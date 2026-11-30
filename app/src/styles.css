@@ -1406,81 +1406,14 @@ textarea.loki-field {
 .loki-md strong {
   color: var(--loki-fg);
 }
-@keyframes loki-breathe {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.45;
-  }
-}
-@keyframes loki-think {
-  0%,
-  60%,
-  100% {
-    opacity: 0.35;
-    transform: none;
-  }
-  30% {
-    opacity: 1;
-    transform: translateY(-3px);
-  }
-}
-.loki-steps-line[data-running] .loki-steps-label {
-  animation: loki-breathe 1.6s ease-in-out infinite;
-}
-.loki-steps-step::-webkit-details-marker {
-  display: none;
-}
-.loki-thinking-dots {
-  display: inline-flex;
-  gap: 2px;
-}
-.loki-thinking-dots > span {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: currentColor;
-  animation: loki-think 1.2s ease-in-out infinite;
-}
-.loki-thinking-dots > span:nth-child(2) {
-  animation-delay: 0.15s;
-}
-.loki-thinking-dots > span:nth-child(3) {
-  animation-delay: 0.3s;
-}
-.loki-composer {
-  position: relative;
-  display: flex;
-}
-.loki-composer-box:has(.loki-composer-text:focus-visible) {
+.loki-composer-capsule:has(.loki-composer-field:focus-visible) {
   outline: 2px solid transparent;
   outline-offset: -1px;
   animation: none;
 }
-.loki-composer-text:focus-visible {
+.loki-composer-field:focus-visible {
   outline-color: transparent;
   animation: none;
-}
-.loki-bubble {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  width: 100%;
-}
-.loki-bubble[data-role="user"] {
-  align-items: flex-end;
-}
-.loki-bubble-copy {
-  opacity: 0;
-  transition: opacity 120ms ease-out;
-  flex: none;
-  margin: 0 8px -8px;
-}
-.loki-bubble:focus-within .loki-bubble-copy,
-.loki-bubble-copy[data-copied="true"] {
-  opacity: 1;
 }
 .loki-msg:not(.loki-phone *) {
   display: flex;
@@ -1601,12 +1534,6 @@ textarea.loki-field {
   font-weight: 700;
   line-height: 1.5;
   color: var(--loki-fg);
-}
-.loki-msg ~ :is(.loki-steps, .loki-event-row):not(.loki-phone *) {
-  margin-left: calc(var(--loki-msg-face) + 8px);
-}
-.loki-quick-replies--column:not(.loki-phone *) {
-  margin-left: calc(var(--loki-msg-face) + 8px);
 }
 .loki-slack-row {
   position: relative;
@@ -1741,7 +1668,6 @@ img.loki-emoji,
   .loki-md a:hover {
     text-decoration: underline;
   }
-  .loki-bubble:hover .loki-bubble-copy,
   .loki-msg:not(.loki-phone *):hover .loki-msg-action {
     opacity: 1;
   }
@@ -1750,11 +1676,6 @@ img.loki-emoji,
   }
   button.loki-label-chip:hover {
     background: color-mix(in srgb, var(--label-tone) 28%, transparent);
-  }
-}
-@media (hover: none) {
-  .loki-bubble-copy {
-    opacity: 0.55;
   }
 }
 
@@ -1882,8 +1803,8 @@ html:has(.loki-phone-shell) body {
   padding-bottom: calc(var(--loki-dock-height) + var(--phone-space-2)) !important;
   scroll-padding-bottom: var(--loki-dock-height);
 }
-.loki-phone-convo-body .loki-latest-chip,
-.loki-phone-card .loki-latest-chip {
+.loki-phone-convo-body [data-slot="message-scroller-button"],
+.loki-phone-card [data-slot="message-scroller-button"] {
   bottom: calc(var(--loki-dock-height) + var(--phone-space-3)) !important;
 }
 .loki-phone .loki-dock [data-slot="input-group"],
@@ -1897,16 +1818,7 @@ html:has(.loki-phone-shell) body {
     0 0 0 0.5px var(--loki-glass-edge),
     var(--loki-shadow-float);
 }
-.loki-phone
-  :is(
-    .loki-msg-action,
-    .loki-file-chip-remove,
-    .loki-steps-line,
-    .loki-steps-failure,
-    .loki-chip.loki-suggestion-chip,
-    .loki-model-close,
-    .loki-phone-thread .loki-chip--float
-  ) {
+.loki-phone :is(.loki-msg-action, .loki-chip.loki-suggestion-chip, .loki-model-close) {
   position: relative;
 }
 .loki-phone .loki-msg-action::after {
@@ -1914,22 +1826,12 @@ html:has(.loki-phone-shell) body {
   position: absolute;
   inset: -8px;
 }
-.loki-phone .loki-file-chip-remove::after {
-  content: "";
-  position: absolute;
-  inset: -8px;
-}
-.loki-phone :is(.loki-steps-line, .loki-steps-failure)::after {
-  content: "";
-  position: absolute;
-  inset: -8px 0;
-}
 .loki-phone .loki-chip.loki-suggestion-chip::after {
   content: "";
   position: absolute;
   inset: -4px 0;
 }
-.loki-phone :is(.loki-model-close::after, .loki-phone-thread .loki-chip--float::after) {
+.loki-phone .loki-model-close::after {
   content: "";
   position: absolute;
   inset: -8px 0;
@@ -1943,11 +1845,11 @@ html:has(.loki-phone-shell) body {
   max-height: calc(var(--phone-touch) - var(--phone-space-2));
   overflow: hidden;
 }
-.loki-phone .loki-composer-box[data-folded] {
+.loki-phone .loki-composer-capsule[data-folded] {
   flex-direction: row;
   align-items: center;
 }
-.loki-phone .loki-composer-box[data-folded] > :first-child {
+.loki-phone .loki-composer-capsule[data-folded] > :first-child {
   flex: 1;
   min-width: 0;
 }
@@ -1980,12 +1882,9 @@ html:has(.loki-phone-shell) body {
 .loki-phone :is(.loki-sheet-card--bottom[data-fits], .loki-model-head) {
   touch-action: none;
 }
-.loki-phone :is(.loki-composer-send:not(:disabled), .loki-composer-stop),
+.loki-phone :is(.loki-composer-round[data-kind="send"]:not(:disabled), .loki-composer-round[data-kind="stop"]),
 .loki-phone-nav-badge {
   animation: loki-pop var(--spring-bouncy-ms) var(--spring-bouncy);
-}
-.loki-phone .loki-md--live .loki-word {
-  animation: loki-word-in 200ms ease-out;
 }
 .loki-phone [data-arrived],
 .loki-phone-empty[data-done] > :not(.loki-phone-empty-mark) {
@@ -1994,7 +1893,7 @@ html:has(.loki-phone-shell) body {
 .loki-phone-empty[data-done] > .loki-phone-empty-mark {
   animation: loki-mark-in var(--spring-bouncy-ms) var(--spring-bouncy) both;
 }
-.loki-phone .loki-latest-chip,
+.loki-phone [data-slot="message-scroller-button"],
 .loki-phone-undo {
   animation: loki-chip-in var(--spring-smooth-ms) var(--spring-smooth);
 }

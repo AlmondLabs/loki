@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { createElement, isValidElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Conversation } from "../app/src/chat/conversation.tsx";
-import { QuickReplies, lastReplies, replyKey } from "../app/src/chat/quick-replies.tsx";
+import { QuickReplyChips, lastReplies, replyKey } from "../app/src/item/proposal.tsx";
 import type { TranscriptRow } from "../app/src/chat/transcript.tsx";
 import type { ChatStatus } from "../app/src/chat/conversation.tsx";
 import type { PendingQuestion } from "../core/attention/model.ts";
@@ -63,20 +63,21 @@ describe("quick replies (plan 066)", () => {
     const html = draw([reply]);
     expect(html).toContain(OFFERED);
     const sent: string[] = [];
-    const group = QuickReplies({ options: ["yes", "no"], onPick: (t) => sent.push(t) });
+    const group = QuickReplyChips({ options: ["yes", "no"], onPick: (t: string) => sent.push(t) });
     const onKeyDown = (group.props as { onKeyDown?: (e: unknown) => void }).onKeyDown;
     if (!onKeyDown) throw new Error("the replies' group has no key handler");
     let stopped = false;
     onKeyDown({ ...key("2"), preventDefault: () => (stopped = true) });
     expect(sent).toEqual(["no"]);
     expect(stopped).toBe(true);
-    expect((QuickReplies({ options: ["yes"], onPick: () => {}, touch: true }).props as { onKeyDown?: unknown }).onKeyDown).toBeUndefined();
+    expect((QuickReplyChips({ options: ["yes"], onPick: () => {}, touch: true }).props as { onKeyDown?: unknown }).onKeyDown).toBeUndefined();
   });
 
   test("a click sends the option word for word", () => {
     const sent: string[] = [];
-    const tree = QuickReplies({ options: ["yes", "no"], onPick: (t) => sent.push(t) });
-    const buttons = (tree.props as { children: ReactElement[] }).children.filter(isValidElement);
+    const tree = QuickReplyChips({ options: ["yes", "no"], onPick: (t: string) => sent.push(t) });
+    const row = (tree.props as { children: ReactElement<{ children: ReactElement[] }> }).children;
+    const buttons = row.props.children.filter(isValidElement);
     (buttons[1].props as { onClick: () => void }).onClick();
     expect(sent).toEqual(["no"]);
   });

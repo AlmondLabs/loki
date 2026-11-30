@@ -1,17 +1,71 @@
 import { cn } from "@/lib/utils";
-import { memo, useState, type ReactNode } from "react";
+import { createContext, memo, useContext, useEffect, useState, type ReactNode } from "react";
 import { Collapsible } from "@base-ui/react/collapsible";
 import { Toggle } from "@base-ui/react/toggle";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
 import { BrainIcon, CheckCircleIcon, ChevronDownIcon, ListChecksIcon, WrenchIcon, XCircleIcon, type LucideIcon } from "lucide-react";
-import type { PlanItem, TranscriptRow } from "../../../core/attention/transcript.ts";
+import type { PlanItem, TranscriptRow, WholeRow } from "../../../core/attention/transcript.ts";
 import { isNamedStep, stepFailed, stepKind, stepName, stepTarget, stepTitle, stepIconOf, stepLines, workSummary, type StepLine } from "../shared/tool-steps";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
-import { useWhole } from "../chat/tool-steps";
 import { Glyph, glyphOf } from "../shared/icons";
 import { AgentPlan, planProgress } from "./agent-plan";
 import { thoughtOf, thoughtWords } from "./thought";
+
+export const StepsLoad = createContext<((row: number) => Promise<WholeRow | null>) | null>(null);
+
+const fetched = new WeakMap<TranscriptRow, WholeRow>();
+const ownWhole = (row: TranscriptRow): WholeRow => ({ step: row.tool ?? null, detail: row.detail ?? null });
+const fills = (row: TranscriptRow, whole: WholeRow | null): whole is WholeRow => (row.role === "event" ? !!whole?.detail : !!whole?.step);
+
+export function useWhole(row: TranscriptRow): { whole: WholeRow | undefined; state: "ready" | "loading" | "failed"; retry: () => void } {
+  const load = useContext(StepsLoad);
+  const lean = row.tool?.row ?? row.row;
+  const [got, setGot] = useState<{ row: TranscriptRow; whole: WholeRow | null } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const have = fetched.get(row) ?? (got?.row === row ? got.whole : undefined);
+  useEffect(() => {
+    if (lean === undefined || !load || fetched.has(row)) return;
+    let live = true;
+    void load(lean).then((whole) => {
+      const filled = fills(row, whole) ? whole : null;
+      if (filled) fetched.set(row, filled);
+      if (live) setGot({ row, whole: filled });
+    });
+    return () => {
+      live = false;
+    };
+  }, [row, lean, load, attempt]);
+  if (lean === undefined || !load) return { whole: ownWhole(row), state: "ready", retry: () => {} };
+  if (have) return { whole: have, state: "ready", retry: () => {} };
+  return {
+    whole: undefined,
+    state: have === null ? "failed" : "loading",
+    retry: () => {
+      setGot(null);
+      setAttempt((n) => n + 1);
+    },
+  };
+}
+
+export function EventDetail({ row }: { row: TranscriptRow }) {
+  const { whole, state, retry } = useWhole(row);
+  if (state === "loading") return <p className="m-0 text-xs text-muted-foreground">Loading…</p>;
+  if (state === "failed")
+    return (
+      <p className="m-0 flex items-center gap-2 text-xs text-muted-foreground">
+        Could not load this step.{" "}
+        <Button size="xs" variant="outline" onClick={retry}>
+          Try Again
+        </Button>
+      </p>
+    );
+  return whole?.detail ? (
+    <pre className="mt-2 ml-3 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-md border border-loki-border bg-loki-well p-2 text-xs text-loki-fg">
+      {whole.detail}
+    </pre>
+  ) : null;
+}
 
 type Filter = "all" | "failed" | "steps" | "housekeeping";
 const FILTER_FROM = 8;

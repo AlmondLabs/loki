@@ -17,7 +17,6 @@ const ALLOWED: ReadonlyArray<[string, string]> = [
   ["workspace/catch-up-parts.tsx", "draft"],
   ["workspace/outside-toolbar.tsx", "in"],
   ["workspace/outside-toolbar.tsx", "back · new since"],
-  ["chat/tool-steps.tsx", "failed"],
   ["item/work.tsx", "failed"],
 ];
 

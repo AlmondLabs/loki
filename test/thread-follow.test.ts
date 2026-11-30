@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { TranscriptRow } from "../core/attention/transcript.ts";
-import { isNewSend } from "../app/src/chat/use-transcript-scroll.ts";
-import { drawnRows, keepsFollowing, lastShown, newSince, nextAbove, REST_MS, restTimer, revealFrom } from "../app/src/item/thread-follow.ts";
+import { drawnRows, isNewSend, keepsFollowing, lastShown, newSince, nextAbove, REST_MS, restTimer, revealFrom } from "../app/src/item/thread-follow.ts";
 import { CHUNK } from "../app/src/chat/transcript-window.ts";
 
 const viewport = (awayFromBottom: boolean) =>

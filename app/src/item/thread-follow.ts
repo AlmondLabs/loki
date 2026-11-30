@@ -68,6 +68,10 @@ export function lastShown(rows: readonly TranscriptRow[]): TranscriptRow | null 
   return null;
 }
 
+export function isNewSend(seen: TranscriptRow | null, tail: TranscriptRow | null): boolean {
+  return tail !== seen && tail?.role === "user" && seen !== null;
+}
+
 export function drawnRows(rows: TranscriptRow[]): TranscriptRow[] {
   return rows.some((r) => r.queued) ? rows.filter((r) => !r.queued) : rows;
 }

@@ -1,4 +1,4 @@
-import { memo, useEffect, useState, type ReactNode } from "react";
+import { memo, useContext, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { CheckIcon, CopyIcon, FileIcon } from "lucide-react";
@@ -12,10 +12,48 @@ import { revealItemInDir } from "../shell/desktop";
 import { clockLabel } from "../shared/thread";
 import { fileSize } from "../chat/attachments";
 import { MARKDOWN_COMPONENTS } from "../chat/markdown-image";
-import { shownText } from "../chat/transcript";
+import { MessageHold, shownText } from "../chat/transcript";
 import { ContentParts } from "./content-parts";
 import type { ItemEntry, ItemSource } from "./item-view";
 import { emojiTitle, Reactions } from "./reactions";
+
+const HOLD_MS = 500;
+const HOLD_SLOP = 8;
+
+function useMessageHold(row: TranscriptRow) {
+  const onHold = useContext(MessageHold);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const from = useRef({ x: 0, y: 0 });
+  if (!onHold || !row.text) return {};
+  const end = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  return {
+    "data-hold": "",
+    onPointerDown: (e: PointerEvent) => {
+      if (e.pointerType === "mouse" || (e.target as Element).closest("button, a, summary, input, textarea")) return;
+      end();
+      from.current = { x: e.clientX, y: e.clientY };
+      timer.current = setTimeout(() => {
+        timer.current = null;
+        onHold(row);
+      }, HOLD_MS);
+    },
+    onPointerMove: (e: PointerEvent) => {
+      if (timer.current && Math.hypot(e.clientX - from.current.x, e.clientY - from.current.y) > HOLD_SLOP) end();
+    },
+    onPointerUp: end,
+    onPointerCancel: end,
+    onPointerLeave: end,
+    // Outside (Android): a long press arrives as a context menu, as a right-click does; it opens the message's actions.
+    onContextMenu: (e: MouseEvent) => {
+      e.preventDefault();
+      end();
+      onHold(row);
+    },
+  };
+}
 
 const REMARK_PLUGINS = [remarkGfm];
 
@@ -160,6 +198,7 @@ export const ChatMessage = memo(function ChatMessage({
   const text = shownText(m);
   const writing = last && streaming;
   const copyable = !!text && !writing;
+  const hold = useMessageHold(m);
   if (m.role === "user")
     return (
       <div
@@ -167,6 +206,7 @@ export const ChatMessage = memo(function ChatMessage({
         data-queued={m.queued ? "true" : undefined}
         data-arrived={arrived || undefined}
         className="group/row is-user group ml-auto flex w-full max-w-[75%] flex-col justify-end gap-2"
+        {...hold}
       >
         <div className="relative ml-auto w-fit max-w-full">
           {copyable && (
@@ -194,7 +234,12 @@ export const ChatMessage = memo(function ChatMessage({
       </div>
     );
   return (
-    <div data-row={m.role} data-arrived={arrived || undefined} className="group/row is-assistant group relative flex w-full max-w-full flex-col gap-2">
+    <div
+      data-row={m.role}
+      data-arrived={arrived || undefined}
+      className="group/row is-assistant group relative flex w-full max-w-full flex-col gap-2"
+      {...hold}
+    >
       <div className="flex w-fit max-w-full min-w-0 flex-col gap-2 overflow-hidden text-sm text-foreground">
         <AssistantMarkdown text={text} animating={writing} />
       </div>

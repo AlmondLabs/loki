@@ -6,7 +6,7 @@ import { COMPACTED_TEXT } from "../../../core/attention/thread.ts";
 import { Button } from "@/ui/button";
 import { cn } from "@/lib/utils";
 import { clockLabel } from "../shared/thread";
-import { EventDetail } from "../chat/tool-steps";
+import { EventDetail } from "./work";
 import { Marker, MarkerContent, MarkerIcon, SubagentEventRow, kindedEvent, OpenChat, SUGGESTED, suggestedSource } from "../chat/transcript";
 
 export function TraceLine({ status, className, children }: { status?: "running" | "error" | "pending"; className?: string; children: ReactNode }) {

@@ -1,6 +1,48 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { keepReading, putBackAfterReveal, type Reading } from "../chat/use-transcript-scroll";
+import { anchorTop } from "../chat/transcript-window";
 import { awayFromEnd } from "./thread-follow";
+
+export interface Reading {
+  row: Element;
+  offset: number;
+  scrollTop: number;
+}
+
+function readingAt(el: HTMLElement): Reading | null {
+  const top = el.getBoundingClientRect().top;
+  const rows = el.querySelectorAll("[data-row]:not([data-row] [data-row])");
+  let lo = 0;
+  let hi = rows.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (rows[mid].getBoundingClientRect().bottom > top + 1) hi = mid;
+    else lo = mid + 1;
+  }
+  if (lo >= rows.length) return null;
+  const row = rows[lo];
+  return { row, offset: row.getBoundingClientRect().top - top, scrollTop: el.scrollTop };
+}
+
+export function keepReading(el: HTMLElement, was: Reading | null): Reading | null {
+  const elTop = el.getBoundingClientRect().top;
+  if (was?.row.isConnected) {
+    const rect = was.row.getBoundingClientRect();
+    const expected = was.offset - (el.scrollTop - was.scrollTop);
+    const moved = rect.top - elTop - expected;
+    const shift = Math.abs(moved) >= 1 ? moved : 0;
+    if (shift) el.scrollTop += shift;
+    const top = rect.top - shift;
+    const bottom = rect.bottom - shift;
+    if (top <= elTop + 1 && bottom > elTop + 1) return { row: was.row, offset: top - elTop, scrollTop: el.scrollTop };
+  }
+  return readingAt(el);
+}
+
+export function putBackAfterReveal(el: HTMLElement, was: { top: number; height: number }): Reading | null {
+  const top = anchorTop(was.top, was.height, el.scrollHeight);
+  if (Math.abs(el.scrollTop - top) > 1) el.scrollTop = top;
+  return keepReading(el, null);
+}
 
 export interface Before {
   top: number;

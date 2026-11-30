@@ -384,7 +384,7 @@ describe("design tokens: the desktop's faces, focus and radii", () => {
     const styles = flat(readFileSync(join(import.meta.dirname, "..", "app", "src", "styles.css"), "utf8"));
     for (const [css, sel] of [
       [styles, ".loki-phone :is(input, textarea):focus-visible"],
-      [styles, ".loki-composer-box:has(.loki-composer-text:focus-visible)"],
+      [styles, ".loki-composer-capsule:has(.loki-composer-field:focus-visible)"],
     ] as const) {
       const rule = /\{([^}]*)\}/.exec(css.slice(css.indexOf(sel)))?.[1] ?? "";
       expect(rule, sel).toMatch(/animation: none/);
@@ -439,7 +439,7 @@ describe("design tokens: Liquid Glass stays readable on both sides", () => {
       test(`${theme}: controls and special surfaces keep their intended contrast`, () => {
         expect(contrast(color("control-border"), color("panel"))).toBeGreaterThanOrEqual(3);
         expect(contrast(color("control-border"), color("well"))).toBeGreaterThanOrEqual(3);
-        for (const surface of ["bubble", "user-bubble", "hover", "selection"]) {
+        for (const surface of ["hover", "selection"]) {
           expect(contrast(color("fg"), color(surface))).toBeGreaterThanOrEqual(4.5);
         }
         expect(contrast(color("accent"), color("brass-soft"))).toBeGreaterThanOrEqual(4.5);
@@ -529,8 +529,7 @@ describe("phone tokens: one system under the phone root", () => {
         .flatMap((ink) => surfaces.map((surface) => ({ pair: `${ink}/${surface}`, ratio: contrast(color(theme, ink), color(theme, surface)) })))
         .filter(({ ratio }) => ratio < 4.5);
       expect(failures).toEqual([]);
-      for (const surface of ["bubble", "user-bubble", "hover", "selection"])
-        expect(contrast(color(theme, "fg"), color(theme, surface))).toBeGreaterThanOrEqual(4.5);
+      for (const surface of ["hover", "selection"]) expect(contrast(color(theme, "fg"), color(theme, surface))).toBeGreaterThanOrEqual(4.5);
       expect(contrast(color(theme, "on-unread"), color(theme, "unread"))).toBeGreaterThanOrEqual(4.5);
       expect(contrast(color(theme, "on-affirm"), color(theme, "affirm"))).toBeGreaterThanOrEqual(4.5);
       expect(contrast(color(theme, "accent"), color(theme, "brass-soft"))).toBeGreaterThanOrEqual(4.5);

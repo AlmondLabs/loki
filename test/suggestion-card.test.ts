@@ -18,7 +18,8 @@ import {
   type SuggestionCardProps,
   type SuggestionSource,
 } from "../app/src/chat/suggestion-card.tsx";
-import { OpenChat, Transcript, type TranscriptRow } from "../app/src/chat/transcript.tsx";
+import { OpenChat, type TranscriptRow } from "../app/src/chat/transcript.tsx";
+import { EventEntry } from "../app/src/item/event-entry.tsx";
 import { FrameChatClient } from "../core/attention/chat-client.ts";
 import type { ConversationInfo } from "../core/attention/model.ts";
 import type { Suggestion } from "../core/frame-types.ts";
@@ -351,11 +352,11 @@ describe("the frames an action sends", () => {
 describe("a message sent from a suggestion", () => {
   const event = { role: "event" as const, text: "suggested in another chat", summary: "Fix the flaky upload test", detail: null };
   const draw = (row: TranscriptRow, open: ((a: string, c: string) => void) | null) =>
-    renderToStaticMarkup(createElement(OpenChat.Provider, { value: open }, createElement(Transcript, { rows: [row] })));
-  test("is a chip that opens the chat it came from, when the row names it", () => {
+    renderToStaticMarkup(createElement(OpenChat.Provider, { value: open }, createElement(EventEntry, { row, arrived: false })));
+  test("is a marker button that opens the chat it came from, when the row names it", () => {
     const linked = { ...event, link: { agent_id: "friday", conversation_id: "data" } };
     const html = draw(linked, () => {});
-    expect(html).toMatch(/<button[^>]*class="loki-suggested-chip[^"]*"/);
+    expect(html).toContain('<button type="button" title="Open the chat it came from"');
     expect(html).toContain("Fix the flaky upload test");
   });
   test("names the suggestion without a link when the row does not say where it came from", () => {

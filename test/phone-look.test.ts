@@ -117,18 +117,13 @@ describe("the phone's glass (U1)", () => {
 
   test("covers U5: interactive controls meet 44-point touch sizing and small faces expand via ::after", () => {
     expect(readPhone("search.tsx")).toContain("min-h-11");
-    for (const sel of [
-      ".loki-phone .loki-msg-action::after",
-      ".loki-phone .loki-file-chip-remove::after",
-      ".loki-phone :is(.loki-steps-line, .loki-steps-failure)::after",
-      ".loki-phone .loki-chip.loki-suggestion-chip::after",
-    ]) {
+    for (const sel of [".loki-phone .loki-msg-action::after", ".loki-phone .loki-chip.loki-suggestion-chip::after"]) {
       expect(styles).toContain(sel);
     }
   });
 
   test("covers U4: the jump-to-latest chip sits above the floating dock, where it can be seen and tapped", () => {
-    expect(styles).toContain(".loki-phone-convo-body .loki-latest-chip");
+    expect(styles).toContain('.loki-phone-convo-body [data-slot="message-scroller-button"]');
     expect(styles).toContain("bottom: calc(var(--loki-dock-height) + var(--phone-space-3)) !important;");
   });
 
@@ -136,7 +131,7 @@ describe("the phone's glass (U1)", () => {
     const thread = ruleOf(styles, ".loki-phone-card [data-thread-scroll]");
     expect(thread).toMatch(/padding-bottom: calc\(var\(--loki-dock-height\) \+ var\(--phone-space-2\)\) !important;/);
     expect(thread).toContain("scroll-padding-bottom: var(--loki-dock-height);");
-    expect(styles).toContain(".loki-phone-card .loki-latest-chip");
+    expect(styles).toContain('.loki-phone-card [data-slot="message-scroller-button"]');
   });
 
   test("the old navigation material is gone from the app", () => {

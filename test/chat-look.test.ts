@@ -37,7 +37,7 @@ describe("the thread under the floating header and dock", () => {
 
   test("the dock is measured again when it comes back: kept in state, not in a ref that re-runs nothing", () => {
     const src = readFileSync(join(import.meta.dirname, "..", "app", "src", "chat", "conversation.tsx"), "utf8");
-    expect(src).toMatch(/ref=\{setDockEl\} className=\{proposals \? "loki-dock/);
+    expect(src).toMatch(/ref=\{setDockEl\}\s+className=\{touch \? "loki-dock" : "loki-dock px-5"\}/);
     expect(src).toMatch(/useCallback\(\(\) => dockEl, \[dockEl\]\)/);
   });
 });

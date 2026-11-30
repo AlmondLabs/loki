@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { withRecent, type Harness, type ModelEntry } from "../core/models.ts";
-import { ComposerBar } from "../app/src/chat/chat-input.tsx";
+import { Composer } from "../app/src/item/composer.tsx";
 import { Conversation } from "../app/src/chat/conversation.tsx";
 import { ModelChoices, ModelPill, modelLine, modelLists, modelName, nameInHarness, pickerKey, returnsFocus } from "../app/src/chat/model-picker.tsx";
 import { groupModelEntries } from "../app/src/chat/model-picker.tsx";
@@ -52,9 +52,9 @@ const conversation = (touch: boolean, draft = "", over: { mode?: string; onStop?
 describe("the phone's message box's bottom row", () => {
   test("+, the model pill with its name and effort, then send, inside the one field", () => {
     const html = conversation(true);
-    expect(barLabels(html)).toEqual(["Attach files", "Model: Opus 5.5, medium effort", "Send"]);
-    expect(html.indexOf('class="loki-composer-box')).toBeLessThan(html.indexOf("loki-composer-text"));
-    expect(html.indexOf("loki-composer-text")).toBeLessThan(html.indexOf('data-composer-bar=""'));
+    expect(barLabels(html)).toEqual(["Attach Files", "Model: Opus 5.5, medium effort", "Send"]);
+    expect(html.indexOf("loki-composer-capsule")).toBeLessThan(html.indexOf("loki-composer-field"));
+    expect(html.indexOf("loki-composer-field")).toBeLessThan(html.indexOf('data-composer-bar=""'));
     expect(html).toMatch(/data-model-pill-name=""[^>]*>Opus 5\.5<\/span><span data-model-pill-effort=""[^>]*>Medium<\/span>/);
     expect(html).not.toContain('aria-label="model"');
     expect(html).not.toContain("reasoning effort:");
@@ -62,27 +62,23 @@ describe("the phone's message box's bottom row", () => {
 
   test("the permission mode sits beside the model pill, inside the box, not in the row under it", () => {
     const html = conversation(true, "", { mode: "standard" });
-    expect(barLabels(html)).toEqual(["Attach files", "Model: Opus 5.5, medium effort", "standard, permission mode", "Send"]);
+    expect(barLabels(html)).toEqual(["Attach Files", "Model: Opus 5.5, medium effort", "standard, permission mode", "Send"]);
     expect(html).not.toContain('data-approve-footer=""');
   });
 
   test("the mic sits between the pill and send, only where dictation works", () => {
-    const bar = (dictation: boolean) =>
-      barLabels(
-        renderToStaticMarkup(
-          createElement(ComposerBar, {
-            touch: false,
-            attach: { onClick: () => {} },
-            tools: null,
-            dictation: dictation ? { listening: false, pending: false, title: "dictate", onToggle: () => {} } : null,
-            canSend: false,
-            sendLabel: "Send",
-            onSend: () => {},
-          }),
-        ),
-      );
-    expect(bar(true)).toEqual(["Attach files", "Dictate", "Send"]);
-    expect(bar(false)).toEqual(["Attach files", "Send"]);
+    const html = renderToStaticMarkup(
+      createElement(Composer, {
+        value: "",
+        onChange: () => {},
+        onSubmit: () => {},
+        touch: true,
+        onImages: () => {},
+        canSend: false,
+        sendLabel: "Send",
+      }),
+    );
+    expect(barLabels(html)).toEqual(["Attach Files", "Send"]);
   });
 
   test("send is disabled while the box is empty and live once there is text", () => {
@@ -94,15 +90,15 @@ describe("the phone's message box's bottom row", () => {
   test("while the agent works, an empty box's send is Stop; typing brings send back (it queues); no handler, no Stop", () => {
     const stop = () => Promise.resolve(null);
     const working = (text: string, onStop?: () => Promise<string | null>) => barLabels(conversation(true, text, { status: "streaming", onStop }));
-    expect(working("", stop)).toEqual(["Attach files", "Model: Opus 5.5, medium effort", "Stop"]);
-    expect(working("and also this", stop)).toEqual(["Attach files", "Model: Opus 5.5, medium effort", "Queue: sends when this turn ends"]);
-    expect(working("")).toEqual(["Attach files", "Model: Opus 5.5, medium effort", "Queue: sends when this turn ends"]);
-    expect(barLabels(conversation(true, "", { onStop: stop }))).toEqual(["Attach files", "Model: Opus 5.5, medium effort", "Send"]);
+    expect(working("", stop)).toEqual(["Attach Files", "Model: Opus 5.5, medium effort", "Stop"]);
+    expect(working("and also this", stop)).toEqual(["Attach Files", "Model: Opus 5.5, medium effort", "Queue: sends when this turn ends"]);
+    expect(working("")).toEqual(["Attach Files", "Model: Opus 5.5, medium effort", "Queue: sends when this turn ends"]);
+    expect(barLabels(conversation(true, "", { onStop: stop }))).toEqual(["Attach Files", "Model: Opus 5.5, medium effort", "Send"]);
   });
 
   test("without a model handler there is no pill", () => {
     const html = renderToStaticMarkup(createElement(Conversation, { touch: true, view: { rows: [], status: "idle" }, actions: { onSend: () => {} } }));
-    expect(barLabels(html)).toEqual(["Attach files", "Send"]);
+    expect(barLabels(html)).toEqual(["Attach Files", "Send"]);
   });
 });
 

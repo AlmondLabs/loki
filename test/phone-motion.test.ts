@@ -4,7 +4,6 @@ import { edgeCommits } from "../app/src/phone/edge-swipe.ts";
 import { dismisses, rubberBand } from "../app/src/components/sheet-motion.ts";
 import { armed, flingVelocity } from "../app/src/phone/deck.ts";
 import type { Route } from "../app/src/phone/router.ts";
-import { must } from "./fixtures/must.ts";
 
 const home: Route = { kind: "tab", tab: "home" };
 const inbox: Route = { kind: "tab", tab: "flow" };
@@ -73,42 +72,5 @@ describe("gestures", () => {
     expect(flingVelocity(100, 0, -0.5)).toBeCloseTo(5);
     expect(flingVelocity(100, 0, 0.5)).toBeCloseTo(-5);
     expect(flingVelocity(0, 0, 1)).toBe(0);
-  });
-});
-
-import { rehypeWords } from "../app/src/chat/transcript.tsx";
-
-describe("streaming words (Transcript's rehypeWords)", () => {
-  interface N {
-    type: string;
-    tagName?: string;
-    value?: string;
-    properties?: Record<string, unknown>;
-    children?: N[];
-  }
-  const text = (value: string): N => ({ type: "text", value });
-  const el = (tagName: string, children: N[]): N => ({ type: "element", tagName, children });
-  const run = (tree: N) => (rehypeWords()(tree), tree);
-  const words = (n: N): string[] =>
-    n.tagName === "span" ? [must(must(n.children, "a span's children")[0].value, "a span's text")] : (n.children ?? []).flatMap(words);
-
-  test("each word becomes its own span, its trailing space with it, so an added word is a new span", () => {
-    const tree = run({ type: "root", children: [el("p", [text("Let me look")])] });
-    expect(words(tree)).toEqual(["Let ", "me ", "look"]);
-    const more = run({ type: "root", children: [el("p", [text("Let me look at")])] });
-    expect(words(more).slice(0, 3)).toEqual(words(tree).slice(0, 2).concat(["look "]));
-  });
-
-  test("code keeps its text whole, inline and in blocks; words inside marks are still wrapped", () => {
-    const tree = run({
-      type: "root",
-      children: [el("p", [text("run "), el("code", [text("bun test")]), el("strong", [text("now please")])]), el("pre", [el("code", [text("const a = 1")])])],
-    });
-    expect(words(tree)).toEqual(["run ", "now ", "please"]);
-  });
-
-  test("space alone stays text", () => {
-    const tree = run({ type: "root", children: [el("p", [text("  ")])] });
-    expect(must(tree.children, "the root's children")[0].children).toEqual([text("  ")]);
   });
 });

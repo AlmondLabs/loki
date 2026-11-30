@@ -4,7 +4,6 @@ import {
   useEffect,
   useEffectEvent,
   useId,
-  useImperativeHandle,
   useRef,
   useState,
   type CSSProperties,
@@ -14,25 +13,21 @@ import {
 } from "react";
 import { useHeightVar } from "../shared/use-height-var";
 import { useFold } from "../shared/use-fold";
-import { offersAlways, type PendingApproval, type PendingQuestion } from "../../../core/attention/model.ts";
+import type { PendingApproval, PendingQuestion } from "../../../core/attention/model.ts";
 import type { SlashCommand } from "../../../core/attention/commands.ts";
 import type { Attachment } from "../../../core/attention/content.ts";
 import type { ModelSelection, ReasoningEffort } from "../../../core/models.ts";
-import { Button, Chip, Title, sentence } from "../components";
+import { Title, sentence } from "../components";
 import { AgentChip, AgentFace } from "../workspace/agent-chip";
 import { avatarUrl } from "../workspace/env";
-import { ApprovalCard } from "./approval-card";
 import { QuestionCard } from "./question-card";
 import { LinkCard } from "./link-card";
 import { linkAskOf, type LinkSeen } from "../../../core/chat-links.ts";
 import type { SubagentView } from "../../../core/subagents.ts";
-import { QuickReplies, lastReplies } from "./quick-replies";
 import { SuggestionChip, type SuggestionsProps } from "./suggestion-card";
-import { ReplyProposalCards, type ReplySource } from "../workspace/reply-proposal-card";
-import { ChatInput } from "./chat-input";
 import { FindBar } from "./find-bar";
 import { SlashPalette } from "./slash-palette";
-import { Transcript, useArrivedFrom, type MessageLayout, type TranscriptRow } from "./transcript";
+import type { MessageLayout, TranscriptRow } from "./transcript";
 import type { WholeRow } from "../../../core/attention/transcript.ts";
 import { ModelPicker, ModelPill, effortEntriesFor, modelName, type ModelEntry } from "./model-picker";
 import type { UsualChoice } from "./model-switcher";
@@ -44,12 +39,8 @@ import { useChatTicks } from "./use-chat-ticks";
 import { useDraft, type ControlledDraft } from "./use-draft";
 import { useModelAndMode } from "./use-model-and-mode";
 import { useSlashPalette } from "./use-slash-palette";
-import { useTranscriptScroll } from "./use-transcript-scroll";
-import { StepsLoad, StepsTouch } from "./tool-steps";
-import { ThreadError } from "./thread-error";
-import { ThreadAnnouncer } from "./thread-announcer";
 import { Composer } from "../item/composer";
-import { ApprovalProposal, QuestionProposal, QuickReplyChips, ReplyProposals } from "../item/proposal";
+import { ApprovalProposal, QuestionProposal, QuickReplyChips, ReplyProposals, lastReplies, type ReplySource } from "../item/proposal";
 import { Timeline } from "../item/timeline";
 
 export type ChatStatus = "idle" | "thinking" | "streaming";
@@ -157,8 +148,7 @@ export function Conversation({
   suggestions?: (SuggestionsProps & { source: Partial<ReplySource> }) | null;
 }) {
   const status = view.status;
-  const proposals = !touch;
-  const queuedRows = proposals ? (view.rows ?? EMPTY).filter((r) => r.queued) : EMPTY;
+  const queuedRows = (view.rows ?? EMPTY).filter((r) => r.queued);
   const approval = view.approval ?? null;
   const question = view.question ?? null;
   const linkAsk = question ? linkAskOf(question.input) : null;
@@ -216,8 +206,6 @@ export function Conversation({
   const effort = effortEntriesFor(models ?? [], model).length > 1 ? reasoningEffort : null;
   const hasModeMenu = !!actions.onPickMode && (!modes || modes.length > 0);
   const onApprove = approval ? actions.onApprove : undefined;
-  const canApprove = !!onApprove;
-  const hasFooter = canApprove && !proposals;
   const hasContent = !!draft.trim() || images.length > 0;
   const running = status !== "idle";
   const [stopping, setStopping] = useState(false);
@@ -235,9 +223,7 @@ export function Conversation({
     actions.onSend(text);
     onSent?.();
   };
-  const onBoxKey = (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
-    return palette.onKeyDown(e);
-  };
+  const onBoxKey = (e: KeyboardEvent<HTMLTextAreaElement>): boolean => palette.onKeyDown(e);
   const inCommand = !touch && hasModelPicker;
   const modesInCommand = !touch && hasModeMenu;
   const modeList = modes ?? MODES;
@@ -295,41 +281,35 @@ export function Conversation({
           onClose={() => setFindOpen(false)}
         />
       )}
-      <StepsTouch.Provider value={touch}>
-        <Thread
-          ref={threadRef}
-          phone={touch}
-          rows={view.rows}
-          status={status}
-          error={view.error ?? null}
-          agentName={agentName}
-          waiting={waiting}
-          dim={dim}
-          onCancelQueued={actions.onCancelQueued}
-          onRetry={(text) => actions.onSend(text)}
-          onKeepHere={actions.onKeepHere}
-          older={view.older ?? null}
-          loadFailed={view.loadFailed ?? null}
-          loadStep={view.loadStep}
-          home={view.home ?? null}
-          blank={view.blank}
-          layout={layout}
-          tail={
-            composer &&
-            replies &&
-            (proposals ? (
-              <QuickReplyChips options={replies} onPick={sendReply} />
-            ) : (
-              <QuickReplies options={replies} onPick={sendReply} touch={touch} column={!!layout?.people} />
-            ))
-          }
-          style={{ padding: `16px calc(20px + ${g.right}) 16px calc(20px + ${g.left})` }}
-        />
-      </StepsTouch.Provider>
+      <Thread
+        ref={threadRef}
+        phone={touch}
+        rows={view.rows}
+        status={status}
+        error={view.error ?? null}
+        agentName={agentName}
+        waiting={waiting}
+        dim={dim}
+        onCancelQueued={actions.onCancelQueued}
+        onRetry={(text) => actions.onSend(text)}
+        onKeepHere={actions.onKeepHere}
+        older={view.older ?? null}
+        loadFailed={view.loadFailed ?? null}
+        loadStep={view.loadStep}
+        home={view.home ?? null}
+        blank={view.blank}
+        layout={layout}
+        tail={composer && replies && <QuickReplyChips options={replies} onPick={sendReply} touch={touch} />}
+        style={{ padding: `16px calc(20px + ${g.right}) 16px calc(20px + ${g.left})` }}
+      />
 
       {composer && (
-        <div ref={setDockEl} className={proposals ? "loki-dock px-5" : "loki-dock"}>
-          <div className={proposals ? "mx-auto flex w-full max-w-3xl flex-col gap-2 empty:hidden" : "contents"}>
+        <div
+          ref={setDockEl}
+          className={touch ? "loki-dock" : "loki-dock px-5"}
+          style={touch ? { padding: `8px calc(12px + ${g.right}) calc(12px + ${g.bottom}) calc(12px + ${g.left})` } : undefined}
+        >
+          <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 empty:hidden">
             {question &&
               actions.onAnswer &&
               (() => {
@@ -338,146 +318,73 @@ export function Conversation({
                 ) : (
                   <QuestionCard question={question} onAnswer={actions.onAnswer} touch={touch} />
                 );
-                return proposals ? (
-                  <QuestionProposal where={linkAsk ? "a link to another chat" : `${agentName ?? "the agent"} asks`}>{card}</QuestionProposal>
-                ) : (
-                  card
-                );
+                return <QuestionProposal where={linkAsk ? "a link to another chat" : `${agentName ?? "the agent"} asks`}>{card}</QuestionProposal>;
               })()}
-            {approval &&
-              (proposals && onApprove ? (
-                <ApprovalProposal approval={approval} onApprove={onApprove} hints={hints} who={agentName ?? undefined} />
-              ) : (
-                <ApprovalCard approval={approval} />
-              ))}
-            {suggestions &&
-              (proposals ? (
-                <ReplyProposals source={suggestions.source} rt={suggestions.rt} blocked={suggestions.blocked ?? null} />
-              ) : (
-                <ReplyProposalCards source={suggestions.source} rt={suggestions.rt} blocked={suggestions.blocked ?? null} touch={touch} />
-              ))}
+            {approval && onApprove && <ApprovalProposal approval={approval} onApprove={onApprove} hints={hints} who={agentName ?? undefined} touch={touch} />}
+            {suggestions && <ReplyProposals source={suggestions.source} rt={suggestions.rt} blocked={suggestions.blocked ?? null} touch={touch} />}
           </div>
           {notice}
 
-          <div
-            {...folding.props}
-            className={proposals ? "relative" : "loki-composer relative flex"}
-            style={proposals ? undefined : { padding: `8px calc(12px + ${g.right}) ${hasFooter ? "8px" : `calc(12px + ${g.bottom})`} calc(12px + ${g.left})` }}
-          >
+          <div {...folding.props} className="relative">
             {describe && (
               <span id={describedBy} className="sr-only">
                 {describe}
               </span>
             )}
-            {palette.open &&
-              (() => {
-                const list = (
-                  <SlashPalette matches={palette.matches} index={palette.index} listId={palette.listId} onHover={palette.setIndex} onPick={palette.pick} />
-                );
-                return proposals ? <div className="relative mx-auto w-full max-w-3xl">{list}</div> : list;
-              })()}
-            {(() => {
-              const Box = proposals ? Composer : ChatInput;
-              return (
-                <Box
-                  ref={inputRef}
-                  value={draft}
-                  onChange={setDraft}
-                  onSubmit={submit}
-                  onKeyDown={onBoxKey}
-                  onEscape={() => {
-                    inputRef.current?.blur();
-                    if (!draft.trim()) onEscapeEmpty?.();
-                  }}
-                  onFocus={() => onTyping?.(true)}
-                  onBlur={() => onTyping?.(false)}
-                  images={images}
-                  onImages={setImages}
-                  placeholder={placeholder ?? boxPlaceholder({ status, approval, question }, agentName, touch)}
-                  touch={touch}
-                  {...(proposals ? {} : { folded: folding.folded, ...(describe ? { "aria-describedby": describedBy } : {}) })}
-                  tools={
-                    touch &&
-                    (hasModelPicker || hasModeMenu || suggestions) && (
-                      <>
-                        {hasModelPicker && (
-                          <ModelPill
-                            ref={pillRef}
-                            name={modelName(models, model)}
-                            effort={effort}
-                            busy={controls.switching}
-                            open={controls.pickerOpen}
-                            onClick={controls.togglePicker}
-                          />
-                        )}
-                        {hasModeMenu && <ModeSwitch mode={currentMode} modes={modes} controls={controls} />}
-                        {suggestions && <SuggestionChip {...suggestions} touch={touch} tick={suggestionsTick} />}
-                      </>
-                    )
-                  }
-                  canSend={hasContent}
-                  onStop={running ? stop : undefined}
-                  stopping={stopping}
-                  sendLabel={status === "idle" ? "Send" : "Queue: sends when this turn ends"}
-                  sendTitle={status === "idle" ? undefined : "the agent is mid-turn; this is kept and sent when the turn ends"}
-                  {...palette.aria}
-                  {...(proposals ? { queued: queuedRows, onCancelQueued: actions.onCancelQueued } : {})}
-                  {...(proposals ? { extras: suggestions && <SuggestionChip {...suggestions} touch={touch} tick={suggestionsTick} /> } : {})}
-                />
-              );
-            })()}
+            {palette.open && (
+              <div className="relative mx-auto w-full max-w-3xl">
+                <SlashPalette matches={palette.matches} index={palette.index} listId={palette.listId} onHover={palette.setIndex} onPick={palette.pick} />
+              </div>
+            )}
+            <Composer
+              ref={inputRef}
+              value={draft}
+              onChange={setDraft}
+              onSubmit={submit}
+              onKeyDown={onBoxKey}
+              onEscape={() => {
+                inputRef.current?.blur();
+                if (!draft.trim()) onEscapeEmpty?.();
+              }}
+              onFocus={() => onTyping?.(true)}
+              onBlur={() => onTyping?.(false)}
+              images={images}
+              onImages={setImages}
+              placeholder={placeholder ?? boxPlaceholder({ status, approval, question }, agentName, touch)}
+              touch={touch}
+              folded={folding.folded}
+              aria-describedby={describe ? describedBy : undefined}
+              tools={
+                touch && (hasModelPicker || hasModeMenu || suggestions) ? (
+                  <>
+                    {hasModelPicker && (
+                      <ModelPill
+                        ref={pillRef}
+                        name={modelName(models, model)}
+                        effort={effort}
+                        busy={controls.switching}
+                        open={controls.pickerOpen}
+                        onClick={controls.togglePicker}
+                      />
+                    )}
+                    {hasModeMenu && <ModeSwitch mode={currentMode} modes={modes} controls={controls} />}
+                    {suggestions && <SuggestionChip {...suggestions} touch={touch} tick={suggestionsTick} />}
+                  </>
+                ) : undefined
+              }
+              canSend={hasContent}
+              onStop={running ? stop : undefined}
+              stopping={stopping}
+              sendLabel={status === "idle" ? "Send" : "Queue: sends when this turn ends"}
+              sendTitle={status === "idle" ? undefined : "the agent is mid-turn; this is kept and sent when the turn ends"}
+              queued={queuedRows}
+              onCancelQueued={actions.onCancelQueued}
+              extras={!touch && suggestions ? <SuggestionChip {...suggestions} touch={touch} tick={suggestionsTick} /> : undefined}
+              {...palette.aria}
+            />
           </div>
           {picker}
           {modesInCommand && <OpenScope scope="permissions" open={controls.modeOpen} onOpened={controls.closeMode} />}
-
-          {onApprove && !proposals && (
-            <div
-              data-approve-footer=""
-              className="relative flex flex-wrap items-center gap-2"
-              style={{ padding: `0 calc(12px + ${g.right}) calc(12px + ${g.bottom}) calc(12px + ${g.left})` }}
-            >
-              {(() => {
-                const approve = (
-                  <Button
-                    key="approve"
-                    size="touch"
-                    tone="positive"
-                    className="flex-1 min-h-11 rounded-xl border-phone-affirm bg-phone-affirm text-phone-on-affirm font-bold justify-center"
-                    onClick={() => onApprove("allow")}
-                    kbd={hints?.approve}
-                  >
-                    Approve
-                  </Button>
-                );
-                const deny = (
-                  <Button
-                    key="deny"
-                    size="touch"
-                    tone="negative"
-                    className="flex-1 min-h-11 rounded-xl border-loki-border bg-loki-hover text-loki-negative font-bold justify-center"
-                    onClick={() => onApprove("deny")}
-                    kbd={hints?.deny}
-                  >
-                    Deny
-                  </Button>
-                );
-                const always = (
-                  <Button
-                    key="always"
-                    size="touch"
-                    tone="paper"
-                    className="order-3 basis-full min-h-11 border-0 bg-transparent text-loki-muted justify-center"
-                    onClick={() => onApprove("always")}
-                    title="Allow this tool from now on, in every chat (Preferences › Chat takes it back)"
-                  >
-                    Always Allow
-                  </Button>
-                );
-                const more = approval && offersAlways(approval) ? [always] : [];
-                return [deny, ...more, approve];
-              })()}
-            </div>
-          )}
         </div>
       )}
     </>
@@ -561,133 +468,8 @@ export interface ThreadProps {
   phone?: boolean;
 }
 
-export const Thread = forwardRef<ThreadHandle, ThreadProps>(function Thread({ phone = false, ...props }, ref) {
-  return phone ? <PhoneThread ref={ref} {...props} /> : <Timeline ref={ref} {...props} />;
-});
-
-const PhoneThread = forwardRef<ThreadHandle, Omit<ThreadProps, "phone">>(function PhoneThread(
-  {
-    rows,
-    status = "idle",
-    error = null,
-    agentName,
-    waiting = false,
-    dim = true,
-    onCancelQueued,
-    onRetry,
-    onKeepHere,
-    older = null,
-    loadFailed = null,
-    loadStep,
-    home = null,
-    blank = false,
-    layout,
-    tail,
-    style,
-  },
-  ref,
-) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const list = rows ?? EMPTY;
-  const arrivedFrom = useArrivedFrom(rows);
-  const { unpinned, fresh, onScroll, jumpToLatest, unpin, start, above, reveal } = useTranscriptScroll(
-    scrollRef,
-    list,
-    status,
-    layout?.dividerAt ?? null,
-    older,
-  );
-  useImperativeHandle(ref, () => ({ unpin, reveal }), [unpin, reveal]);
-  const cancelQueuedRef = useRef(onCancelQueued);
-  useEffect(() => {
-    cancelQueuedRef.current = onCancelQueued;
-  }, [onCancelQueued]);
-  const cancelQueued = useCallback((row: TranscriptRow) => cancelQueuedRef.current?.(row.text), []);
-  const loadStepRef = useRef(loadStep);
-  useEffect(() => {
-    loadStepRef.current = loadStep;
-  }, [loadStep]);
-  const stableLoadStep = useCallback((row: number) => loadStepRef.current?.(row) ?? Promise.resolve(null), []);
-  const who = agentName ?? "the agent";
-  return (
-    <div className="flex flex-1 flex-col" style={{ position: "relative", minHeight: 0 }}>
-      <div
-        ref={scrollRef}
-        onScroll={onScroll}
-        data-thread-scroll
-        style={{
-          flex: 1,
-          minHeight: 0,
-          overflowY: "auto",
-          overflowX: "hidden",
-          overscrollBehavior: "contain",
-          // Outside (Chrome): its scroll anchoring would move the row being read a second time, after the thread's own.
-          overflowAnchor: "none",
-          padding: "16px 20px",
-          fontSize: "var(--text-sm)",
-          lineHeight: 1.5,
-          color: "var(--loki-fg)",
-          ...style,
-        }}
-      >
-        {!rows && !loadFailed && (
-          <div style={{ color: "var(--loki-muted)", fontSize: "var(--text-xs)" }}>{home ? `Loading from ${home}…` : "Loading the thread…"}</div>
-        )}
-        {!rows && loadFailed && (
-          <div className="mt-3 flex flex-wrap items-center gap-2 font-sans text-xs text-loki-negative wrap-anywhere" role="alert">
-            <span>{home ? `Could not load this chat from ${home}` : "Could not load this chat"}</span>
-            <Button size="sm" onClick={loadFailed}>
-              Try Again
-            </Button>
-          </div>
-        )}
-        {rows?.length === 0 && !blank && (
-          <div style={{ color: "var(--loki-muted)", fontSize: "var(--text-xs)" }}>Nothing here yet — everything you send lands in {who}'s transcript</div>
-        )}
-        {rows && (
-          <StepsLoad.Provider value={stableLoadStep}>
-            <Transcript
-              rows={rows}
-              streaming={status === "streaming"}
-              dim={dim}
-              onCancelQueued={onCancelQueued ? cancelQueued : undefined}
-              people={layout?.people}
-              dividerAt={layout?.dividerAt}
-              dividerDay={layout?.dividerDay}
-              from={start}
-              above={above}
-              arrivedFrom={arrivedFrom}
-              busy={status !== "idle"}
-            />
-          </StepsLoad.Provider>
-        )}
-        {tail}
-        {status === "thinking" && !waiting && (
-          <div className="flex items-baseline gap-1 py-1 text-xs text-loki-muted">
-            Thinking
-            <span className="loki-thinking-dots" aria-hidden>
-              <span />
-              <span />
-              <span />
-            </span>
-          </div>
-        )}
-        {error && <ThreadError error={error} rows={rows ?? []} onRetry={status === "idle" ? onRetry : undefined} onKeepHere={onKeepHere} />}
-        <ThreadAnnouncer status={status} waiting={waiting} rows={list} who={layout?.people?.assistant.name ?? agentName ?? "the agent"} />
-      </div>
-      {unpinned && (
-        <Chip
-          float
-          onClick={jumpToLatest}
-          aria-label={fresh > 0 ? `Jump to ${fresh} new ${fresh === 1 ? "message" : "messages"}` : "Jump to latest"}
-          className="loki-latest-chip"
-          style={{ position: "absolute", bottom: 12, left: "50%", transform: "translateX(-50%)" }}
-        >
-          <span key={fresh}>{fresh > 0 ? `↓ ${fresh} new` : "↓ latest"}</span>
-        </Chip>
-      )}
-    </div>
-  );
+export const Thread = forwardRef<ThreadHandle, ThreadProps>(function Thread({ phone: _phone, ...props }, ref) {
+  return <Timeline ref={ref} {...props} />;
 });
 
 const NO_USUAL: readonly UsualChoice[] = [];

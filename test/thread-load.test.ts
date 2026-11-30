@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Thread } from "../app/src/chat/conversation.tsx";
-import { EventDetail, StepDetail, StepsLoad } from "../app/src/chat/tool-steps.tsx";
+import { EventDetail, StepOpened, StepsLoad } from "../app/src/item/work.tsx";
 import type { TranscriptRow } from "../core/attention/transcript.ts";
 import { MOVE_OUT_OF_REACH } from "../core/frames.ts";
 
@@ -38,11 +38,11 @@ describe("a chat held for a move to a Mac out of reach (plan 096)", () => {
 describe("a lean step, opened (plan 041)", () => {
   const lean: TranscriptRow = { role: "tool", text: "Bash · ls", tool: { name: "Bash", id: "t1", row: 8 } };
   const shown = (row: TranscriptRow, load: ((n: number) => Promise<null>) | null) =>
-    renderToStaticMarkup(createElement(StepsLoad.Provider, { value: load }, createElement(StepDetail, { row })));
+    renderToStaticMarkup(createElement(StepsLoad.Provider, { value: load }, createElement(StepOpened, { row, running: false })));
 
   test("waits for its whole step where it can be fetched; a whole row, or one with nothing to fetch it, shows what it has", () => {
     expect(shown(lean, () => Promise.resolve(null))).toContain("Loading this step…");
-    expect(shown(lean, null)).toContain("No input or output was recorded");
+    expect(shown(lean, null)).toContain("no output was recorded");
     const whole: TranscriptRow = { role: "tool", text: "Bash · ls", tool: { name: "Bash", input: "ls", output: "a.ts" } };
     expect(shown(whole, () => Promise.resolve(null))).toContain("a.ts");
   });
@@ -50,15 +50,17 @@ describe("a lean step, opened (plan 041)", () => {
 
 describe("a lean event, opened (plan 043)", () => {
   const lean: TranscriptRow = { role: "event", text: "background task", summary: "done", detail: null, row: 9 };
-  const shown = (part: typeof StepDetail | typeof EventDetail, row: TranscriptRow, load: ((n: number) => Promise<null>) | null) =>
-    renderToStaticMarkup(createElement(StepsLoad.Provider, { value: load }, createElement(part, { row })));
+  const shownEvent = (row: TranscriptRow, load: ((n: number) => Promise<null>) | null) =>
+    renderToStaticMarkup(createElement(StepsLoad.Provider, { value: load }, createElement(EventDetail, { row })));
+  const shownStep = (row: TranscriptRow, load: ((n: number) => Promise<null>) | null) =>
+    renderToStaticMarkup(createElement(StepsLoad.Provider, { value: load }, createElement(StepOpened, { row, running: false })));
 
   test("waits for its detail, in a stretch of steps and on its own line; a whole event shows its own", () => {
-    expect(shown(StepDetail, lean, () => Promise.resolve(null))).toContain("Loading this step…");
-    expect(shown(EventDetail, lean, () => Promise.resolve(null))).toContain("Loading…");
-    expect(shown(StepDetail, lean, null)).toContain("Nothing more was recorded");
+    expect(shownStep(lean, () => Promise.resolve(null))).toContain("Loading this step…");
+    expect(shownEvent(lean, () => Promise.resolve(null))).toContain("Loading…");
+    expect(shownStep(lean, null)).toContain("nothing more was recorded");
     const whole: TranscriptRow = { role: "event", text: "background task", summary: "done", detail: "all 42 passed" };
-    expect(shown(StepDetail, whole, () => Promise.resolve(null))).toContain("all 42 passed");
-    expect(shown(EventDetail, whole, () => Promise.resolve(null))).toContain("all 42 passed");
+    expect(shownStep(whole, () => Promise.resolve(null))).toContain("all 42 passed");
+    expect(shownEvent(whole, () => Promise.resolve(null))).toContain("all 42 passed");
   });
 });
