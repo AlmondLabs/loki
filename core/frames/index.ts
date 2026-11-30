@@ -1,13 +1,7 @@
 import { accountsFrames } from "./accounts.ts";
-import { agentsFrames } from "./agents.ts";
 import { chatFrames } from "./chat.ts";
-import { chatsFrames } from "./chats.ts";
-import { foldersFrames } from "./folders.ts";
 import { goalsFrames } from "./goals.ts";
-import { lanFrames } from "./lan.ts";
-import { peersFrames } from "./peers.ts";
-import { learnFrames } from "./learn.ts";
-import { seenFrames } from "./seen.ts";
+import { miscFrames } from "./misc.ts";
 import type { PeerMeaning, PushName, PushPeerMeaning, Pushes, Replies, ReplyName } from "./types.ts";
 
 export {
@@ -32,14 +26,8 @@ export {
 export { isAgentId, isLanVia, parseSuggestionTarget, replyMentionOf } from "./primitives.ts";
 
 export const FRAMES = {
-  ...chatsFrames,
-  ...seenFrames,
-  ...foldersFrames,
-  ...learnFrames,
+  ...miscFrames,
   ...goalsFrames,
-  ...agentsFrames,
-  ...lanFrames,
-  ...peersFrames,
   ...chatFrames,
   ...accountsFrames,
 } as const;

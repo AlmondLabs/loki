@@ -8,7 +8,7 @@ import type { ChatState, PayloadOf, Replies } from "../../core/frames.ts";
 import type { ChatMetaFrame } from "../chat-listing.ts";
 import type { UsualModels } from "../usual-models.ts";
 import type { ReasoningEffort } from "../../core/models.ts";
-import { errorMessage, fail, reply, type FrameContext, type FrameHandlers, type Outcome } from "./context.ts";
+import { fail, trying, type FrameContext, type FrameHandlers, type Outcome } from "./context.ts";
 
 export interface ChatBackend {
   /** Tell every socket what happened in a chat; the backend calls it as events arrive. */
@@ -81,13 +81,8 @@ export interface ChatDeps {
 const NOT_HERE = "chats are served by loki's daemon, not this host";
 const DONE: Replies["chat_done"] = {};
 
-async function served<R>(backend: ChatBackend | undefined, work: (b: ChatBackend) => Promise<R>): Promise<Outcome<R>> {
-  if (!backend) return fail(NOT_HERE);
-  try {
-    return reply(await work(backend));
-  } catch (err) {
-    return fail(errorMessage(err));
-  }
+function served<R>(backend: ChatBackend | undefined, work: (b: ChatBackend) => Promise<R>): Promise<Outcome<R>> {
+  return backend ? trying(() => work(backend)) : Promise.resolve(fail(NOT_HERE));
 }
 
 async function agentsChange<R>(work: Promise<Outcome<R>>, ctx: FrameContext): Promise<Outcome<R>> {

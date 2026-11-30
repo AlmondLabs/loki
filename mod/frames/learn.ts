@@ -1,7 +1,7 @@
 import { toAnkiTsv, type Lesson, type LearnSnapshot, type WorkerStatus } from "../../core/learn/model.ts";
 import type { LearnStore } from "../learn.ts";
 import type { StartLesson } from "../learn-worker.ts";
-import { fail, reply, type FrameContext, type FrameHandlers } from "./context.ts";
+import { fail, reply, unavailable, type FrameContext, type FrameHandlers } from "./context.ts";
 
 export interface LearnDeps {
   learn?: {
@@ -14,24 +14,23 @@ export interface LearnDeps {
   };
 }
 
+const LEARN_REQUESTS = [
+  "learn_list",
+  "learn_grade",
+  "learn_edit",
+  "learn_reject",
+  "learn_restore",
+  "learn_forget",
+  "learn_settings",
+  "learn_run",
+  "learn_export",
+  "learn_lead_dismiss",
+  "learn_lead_restore",
+  "learn_lead_start",
+] as const;
+
 export function learnFrames({ learn }: LearnDeps): FrameHandlers {
-  if (!learn) {
-    const off = () => fail("learn is not available in this mod");
-    return {
-      learn_list: off,
-      learn_grade: off,
-      learn_edit: off,
-      learn_reject: off,
-      learn_restore: off,
-      learn_forget: off,
-      learn_settings: off,
-      learn_run: off,
-      learn_export: off,
-      learn_lead_dismiss: off,
-      learn_lead_restore: off,
-      learn_lead_start: off,
-    };
-  }
+  if (!learn) return unavailable(LEARN_REQUESTS, "learn is not available in this mod");
   const { store } = learn;
   const snapshot = (): LearnSnapshot => ({
     cards: store.cards(),

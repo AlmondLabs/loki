@@ -14,6 +14,19 @@ export const reply = <R>(r: R): Outcome<R> => ({ ok: true, reply: r });
 export const fail = (message: string): { ok: false; message: string } => ({ ok: false, message });
 export const errorMessage = (err: unknown): string => messageOf(err);
 
+export async function trying<R>(work: () => R | Promise<R>): Promise<Outcome<R>> {
+  try {
+    return reply(await work());
+  } catch (err) {
+    return fail(errorMessage(err));
+  }
+}
+
+export function unavailable(names: readonly RequestName[], message: string): FrameHandlers {
+  const off = () => fail(message);
+  return Object.fromEntries(names.map((n) => [n, off]));
+}
+
 type Maybe<T> = T | Promise<T>;
 export type RequestHandler<N extends RequestName> = (payload: PayloadOf<N>, ctx: FrameContext) => Maybe<Outcome<ReplyOf<N>>>;
 export type SendHandler<N extends SendName> = (payload: PayloadOf<N>, ctx: FrameContext) => Maybe<void>;

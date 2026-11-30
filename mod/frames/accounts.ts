@@ -9,7 +9,7 @@ import type { OutsideThreads } from "../outside-threads.ts";
 import type { GoogleSignIn } from "../google-signin.ts";
 import type { SlackSessions } from "../slack-session.ts";
 import { SlackClient } from "../slack.ts";
-import { errorMessage, fail, reply, type FrameHandlers } from "./context.ts";
+import { errorMessage, fail, reply, trying, type FrameHandlers, type Outcome } from "./context.ts";
 
 export interface AccountConnectDeps {
   agentExists: (agentId: string) => boolean;
@@ -53,13 +53,19 @@ export function accountFrames(deps: AccountsDeps): FrameHandlers {
     return deps.accounts;
   };
   const listed = () => reply({ accounts: need().list().map(accountView) });
-  const changed = async (accountId: string, threadId: string, write: (threads: ThreadWrites) => Promise<OutsideChange | null>) => {
-    if (!deps.threads) return fail(NO_THREADS);
-    try {
-      return reply({ account_id: accountId, thread_id: threadId, change: await write(deps.threads) });
-    } catch (err) {
-      return fail(errorMessage(err));
-    }
+  const changed = (
+    accountId: string,
+    threadId: string,
+    write: (threads: ThreadWrites) => Promise<OutsideChange | null>,
+  ):
+    | Outcome<{ account_id: string; thread_id: string; change: OutsideChange | null }>
+    | Promise<Outcome<{ account_id: string; thread_id: string; change: OutsideChange | null }>> => {
+    const threads = deps.threads;
+    return threads ? trying(async () => ({ account_id: accountId, thread_id: threadId, change: await write(threads) })) : fail(NO_THREADS);
+  };
+  const withOutside = <R>(whyOff: string, work: (outside: NonNullable<AccountsDeps["outside"]>) => Promise<R>): Promise<Outcome<R>> | Outcome<R> => {
+    const outside = deps.outside;
+    return outside ? trying(() => work(outside)) : fail(whyOff);
   };
   return {
     account_list: () => reply({ accounts: need().list().map(accountView), other_macs: deps.otherMacs?.() ?? [] }),
@@ -147,14 +153,7 @@ export function accountFrames(deps: AccountsDeps): FrameHandlers {
       }
       return listed();
     },
-    account_thread_archive: async ({ account_id: accountId, thread_id: threadId }) => {
-      if (!deps.threads) return fail(NO_THREADS);
-      try {
-        return reply({ account_id: accountId, thread_id: threadId, change: await deps.threads.archive(accountId, threadId) });
-      } catch (err) {
-        return fail(errorMessage(err));
-      }
-    },
+    account_thread_archive: ({ account_id: accountId, thread_id: threadId }) => changed(accountId, threadId, (threads) => threads.archive(accountId, threadId)),
     account_thread_mark_read: ({ account_id: accountId, thread_id: threadId }) =>
       changed(accountId, threadId, (threads) => threads.markRead(accountId, threadId)),
     account_thread_mark_unread: ({ account_id: accountId, thread_id: threadId }) =>
@@ -166,17 +165,12 @@ export function accountFrames(deps: AccountsDeps): FrameHandlers {
         await threads.restore(accountId, threadId, change);
         return null;
       }),
-    account_labels_list: async ({ account_id: accountId }) => {
-      if (!deps.threads) return fail(NO_THREADS);
-      try {
-        return reply({ account_id: accountId, labels: await deps.threads.labels(accountId) });
-      } catch (err) {
-        return fail(errorMessage(err));
-      }
+    account_labels_list: ({ account_id: accountId }) => {
+      const threads = deps.threads;
+      return threads ? trying(async () => ({ account_id: accountId, labels: await threads.labels(accountId) })) : fail(NO_THREADS);
     },
-    account_thread_read: async ({ account_id: accountId, thread_id: threadId, view, thread_ts: threadTs, direction, from, shown_from: shownFrom, ticket }) => {
-      if (!deps.outside) return fail("reading threads is not available in this mod");
-      try {
+    account_thread_read: ({ account_id: accountId, thread_id: threadId, view, thread_ts: threadTs, direction, from, shown_from: shownFrom, ticket }) =>
+      withOutside("reading threads is not available in this mod", async (outside) => {
         const ask = {
           ...(view ? { view } : {}),
           ...(threadTs ? { thread_ts: threadTs } : {}),
@@ -185,76 +179,50 @@ export function accountFrames(deps: AccountsDeps): FrameHandlers {
           ...(shownFrom ? { shown_from: shownFrom } : {}),
           ...(ticket ? { ticket } : {}),
         };
-        const read = await deps.outside.read(accountId, threadId, ask);
-        return reply({
+        const read = await outside.read(accountId, threadId, ask);
+        return {
           account_id: accountId,
           thread_id: threadId,
           messages: read.messages,
           ...(read.window ? { window: read.window } : {}),
           ...(read.link ? { link: read.link } : {}),
           ...(read.ticket ? { ticket: read.ticket } : {}),
-        });
-      } catch (err) {
-        return fail(errorMessage(err));
-      }
-    },
-    account_thread_reply: async ({ account_id: accountId, thread_id: threadId, text, then, mail, outbox_id: outboxId, thread_ts: threadTs, mentions }) => {
-      if (!deps.outside) return fail("replying is not available in this mod");
-      try {
-        return reply({
-          account_id: accountId,
-          thread_id: threadId,
-          ...(await deps.outside.reply(accountId, threadId, text, then, mail, outboxId, threadTs, mentions)),
-        });
-      } catch (err) {
-        return fail(errorMessage(err));
-      }
-    },
-    account_thread_compose: async ({ account_id: accountId, thread_id: threadId }) => {
-      if (!deps.outside) return fail("replying is not available in this mod");
-      try {
-        return reply({ account_id: accountId, thread_id: threadId, ...(await deps.outside.compose(accountId, threadId)) });
-      } catch (err) {
-        return fail(errorMessage(err));
-      }
-    },
-    account_thread_react: async ({ account_id: accountId, thread_id: threadId, message_id: messageId, name, on }) => {
-      if (!deps.outside) return fail("reacting is not available in this mod");
-      try {
-        await deps.outside.react(accountId, threadId, messageId, name, on);
-        return reply({ account_id: accountId, thread_id: threadId, message_id: messageId, name, on });
-      } catch (err) {
-        return fail(errorMessage(err));
-      }
-    },
-    account_emoji_search: async ({ account_id: accountId, query }) => {
-      if (!deps.outside) return fail("reacting is not available in this mod");
-      try {
-        return reply({ account_id: accountId, emoji: await deps.outside.searchEmoji(accountId, query) });
-      } catch (err) {
-        return fail(errorMessage(err));
-      }
-    },
-    account_people_search: async ({ account_id: accountId, query }) => {
-      if (!deps.outside) return fail("mentioning is not available in this mod");
-      try {
-        return reply({ account_id: accountId, people: await deps.outside.searchPeople(accountId, query) });
-      } catch (err) {
-        return fail(errorMessage(err));
-      }
-    },
+        };
+      }),
+    account_thread_reply: ({ account_id: accountId, thread_id: threadId, text, then, mail, outbox_id: outboxId, thread_ts: threadTs, mentions }) =>
+      withOutside("replying is not available in this mod", async (outside) => ({
+        account_id: accountId,
+        thread_id: threadId,
+        ...(await outside.reply(accountId, threadId, text, then, mail, outboxId, threadTs, mentions)),
+      })),
+    account_thread_compose: ({ account_id: accountId, thread_id: threadId }) =>
+      withOutside("replying is not available in this mod", async (outside) => ({
+        account_id: accountId,
+        thread_id: threadId,
+        ...(await outside.compose(accountId, threadId)),
+      })),
+    account_thread_react: ({ account_id: accountId, thread_id: threadId, message_id: messageId, name, on }) =>
+      withOutside("reacting is not available in this mod", async (outside) => {
+        await outside.react(accountId, threadId, messageId, name, on);
+        return { account_id: accountId, thread_id: threadId, message_id: messageId, name, on };
+      }),
+    account_emoji_search: ({ account_id: accountId, query }) =>
+      withOutside("reacting is not available in this mod", async (outside) => ({ account_id: accountId, emoji: await outside.searchEmoji(accountId, query) })),
+    account_people_search: ({ account_id: accountId, query }) =>
+      withOutside("mentioning is not available in this mod", async (outside) => ({
+        account_id: accountId,
+        people: await outside.searchPeople(accountId, query),
+      })),
     account_thread_unsend: ({ account_id: accountId, outbox_id: outboxId }) => {
       if (!deps.outside) return fail("replying is not available in this mod");
       return reply({ account_id: accountId, outbox_id: outboxId, undone: deps.outside.unsend(accountId, outboxId) });
     },
-    account_thread_resend: async ({ account_id: accountId, thread_id: threadId, outbox_id: outboxId }) => {
-      if (!deps.outside) return fail("replying is not available in this mod");
-      try {
-        return reply({ account_id: accountId, thread_id: threadId, ...(await deps.outside.resend(accountId, outboxId)) });
-      } catch (err) {
-        return fail(errorMessage(err));
-      }
-    },
+    account_thread_resend: ({ account_id: accountId, thread_id: threadId, outbox_id: outboxId }) =>
+      withOutside("replying is not available in this mod", async (outside) => ({
+        account_id: accountId,
+        thread_id: threadId,
+        ...(await outside.resend(accountId, outboxId)),
+      })),
     account_thread_discard: ({ account_id: accountId, outbox_id: outboxId }) => {
       if (!deps.outside) return fail("replying is not available in this mod");
       return reply({ account_id: accountId, outbox_id: outboxId, discarded: deps.outside.discardUnsent(accountId, outboxId) });
@@ -282,14 +250,14 @@ export function accountFrames(deps: AccountsDeps): FrameHandlers {
         return fail(errorMessage(err));
       }
     },
-    account_thread_handoff: async ({ account_id: accountId, thread_id: threadId, conversation_id: conversationId }) => {
-      if (!deps.handoff) return fail("handing off is not available in this mod");
-      try {
-        const out = await deps.handoff.handOff(accountId, threadId, { conversation_id: conversationId });
-        return reply({ account_id: accountId, thread_id: threadId, ...out });
-      } catch (err) {
-        return fail(errorMessage(err));
-      }
+    account_thread_handoff: ({ account_id: accountId, thread_id: threadId, conversation_id: conversationId }) => {
+      const handoff = deps.handoff;
+      if (!handoff) return fail("handing off is not available in this mod");
+      return trying(async () => ({
+        account_id: accountId,
+        thread_id: threadId,
+        ...(await handoff.handOff(accountId, threadId, { conversation_id: conversationId })),
+      }));
     },
     account_disconnect: async ({ account_id: accountId }) => {
       try {

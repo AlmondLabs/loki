@@ -1,12 +1,13 @@
 import { Type, type Static, type TObject, type TSchema } from "typebox";
 import { Compile } from "typebox/compile";
-import type { LanVia, OutsideChange, OutsideMessageChange, ReplyMention, SuggestionTarget } from "../frame-types.ts";
+import type { OutsideChange, OutsideMessageChange, ReplyMention, SuggestionTarget } from "../frame-types.ts";
 import { isPermissionMode, type PermissionMode } from "../chat-links.ts";
 import type { NoPayload, Parse, Raw } from "./types.ts";
 export type { NoPayload, Parse, Raw } from "./types.ts";
 
 export const str = (v: unknown): v is string => typeof v === "string";
 export const strOr = <T>(v: unknown, or: T): string | T => (typeof v === "string" ? v : or);
+export const optStrOrNull = (v: unknown): string | null | undefined => (v === undefined ? undefined : v === null ? null : str(v) ? v : undefined);
 export const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter(str) : []);
 export const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 export const allStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every(str);
@@ -22,13 +23,20 @@ export const OutboxIdSchema = Type.String({ pattern: "^[\\w-]{8,64}$" });
 export const ThreadTsSchema = Type.String({ pattern: "^\\d{1,12}\\.\\d{1,8}$" });
 export const EmojiNameSchema = Type.String({ pattern: "^[\\w+'-]{1,100}(::skin-tone-[2-6])?$" });
 
-const checkAgentId = Compile(AgentIdSchema);
-export function isAgentId(id: unknown): id is string {
-  return checkAgentId.Check(id);
+export function compiledCheck<S extends TSchema>(schema: S): (v: unknown) => v is Static<S> {
+  const validator = Compile(schema);
+  return (v: unknown): v is Static<S> => validator.Check(v);
 }
 
-const checkLanVia = Compile(LanViaSchema);
-export const isLanVia = (v: unknown): v is LanVia => checkLanVia.Check(v);
+export const checkNonEmpty = compiledCheck(NonEmptyStr);
+export const checkSha = compiledCheck(ShaSchema);
+export const checkEngineId = compiledCheck(EngineIdSchema);
+export const checkLearnId = compiledCheck(LearnIdSchema);
+export const checkOutboxId = compiledCheck(OutboxIdSchema);
+export const checkThreadTs = compiledCheck(ThreadTsSchema);
+export const checkEmojiName = compiledCheck(EmojiNameSchema);
+export const isAgentId = compiledCheck(AgentIdSchema);
+export const isLanVia = compiledCheck(LanViaSchema);
 
 export const SuggestionTargetExistingSchema = Type.Object({ agent_id: AgentIdSchema, conversation_id: NonEmptyStr });
 export const SuggestionTargetNewSchema = Type.Object({ agent_id: AgentIdSchema, folder: NonEmptyStr });
@@ -91,6 +99,40 @@ export const threadRef = (m: Raw): Static<typeof ThreadRefSchema> | string =>
     ? { account_id: m.account_id, thread_id: m.thread_id, home: strOr(m.home, null) }
     : "account_id and thread_id required";
 
+export const withChat =
+  <T extends object>(fn: (m: Raw, c: Static<typeof ChatRefSchema>) => T | string): Parse<Static<typeof ChatRefSchema> & T> =>
+  (m: Raw) => {
+    const c = chatRef(m);
+    if (typeof c === "string") return c;
+    const rest = fn(m, c);
+    return typeof rest === "string" ? rest : { ...c, ...rest };
+  };
+
+export const withThread =
+  <T extends object>(fn: (m: Raw, ref: Static<typeof ThreadRefSchema>) => T | string): Parse<Static<typeof ThreadRefSchema> & T> =>
+  (m: Raw) => {
+    const ref = threadRef(m);
+    if (typeof ref === "string") return ref;
+    const rest = fn(m, ref);
+    return typeof rest === "string" ? rest : { ...ref, ...rest };
+  };
+
+export const withMark =
+  <T extends object>(fn: (m: Raw, c: Static<typeof MarkSchema>) => T | string): Parse<Static<typeof MarkSchema> & T> =>
+  (m: Raw) => {
+    const c = mark(m);
+    if (typeof c === "string") return c;
+    const rest = fn(m, c);
+    return typeof rest === "string" ? rest : { ...c, ...rest };
+  };
+
+export const reqNonEmpty =
+  <K extends string>(key: K, err = `${key} required`): Parse<Record<K, string>> =>
+  (m: Raw) => {
+    const v = m[key];
+    return checkNonEmpty(v) ? ({ [key]: v } as Record<K, string>) : err;
+  };
+
 export const linkEnd = (v: unknown): { agent_id: string; conversation_id: string; title: string | null } | null => {
   const e = typeof v === "object" && v !== null ? (v as Raw) : {};
   return isAgentId(e.agent_id) && str(e.conversation_id) && e.conversation_id
@@ -138,15 +180,9 @@ export function compiledParser<S extends TObject>(schema: S, error: string): Par
   };
 }
 
-export function compiledCheck<S extends TSchema>(schema: S): (v: unknown) => v is Static<S> {
-  const validator = Compile(schema);
-  return (v: unknown): v is Static<S> => validator.Check(v);
-}
-
 export const InstantSchema = Type.String({ pattern: "^\\d{4}-\\d{2}-\\d{2}T" });
 const checkInstantFormat = Compile(InstantSchema);
 export const isInstant = (v: unknown): v is string => checkInstantFormat.Check(v) && !Number.isNaN(Date.parse(v));
 
 export const AddressLikeSchema = Type.String({ maxLength: 320, pattern: "^[^\r\n]*@[^\r\n]*$" });
-const checkAddressLike = Compile(AddressLikeSchema);
-export const addressLike = (v: unknown): v is string => checkAddressLike.Check(v);
+export const addressLike = compiledCheck(AddressLikeSchema);
