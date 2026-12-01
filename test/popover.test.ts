@@ -24,7 +24,8 @@ describe("a popover and its control", () => {
     const out = renderToStaticMarkup(createElement(Popover, { ...props, open: true, touch: true, side: "above" }, "the list"));
     expect(out).toMatch(/<button[^>]*aria-haspopup="dialog"[^>]*aria-expanded="true"[^>]*>Links<\/button><div[^>]*role="dialog"/);
     expect(out).toContain('aria-label="Links to other chats"');
-    expect(out).toContain('class="loki-popover loki-popover--above"');
+    expect(out).toContain('class="loki-popover ');
+    expect(out).toContain("bottom:calc(100% + 6px)");
     expect(out).toContain("the list");
   });
 });

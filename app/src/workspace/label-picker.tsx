@@ -58,7 +58,15 @@ export function LabelPicker({
   const handleKey = onKey(options.length, (i) => choose(options[i].id));
 
   return (
-    <div ref={boxRef} role="dialog" tabIndex={-1} aria-label="Add a Label" className="loki-popover loki-label-menu flex flex-col gap-0" onKeyDown={handleKey}>
+    <div
+      ref={boxRef}
+      role="dialog"
+      tabIndex={-1}
+      aria-label="Add a Label"
+      className="loki-popover loki-label-menu glass-strong shadow-float border border-transparent box-border absolute z-20 rounded-xl overflow-hidden p-0 flex flex-col gap-0 [&_[role=listbox]]:p-1 [&_[role=listbox]]:rounded-[inherit] [&_.loki-meta]:px-2 [&_.loki-meta]:py-1"
+      style={{ top: "auto", bottom: 6, right: 18, width: 220, maxWidth: "calc(100% - 16px)" }}
+      onKeyDown={handleKey}
+    >
       {busy && <Meta>Adding the label…</Meta>}
       {!labels && !error && <Meta>Loading labels…</Meta>}
       {labels?.length === 0 && <Meta wrap>This account has no labels of its own yet. Make them in Gmail.</Meta>}

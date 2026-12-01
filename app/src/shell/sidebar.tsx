@@ -64,14 +64,15 @@ export function sidebarToggleTop(shell: boolean = inDesktop, os: Platform = plat
 export function TitleStrip({ os = platform, shell = inDesktop, menuLabels = {} }: { os?: Platform; shell?: boolean; menuLabels?: Record<string, string> }) {
   const height = titlebarHeight(shell, os);
   if (!height) return null;
-  if (os === "macos") return <div data-drag-region="" aria-hidden className="loki-title-strip" style={{ height, zIndex: LAYER.rail }} />;
+  if (os === "macos")
+    return <div data-drag-region="" aria-hidden className="absolute inset-x-0 top-0 bg-transparent select-none" style={{ height, zIndex: LAYER.rail }} />;
   return <OwnTitleStrip os={os} height={height} menuLabels={menuLabels} />;
 }
 
 function OwnTitleStrip({ os, height, menuLabels }: { os: Platform; height: number; menuLabels: Record<string, string> }) {
   const maximized = useMaximized();
   return (
-    <div data-drag-region="" className="loki-title-strip loki-title-strip--own" style={{ height, zIndex: LAYER.strip }}>
+    <div data-drag-region="" className="absolute inset-x-0 top-0 flex items-stretch bg-transparent select-none" style={{ height, zIndex: LAYER.strip }}>
       <TitleMenu os={os} labels={menuLabels} />
       <WindowControls maximized={maximized} onAction={windowAction} />
     </div>
@@ -166,6 +167,11 @@ function savedFolds(): SidebarPref {
   return store ? loadSidebar(store) : { collapsed: [] };
 }
 
+const PLACE_CLS =
+  "flex h-7 cursor-default items-center gap-2 rounded-md border-0 bg-transparent px-2 text-left font-sans text-sm font-normal text-loki-fg aria-[current]:bg-loki-selection aria-[current]:text-loki-accent";
+const PLACE_ICON_CLS = "relative grid w-5 place-items-center text-inherit [&_svg]:size-4";
+const PLACE_TOOL_CLS = "grid size-5 flex-none place-items-center rounded-md border-0 bg-transparent p-0 text-loki-muted hover:bg-loki-hover hover:text-loki-fg";
+
 export function Places({
   segment,
   onSelect,
@@ -190,7 +196,7 @@ export function Places({
   };
   return (
     <div className="flex min-h-0 flex-1 shrink flex-col gap-px overflow-y-auto px-3 pb-3">
-      {SEGMENTS.filter((s) => s.id !== "settings").map((s) => {
+      {SEGMENTS.filter((s) => s.id !== "settings").map((s, groupIndex) => {
         const count = s.id === "flow" ? waiting : s.id === "learn" ? dueCards : s.id === "goals" ? goalsAttention : 0;
         const said = s.id === "flow" ? `${count} waiting` : s.id === "goals" ? `${count} needing focus` : `${count} due`;
         const own = sources[s.id];
@@ -200,14 +206,14 @@ export function Places({
             <button
               key={s.id}
               type="button"
-              className="loki-place"
+              className={PLACE_CLS}
               aria-current={here ? "page" : undefined}
               aria-label={count > 0 ? `${s.label}, ${said}` : s.label}
               title={`${s.label} (${s.key})`}
               aria-keyshortcuts={ariaShortcut(s.key)}
               onClick={() => onSelect(s.id)}
             >
-              <span className="loki-place-icon">
+              <span className={PLACE_ICON_CLS}>
                 <Icon name={PLACE_ICON[s.id]} size={18} />
               </span>
               <span className="min-w-0 flex-1 truncate">{s.label}</span>
@@ -221,19 +227,25 @@ export function Places({
         const folded = folds.collapsed.includes(s.id);
         const headingId = `loki-place-heading-${s.id}`;
         return (
-          <div key={s.id} className="loki-place-group flex flex-col gap-px">
-            <div className="loki-place-head">
+          <div key={s.id} className="flex flex-col gap-px">
+            <div className={`group/place-head relative flex h-7 items-center gap-0.5 pr-1 pl-2 ${groupIndex > 0 ? "mt-2" : ""}`}>
               <span id={headingId} className="min-w-0 flex-1 text-xs font-semibold text-loki-muted">
                 {s.label}
               </span>
               {own.action && (
-                <button type="button" className="loki-place-action" aria-label={own.action.label} title={own.action.label} onClick={own.action.onRun}>
+                <button
+                  type="button"
+                  className={`${PLACE_TOOL_CLS} cursor-pointer`}
+                  aria-label={own.action.label}
+                  title={own.action.label}
+                  onClick={own.action.onRun}
+                >
                   <Icon name={own.action.icon ?? "plus"} size={12} />
                 </button>
               )}
               <button
                 type="button"
-                className="loki-place-fold"
+                className={`${PLACE_TOOL_CLS} opacity-0 group-hover/place-head:opacity-100 focus-visible:opacity-100 aria-[expanded=false]:opacity-100`}
                 aria-expanded={!folded}
                 aria-label={`${s.label} sources`}
                 title={folded ? "Show" : "Hide"}
@@ -248,15 +260,15 @@ export function Places({
                   <li key={it.id}>
                     <button
                       type="button"
-                      className="loki-place"
+                      className={PLACE_CLS}
                       aria-current={here && own.selected === it.id ? "page" : undefined}
                       aria-label={[it.title, it.live && "working", it.count > 0 && `${it.count} waiting`].filter(Boolean).join(", ")}
                       title={i === 0 ? `${s.label} (${s.key})` : undefined}
                       onClick={() => own.onSelect(it.id)}
                     >
-                      <span className="loki-place-icon">
+                      <span className={PLACE_ICON_CLS}>
                         {it.face ?? (it.icon && <Icon name={it.icon} size={16} />)}
-                        {it.live && <span aria-hidden className="loki-list-row-live" />}
+                        {it.live && <span aria-hidden className="loki-list-row-live absolute right-0 -bottom-0.5" />}
                       </span>
                       <span className="min-w-0 flex-1 truncate">{it.title}</span>
                       {it.count > 0 && (
@@ -284,7 +296,7 @@ export function ColumnToggle({ open, onToggle }: { open: boolean; onToggle: () =
       aria-pressed={open}
       title={`${open ? "Hide" : "Show"} sidebar (${keyFor("column.toggle")})`}
       aria-keyshortcuts={ariaShortcut(keyFor("column.toggle"))}
-      className="loki-rail loki-sidebar-toggle grid place-items-center"
+      className="loki-rail loki-sidebar-toggle grid place-items-center aria-[pressed]:bg-transparent"
       style={{
         marginTop: 0,
         width: 28,

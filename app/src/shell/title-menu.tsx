@@ -60,7 +60,7 @@ export function TitleMenuItems({ groups, onPick, os = keyboard }: { groups: Titl
           </MenuPrimitive.SubmenuTrigger>
           <MenuPrimitive.Portal>
             <MenuPrimitive.Positioner className="isolate z-toast" align="start" side="right" sideOffset={0}>
-              <MenuPrimitive.Popup aria-label={g.title} className={`loki-popover ${MENU_POPUP_CLS} w-auto min-w-24`} style={{ minWidth: 260 }}>
+              <MenuPrimitive.Popup aria-label={g.title} className={`${MENU_POPUP_CLS} w-auto min-w-24`} style={{ minWidth: 260 }}>
                 {g.items.map((it, i) =>
                   "separator" in it ? (
                     <MenuSeparator key={`sep-after-${keyBefore(g.items, i)}`} />
@@ -116,7 +116,7 @@ export function TitleMenu({ os = keyboard, labels = {}, className }: { os?: Plat
             if (a && a !== document.body && !popup.current?.contains(a)) return false;
             return trigger.current ?? true;
           }}
-          className={cx("loki-popover loki-popover--anchored", !grows && "data-open:animate-none")}
+          className={cx("loki-popover", !grows && "data-open:animate-none")}
           style={{ minWidth: 180 }}
         >
           <TitleMenuItems groups={titleMenus(os, KEYMAP, labels)} os={os} onPick={runMenuItem} />

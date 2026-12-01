@@ -574,7 +574,7 @@ export function Shell() {
   const placeSlots = useMemo(() => ({ list: listSlot, detail: detailSlot }), [listSlot, detailSlot]);
 
   return (
-    <div className="loki-shell" style={{ position: "relative", height: "100%", overflow: "hidden" }}>
+    <div className="loki-shell bg-loki-bg" style={{ position: "relative", height: "100%", overflow: "hidden" }}>
       <div style={{ position: "absolute", inset: 0 }}>
         <div
           aria-hidden

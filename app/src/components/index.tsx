@@ -140,7 +140,17 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
 });
 
 export function NavButton({ current, className, type = "button", ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { current: boolean }) {
-  return <button type={type} aria-current={current ? "page" : undefined} className={cx("loki-nav", className)} {...rest} />;
+  return (
+    <button
+      type={type}
+      aria-current={current ? "page" : undefined}
+      className={cx(
+        "flex w-full box-border cursor-default items-center gap-2 rounded-md border border-transparent bg-transparent px-2 py-1 text-left font-sans text-sm text-loki-fg transition-colors [&:hover:not([aria-selected=true])]:bg-loki-hover aria-[current]:bg-loki-affirm aria-[current]:text-loki-on-affirm aria-[selected=true]:bg-loki-affirm aria-[selected=true]:text-loki-on-affirm",
+        className,
+      )}
+      {...rest}
+    />
+  );
 }
 
 export interface ChipProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -172,7 +182,7 @@ export function Chip(props: ChipProps) {
             : "border-loki-control-border text-loki-muted",
       label ? "font-semibold" : "font-normal",
       isStatic || tone ? "cursor-default" : "cursor-pointer",
-      float && "loki-chip--float",
+      float && "glass shadow-low",
       className?.includes("loki-suggestion-chip") && "loki-chip",
       className,
     );
@@ -223,9 +233,24 @@ interface FieldMods {
   bare?: boolean;
   inline?: boolean;
 }
-const FIELD_SIZE: Record<Size, string | null> = { sm: "loki-field--sm", md: null, touch: "loki-field--touch" };
+const FIELD_BASE =
+  "block w-full box-border min-h-9 px-3 py-1 border border-loki-control-border rounded-md bg-loki-well text-loki-fg font-sans text-sm leading-snug transition-colors placeholder:text-loki-muted placeholder:opacity-100 disabled:opacity-50 aria-[invalid=true]:border-loki-negative";
+const FIELD_SIZE: Record<Size, string | null> = { sm: "min-h-7 px-3 py-1 text-xs", md: null, touch: "min-h-11 p-3 text-sm" };
 const fieldClass = ({ size = "md", mono, bare, inline }: FieldMods, className?: string) =>
-  cx("loki-field", FIELD_SIZE[size], mono && "loki-field--mono", bare && "loki-field--bare", inline && "loki-field--inline", className);
+  cx(
+    FIELD_BASE,
+    !bare &&
+      !inline &&
+      "[&:hover:not(:disabled)]:border-loki-muted focus:border-loki-accent aria-[invalid=true]:focus:border-loki-negative [.loki-phone_&]:focus:border-loki-control-border",
+    FIELD_SIZE[size],
+    mono && "font-mono",
+    bare && "min-h-0 px-4 py-3 border-0 border-b border-loki-border rounded-none bg-transparent [&:hover:not(:disabled)]:border-loki-border",
+    inline &&
+      "min-h-0 px-1 py-0.5 -mx-1 border-transparent bg-transparent [&:hover:not(:disabled)]:border-loki-control-border [&:hover:not(:disabled)]:bg-loki-well focus:border-loki-control-border focus:bg-loki-well",
+    className,
+  );
+const inlineStyle = (inline: boolean | undefined, style: CSSProperties | undefined): CSSProperties | undefined =>
+  inline ? { width: "calc(100% + 8px)", font: "inherit", lineHeight: "inherit", ...style } : style;
 
 export type FieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & FieldMods;
 export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field({ size, mono, bare, inline, className, style, ...rest }, ref) {
@@ -254,12 +279,19 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field({ s
         />
       </div>
     );
-  return <input ref={ref} className={fieldClass({ size, mono, bare, inline }, className)} style={style} {...rest} />;
+  return <input ref={ref} className={fieldClass({ size, mono, bare, inline }, className)} style={inlineStyle(inline, style)} {...rest} />;
 });
 
 export type TextAreaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & FieldMods;
-export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function TextArea({ size, mono, bare, inline, className, ...rest }, ref) {
-  return <textarea ref={ref} className={fieldClass({ size, mono, bare, inline }, className)} {...rest} />;
+export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function TextArea({ size, mono, bare, inline, className, style, ...rest }, ref) {
+  return (
+    <textarea
+      ref={ref}
+      className={cx(fieldClass({ size, mono, bare, inline }, className), "resize-none overflow-y-auto")}
+      style={inlineStyle(inline, style)}
+      {...rest}
+    />
+  );
 });
 
 export interface RowProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -330,7 +362,7 @@ function DialogSheet({
 }: SheetProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [grows] = useState(() => lastInput() === "pointer");
-  const viewportStyle = { zIndex, ...(top ? ({ "--sheet-top": top } as CSSProperties) : null) };
+  const viewportStyle = { zIndex, paddingTop: top ?? "6vh", ...(top ? ({ "--sheet-top": top } as CSSProperties) : null) };
   return (
     <Dialog
       open
@@ -340,16 +372,35 @@ function DialogSheet({
       }}
     >
       <DialogPortal>
-        <DialogOverlay className={cx("loki-sheet-veil", clear && "loki-sheet-veil--clear")} data-grow={grows || undefined} style={{ zIndex }} />
-        <DialogViewport className={cx("loki-sheet-viewport", scroll && "loki-sheet-viewport--scroll")} style={viewportStyle}>
+        <DialogOverlay
+          className={cx("loki-sheet-veil fixed inset-0 [backdrop-filter:none]", clear ? "bg-transparent [animation:none]" : "bg-loki-veil")}
+          data-grow={grows || undefined}
+          style={{ zIndex }}
+        />
+        <DialogViewport
+          className={cx(
+            "box-border grid place-items-start justify-center",
+            scroll && "overflow-y-auto [&>.loki-sheet-card]:max-h-none [&>.loki-sheet-card]:overflow-visible [&>.loki-sheet-card]:mb-12",
+          )}
+          style={viewportStyle}
+        >
           <DialogPopup
             ref={cardRef}
             aria-modal="true"
             aria-label={label}
             initialFocus={() => (cardRef.current && firstControl(cardRef.current)) ?? true}
             data-grow={grows || undefined}
-            className={cx("loki-sheet", "loki-sheet-card", className)}
-            style={{ width, ...(height !== undefined ? { height, maxHeight: "none" } : null), ...style }}
+            className={cx(
+              "loki-sheet loki-sheet-card glass-strong shadow-sheet border border-transparent box-border flex flex-col rounded-xl overflow-hidden",
+              className,
+            )}
+            style={{
+              width,
+              maxWidth: "calc(100% - 48px)",
+              maxHeight: height !== undefined ? "none" : "84vh",
+              ...(height !== undefined ? { height } : null),
+              ...style,
+            }}
             {...cardProps}
           >
             {children}
@@ -394,7 +445,7 @@ function BottomSheet({ label, onClose, zIndex = LAYER.modal, escape = !!onClose,
   const sheet: ReactNode = (
     <div
       ref={veilRef}
-      className="loki-veil loki-veil--bottom"
+      className="loki-veil loki-veil--bottom absolute inset-0 box-border bg-loki-veil flex flex-col justify-end pt-0"
       data-sheet
       data-grow
       style={{ zIndex }}
@@ -434,8 +485,11 @@ function BottomSheet({ label, onClose, zIndex = LAYER.modal, escape = !!onClose,
         aria-modal="true"
         aria-label={label}
         data-grow
-        className={cx("loki-sheet", "loki-sheet-card", "loki-sheet-card--bottom", className)}
-        style={style}
+        className={cx(
+          "loki-sheet loki-sheet-card loki-sheet-card--bottom glass-strong shadow-sheet border border-b-0 border-x-0 border-transparent box-border w-full max-w-none flex flex-col rounded-t-xl rounded-b-none overflow-hidden",
+          className,
+        )}
+        style={{ maxHeight: "92vh", ...style }}
         {...cardProps}
       >
         {children}
@@ -521,9 +575,16 @@ export function Popover({
             panelRef={ref}
             onClose={() => onOpenChange(false)}
             initialFocus={initialFocus}
-            className={cx("loki-popover", side === "above" && "loki-popover--above", className)}
+            className={cx("loki-popover glass-strong shadow-float border border-transparent box-border absolute z-20 rounded-xl overflow-hidden", className)}
             data-grow={grows || undefined}
-            style={{ [anchor]: 8, width, transformOrigin: `${side === "above" ? "bottom" : "top"} ${anchor}`, ...style }}
+            style={{
+              maxWidth: "calc(100% - 16px)",
+              ...(side === "above" ? { top: "auto", bottom: "calc(100% + 6px)" } : { top: 30 }),
+              [anchor]: 8,
+              width,
+              transformOrigin: `${side === "above" ? "bottom" : "top"} ${anchor}`,
+              ...style,
+            }}
             {...rest}
           />
         )}
@@ -544,7 +605,7 @@ export function Popover({
             data-slot="popover-content"
             initialFocus={initialFocus ? () => initialFocus() ?? true : true}
             className={cx(
-              "loki-popover loki-popover--anchored flex w-72 origin-(--transform-origin) flex-col gap-0 rounded-lg bg-popover p-0 text-sm text-popover-foreground shadow-float ring-1 ring-foreground/10 outline-hidden duration-100 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+              "loki-popover static max-w-none glass-strong border border-transparent flex w-72 origin-(--transform-origin) flex-col gap-0 rounded-xl overflow-hidden p-0 text-sm text-popover-foreground shadow-float outline-hidden duration-100 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
               !grows && "data-open:animate-none",
               className,
             )}

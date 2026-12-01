@@ -182,7 +182,7 @@ export function Settings({
     <div className="grid grid-cols-[200px_1fr] flex-1" style={{ minHeight: 0 }}>
       <nav
         aria-label="Preferences"
-        className={cn(windowed && "loki-settings-nav", "flex flex-col")}
+        className={cn(windowed && "loki-settings-nav bg-loki-panel", "flex flex-col")}
         style={{
           minHeight: 0,
           padding: windowed ? "0 8px 0" : "8px 8px 0",

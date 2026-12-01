@@ -26,6 +26,8 @@ export function Fact({ label, value, mono = false }: { label: string; value: Rea
   );
 }
 
+export const SETTINGS_BLOCK_CLS = "rounded-xl border border-loki-border bg-loki-bg px-3 divide-y divide-loki-border";
+
 export function Block({ title, help, children }: { title?: string; help?: string; children: React.ReactNode }) {
   return (
     <section className="grid">
@@ -34,7 +36,7 @@ export function Block({ title, help, children }: { title?: string; help?: string
           {title}
         </h4>
       )}
-      <div className="loki-settings-block">{children}</div>
+      <div className={SETTINGS_BLOCK_CLS}>{children}</div>
       {help && (
         <div className="loki-meta loki-meta--wrap" style={{ marginTop: 8, paddingInline: 12, lineHeight: 1.45 }}>
           {sentence(help)}
@@ -83,9 +85,16 @@ export function Segmented<T extends string>({
   label: string;
 }) {
   return (
-    <span role="group" aria-label={label} className="loki-segmented">
+    <span role="group" aria-label={label} className="inline-flex gap-0.5 rounded-lg border-0 bg-loki-hover p-0.5">
       {options.map((o) => (
-        <button key={o} type="button" aria-pressed={value === o} onClick={() => onPick(o)}>
+        <button
+          key={o}
+          type="button"
+          aria-pressed={value === o}
+          onClick={() => onPick(o)}
+          className="cursor-pointer rounded-md border border-transparent bg-transparent px-3 font-sans text-xs font-normal whitespace-nowrap text-loki-muted transition-colors [&:hover:not([aria-pressed=true])]:text-loki-fg aria-[pressed=true]:bg-loki-segment aria-[pressed=true]:font-semibold aria-[pressed=true]:text-loki-fg aria-[pressed=true]:shadow-low"
+          style={{ minHeight: 26 }}
+        >
           {labels[o] ?? o}
         </button>
       ))}
@@ -164,7 +173,7 @@ export function Fold({ title, children }: { title: string; children: React.React
           {open ? "Hide" : "Show"}
         </Button>
       </div>
-      {open && <div className="loki-settings-block">{children}</div>}
+      {open && <div className={SETTINGS_BLOCK_CLS}>{children}</div>}
     </section>
   );
 }

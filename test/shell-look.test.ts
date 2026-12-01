@@ -27,19 +27,24 @@ describe("the window shell on Liquid Glass", () => {
 
 describe("search, sheets, menus and floating chips on Liquid Glass (U7)", () => {
   test("every sheet, popover and type-ahead list is strong glass, and floating chips are glass, from the glass tokens", () => {
-    const sheets = must(/\.loki-sheet-card,\s*\.loki-popover,\s*\.loki-mail-suggest \{([^}]*)\}/.exec(css), "the sheet rule")[1];
-    expect(sheets).toContain("var(--loki-glass-strong)");
-    expect(sheets).toContain("var(--loki-glass-blur)");
-    const chips = must(/\.loki-chip--float \{([^}]*)\}/.exec(css), "the chip rule")[1];
-    expect(chips).toContain("var(--loki-glass)");
-    expect(`${sheets}${chips}`).not.toMatch(/blur\(/);
+    const components = readFileSync(join(APP, "components", "index.tsx"), "utf8");
+    const suggest = must(/\.loki-mail-suggest \{([^}]*)\}/.exec(css), "the suggest rule")[1];
+    expect(suggest).toContain("var(--loki-glass-strong)");
+    expect(suggest).toContain("var(--loki-glass-blur)");
+    expect(components).toContain("loki-sheet-card glass-strong");
+    expect(components).toContain("loki-popover glass-strong");
+    expect(components).toContain('float && "glass shadow-low"');
+    const utilGlass = must(/@utility glass \{([^}]*)\}/.exec(css), "glass utility")[1];
+    const utilStrong = must(/@utility glass-strong \{([^}]*)\}/.exec(css), "glass-strong utility")[1];
+    expect(`${utilGlass}${utilStrong}${suggest}`).not.toMatch(/blur\(/);
   });
 });
 
 describe("Preferences and every tab row on Liquid Glass (U8)", () => {
   test("settings sit in a rounded group and a segmented control raises its chosen value", () => {
-    expect(must(/\.loki-settings-block \{([^}]*)\}/.exec(css), "the block rule")[1]).toContain("border-radius: var(--radius-xl)");
-    expect(must(/\.loki-segmented > button\[aria-pressed="true"\] \{([^}]*)\}/.exec(css), "the chosen segment")[1]).toContain("var(--loki-segment)");
+    const layout = readFileSync(join(APP, "settings", "layout.tsx"), "utf8");
+    expect(layout).toContain("rounded-xl");
+    expect(layout).toContain("aria-[pressed=true]:bg-loki-segment");
   });
 
   test("a tab row is Base UI's Tabs in a capsule that hugs its tabs; the pane header's track is glass, the chosen tab lit", () => {
@@ -81,7 +86,11 @@ describe("Windows and Linux on Liquid Glass (U10)", () => {
 
   test("the ☰ menu on Windows and Linux is the same strong glass as a Mac's menus, solid where glass is off", () => {
     const menu = readFileSync(join(APP, "shell", "title-menu.tsx"), "utf8");
-    expect(menu.match(/className=\{?[^>]*loki-popover/g)?.length).toBe(2);
+    const menuItems = readFileSync(join(APP, "shell", "menu-items.tsx"), "utf8");
+    expect(menuItems).toContain("loki-popover");
+    expect(menuItems).toContain("glass-strong");
+    expect(menu).toContain("MENU_POPUP_CLS");
+    expect(menu).toContain("<MenuContent");
   });
 });
 
@@ -119,13 +128,17 @@ describe("one sidebar in place of the rail (U12)", () => {
   });
 
   test("only the row showing takes the accent; the others' symbols are in the label colour", () => {
-    expect(must(/\.loki-place\[aria-current\] \{([^}]*)\}/.exec(css), "the current place")[1]).toContain("var(--loki-accent)");
-    expect(must(/\.loki-place-icon \{([^}]*)\}/.exec(css), "the place icon")[1]).not.toContain("var(--loki-accent)");
+    const placeCls = /const PLACE_CLS =\s*"([^"]+)"/.exec(sidebar)?.[1] ?? "";
+    const iconCls = /const PLACE_ICON_CLS = "([^"]+)"/.exec(sidebar)?.[1] ?? "";
+    expect(placeCls).toContain("aria-[current]:text-loki-accent");
+    expect(iconCls).toContain("text-inherit");
+    expect(iconCls).not.toContain("text-loki-accent");
   });
 
   test("the place showing is filled, never bold", () => {
-    expect(must(/\.loki-place\[aria-current\] \{([^}]*)\}/.exec(css), "the current place")[1]).toContain("var(--loki-selection)");
-    expect(must(/\n\.loki-place \{([^}]*)\}/.exec(css), "the place rule")[1]).toContain("font-weight: 400");
+    const placeCls = /const PLACE_CLS =\s*"([^"]+)"/.exec(sidebar)?.[1] ?? "";
+    expect(placeCls).toContain("aria-[current]:bg-loki-selection");
+    expect(placeCls).toContain("font-normal");
   });
 
   test("the window has no rail: the sections are the places, and Preferences is ⌘, and the menu bar's", async () => {
@@ -187,7 +200,8 @@ describe("the chat's toolbar and the sidebar's real material (U13)", () => {
     const { GLASS_INSET, GLASS_LIGHTS, LIST_BAR, PLACE_PADDING, sidebarToggleLeft, sidebarToggleLeftShown } = await import("../app/src/shell/sidebar.tsx");
     const { SIDEBAR_MIN } = await import("../app/src/shell/columns.ts");
     expect(sidebarToggleLeftShown(280, true, "macos") + 28 - 5).toBe(GLASS_INSET + 280 - 12 - PLACE_PADDING);
-    expect(css).toMatch(new RegExp(`\\.loki-place \\{[^}]*padding: 0 ${PLACE_PADDING}px;`));
+    expect(sidebar).toContain("px-2");
+    expect(PLACE_PADDING).toBe(8);
     expect(css).toMatch(new RegExp(`\\.loki-content-list-bar \\{[^}]*padding: 4px 8px 4px ${LIST_BAR.padding}px;[^}]*\\}`));
     expect(css).toMatch(new RegExp(`\\.loki-content-list-bar \\{[^}]*gap: ${LIST_BAR.gap}px;`));
     expect(sidebarToggleLeftShown(SIDEBAR_MIN, true, "macos")).toBeGreaterThan(GLASS_LIGHTS.right);

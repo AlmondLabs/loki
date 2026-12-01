@@ -39,7 +39,7 @@ const key = (k: string, mods: Partial<{ meta: boolean; ctrl: boolean; shift: boo
 
 describe("the title strip (plan 014 U4, KTD4)", () => {
   test("the Mac's strip is the bare drag region it always was: no buttons, the lights are the system's", () => {
-    expect(strip("macos")).toBe(`<div data-drag-region="" aria-hidden="true" class="loki-title-strip" style="height:28px;z-index:${LAYER.rail}"></div>`);
+    expect(strip("macos")).toMatch(new RegExp(`^<div data-drag-region="" aria-hidden="true" class="[^"]*" style="height:28px;z-index:${LAYER.rail}"></div>$`));
     expect(titlebarHeight(true, "macos")).toBe(28);
   });
 
@@ -54,7 +54,7 @@ describe("the title strip (plan 014 U4, KTD4)", () => {
     for (const os of ["windows", "linux"] as const) {
       const out = strip(os);
       expect(out).toContain("data-drag-region");
-      expect(out).not.toContain('aria-hidden="true" class="loki-title-strip"');
+      expect(out).not.toMatch(/^<div[^>]*aria-hidden="true"/);
       const labels = [...out.matchAll(/<button[^>]*aria-label="([^"]+)"/g)].map((m) => m[1]);
       expect(labels).toEqual(["Menu", "Minimise", "Maximise", "Close"]);
       expect(out).toContain('aria-haspopup="menu"');
@@ -88,7 +88,7 @@ describe("the title strip (plan 014 U4, KTD4)", () => {
         head: createElement(Places, { segment: "learn", onSelect: () => {}, waiting: 0 }),
       }),
     );
-    expect(out).toMatch(/^<nav class="loki-column" aria-label="Sidebar"/);
+    expect(out).toMatch(/^<nav class="loki-column\b[^"]*" aria-label="Sidebar"/);
     expect(out.match(/<nav/g)?.length).toBe(1);
     expect(out).not.toContain("<aside");
   });

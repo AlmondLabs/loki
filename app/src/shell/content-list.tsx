@@ -240,7 +240,7 @@ function ListSearch({ label, query, onQuery }: { label: string; query: string; o
   const searchRef = useRef<HTMLInputElement>(null);
   useEffect(() => registerActions({ "list.search": () => searchRef.current?.focus() }), []);
   return (
-    <div className="loki-content-list-search flex-none px-1 pb-2">
+    <div className="flex-none px-1 pb-2">
       <Field
         ref={searchRef}
         size="sm"

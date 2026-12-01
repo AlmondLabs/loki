@@ -6,7 +6,7 @@ import { PANE_INSET } from "../app/src/settings/settings.tsx";
 
 const APP = join(import.meta.dirname, "..", "app", "src");
 const css = readFileSync(join(APP, "styles.css"), "utf8");
-const settings = readFileSync(join(APP, "settings", "settings.tsx"), "utf8");
+const components = readFileSync(join(APP, "components", "index.tsx"), "utf8");
 const pageList = readFileSync(join(APP, "settings", "page-list.tsx"), "utf8");
 
 function decls(selector: string): Map<string, string> {
@@ -30,9 +30,8 @@ function paddingLeft(padding: string): number {
   return parseFloat(w.length === 4 ? w[3] : w.length > 1 ? w[1] : w[0]);
 }
 
-const borderWidth = (border: string) => parseFloat(border);
-
 describe("Preferences' pane starts at the detail panes' 20px edge", () => {
+  const settings = readFileSync(join(APP, "settings", "settings.tsx"), "utf8");
   test("the header's line and the body both pad 20 on the left, and no page has a tab track (plan 2026-11-15-1035, R10)", () => {
     expect(PANE_INSET).toBe(20);
     expect(settings).toMatch(/className="loki-pane-header-line[ "]/);
@@ -43,14 +42,19 @@ describe("Preferences' pane starts at the detail panes' 20px edge", () => {
 });
 
 describe("Preferences' nav has one text edge", () => {
+  const settings = readFileSync(join(APP, "settings", "settings.tsx"), "utf8");
   test("the title's left padding puts it on the page names' text edge, the row's padding and border", () => {
-    const row = decls(".loki-nav");
-    expect(NAV_ROW_PADDING).toBe(paddingLeft(row.get("padding") ?? ""));
-    expect(NAV_TEXT_INSET).toBe(NAV_ROW_PADDING + borderWidth(row.get("border") ?? ""));
+    const navSrc = /export function NavButton[\s\S]*?<button[\s\S]*?\/>/.exec(components)?.[0] ?? "";
+    expect(navSrc).toContain("px-2");
+    expect(navSrc).toContain("border border-transparent");
+    expect(NAV_ROW_PADDING).toBe(8);
+    expect(NAV_TEXT_INSET).toBe(NAV_ROW_PADDING + 1);
     expect(settings).toContain("padding: `4px ${NAV_TEXT_INSET}px 12px`");
   });
   test("the search field's text starts there too: its border is the row's, and it takes the row's padding", () => {
-    expect(borderWidth(decls(".loki-field").get("border") ?? "")).toBe(NAV_TEXT_INSET - NAV_ROW_PADDING);
+    const fieldSrc = /const FIELD_BASE =\s*"([^"]+)"/.exec(components)?.[1] ?? "";
+    expect(fieldSrc).toContain("border border-loki-control-border");
+    expect(NAV_TEXT_INSET - NAV_ROW_PADDING).toBe(1);
     expect(pageList).toContain("style={{ paddingInline: NAV_ROW_PADDING }}");
   });
 });
