@@ -1,62 +1,13 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Field } from "../components";
-import { DESK_NAME_MAX, cleanDeskName } from "../shell/sidebar-model";
-import { cleanPurpose, saveRename } from "../workspace/rename-chat";
+import { DESK_NAME_MAX } from "../shell/sidebar-model";
+import { useRenameForm, type RenameDeskProps } from "../workspace/rename-chat";
 
 import { PhoneSheet } from "./ui";
 
-export function RenameSheet({
-  name,
-  onRename,
-  onClose,
-  purpose = null,
-  onPurpose,
-}: {
-  name: string;
-  onRename: (name: string) => Promise<string | null>;
-  onClose: () => void;
-  purpose?: string | null;
-  onPurpose?: (purpose: string) => Promise<string | null>;
-}) {
-  const [value, setValue] = useState(name);
-  const [purposeValue, setPurposeValue] = useState(purpose ?? "");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const fieldRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    const t = setTimeout(() => fieldRef.current?.select(), 0);
-    return () => clearTimeout(t);
-  }, []);
-
-  const next = cleanDeskName(value);
-  const nextPurpose = cleanPurpose(purposeValue);
-  const renamed = !!next && next !== name.trim();
-  const repurposed = !!onPurpose && nextPurpose !== (purpose ?? "");
-  const canSave = !!next && (renamed || repurposed) && !busy;
-  const save = async () => {
-    if (!canSave) return;
-    setBusy(true);
-    setError(null);
-    const renameArg = renamed ? next : null;
-    const purposeArg = repurposed ? nextPurpose : null;
-    let err: string | null;
-    try {
-      err = await saveRename({ name: renameArg, purpose: purposeArg }, onRename, onPurpose);
-    } catch (e) {
-      setBusy(false);
-      throw e;
-    }
-    setBusy(false);
-    if (err) setError(err);
-    else onClose();
-  };
+export function RenameSheet(props: RenameDeskProps) {
+  const { onClose, onPurpose } = props;
   // Outside (HTML): a form of two fields and no submit button does not submit on Return, so each field saves on it.
-  const saveOnReturn = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-      e.preventDefault();
-      void save();
-    }
-  };
+  const { value, setValue, purposeValue, setPurposeValue, busy, error, setError, fieldRef, canSave, save, onEnter: saveOnReturn } = useRenameForm(props);
   return (
     <PhoneSheet
       label="Rename chat"

@@ -1,8 +1,9 @@
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent } from "react";
 import type { NewAgentOptions } from "../../../core/attention/chat-client.ts";
 import type { ModelEntry } from "../../../core/models.ts";
 import { Button, Field, Meta, Sheet, TextArea } from "../components";
 import { formatKeys } from "../shell/keymap";
+import { useAgentDraft } from "../shell/use-agent-draft";
 import { ModelSelect } from "./model-select";
 
 export const PERSONA_HINT =
@@ -21,35 +22,27 @@ export function NewAgent({
   onCancel: () => void;
   canCancel: boolean;
 }) {
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [persona, setPersona] = useState("");
-  const [model, setModel] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    name,
+    setName,
+    description,
+    setDescription,
+    persona,
+    setPersona,
+    model,
+    setModel,
+    busy,
+    error,
+    create: submit,
+  } = useAgentDraft(
+    async (opts) => {
+      const err = await onCreate(opts);
+      return err ? { error: err } : { id: "" };
+    },
+    () => {},
+  );
   const loadModels = useEffectEvent(onLoadModels);
   useEffect(() => loadModels(), []);
-
-  const submit = async () => {
-    if (busy || !name.trim()) return;
-    setBusy(true);
-    setError(null);
-    const opts: NewAgentOptions = {
-      name: name.trim(),
-      description: description.trim() || undefined,
-      persona: persona.trim() || undefined,
-      model: model.trim() || undefined,
-    };
-    let err: string | null;
-    try {
-      err = await onCreate(opts);
-    } catch (e) {
-      setBusy(false);
-      throw e;
-    }
-    setBusy(false);
-    if (err) setError(err);
-  };
 
   return (
     <Sheet label="New agent" onClose={canCancel ? onCancel : undefined} width={520} top="10vh" scroll>

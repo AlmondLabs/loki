@@ -7,22 +7,22 @@ import type { McpServers } from "./servers.ts";
 
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 
-export class McpProxy {
-  private readonly servers: McpServers;
-  private readonly version: string;
-  private readonly tokensByServer = new Map<string, string>();
-  private readonly serversByToken = new Map<string, string>();
+export class LoopbackMcpHttp<T> {
+  private readonly opts: { resolve: (token: string) => T | undefined; server: (target: T) => McpServer; noPortError: string };
   private http: HttpServer | null = null;
-  private url: string | null = null;
+  private urlValue: string | null = null;
   private starting: Promise<string> | null = null;
 
-  constructor(opts: { servers: McpServers; version: string }) {
-    this.servers = opts.servers;
-    this.version = opts.version;
+  constructor(opts: { resolve: (token: string) => T | undefined; server: (target: T) => McpServer; noPortError: string }) {
+    this.opts = opts;
   }
 
-  private ensureStarted(): Promise<string> {
-    if (this.url) return Promise.resolve(this.url);
+  url(): string | null {
+    return this.urlValue;
+  }
+
+  start(): Promise<string> {
+    if (this.urlValue) return Promise.resolve(this.urlValue);
     if (this.starting) return this.starting;
     this.starting = (async () => {
       // Outside (Node): an unhandled rejection ends the daemon, so a request that fails fails alone.
@@ -38,46 +38,27 @@ export class McpProxy {
       });
       this.http = http;
       const address = http.address();
-      if (!address || typeof address === "string") throw new Error("MCP proxy endpoint has no port");
-      this.url = `http://127.0.0.1:${address.port}/mcp`;
-      return this.url;
+      if (!address || typeof address === "string") throw new Error(this.opts.noPortError);
+      this.urlValue = `http://127.0.0.1:${address.port}/mcp`;
+      return this.urlValue;
     })().finally(() => {
       this.starting = null;
     });
     return this.starting;
   }
 
-  async serverFor(name: string): Promise<acp.McpServer> {
-    const url = await this.ensureStarted();
-    let token = this.tokensByServer.get(name);
-    if (!token) {
-      token = randomUUID();
-      this.tokensByServer.set(name, token);
-      this.serversByToken.set(token, name);
-    }
-    return { type: "http", name, url, headers: [{ name: "authorization", value: `Bearer ${token}` }] };
-  }
-
-  forget(name: string): void {
-    const token = this.tokensByServer.get(name);
-    this.tokensByServer.delete(name);
-    if (token) this.serversByToken.delete(token);
-  }
-
   async stop(): Promise<void> {
     const http = this.http;
     this.http = null;
-    this.url = null;
+    this.urlValue = null;
     this.starting = null;
-    this.tokensByServer.clear();
-    this.serversByToken.clear();
     if (http) await new Promise<void>((resolve) => http.close(() => resolve()));
   }
 
   private async serve(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const token = /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1];
-    const serverName = token ? this.serversByToken.get(token) : undefined;
-    if (!serverName) {
+    const target = token ? this.opts.resolve(token) : undefined;
+    if (!target) {
       res.writeHead(401).end();
       return;
     }
@@ -100,7 +81,7 @@ export class McpProxy {
       headers,
       ...(method === "GET" || method === "HEAD" ? {} : { body: Buffer.concat(chunks) }),
     });
-    const handler = createMcpHandler(() => this.server(serverName), { responseMode: "json" });
+    const handler = createMcpHandler(() => this.opts.server(target), { responseMode: "json" });
     try {
       const response = await handler.fetch(request);
       res.writeHead(response.status, Object.fromEntries(response.headers));
@@ -108,6 +89,47 @@ export class McpProxy {
     } finally {
       await handler.close();
     }
+  }
+}
+
+export class McpProxy {
+  private readonly servers: McpServers;
+  private readonly version: string;
+  private readonly tokensByServer = new Map<string, string>();
+  private readonly serversByToken = new Map<string, string>();
+  private readonly http: LoopbackMcpHttp<string>;
+
+  constructor(opts: { servers: McpServers; version: string }) {
+    this.servers = opts.servers;
+    this.version = opts.version;
+    this.http = new LoopbackMcpHttp({
+      resolve: (token) => this.serversByToken.get(token),
+      server: (name) => this.server(name),
+      noPortError: "MCP proxy endpoint has no port",
+    });
+  }
+
+  async serverFor(name: string): Promise<acp.McpServer> {
+    const url = await this.http.start();
+    let token = this.tokensByServer.get(name);
+    if (!token) {
+      token = randomUUID();
+      this.tokensByServer.set(name, token);
+      this.serversByToken.set(token, name);
+    }
+    return { type: "http", name, url, headers: [{ name: "authorization", value: `Bearer ${token}` }] };
+  }
+
+  forget(name: string): void {
+    const token = this.tokensByServer.get(name);
+    this.tokensByServer.delete(name);
+    if (token) this.serversByToken.delete(token);
+  }
+
+  async stop(): Promise<void> {
+    this.tokensByServer.clear();
+    this.serversByToken.clear();
+    await this.http.stop();
   }
 
   private server(name: string): McpServer {

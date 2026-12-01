@@ -1,13 +1,19 @@
 import { useAttention } from "../../../core/attention/use-attention.ts";
-import { resolveDesktopLane, useActiveLaneId } from "../shared/active-lane";
+import { resolveDesktopLane, resolveLane, useActiveLaneId } from "../shared/active-lane";
 import { pageActivity, pageVisibility } from "../shared/page-activity";
 import type { Workspace } from "./types";
 
-export function useShellAttention(desk: Workspace) {
+export function useShellAttention(desk: Workspace, surface: "desktop" | "phone" = "desktop") {
   const { attention } = desk;
-  const [laneId, setLaneId] = useActiveLaneId("desktop");
-  const catchUp = useAttention({
-    lane: { id: laneId, setId: setLaneId, lanes: attention.lanes, setLanes: attention.setLanes, resolve: resolveDesktopLane },
+  const [laneId, setLaneId] = useActiveLaneId(surface);
+  return useAttention({
+    lane: {
+      id: laneId,
+      setId: setLaneId,
+      lanes: attention.lanes,
+      setLanes: surface === "desktop" ? attention.setLanes : null,
+      resolve: surface === "desktop" ? resolveDesktopLane : resolveLane,
+    },
     enabled: attention.available,
     makeClient: attention.makeClient,
     seen: attention.seen,
@@ -26,5 +32,4 @@ export function useShellAttention(desk: Workspace) {
     activity: pageActivity,
     visibility: pageVisibility,
   });
-  return catchUp;
 }
