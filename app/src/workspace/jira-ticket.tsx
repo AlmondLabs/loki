@@ -33,46 +33,55 @@ const byWhen = (c: { by: string; at: string }) => [c.by, ago(c.at)].filter(Boole
 
 function NewMark({ title }: { title?: string }) {
   return (
-    <span className="loki-jira-new" title={title}>
+    <span className="flex-none text-xs font-semibold text-loki-negative" title={title}>
       New
     </span>
   );
 }
 
 function Quiet({ touch, children }: { touch: boolean; children: ReactNode }) {
-  return touch ? <span className="loki-phone-meta">{children}</span> : <Meta wrap>{children}</Meta>;
+  return touch ? (
+    <span className="text-loki-muted" style={{ fontSize: "var(--phone-text-meta)" }}>
+      {children}
+    </span>
+  ) : (
+    <Meta wrap>{children}</Meta>
+  );
 }
 
 export function JiraTicketHead({ ticket, touch = false, line, right }: { ticket: JiraCardTicket; touch?: boolean; line?: ReactNode; right?: ReactNode }) {
   const change = ticket.changed.find((c) => HEAD_FIELDS.has(c.field));
   const kind = [ticket.type, ticket.project].filter(Boolean).join(" · ");
   const text = (
-    <div className={touch ? "loki-jira-head" : "loki-jira-head loki-card-head-text"}>
-      <div className="loki-jira-key-line" style={touch ? { fontSize: "var(--phone-text-meta)" } : undefined}>
-        <span className="loki-jira-type" aria-label="From Jira">
+    <div className={touch ? "flex flex-col gap-0.5" : "flex min-w-0 flex-1 flex-col gap-0.5"}>
+      <div
+        className="flex min-w-0 items-baseline gap-2 whitespace-nowrap text-xs text-loki-muted"
+        style={touch ? { fontSize: "var(--phone-text-meta)" } : undefined}
+      >
+        <span className="text-xs font-bold text-loki-mark-jira" aria-label="From Jira">
           ◆
         </span>
-        <span className="loki-jira-key loki-mono">{ticket.key}</span>
-        {kind && <span className="loki-jira-kind">· {kind}</span>}
+        <span className="loki-mono font-semibold text-loki-fg">{ticket.key}</span>
+        {kind && <span className="min-w-0 truncate">· {kind}</span>}
         {change && <NewMark title={sentence(`${HEAD_FIELDS.get(change.field) ?? change.field} changed · ${byWhen(change)}`)} />}
       </div>
       {touch ? (
-        <div className="loki-jira-summary" style={{ fontSize: "var(--phone-text-emph)" }}>
+        <div className="font-bold text-loki-fg wrap-anywhere" style={{ fontSize: "var(--phone-text-emph)" }}>
           {ticket.summary}
         </div>
       ) : (
-        <div className="loki-card-head-who" title={ticket.summary}>
+        <div className="truncate font-sans text-base font-bold text-loki-fg" title={ticket.summary}>
           {ticket.summary}
         </div>
       )}
-      {line && <div className="loki-card-head-line">{line}</div>}
+      {line && <div className="mt-0.5 flex min-w-0 items-center gap-3 overflow-hidden whitespace-nowrap">{line}</div>}
     </div>
   );
   if (touch) return text;
   return (
-    <div className="loki-card-head">
+    <div className="flex flex-none items-center gap-3 border-b border-loki-border px-5 py-3">
       {text}
-      {right && <div className="loki-card-head-right">{right}</div>}
+      {right && <div className="flex flex-none items-center gap-2">{right}</div>}
     </div>
   );
 }
@@ -91,12 +100,17 @@ function JiraFields({ ticket, touch }: { ticket: JiraCardTicket; touch: boolean 
   );
   if (rows.length === 0) return null;
   return (
-    <dl className="loki-jira-fields" style={{ fontSize: touch ? "var(--phone-text-body)" : "var(--text-sm)" }}>
+    <dl
+      className="m-0 grid gap-x-4 gap-y-2 rounded-lg border border-loki-border bg-loki-panel-header p-3"
+      style={{ gridTemplateColumns: "max-content 1fr", fontSize: touch ? "var(--phone-text-body)" : "var(--text-sm)" }}
+    >
       {rows.map((f) => (
-        <div key={f.key} className="loki-jira-field">
-          <dt className={touch ? "loki-phone-meta" : "loki-meta"}>{sentence(f.label)}</dt>
-          <dd className="loki-jira-field-value">
-            <span className="loki-jira-field-now">
+        <div key={f.key} className="contents">
+          <dt className={touch ? "text-loki-muted" : "loki-meta"} style={touch ? { fontSize: "var(--phone-text-meta)" } : undefined}>
+            {sentence(f.label)}
+          </dt>
+          <dd className="m-0 flex min-w-0 flex-col gap-0.5">
+            <span className="flex min-w-0 items-baseline gap-2 wrap-anywhere">
               <FieldValue field={f.key} fields={fields} />
               {f.change && <NewMark />}
             </span>
@@ -123,7 +137,7 @@ export function alsoChangedText(changes: readonly JiraOtherChange[]): string | n
 
 function Heading({ touch, children }: { touch: boolean; children: ReactNode }) {
   return (
-    <div className="loki-jira-heading" style={{ fontSize: touch ? "var(--phone-text-body)" : "var(--text-sm)" }}>
+    <div className="font-semibold text-loki-fg" style={{ fontSize: touch ? "var(--phone-text-body)" : "var(--text-sm)" }}>
       {children}
     </div>
   );
@@ -137,16 +151,16 @@ function JiraDescription({ ticket, touch }: { ticket: JiraCardTicket; touch: boo
   const folds = lines.length > FOLD_AT;
   const shown = folds && !open ? lines.slice(0, FOLD_AT) : lines;
   return (
-    <section className="loki-jira-part">
+    <section className="flex min-w-0 flex-col gap-2">
       <Heading touch={touch}>Description</Heading>
       {edit && (
-        <span className="loki-jira-field-now">
+        <span className="flex min-w-0 items-baseline gap-2 wrap-anywhere">
           <NewMark />
           <Quiet touch={touch}>{sentence(`edited · ${byWhen(edit)}`)}</Quiet>
         </span>
       )}
       {lines.length > 0 ? (
-        <div className="loki-jira-description" style={{ fontSize: touch ? "var(--phone-text-body)" : "var(--text-sm)" }}>
+        <div className="whitespace-pre-wrap wrap-anywhere" style={{ fontSize: touch ? "var(--phone-text-body)" : "var(--text-sm)" }}>
           <LinkedText text={shown.join("\n")} />
         </div>
       ) : (
@@ -164,14 +178,14 @@ function JiraDescription({ ticket, touch }: { ticket: JiraCardTicket; touch: boo
 export function JiraTicket({ ticket, touch = false, children }: { ticket: JiraCardTicket; touch?: boolean; children: ReactNode }) {
   const also = alsoChangedText(ticket.also_changed);
   return (
-    <div className="loki-jira-ticket" style={{ gap: touch ? "var(--phone-space-4)" : 16 }}>
+    <div className="flex flex-col" style={{ gap: touch ? "var(--phone-space-4)" : 16 }}>
       {touch && <JiraTicketHead ticket={ticket} touch />}
-      <div className="loki-jira-part">
+      <div className="flex min-w-0 flex-col gap-2">
         <JiraFields ticket={ticket} touch={touch} />
         {also && <Quiet touch={touch}>{sentence(also)}</Quiet>}
       </div>
       <JiraDescription ticket={ticket} touch={touch} />
-      <section className="loki-jira-part">
+      <section className="flex min-w-0 flex-col gap-2">
         <Heading touch={touch}>{`Comments · ${String(ticket.comment_count)}`}</Heading>
         {children}
       </section>

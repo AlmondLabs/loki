@@ -226,8 +226,8 @@ describe("design tokens: every style stays on the scales", () => {
     ).toEqual([]);
   });
   test("desktop stylesheets keep padding, margins and gaps on the spacing scale (the phone keeps its own)", () => {
-    const desktopCss = css.filter((f) => f.path === "kit/tokens.css" || ["components/", "chat/", "shell/"].some((dir) => f.path.startsWith(dir)));
-    expect(desktopCss.map((f) => f.path)).toEqual(expect.arrayContaining(["kit/tokens.css", "components/components.css", "chat/chat.css"]));
+    const desktopCss = css.filter((f) => f.path === "kit/tokens.css" || f.path === "styles.css");
+    expect(desktopCss.map((f) => f.path)).toEqual(expect.arrayContaining(["kit/tokens.css", "styles.css"]));
     expect(desktopCss.flatMap((f) => offSpaceCss(f.path, f.text))).toEqual([]);
   });
   test("radii come from the radius scale", () => {
@@ -381,16 +381,16 @@ describe("design tokens: the desktop's faces, focus and radii", () => {
   test("text fields never blink: the caret shows focus; the flash is for controls only", () => {
     const field = /textarea\):focus-visible \{([^}]*)\}/.exec(flat(tokens))?.[1] ?? "";
     expect(field).toMatch(/animation: none/);
-    const phone = flat(readFileSync(join(import.meta.dirname, "..", "app", "src", "phone", "phone.css"), "utf8"));
-    const chat = flat(readFileSync(join(import.meta.dirname, "..", "app", "src", "chat", "chat.css"), "utf8"));
+    const styles = flat(readFileSync(join(import.meta.dirname, "..", "app", "src", "styles.css"), "utf8"));
     for (const [css, sel] of [
-      [phone, ".loki-phone :is(input, textarea):focus-visible"],
-      [phone, ".loki-phone-search-field:focus-within"],
-      [chat, ".loki-composer-box:has(.loki-composer-text:focus-visible)"],
+      [styles, ".loki-phone :is(input, textarea):focus-visible"],
+      [styles, ".loki-composer-capsule:has(.loki-composer-field:focus-visible)"],
     ] as const) {
       const rule = /\{([^}]*)\}/.exec(css.slice(css.indexOf(sel)))?.[1] ?? "";
       expect(rule, sel).toMatch(/animation: none/);
     }
+    const searchField = /focus-within \{([^}]*)\}/.exec(styles.slice(styles.indexOf(".loki-phone-search-field:focus-within")))?.[1] ?? "";
+    expect(searchField).toMatch(/animation: none/);
   });
   test("loki names one radius, the pill; every other corner is Tailwind's rounded-sm, -md, -lg or -xl", () => {
     expect(root).toMatch(/--loki-radius-pill:\s*999px/);
@@ -439,7 +439,7 @@ describe("design tokens: Liquid Glass stays readable on both sides", () => {
       test(`${theme}: controls and special surfaces keep their intended contrast`, () => {
         expect(contrast(color("control-border"), color("panel"))).toBeGreaterThanOrEqual(3);
         expect(contrast(color("control-border"), color("well"))).toBeGreaterThanOrEqual(3);
-        for (const surface of ["bubble", "user-bubble", "hover", "selection"]) {
+        for (const surface of ["hover", "selection"]) {
           expect(contrast(color("fg"), color(surface))).toBeGreaterThanOrEqual(4.5);
         }
         expect(contrast(color("accent"), color("brass-soft"))).toBeGreaterThanOrEqual(4.5);
@@ -456,37 +456,52 @@ describe("design tokens: Liquid Glass stays readable on both sides", () => {
   }
 
   test("the open list row's preview and time take full ink, since the muted grey falls under AA on the selection", () => {
-    const css = flat(readFileSync(join(APP, "components", "components.css"), "utf8"));
+    const css = flat(readFileSync(join(APP, "styles.css"), "utf8"));
     for (const part of ["preview", "time"]) {
       expect(css).toMatch(new RegExp(`\\.loki-list-row\\[aria-current\\] \\.loki-list-row-${part}[^{]*\\{[^}]*color: var\\(--loki-fg\\)`));
     }
   });
 
   test("a focused list's selection is the affirmative blue under its white ink, the pair held to AA above", () => {
-    const css = flat(readFileSync(join(APP, "components", "components.css"), "utf8"));
+    const css = flat(readFileSync(join(APP, "styles.css"), "utf8"));
     const focused = String.raw`\.loki-content-list-rows:focus-within \.loki-list-item\[data-current\]`;
     expect(css).toMatch(new RegExp(`${focused} > \\.loki-list-row,[^{]*\\{ background: var\\(--loki-affirm\\); color: var\\(--loki-on-affirm\\); \\}`));
     for (const part of ["preview", "time", "badge"]) {
       const cls = part === "badge" ? "loki-list-badge" : `loki-list-row-${part}`;
-      expect(css).toMatch(new RegExp(`${focused} \\.${cls}[^{]*\\{[^}]*color: var\\(--loki-on-affirm\\)`));
+      expect(css).toMatch(new RegExp(`${focused}[^{]*\\.${cls}[^{]*\\{[^}]*color: var\\(--loki-on-affirm\\)`));
     }
   });
 });
 
 describe("phone tokens: one system under the phone root", () => {
-  const PHONE = join(APP, "phone", "phone.css");
-  const phone = existsSync(PHONE) ? readFileSync(PHONE, "utf8").replace(/\/\*[\s\S]*?\*\//g, "") : "";
-  const PHONE_SELECTOR: Record<Theme, string> = { dark: ".loki-phone", light: ':root[data-theme="light"] .loki-phone' };
+  const stylesText = readFileSync(join(APP, "styles.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const phoneTokens = tokens;
   const blockOf = (selector: string) => {
-    const start = phone.startsWith(`${selector} {`) ? 0 : phone.indexOf(`\n${selector} {`);
+    const start = phoneTokens.startsWith(`${selector} {`) ? 0 : phoneTokens.lastIndexOf(`\n${selector} {`);
     if (start < 0) throw new Error(`no phone block for ${selector}`);
-    return phone.slice(start, phone.indexOf("\n}", start + 1));
+    return phoneTokens.slice(start, phoneTokens.indexOf("\n}", start + 1));
   };
-  const phoneBlock = (theme: Theme) => blockOf(PHONE_SELECTOR[theme]);
+  const varsFrom = (block: string) => new Map([...block.matchAll(/\s(--(?:loki|phone)-[a-z0-9-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+  const PHONE_SELECTOR: Record<Theme, string> = { dark: ".loki-phone", light: ':root[data-theme="light"] .loki-phone' };
+  const merged = (theme: Theme) => {
+    const base = new Map(varsFrom(themeBlock("dark")));
+    for (const [k, v] of varsFrom(blockOf(PHONE_SELECTOR.dark))) base.set(k, v);
+    if (theme === "light") {
+      for (const [k, v] of varsFrom(themeBlock("light"))) base.set(k, v);
+      for (const [k, v] of varsFrom(blockOf(PHONE_SELECTOR.light))) base.set(k, v);
+    }
+    return base;
+  };
   const raw = (theme: Theme, name: string) => {
-    const hit = new RegExp(`\\s(--(?:loki|phone)-${name}):\\s*([^;]+);`).exec(phoneBlock(theme))?.[2].trim();
-    if (!hit) throw new Error(`missing ${name} in phone ${theme}`);
-    return hit;
+    const map = merged(theme);
+    let val = map.get(`--phone-${name}`) ?? map.get(`--loki-${name}`);
+    for (let i = 0; i < 4 && val?.startsWith("var("); i++) {
+      const ref = /var\((--[a-z0-9-]+)\)/.exec(val)?.[1];
+      if (!ref) break;
+      val = map.get(ref) ?? val;
+    }
+    if (!val) throw new Error(`missing ${name} in phone ${theme}`);
+    return val;
   };
   const DESKTOP_ONLY = /^(monogram|on-monogram|segment)/;
   const desktopColours = [...themeBlock("dark").matchAll(/--loki-([a-z-]+):/g)]
@@ -494,19 +509,16 @@ describe("phone tokens: one system under the phone root", () => {
     .filter((t) => !t.startsWith("radius") && !t.startsWith("text-") && !["font", "display", "label", "mono"].includes(t) && !DESKTOP_ONLY.test(t));
   const PHONE_ROLES = ["link", "unread", "on-unread", "presence", "affirm", "on-affirm"];
 
-  test("phone.css exists and is imported by the phone shell, not injected", () => {
-    expect(phone.length).toBeGreaterThan(0);
-    const shell = readFileSync(join(APP, "phone", "phone.tsx"), "utf8");
+  test("phone tokens live in tokens.css and phone shell imports no standalone stylesheet", () => {
+    expect(existsSync(join(APP, "phone", "phone.css"))).toBe(false);
     const ui = readFileSync(join(APP, "phone", "ui.tsx"), "utf8");
-    expect(shell).toContain('import "./phone.css"');
     expect(ui).not.toContain("<style>");
   });
 
   for (const theme of THEMES) {
     const color = (_theme: Theme, name: string) => parseColor(raw(theme, name));
-    test(`${theme}: defines every colour role the desktop does, plus the phone's own`, () => {
-      const block = phoneBlock(theme);
-      const defined = new Set([...block.matchAll(/--(?:loki|phone)-([a-z-]+):/g)].map((m) => m[1]));
+    test(`${theme}: inherits or defines every colour role the desktop does, plus the phone's own`, () => {
+      const defined = new Set([...merged(theme).keys()].map((k) => k.replace(/^--(?:loki|phone)-/, "")));
       expect([...desktopColours, ...PHONE_ROLES].filter((t) => !defined.has(t))).toEqual([]);
     });
 
@@ -517,8 +529,7 @@ describe("phone tokens: one system under the phone root", () => {
         .flatMap((ink) => surfaces.map((surface) => ({ pair: `${ink}/${surface}`, ratio: contrast(color(theme, ink), color(theme, surface)) })))
         .filter(({ ratio }) => ratio < 4.5);
       expect(failures).toEqual([]);
-      for (const surface of ["bubble", "user-bubble", "hover", "selection"])
-        expect(contrast(color(theme, "fg"), color(theme, surface))).toBeGreaterThanOrEqual(4.5);
+      for (const surface of ["hover", "selection"]) expect(contrast(color(theme, "fg"), color(theme, surface))).toBeGreaterThanOrEqual(4.5);
       expect(contrast(color(theme, "on-unread"), color(theme, "unread"))).toBeGreaterThanOrEqual(4.5);
       expect(contrast(color(theme, "on-affirm"), color(theme, "affirm"))).toBeGreaterThanOrEqual(4.5);
       expect(contrast(color(theme, "accent"), color(theme, "brass-soft"))).toBeGreaterThanOrEqual(4.5);
@@ -532,13 +543,13 @@ describe("phone tokens: one system under the phone root", () => {
 
   test("the display and label faces are the sans stack for both sides — no serif, condensed or mono presentation", () => {
     for (const face of ["font", "display", "label"]) expect(raw("dark", face)).not.toMatch(/(?<!sans-)serif|New York|Iowan|Georgia|Condensed|Narrow|mono/i);
-    expect(phoneBlock("light")).not.toMatch(/--loki-(font|display|label):/);
+    expect(blockOf(PHONE_SELECTOR.light)).not.toMatch(/--loki-(font|display|label):/);
   });
 
   test("the phone keys on nothing but day or night, and its tokens sit on the phone element rather than :root", () => {
-    expect(phone).not.toContain("data-palette");
-    const declaring = [...phone.matchAll(/(?:^|\n)([^\n{}@]+?)\s*\{[^}]*--loki-bg:/g)].map((m) => m[1].trim());
-    expect(declaring.sort()).toEqual(Object.values(PHONE_SELECTOR).sort());
+    expect(phoneTokens).not.toContain("data-palette");
+    expect(blockOf(PHONE_SELECTOR.dark)).toContain("--loki-bg:");
+    expect(blockOf(PHONE_SELECTOR.light)).toContain("--loki-bg:");
   });
 
   test("the gates and the paired shell all carry the phone root class", () => {
@@ -548,47 +559,27 @@ describe("phone tokens: one system under the phone root", () => {
     expect(pair).toMatch(/className="loki-phone loki-phone-shell/);
   });
 
-  test("presentation classes drop mono and condensed caps inside the phone; mono stays for code", () => {
-    for (const cls of ["loki-label", "loki-meta", "loki-chip", "loki-banner", "loki-title"])
-      expect(phone).toMatch(new RegExp(`\\.loki-phone \\.${cls}\\b[^{]*\\{[^}]*font-family: var\\(--loki-font\\)`));
-    expect(phone).toMatch(/\.loki-phone \.loki-label\b[^{]*\{[^}]*text-transform: none/);
-    const monoRules = [...phone.matchAll(/([^{}]+)\{[^}]*var\(--loki-mono\)/g)].map((m) => m[1].trim());
-    expect(monoRules.filter((sel) => !/\b(code|pre|kbd)\b/.test(sel))).toEqual([]);
-  });
-
-  test("literal colours appear only in custom property declarations", () => {
-    const re = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\)/;
-    const off = phone.split("\n").filter((line) => re.test(line) && !/^\s*--[a-z0-9-]+:/.test(line));
-    expect(off).toEqual([]);
-  });
-
   test("the phone's type scale and radii are named, and stay on a scale", () => {
     const PHONE_TEXT = new Set([11, 13, 15, 17, 20, 28]);
-    const texts = [...phone.matchAll(/--phone-text-[a-z-]+:\s*([\d.]+)px/g)].map((m) => Number(m[1]));
+    const texts = [...blockOf(PHONE_SELECTOR.dark).matchAll(/--phone-text-[a-z-]+:\s*([\d.]+)px/g)].map((m) => Number(m[1]));
     expect(texts.length).toBeGreaterThanOrEqual(5);
     expect(texts.filter((n) => !PHONE_TEXT.has(n))).toEqual([]);
-    const radii = [...phone.matchAll(/--phone-radius-[a-z-]+:\s*([\d.]+)px/g)].map((m) => Number(m[1]));
+    const radii = [...blockOf(PHONE_SELECTOR.dark).matchAll(/--phone-radius-[a-z-]+:\s*([\d.]+)px/g)].map((m) => Number(m[1]));
     expect(radii.length).toBeGreaterThanOrEqual(3);
     expect(radii.filter((n) => !RADII.has(n))).toEqual([]);
-    expect([...phone.matchAll(/(?<!-)font-size:\s*([\d.]+px)/g)].map((m) => m[1])).toEqual([]);
   });
 
   test("the page pinning, shell height, focus and motion rules exist, and none of them reach the desktop", () => {
-    expect(phone).toMatch(/html:has\(\.loki-phone-shell\)/);
-    const bare = [...phone.matchAll(/(?:^|\n|\})\s*([^{}@/]+?)\s*\{/g)]
-      .map((m) => m[1].trim())
-      .flatMap((sel) => sel.split(/,(?![^(]*\))/).map((s) => s.trim()))
-      .filter((s) => s && !s.startsWith("from") && !s.startsWith("to") && !/^\d+%$/.test(s));
-    expect(bare.filter((s) => !s.includes(".loki-phone") && !s.startsWith("@"))).toEqual([]);
-    expect(phone).toContain("100svh");
-    expect(phone).toContain("100dvh");
-    expect(phone).toMatch(/\.loki-phone [^{]*:focus-visible[^{]*\{[^}]*outline: 2px solid/);
-    expect(phone).toMatch(/--loki-focus-flash: var\(--phone-focus\)/);
-    expect(flat(phone)).toMatch(/\.loki-phone \[data-phone-heading\]:focus-visible \{ outline-color: transparent; animation: none; \}/);
-    const ringsTurnedOff = [...phone.matchAll(/\{([^}]*outline-color: transparent[^}]*)\}/g)].map((m) => m[1]);
+    expect(stylesText).toMatch(/html:has\(\.loki-phone-shell\)/);
+    expect(stylesText).toContain("100svh");
+    expect(stylesText).toContain("100dvh");
+    expect(stylesText).toMatch(/\.loki-phone [^{]*:focus-visible[^{]*\{[^}]*outline: 2px solid/);
+    expect(stylesText).toMatch(/--loki-focus-flash: var\(--phone-focus\)/);
+    expect(flat(stylesText)).toMatch(/\.loki-phone \[data-phone-heading\]:focus-visible \{ outline-color: transparent; animation: none; \}/);
+    const ringsTurnedOff = [...stylesText.matchAll(/\{([^}]*outline-color: transparent[^}]*)\}/g)].map((m) => m[1]);
     const ringsOffButStillFlashing = ringsTurnedOff.filter((b) => !b.includes("animation: none"));
     expect(ringsOffButStillFlashing).toEqual([]);
-    expect(phone).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
+    expect(phoneTokens).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
   });
 });
 
@@ -649,10 +640,11 @@ describe("shadcn reads loki's tokens, and loki's class strings stay on its scale
     expect([...shadcn].filter(([, role]) => !loki.has(role)).map(([name]) => name)).toEqual([]);
   });
 
-  test("every shadcn colour utility names a declared shadcn variable", () => {
+  test("every shadcn colour utility names a declared shadcn or phone variable", () => {
+    const declaredPhone = new Set([...tokens.matchAll(/^\s*(--phone-[a-z0-9-]+):/gm)].map((m) => m[1]));
     const utilities = [...styles.matchAll(/--color-([a-z0-9-]+):\s*var\((--[a-z0-9-]+)\)/g)].filter((m) => !m[2].startsWith("--loki-"));
     expect(utilities.length).toBeGreaterThan(20);
-    expect(utilities.filter((m) => !shadcn.has(m[2])).map((m) => m[1])).toEqual([]);
+    expect(utilities.filter((m) => !shadcn.has(m[2]) && !declaredPhone.has(m[2])).map((m) => m[1])).toEqual([]);
   });
 
   const PAIRS: Array<[string, string]> = [

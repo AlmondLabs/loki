@@ -43,6 +43,7 @@ import {
 import { newId } from "../shared/new-id";
 import { useFold } from "../shared/use-fold";
 import type { CardActions, CardHandlers, CardView, Deck, Drag, Leaving, Release } from "./use-flow-deck";
+import { PHONE_EMPTY, PHONE_META, PHONE_SCROLL, PHONE_TYPE, safeX } from "./ui";
 
 const UNDO_NAME: Record<Move, string> = { seen: "Undo Read", later: "Undo Later", archive: "Undo Archive" };
 const UNDO_LEAVE: Keyframe[] = [{ opacity: 1 }, { opacity: 0, transform: "scale(0.8)" }];
@@ -51,7 +52,13 @@ export function UndoButton({ via, onUndo }: { via: Move; onUndo: () => void }) {
   const ref = useRef<HTMLButtonElement>(null);
   useLeave(ref, UNDO_LEAVE, 180);
   return (
-    <button ref={ref} type="button" className="loki-phone-undo" onClick={onUndo} aria-label={UNDO_NAME[via]}>
+    <button
+      ref={ref}
+      type="button"
+      className="loki-phone-undo min-h-11 px-4 border-0 rounded-full bg-transparent text-phone-link font-bold cursor-pointer active:bg-loki-selection"
+      onClick={onUndo}
+      aria-label={UNDO_NAME[via]}
+    >
       Undo
     </button>
   );
@@ -139,7 +146,7 @@ function EmptyDeckActions({
     );
   }
   return (
-    <div className="loki-phone-empty-actions">
+    <div className="flex flex-wrap justify-center gap-2">
       {again && (
         <Button size="touch" tone="paper" onClick={onAgain}>
           Go Through Again
@@ -194,21 +201,32 @@ export function EmptyDeck({
   onConnection: () => void;
 }) {
   const copy = emptyDeckCopy({ available, loaded, banner, running, passedOver, resting, pass, others });
+  const flushScrollStyle: CSSProperties = { padding: "var(--phone-top-clearance) 0 var(--phone-space-6)", scrollPaddingTop: "var(--phone-top-clearance)" };
   if (copy.loading) {
     return (
-      <div className="loki-phone-scroll loki-phone-scroll--flush">
+      <div className={PHONE_SCROLL} style={flushScrollStyle}>
         <SkeletonCard label="Reading Flow…" />
       </div>
     );
   }
   return (
-    <div className="loki-phone-scroll loki-phone-scroll--flush">
-      <div className="loki-phone-empty" role="status" data-done={copy.done || undefined}>
+    <div className={PHONE_SCROLL} style={flushScrollStyle}>
+      <div className={`${PHONE_EMPTY} py-6`} style={{ ...safeX(), ...PHONE_TYPE.body }} role="status" data-done={copy.done || undefined}>
         <Icon name={copy.macProblem ? "laptop" : "check"} size={32} className="loki-phone-empty-mark" />
-        <p className="loki-phone-headline">{copy.title}</p>
-        <p>{copy.line}</p>
-        {copy.summary && <p className="loki-phone-meta">This visit: {copy.summary}</p>}
-        {copy.othersText && <p className="loki-phone-meta">{copy.othersText}</p>}
+        <p className="m-0 font-bold text-loki-fg" style={PHONE_TYPE.emph}>
+          {copy.title}
+        </p>
+        <p className="m-0">{copy.line}</p>
+        {copy.summary && (
+          <p className={`${PHONE_META} m-0`} style={PHONE_TYPE.meta}>
+            This visit: {copy.summary}
+          </p>
+        )}
+        {copy.othersText && (
+          <p className={`${PHONE_META} m-0`} style={PHONE_TYPE.meta}>
+            {copy.othersText}
+          </p>
+        )}
         <EmptyDeckActions
           macProblem={copy.macProblem}
           again={copy.again}
@@ -233,7 +251,12 @@ const REVEAL: Partial<Record<Via, { label: string; icon: "check" | "clock" | "ar
   deny: { label: "Deny", icon: "close" },
 };
 
-const REVEAL_CLASS: Record<Direction, string> = { right: "loki-phone-reveal-right", left: "loki-phone-reveal-left", up: "loki-phone-reveal-up" };
+const REVEAL_BASE = "inline-flex items-center gap-2 transition-transform data-[armed]:scale-110";
+const REVEAL_CLASS: Record<Direction, string> = {
+  right: `${REVEAL_BASE} text-loki-positive`,
+  left: `${REVEAL_BASE} text-loki-muted`,
+  up: `${REVEAL_BASE} text-loki-muted`,
+};
 
 function revealBadge(drag: Drag | null, width: number, item: AttentionItem, typed: boolean, sending: boolean) {
   const dx = drag?.dx ?? 0;
@@ -252,7 +275,12 @@ function revealBadge(drag: Drag | null, width: number, item: AttentionItem, type
 export function Reveal({ drag, width, item, typed, sending }: { drag: Drag | null; width: number; item: AttentionItem; typed: boolean; sending: boolean }) {
   const badge = revealBadge(drag, width, item, typed, sending);
   return (
-    <div aria-hidden className="loki-phone-reveal" data-dir={badge?.dir ?? undefined}>
+    <div
+      aria-hidden
+      className="group absolute inset-x-0 top-0 bottom-3 flex items-center justify-between px-6 pointer-events-none font-bold data-[dir=left]:justify-end data-[dir=up]:items-end data-[dir=up]:justify-center data-[dir=up]:pb-6"
+      style={PHONE_TYPE.body}
+      data-dir={badge?.dir ?? undefined}
+    >
       {badge && (
         <span
           className={REVEAL_CLASS[badge.dir]}
@@ -448,11 +476,17 @@ function CardExtra({
   tabIndex: number | undefined;
 }) {
   return (
-    <div className="loki-phone-card-extra">
-      {outsideFrom && <span className="loki-phone-ellipsis loki-phone-card-from">{outsideFrom}</span>}
-      {item.has_draft && <span className="loki-phone-card-draft">Draft</span>}
+    <div className="basis-full flex flex-wrap items-center gap-2 px-3 pb-2 text-loki-muted" style={PHONE_TYPE.meta}>
+      {outsideFrom && <span className="min-w-0 max-w-full truncate">{outsideFrom}</span>}
+      {item.has_draft && <span className="flex-none">Draft</span>}
       {suggestions > 0 && (
-        <button type="button" className="loki-phone-card-suggestions" onClick={onSuggestions} aria-haspopup="dialog" tabIndex={tabIndex}>
+        <button
+          type="button"
+          className="flex-none -my-3 py-3 px-0 border-0 bg-transparent text-loki-accent font-semibold cursor-pointer"
+          onClick={onSuggestions}
+          aria-haspopup="dialog"
+          tabIndex={tabIndex}
+        >
           {sentence(chipText(suggestions, false))}
         </button>
       )}
@@ -493,7 +527,7 @@ export function Card({
   const meta = cardHeaderMeta(item, labelList, suggestions);
   return (
     <article
-      className="loki-phone-card"
+      className="loki-phone-card absolute inset-x-0 top-0 bottom-3 flex flex-col min-h-0 overflow-hidden bg-loki-panel border border-loki-border rounded-3xl origin-bottom will-change-transform touch-pan-y [-webkit-tap-highlight-color:transparent] data-[role=leaving]:pointer-events-none data-[refused]:outline-2 data-[refused]:outline-loki-accent data-[refused]:-outline-offset-1"
       data-role={role}
       data-refused={refused || undefined}
       aria-label={top ? `${meta.title}, with ${item.agent_name ?? "the agent"}` : undefined}
@@ -502,21 +536,28 @@ export function Card({
       {...(top ? handlers : {})}
       style={style}
     >
-      <header className="loki-phone-card-head">
-        <button type="button" className="loki-phone-card-who" onClick={onOpen} aria-label={meta.whoLabel} tabIndex={tabIndex}>
+      <header className="flex-none flex flex-wrap items-center gap-x-1 pl-1 border-b border-loki-border select-none cursor-grab">
+        <button
+          type="button"
+          className="flex-none inline-flex items-center gap-2 max-w-[40%] min-h-11 px-3 border-0 rounded-full bg-transparent text-loki-fg font-bold cursor-pointer active:bg-loki-hover"
+          style={PHONE_TYPE.emph}
+          onClick={onOpen}
+          aria-label={meta.whoLabel}
+          tabIndex={tabIndex}
+        >
           <Avatar name={meta.avatarName} src={meta.avatarSrc} size={28} />
-          <span className="loki-phone-ellipsis">{meta.who}</span>
-          {meta.showChevron && <Icon name="chevron-down" size={16} />}
+          <span className="min-w-0 truncate">{meta.who}</span>
+          {meta.showChevron && <Icon name="chevron-down" size={16} className="text-loki-muted" />}
         </button>
-        <span className="loki-phone-card-desk">
-          <span className="loki-phone-ellipsis loki-phone-card-title">{meta.title}</span>
+        <span className="flex-1 flex gap-1 min-w-0 text-loki-muted whitespace-nowrap" style={PHONE_TYPE.meta}>
+          <span className="min-w-16 truncate">{meta.title}</span>
           <span aria-hidden>·</span>
-          <span className="loki-phone-card-when">{waitingSince(item)}</span>
+          <span className="flex-none tabular-nums">{waitingSince(item)}</span>
         </span>
         {onMore && (
           <button
             type="button"
-            className="loki-phone-card-more"
+            className="flex-none inline-flex items-center justify-center w-11 h-11 border-0 rounded-full bg-transparent text-loki-muted cursor-pointer active:bg-loki-hover"
             onClick={onMore}
             aria-haspopup="dialog"
             aria-label={`Actions for ${meta.title}`}
@@ -536,8 +577,8 @@ export function Card({
           />
         )}
       </header>
-      {children && <div className="loki-phone-card-body loki-phone-thread">{children}</div>}
-      {veil > 0 && <div aria-hidden className="loki-phone-card-veil" style={{ opacity: veil }} />}
+      {children && <div className="flex-1 min-h-0 flex flex-col">{children}</div>}
+      {veil > 0 && <div aria-hidden className="absolute inset-0 bg-loki-veil pointer-events-none" style={{ opacity: veil }} />}
     </article>
   );
 }
@@ -669,21 +710,25 @@ function OutsideBody({
   const people = outside?.searchPeople;
   const pick = outside?.pickPerson;
   return (
-    <div className="loki-phone-outside-body">
-      <div className="loki-phone-outside-scroll">
+    <div className="flex-1 min-h-0 flex flex-col">
+      <div className="flex-1 min-h-0 flex flex-col gap-3 py-3 px-4 overflow-y-auto overscroll-contain touch-pan-y">
         {banner}
         {facts.disconnected && <ThreadNotice text={sentence(disconnectedText(facts.disconnected, facts.provider))} />}
-        {went && <span className="loki-phone-meta">{sentence(went)}</span>}
+        {went && (
+          <span className={PHONE_META} style={PHONE_TYPE.meta}>
+            {sentence(went)}
+          </span>
+        )}
         <OutsideThread facts={facts} state={thread} touch />
       </div>
       {outside && (
         <div
           {...fold.props}
-          className="loki-phone-outside-reply"
+          className="flex-none pt-2 px-4 pb-3 border-t border-loki-border"
           {...(fold.folded ? {} : { onPointerDown: stopPointer, onPointerMove: stopPointer, onPointerUp: stopPointer })}
           onInput={(e) => e.target instanceof HTMLTextAreaElement && onTyped?.(!!e.target.value.trim())}
         >
-          {fold.folded && <span className="loki-phone-sr-only">{dragWords(item)}</span>}
+          {fold.folded && <span className="sr-only">{dragWords(item)}</span>}
           <OutsideReply
             folded={fold.folded}
             facts={facts}

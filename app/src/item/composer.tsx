@@ -1,14 +1,224 @@
-import { forwardRef, type ReactNode } from "react";
+import {
+  forwardRef,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ClipboardEvent,
+  type DragEvent,
+  type ForwardedRef,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { ArrowUpIcon, FileIcon, MicIcon, PlusIcon, SquareIcon, XIcon } from "lucide-react";
 import type { TranscriptRow } from "../../../core/attention/transcript.ts";
-import { isFileAttachment } from "../../../core/attention/content.ts";
-import { InputGroup, InputGroupTextarea } from "@/ui/input-group";
-import { PromptInputButton } from "@/ui/ai-elements/prompt-input";
-import { Queue, QueueItem, QueueItemAction, QueueItemActions, QueueItemContent, QueueItemIndicator, QueueList } from "@/ui/ai-elements/queue";
-import { useMessageBox, type MessageBoxProps } from "../chat/chat-input";
-import { dictateTitle } from "../chat/use-dictation";
-import { fileSize } from "../chat/attachments";
-import { sentence } from "../components";
+import { isFileAttachment, type Attachment, type ImageAttachment } from "../../../core/attention/content.ts";
+import { messageOf } from "../../../core/errors.ts";
+import { Dot, sentence } from "../components";
+import { Button as UIButton } from "@/ui/button";
+import { cmdHeld } from "../shell/keymap";
+import { discardUpload, droppedFiles, fileSize, imageFromBlob, isInlineImage, uploadFile } from "../chat/attachments";
+import { dictateTitle, useDictation } from "../chat/use-dictation";
+
+const NO_IMAGES: Attachment[] = [];
+const join = (a: string, b: string) => (a && b ? `${a.replace(/\s+$/, "")} ${b}` : a || b);
+const bindRef = (ref: ForwardedRef<HTMLTextAreaElement>) => (el: HTMLTextAreaElement | null) => {
+  if (typeof ref === "function") ref(el);
+  else if (ref) ref.current = el;
+};
+
+export interface MessageBoxProps {
+  value: string;
+  onChange: (v: string) => void;
+  onSubmit: () => void;
+  onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => boolean;
+  onEscape?: () => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
+  images?: Attachment[];
+  onImages?: (images: Attachment[]) => void;
+  placeholder?: string;
+  disabled?: boolean;
+  touch?: boolean;
+  tools?: ReactNode;
+  canSend: boolean;
+  sendLabel: string;
+  sendTitle?: string;
+  onStop?: () => void;
+  stopping?: boolean;
+  folded?: boolean;
+  "aria-describedby"?: string;
+  "aria-controls"?: string;
+  "aria-activedescendant"?: string;
+  "aria-expanded"?: boolean;
+}
+
+export function useMessageBox(
+  { value, onChange, onSubmit, onKeyDown, onEscape, images = NO_IMAGES, onImages, placeholder }: MessageBoxProps,
+  ref: ForwardedRef<HTMLTextAreaElement>,
+) {
+  const setRef = bindRef(ref);
+  const imagesRef = useRef(images);
+  useLayoutEffect(() => {
+    imagesRef.current = images;
+  }, [images]);
+  const uploadCount = useRef(0);
+  const [uploads, setUploads] = useState<Array<{ id: string; name: string; share: number; error?: string }>>([]);
+  const upload = (file: File) => {
+    const id = `up-${++uploadCount.current}`;
+    setUploads((u) => [...u, { id, name: file.name || "file", share: 0 }]);
+    uploadFile(file, (share) => setUploads((u) => u.map((x) => (x.id === id ? { ...x, share } : x))))
+      .then((done) => {
+        setUploads((u) => u.filter((x) => x.id !== id));
+        onImages?.([...imagesRef.current, done]);
+      })
+      .catch((err: unknown) => setUploads((u) => u.map((x) => (x.id === id ? { ...x, error: messageOf(err) } : x))));
+  };
+  const addFiles = async (picked: { images: Blob[]; files: File[] }) => {
+    if (!onImages) return;
+    for (const f of picked.files) upload(f);
+    if (!picked.images.length) return;
+    const added = await Promise.all(picked.images.map((b) => imageFromBlob(b).catch(() => null)));
+    picked.images.forEach((b, i) => {
+      if (!added[i] && b instanceof File) upload(b);
+    });
+    onImages([...imagesRef.current, ...added.filter((a): a is ImageAttachment => !!a)]);
+  };
+  const remove = (a: Attachment) => {
+    onImages?.(imagesRef.current.filter((i) => i.id !== a.id));
+    if (isFileAttachment(a)) discardUpload(a.path);
+  };
+  const uploading = uploads.some((u) => !u.error);
+  const failedUpload = uploads.find((u) => u.error);
+  const inner = useRef<HTMLTextAreaElement | null>(null);
+  const picker = useRef<HTMLInputElement | null>(null);
+
+  const base = useRef(value);
+  const [interim, setInterim] = useState("");
+  const interimRef = useRef("");
+  const discarding = useRef(false);
+  const dictation = useDictation({
+    onInterim: (text) => {
+      if (discarding.current || (!text && !interimRef.current)) return;
+      interimRef.current = text;
+      setInterim(text);
+      onChange(join(base.current, text));
+    },
+    onFinal: (text) => {
+      if (discarding.current) return;
+      base.current = join(base.current, text);
+      interimRef.current = "";
+      setInterim("");
+      onChange(base.current);
+    },
+  });
+  const startDictation = () => {
+    base.current = value;
+    dictation.toggle();
+    inner.current?.focus();
+  };
+  const send = () => {
+    if (uploading) return;
+    if (dictation.listening || dictation.pending) {
+      discarding.current = true;
+      base.current = "";
+      interimRef.current = "";
+      setInterim("");
+      dictation.stop();
+    }
+    onSubmit();
+  };
+  useEffect(() => {
+    if (!dictation.listening) {
+      base.current = value;
+      discarding.current = false;
+    }
+  }, [value, dictation.listening]);
+
+  // Outside (WebKit): measured before paint with box minHeight held so the thread above never twitches per keystroke.
+  useLayoutEffect(() => {
+    const el = inner.current;
+    if (!el) return;
+    if (!value) {
+      el.style.height = "";
+      return;
+    }
+    const box = el.parentElement;
+    const held = box?.style.minHeight ?? "";
+    if (box) box.style.minHeight = `${box.offsetHeight}px`;
+    el.style.height = "0px";
+    el.style.height = `${Math.min(el.scrollHeight, 6 * 20 + 12)}px`;
+    if (box) box.style.minHeight = held;
+  }, [value]);
+
+  const listening = dictation.listening;
+  const field = {
+    ref: (el: HTMLTextAreaElement | null) => {
+      inner.current = el;
+      setRef(el);
+    },
+    value,
+    placeholder: listening ? "listening… pause to finish, enter to send" : dictation.pending ? "waiting for the microphone…" : placeholder,
+    "aria-describedby": dictation.error ? "loki-dictation-error" : undefined,
+    onChange: (e: ChangeEvent<HTMLTextAreaElement>) => {
+      const v = e.target.value;
+      base.current = v;
+      setInterim("");
+      onChange(v);
+    },
+    onPaste: (e: ClipboardEvent<HTMLTextAreaElement>) => {
+      const picked = droppedFiles(e.clipboardData);
+      if (onImages && (picked.images.length || picked.files.length)) {
+        e.preventDefault();
+        void addFiles(picked);
+      }
+    },
+    onDragOver: (e: DragEvent<HTMLTextAreaElement>) => {
+      if (onImages && Array.from(e.dataTransfer.types).includes("Files")) e.preventDefault();
+    },
+    onDrop: (e: DragEvent<HTMLTextAreaElement>) => {
+      const picked = droppedFiles(e.dataTransfer);
+      if (onImages && (picked.images.length || picked.files.length)) {
+        e.preventDefault();
+        void addFiles(picked);
+      }
+    },
+    onKeyDown: (e: KeyboardEvent<HTMLTextAreaElement>) => {
+      if (onKeyDown?.(e)) return;
+      if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+        e.preventDefault();
+        send();
+      } else if (e.key === "Escape" && onEscape) {
+        onEscape();
+      } else if (e.key.toLowerCase() === "d" && cmdHeld(e) && !e.altKey && !e.shiftKey && dictation.supported) {
+        e.preventDefault();
+        startDictation();
+      }
+    },
+  };
+  const onPicked = (e: ChangeEvent<HTMLInputElement>) => {
+    const all = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    void addFiles({ images: all.filter(isInlineImage), files: all.filter((f) => !isInlineImage(f)) });
+  };
+  return {
+    images,
+    uploads,
+    dismissUpload: (id: string) => setUploads((x) => x.filter((y) => y.id !== id)),
+    uploading,
+    failedUpload,
+    remove,
+    picker,
+    dictation,
+    listening,
+    interim,
+    startDictation,
+    send,
+    field,
+    onPicked,
+  };
+}
 
 export interface ComposerProps extends MessageBoxProps {
   queued?: readonly TranscriptRow[];
@@ -22,6 +232,43 @@ export const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function 
   return <MessagesBox {...props} box={box} />;
 });
 
+function RoundAction({
+  kind,
+  label,
+  title,
+  disabled,
+  pressed,
+  touch,
+  onClick,
+  children,
+}: {
+  kind?: "send" | "stop" | "dictate";
+  label: string;
+  title?: string;
+  disabled?: boolean;
+  pressed?: boolean;
+  touch?: boolean;
+  onClick?: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className={`loki-composer-round grid cursor-default place-items-center rounded-full border-0 bg-transparent p-0 text-loki-muted disabled:opacity-35 data-[kind=send]:bg-loki-affirm data-[kind=send]:text-loki-on-affirm data-[kind=stop]:bg-loki-fg data-[kind=stop]:text-loki-bg data-[kind=dictate]:aria-[pressed=true]:text-loki-accent [&_svg]:size-4 [&_svg]:stroke-2 ${
+        touch ? "relative size-9 flex-none" : "size-6"
+      }`}
+      data-kind={kind}
+      aria-label={label}
+      aria-pressed={pressed}
+      title={title}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
+}
+
 function MessagesBox({
   box,
   queued = [],
@@ -31,38 +278,92 @@ function MessagesBox({
   onBlur,
   onImages,
   disabled,
+  touch = false,
+  tools,
   canSend,
   sendLabel,
   sendTitle,
   onStop,
   stopping = false,
+  folded = false,
   extras,
   ...props
 }: ComposerProps & { box: ReturnType<typeof useMessageBox> }) {
   const { uploading, picker, dictation, listening, interim, startDictation, send, field, onPicked } = box;
   const stop = onStop && !canSend;
+  const barMode = touch;
+  const sendReady = canSend && !uploading;
+  const stopBtn = stop ? (
+    <RoundAction
+      kind="stop"
+      label={stopping ? "Stopping" : "Stop"}
+      title={stopping ? "Stopping…" : "Stop the Agent's Turn"}
+      disabled={stopping}
+      touch={touch}
+      onClick={onStop}
+    >
+      <SquareIcon aria-hidden />
+    </RoundAction>
+  ) : null;
+  const dictateBtn = dictation.supported ? (
+    <RoundAction
+      kind="dictate"
+      label={listening ? "Stop Dictating" : "Dictate"}
+      pressed={listening}
+      title={listening ? "Stop Dictating" : sentence(dictateTitle())}
+      disabled={disabled}
+      touch={touch}
+      onClick={startDictation}
+    >
+      <MicIcon aria-hidden />
+      {listening && <Dot pulse size={6} color="var(--loki-accent)" aria-hidden style={{ position: "absolute", top: 3, right: 3 }} />}
+    </RoundAction>
+  ) : null;
+  const sendBtn = (
+    <RoundAction
+      kind={sendReady ? "send" : undefined}
+      label={uploading ? "Uploading…" : sendLabel}
+      title={sendTitle ? sentence(sendTitle) : sendLabel}
+      disabled={disabled || !sendReady}
+      touch={touch}
+      onClick={send}
+    >
+      <ArrowUpIcon aria-hidden />
+    </RoundAction>
+  );
+  const attachBtn = onImages ? (
+    <button
+      type="button"
+      className={`glass-strong shadow-low grid flex-none cursor-default place-items-center rounded-full border-0 p-0 text-loki-muted [&:hover:not(:disabled)]:text-loki-fg [&_svg]:size-4 [&_svg]:stroke-2 ${
+        touch ? "size-9" : ""
+      }`}
+      style={touch ? undefined : { width: 30, height: 30 }}
+      aria-label="Attach Files"
+      title="Attach Files"
+      disabled={disabled}
+      onClick={() => picker.current?.click()}
+    >
+      <PlusIcon aria-hidden />
+    </button>
+  ) : null;
   return (
     <div data-composer="messages" className="mx-auto flex w-full max-w-3xl flex-col gap-2 pb-3">
-      {extras && <div className="flex justify-end">{extras}</div>}
+      {extras && !barMode && <div className="flex justify-end">{extras}</div>}
       {annotations}
       <QueuedList queued={queued} onCancelQueued={onCancelQueued} />
       <div className="flex items-end gap-2">
-        {onImages && (
-          <button
-            type="button"
-            className="loki-composer-plus"
-            aria-label="Attach Files"
-            title="Attach Files"
-            disabled={disabled}
-            onClick={() => picker.current?.click()}
-          >
-            <PlusIcon aria-hidden />
-          </button>
-        )}
-        <InputGroup data-listening={listening || undefined} className="loki-composer-capsule h-auto min-w-0 flex-1 flex-col items-stretch bg-card">
-          <Attachments box={box} />
+        {!barMode && attachBtn}
+        <div
+          data-slot="input-group"
+          role="group"
+          data-listening={listening || undefined}
+          data-folded={folded || undefined}
+          className="loki-composer-capsule group/input-group relative flex h-auto w-full min-w-0 flex-1 flex-col items-stretch rounded-lg border border-input bg-card p-1"
+        >
+          {!folded && <Attachments box={box} />}
           <div className="flex items-end">
-            <InputGroupTextarea
+            <textarea
+              data-slot="input-group-control"
               rows={1}
               name="message"
               // Outside (macOS): iCloud Passwords ignores autocomplete=off but skips a textarea that calls itself a search
@@ -78,56 +379,35 @@ function MessagesBox({
               disabled={disabled}
               onFocus={onFocus}
               onBlur={onBlur}
+              {...field}
+              aria-describedby={props["aria-describedby"] ?? field["aria-describedby"]}
               aria-controls={props["aria-controls"]}
               aria-activedescendant={props["aria-activedescendant"]}
               aria-expanded={props["aria-expanded"]}
-              className="loki-composer-field max-h-36 min-w-0 flex-1 text-sm"
-              {...field}
+              className="loki-composer-field flex field-sizing-content max-h-36 min-h-8 w-full min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-2 text-sm shadow-none ring-0 placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
             />
-            <span className="loki-composer-act">
-              {stop ? (
-                <button
-                  type="button"
-                  className="loki-composer-round"
-                  data-kind="stop"
-                  aria-label={stopping ? "Stopping" : "Stop"}
-                  title={stopping ? "Stopping…" : "Stop the Agent's Turn"}
-                  disabled={stopping}
-                  onClick={onStop}
-                >
-                  <SquareIcon aria-hidden />
-                </button>
-              ) : canSend ? (
-                <button
-                  type="button"
-                  className="loki-composer-round"
-                  data-kind="send"
-                  aria-label={uploading ? "Uploading…" : sendLabel}
-                  title={sendTitle ? sentence(sendTitle) : sendLabel}
-                  disabled={disabled || uploading}
-                  onClick={send}
-                >
-                  <ArrowUpIcon aria-hidden />
-                </button>
-              ) : (
-                dictation.supported && (
-                  <button
-                    type="button"
-                    className="loki-composer-round"
-                    data-kind="dictate"
-                    aria-label={listening ? "Stop Dictating" : "Dictate"}
-                    aria-pressed={listening}
-                    title={listening ? "Stop Dictating" : sentence(dictateTitle())}
-                    disabled={disabled}
-                    onClick={startDictation}
-                  >
-                    <MicIcon aria-hidden />
-                  </button>
-                )
-              )}
-            </span>
+            {!barMode && (
+              <span data-composer-end="" className="flex flex-none p-1">
+                {stopBtn ?? (canSend ? sendBtn : dictateBtn)}
+              </span>
+            )}
+            {folded && stopBtn && (
+              <span data-composer-end="" className="flex flex-none p-1">
+                {stopBtn}
+              </span>
+            )}
           </div>
-        </InputGroup>
+          {barMode && !folded && (
+            <div data-composer-bar="" className="flex min-w-0 items-center gap-2 px-1 pt-1">
+              {attachBtn}
+              {tools}
+              <span data-composer-end="" className="ml-auto flex flex-none items-center gap-2">
+                {dictateBtn}
+                {stopBtn ?? sendBtn}
+              </span>
+            </div>
+          )}
+        </div>
       </div>
       {onImages && <input ref={picker} type="file" multiple hidden onChange={onPicked} />}
       {dictation.error && (
@@ -147,29 +427,49 @@ function MessagesBox({
 function QueuedList({ queued, onCancelQueued }: { queued: readonly TranscriptRow[]; onCancelQueued?: (text: string) => void }) {
   if (queued.length === 0) return null;
   return (
-    <Queue aria-label="Queued messages" className="rounded-lg border bg-card px-1 py-1">
-      <QueueList>
-        {queued.map((row, k) => (
-          <QueueItem key={`${k}-${row.text}`} className="flex-row items-center gap-2">
-            <QueueItemIndicator />
-            <QueueItemContent>{row.text}</QueueItemContent>
-            <span className="shrink-0 text-xs text-muted-foreground">Sends when this turn ends</span>
-            {onCancelQueued && (
-              <QueueItemActions>
-                <QueueItemAction
-                  aria-label={`Take back "${row.text}"`}
-                  title="Take Back"
-                  className="opacity-40 focus-visible:opacity-100"
-                  onClick={() => onCancelQueued(row.text)}
-                >
-                  <XIcon />
-                </QueueItemAction>
-              </QueueItemActions>
-            )}
-          </QueueItem>
-        ))}
-      </QueueList>
-    </Queue>
+    <div aria-label="Queued messages" className="flex flex-col gap-2 rounded-lg border border-border bg-card px-1 py-1 shadow-low">
+      <div className="mt-2 -mb-1 max-h-40 overflow-y-auto pr-4">
+        <ul>
+          {queued.map((row, k) => (
+            <li key={`${k}-${row.text}`} className="group flex flex-row items-center gap-2 rounded-md px-3 py-1 text-sm hover:bg-muted">
+              <span className="mt-0.5 inline-block size-2.5 rounded-full border border-muted-foreground/50" />
+              <span className="line-clamp-1 grow break-words text-muted-foreground">{row.text}</span>
+              <span className="shrink-0 text-xs text-muted-foreground">Sends when this turn ends</span>
+              {onCancelQueued && (
+                <div className="flex gap-1">
+                  <UIButton
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    aria-label={`Take back "${row.text}"`}
+                    title="Take Back"
+                    className="size-auto rounded p-1 text-muted-foreground opacity-40 transition-opacity hover:bg-muted-foreground/10 hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100"
+                    onClick={() => onCancelQueued(row.text)}
+                  >
+                    <XIcon />
+                  </UIButton>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+function RemoveIconButton({ label, onClick, className = "" }: { label: string; onClick: () => void; className?: string }) {
+  return (
+    <UIButton
+      type="button"
+      size="icon-xs"
+      variant="ghost"
+      aria-label={label}
+      onClick={onClick}
+      className={`size-6 rounded-sm p-0 shadow-none [&>svg:not([class*='size-'])]:size-3.5 ${className}`}
+    >
+      <XIcon />
+    </UIButton>
   );
 }
 
@@ -185,21 +485,12 @@ function Attachments({ box }: { box: ReturnType<typeof useMessageBox> }) {
                 <FileIcon className="size-4 text-muted-foreground" aria-hidden />
                 <span className="loki-truncate max-w-40">{a.name}</span>
                 <span className="text-muted-foreground">{fileSize(a.size)}</span>
-                <PromptInputButton size="icon-xs" aria-label={`Remove ${a.name}`} onClick={() => remove(a)}>
-                  <XIcon />
-                </PromptInputButton>
+                <RemoveIconButton label={`Remove ${a.name}`} onClick={() => remove(a)} />
               </span>
             ) : (
               <span key={a.id} className="relative inline-block">
                 <img src={a.url} alt="" className="block h-14 max-w-30 rounded-sm border object-cover" />
-                <PromptInputButton
-                  size="icon-xs"
-                  aria-label={"Remove Image"}
-                  onClick={() => remove(a)}
-                  className="absolute -top-2 -right-2 rounded-full border bg-card"
-                >
-                  <XIcon />
-                </PromptInputButton>
+                <RemoveIconButton label="Remove Image" onClick={() => remove(a)} className="absolute -top-2 -right-2 rounded-full border bg-card" />
               </span>
             ),
           )}
@@ -213,11 +504,7 @@ function Attachments({ box }: { box: ReturnType<typeof useMessageBox> }) {
               <FileIcon className="size-4 text-muted-foreground" aria-hidden />
               <span className="loki-truncate max-w-40">{u.name}</span>
               <span className={u.error ? "text-destructive" : "text-muted-foreground"}>{u.error ? "Failed" : `${Math.round(u.share * 100)}%`}</span>
-              {u.error && (
-                <PromptInputButton size="icon-xs" aria-label={`Remove ${u.name}`} onClick={() => box.dismissUpload(u.id)}>
-                  <XIcon />
-                </PromptInputButton>
-              )}
+              {u.error && <RemoveIconButton label={`Remove ${u.name}`} onClick={() => box.dismissUpload(u.id)} />}
             </span>
           ))}
         </div>

@@ -1,5 +1,4 @@
 import { randomBytes } from "node:crypto";
-import { statSync } from "node:fs";
 import {
   DEFAULT_GOALS_SETTINGS,
   EMPTY_GOALS_PULSE,
@@ -22,7 +21,7 @@ import {
   type GoalsSnapshot,
 } from "../core/goals.ts";
 import { Listeners } from "../core/listeners.ts";
-import { readJson, writeJsonAtomic } from "../mod/json-file.ts";
+import { CachedJsonFile, clampInt, isObj, trimOrNull } from "../mod/json-file.ts";
 import { sections } from "./section-cache.ts";
 
 const MAX_ENTRIES_PER_GOAL = 50;
@@ -52,35 +51,15 @@ export interface GoalCreateInput {
   chat_id?: string | null;
 }
 
-export interface GoalUpdateInput {
-  title?: string;
-  horizon?: GoalHorizon;
-  status?: GoalStatus;
-  why?: string | null;
-  obstacle?: string | null;
-  fallback_plan?: string | null;
-  parent_id?: string | null;
-  agent_id?: string | null;
-  target_date?: string | null;
-  progress?: string | null;
-  next_step?: string | null;
-  lead_habit?: { label: string; per_week?: number } | null;
-  cadence?: GoalCadence;
-  chat_id?: string | null;
+export type GoalUpdateInput = Partial<GoalCreateInput> & {
   progress_note?: string | null;
   habit_day?: string | null;
-}
+};
 
 export interface GoalActionMeta {
   source?: GoalProgressSource;
   chat_id?: string | null;
   agent_id?: string | null;
-}
-
-function trimOrNull(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  return trimmed.length ? trimmed : null;
 }
 
 function normalizeDateString(value: unknown): string | null {
@@ -89,14 +68,6 @@ function normalizeDateString(value: unknown): string | null {
   if (!trimmed) return null;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return null;
   return trimmed;
-}
-
-function clampHour(value: unknown, fallback: number): number {
-  return typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.min(23, Math.floor(value))) : fallback;
-}
-
-function clampWeekday(value: unknown, fallback: number): number {
-  return typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.min(6, Math.floor(value))) : fallback;
 }
 
 function normalizeLeadHabit(raw: unknown): GoalLeadHabit | null {
@@ -178,11 +149,11 @@ export function normalizeGoalsSettings(raw: unknown): GoalsSettings {
     enabled: typeof r.enabled === "boolean" ? r.enabled : DEFAULT_GOALS_SETTINGS.enabled,
     partner_agent_id: trimOrNull(r.partner_agent_id),
     autonomy: isGoalAutonomy(r.autonomy) ? r.autonomy : DEFAULT_GOALS_SETTINGS.autonomy,
-    daily_hour: clampHour(r.daily_hour, DEFAULT_GOALS_SETTINGS.daily_hour),
-    weekly_day: clampWeekday(r.weekly_day, DEFAULT_GOALS_SETTINGS.weekly_day),
-    weekly_hour: clampHour(r.weekly_hour, DEFAULT_GOALS_SETTINGS.weekly_hour),
-    quiet_start: clampHour(r.quiet_start, DEFAULT_GOALS_SETTINGS.quiet_start),
-    quiet_end: clampHour(r.quiet_end, DEFAULT_GOALS_SETTINGS.quiet_end),
+    daily_hour: clampInt(r.daily_hour, 0, 23, DEFAULT_GOALS_SETTINGS.daily_hour),
+    weekly_day: clampInt(r.weekly_day, 0, 6, DEFAULT_GOALS_SETTINGS.weekly_day),
+    weekly_hour: clampInt(r.weekly_hour, 0, 23, DEFAULT_GOALS_SETTINGS.weekly_hour),
+    quiet_start: clampInt(r.quiet_start, 0, 23, DEFAULT_GOALS_SETTINGS.quiet_start),
+    quiet_end: clampInt(r.quiet_end, 0, 23, DEFAULT_GOALS_SETTINGS.quiet_end),
     timezone: trimOrNull(r.timezone),
   };
 }
@@ -206,15 +177,36 @@ function cloneGoal(g: Goal): Goal {
   };
 }
 
+function cloneStoredGoals(data: StoredGoalsFile): StoredGoalsFile {
+  return {
+    version: 1,
+    goals: data.goals.map(cloneGoal),
+    settings: { ...data.settings },
+    pulse: { ...data.pulse },
+  };
+}
+
 export class GoalsStore {
-  private readonly file: string;
   private readonly now: () => Date;
   private readonly listeners = new Listeners();
-  private cached: { mtimeMs: number; size: number; data: StoredGoalsFile } | null = null;
+  private readonly store: CachedJsonFile<StoredGoalsFile>;
 
   constructor(file: string, now: () => Date = () => new Date()) {
-    this.file = file;
     this.now = now;
+    this.store = new CachedJsonFile(file, {
+      clone: cloneStoredGoals,
+      fallback: () => ({ version: 1, goals: [], settings: { ...DEFAULT_GOALS_SETTINGS }, pulse: { ...EMPTY_GOALS_PULSE } }),
+      writeOpts: { pretty: true },
+      parse: (raw) => {
+        const r = isObj(raw) ? raw : {};
+        return {
+          version: 1,
+          goals: Array.isArray(r.goals) ? r.goals.map(normalizeGoal).filter((g): g is Goal => g !== null) : [],
+          settings: normalizeGoalsSettings(r.settings),
+          pulse: normalizePulseStatus(r.pulse),
+        };
+      },
+    });
   }
 
   onChange(listener: () => void): () => void {
@@ -222,48 +214,11 @@ export class GoalsStore {
   }
 
   private read(): StoredGoalsFile {
-    try {
-      const st = statSync(this.file);
-      if (this.cached && this.cached.mtimeMs === st.mtimeMs && this.cached.size === st.size) {
-        return {
-          version: 1,
-          goals: this.cached.data.goals.map(cloneGoal),
-          settings: { ...this.cached.data.settings },
-          pulse: { ...this.cached.data.pulse },
-        };
-      }
-      const raw = readJson(this.file) as Partial<StoredGoalsFile> | null;
-      const data: StoredGoalsFile = {
-        version: 1,
-        goals: Array.isArray(raw?.goals) ? raw.goals.map(normalizeGoal).filter((g): g is Goal => g !== null) : [],
-        settings: normalizeGoalsSettings(raw?.settings),
-        pulse: normalizePulseStatus(raw?.pulse),
-      };
-      this.cached = { mtimeMs: st.mtimeMs, size: st.size, data };
-      return {
-        version: 1,
-        goals: data.goals.map(cloneGoal),
-        settings: { ...data.settings },
-        pulse: { ...data.pulse },
-      };
-    } catch {
-      this.cached = null;
-      return { version: 1, goals: [], settings: { ...DEFAULT_GOALS_SETTINGS }, pulse: { ...EMPTY_GOALS_PULSE } };
-    }
+    return this.store.read();
   }
 
   private write(data: StoredGoalsFile): void {
-    writeJsonAtomic(this.file, data, { pretty: true });
-    try {
-      const st = statSync(this.file);
-      this.cached = {
-        mtimeMs: st.mtimeMs,
-        size: st.size,
-        data: { version: 1, goals: data.goals.map(cloneGoal), settings: { ...data.settings }, pulse: { ...data.pulse } },
-      };
-    } catch {
-      this.cached = null;
-    }
+    this.store.write(data);
     sections.clear();
     this.listeners.emit();
   }

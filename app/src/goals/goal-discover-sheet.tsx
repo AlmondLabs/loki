@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button, Meta, Sheet } from "../components";
+import { GOAL_SUBROW } from "./goal-detail";
 
 export function GoalDiscoverSheet({
   agents,
@@ -34,7 +35,7 @@ export function GoalDiscoverSheet({
 
         <div className="grid gap-1">
           {agents.map((agent) => (
-            <button key={agent.id} type="button" className="loki-goal-subrow" disabled={Boolean(starting)} onClick={() => void pick(agent.id)}>
+            <button key={agent.id} type="button" className={GOAL_SUBROW} disabled={Boolean(starting)} onClick={() => void pick(agent.id)}>
               <span className="loki-truncate">{agent.name}</span>
               {starting === agent.id ? <Meta>Starting…</Meta> : agent.id === initialAgentId ? <Meta>Default</Meta> : null}
             </button>

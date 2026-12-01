@@ -13,7 +13,7 @@ import { accountLabel, type AccountRecord, type Accounts } from "./accounts.ts";
 import { inert } from "./account-ops/fence.ts";
 import { md5 } from "./google-tools/core.ts";
 import { causeWords } from "./handoff.ts";
-import { readJson, writeJsonAtomic } from "./json-file.ts";
+import { readJsonList, writeJsonAtomic } from "./json-file.ts";
 import { log } from "./log.ts";
 import { slackPlace } from "./reply-addressing.ts";
 import { MAX_DM_PEOPLE } from "./slack.ts";
@@ -63,7 +63,7 @@ export {
   type ReplyInput,
   type TicketInput,
 } from "./reply-proposal-format.ts";
-export { registerReplyTools, withRepliesOnOpen } from "./reply-proposal-tools.ts";
+export { registerReplyTools } from "./reply-proposal-tools.ts";
 
 export interface ReplyProposalsOptions {
   file: string;
@@ -94,9 +94,7 @@ export class ReplyProposals implements AgentReplyReports {
 
   constructor(opts: ReplyProposalsOptions) {
     this.opts = opts;
-    const raw = readJson(opts.file);
-    const list = typeof raw === "object" && raw !== null ? (raw as { chats?: unknown }).chats : null;
-    for (const c of Array.isArray(list) ? list.map(parseChat) : []) if (c) this.chats.set(keyOf(c), c);
+    for (const c of readJsonList(opts.file, "chats", parseChat)) this.chats.set(keyOf(c), c);
     this.stopMoves = opts.accounts.onChange((change) => {
       if (change.kind === "moved")
         void this.withdrawMoved(change.account_id, change.from).catch((err: unknown) => log.error("replies:move-failed", messageOf(err)));

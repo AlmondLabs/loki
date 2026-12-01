@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SeenStore } from "../mod/seen.ts";
-import { seenChatFrame, seenFrame } from "../mod/frames/seen.ts";
+import { seenChatFrame, seenFrame } from "../mod/frames/misc.ts";
 import { bridgeWith, client } from "./fixtures/frames.ts";
 import { RETURN_TIMES_DEFAULT } from "../core/attention/rest.ts";
 

@@ -1,9 +1,7 @@
 import { messageOf } from "../core/errors.ts";
 import type { ReplyProposal } from "../core/frame-types.ts";
-import type { ChatState } from "../core/frames.ts";
 import type { ModApi, ModTool, ToolContext } from "../daemon/mods/api.ts";
 import { ownedAccount, type Accounts } from "./accounts.ts";
-import type { ChatBackend } from "./frames/chat.ts";
 import { inChatFolder } from "./google-tools/core.ts";
 import { log } from "./log.ts";
 import {
@@ -233,18 +231,4 @@ export function registerReplyTools(api: ModApi, deps: { accounts: Pick<Accounts,
     }),
   );
   return disposers;
-}
-
-export function withRepliesOnOpen(backend: ChatBackend, replies: Pick<ReplyToolBackend, "open">): ChatBackend {
-  const open = async (agentId: string, conversationId: string, mode: string | null): Promise<ChatState> => {
-    const state = await backend.open(agentId, conversationId, mode);
-    return { ...state, reply_proposals: replies.open({ agent_id: agentId, conversation_id: conversationId }) };
-  };
-  return new Proxy(backend, {
-    get: (target, prop, receiver) => {
-      if (prop === "open") return open;
-      const value: unknown = Reflect.get(target, prop, receiver);
-      return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(target) : value;
-    },
-  });
 }

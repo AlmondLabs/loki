@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import { Button, Field } from "../components";
 import { labelColor, paletteColor } from "../chat/labels";
 import { keyFor } from "../shell/keymap";
@@ -52,7 +52,7 @@ function LabelRow({ label, list, api, onError }: { label: LabelView; list: Label
   return (
     <div role="group" aria-label={`${label.name}, ${chats}`} className="grid gap-2" style={{ padding: "12px 0" }}>
       <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3">
-        <span aria-hidden className="loki-label-dot" style={{ "--label-tone": labelColor(label.name, list) } as CSSProperties} />
+        <span aria-hidden className="size-1.5 flex-none rounded-full" style={{ background: labelColor(label.name, list) }} />
         <span className="min-w-0">
           <strong>{label.name}</strong>
           <span className="loki-meta" style={{ marginLeft: 8 }}>
@@ -104,8 +104,8 @@ function LabelRow({ label, list, api, onError }: { label: LabelView; list: Label
               role="radio"
               aria-checked={color === label.color}
               aria-label={`Colour ${color + 1}`}
-              className="loki-label-swatch"
-              style={{ "--label-tone": paletteColor(color) } as CSSProperties}
+              className={`cursor-pointer rounded-full border-0 p-0 ${color === label.color ? "outline-2 outline-loki-fg outline-offset-2" : ""}`}
+              style={{ width: 18, height: 18, background: paletteColor(color) }}
               disabled={busy}
               onClick={() => void run({ name: label.name, color })}
             />

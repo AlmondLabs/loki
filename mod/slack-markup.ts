@@ -1,5 +1,6 @@
 import shortcodes from "emojibase-data/en/shortcodes/iamcal.json" with { type: "json" };
 import type { EmojiChoice, SlackAttachment, SlackBlock, SlackFile, SlackSpan } from "../core/frame-types.ts";
+import { list, rec, str } from "./json-file.ts";
 import type { SlackMessage } from "./slack.ts";
 
 export interface SlackNames {
@@ -208,10 +209,6 @@ export async function slackBlocks(text: string, names: SlackNames): Promise<Slac
   }
   return out;
 }
-
-const rec = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
 function blockText(t: unknown): string {
   const r = rec(t);

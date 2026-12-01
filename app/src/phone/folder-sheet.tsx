@@ -1,7 +1,8 @@
 import { useEffect, useEffectEvent, useState } from "react";
-import { Button, Chip, Sheet } from "../components";
+import { Chip } from "../components";
 import { folderName, shownFolders } from "./new-chat-folders";
 import { messageOf } from "../../../core/errors.ts";
+import { PHONE_META, PHONE_TYPE, PhoneSheet } from "./ui";
 
 const shortPath = (path: string) => path.replace(/^\/Users\/[^/]+/, "~");
 
@@ -50,17 +51,24 @@ export function FolderSheet({
     else onClose();
   };
   return (
-    <Sheet label="Change folder" onClose={onClose} placement="bottom" className="loki-phone-sheet">
-      <div className="loki-phone-title">Change folder</div>
+    <PhoneSheet
+      label="Change folder"
+      title="Change folder"
+      error={error}
+      onClose={onClose}
+      primary={{ label: busy ? "Moving…" : "Move", tone: "positive", disabled: !canMove, onClick: () => void move() }}
+    >
       {state === null ? (
-        <p className="loki-phone-meta">Asking the Mac for folders…</p>
+        <p className={`${PHONE_META} m-0`} style={PHONE_TYPE.meta}>
+          Asking the Mac for folders…
+        </p>
       ) : folders.length < 2 ? (
-        <p className="loki-phone-meta loki-phone-wrap">
+        <p className={`${PHONE_META} m-0`} style={PHONE_TYPE.meta}>
           {state.current ? `In ${shortPath(state.current)}. ` : ""}This agent has worked in no other folder; pick one on the Mac.
         </p>
       ) : (
         <>
-          <div role="radiogroup" aria-label="Folder" className="loki-phone-chips loki-phone-chips--wrap">
+          <div role="radiogroup" aria-label="Folder" className="loki-phone-chips flex flex-wrap gap-2">
             {shown.map((f) => (
               <Chip
                 key={f}
@@ -80,20 +88,11 @@ export function FolderSheet({
               </Chip>
             )}
           </div>
-          <p className="loki-phone-meta loki-phone-wrap">{lit ? `${lit === state.current ? "Now in" : "Move to"} ${shortPath(lit)}` : ""}</p>
+          <p className={`${PHONE_META} m-0`} style={PHONE_TYPE.meta}>
+            {lit ? `${lit === state.current ? "Now in" : "Move to"} ${shortPath(lit)}` : ""}
+          </p>
         </>
       )}
-      {error && (
-        <p role="alert" className="loki-phone-error">
-          {error}
-        </p>
-      )}
-      <Button size="touch" tone="positive" block disabled={!canMove} onClick={() => void move()}>
-        {busy ? "Moving…" : "Move"}
-      </Button>
-      <Button size="touch" tone="paper" block onClick={onClose}>
-        Cancel
-      </Button>
-    </Sheet>
+    </PhoneSheet>
   );
 }

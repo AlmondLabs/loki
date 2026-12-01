@@ -1,5 +1,5 @@
 import { ArchiveIcon, CheckIcon, ClockIcon, MailOpenIcon, XIcon } from "lucide-react";
-import { ToolbarGroup, ToolbarTitle, type ToolbarMove } from "../item/toolbar";
+import { CARD_TOOLBAR_CLS, ToolbarGroup, ToolbarTitle, type ToolbarMove } from "../item/toolbar";
 import { Fragment } from "react";
 import { type AttentionItem, type AttentionStatus } from "../../../core/attention/model.ts";
 import { catchUpQueue, idOf, type Decision } from "../../../core/attention/queue.ts";
@@ -35,7 +35,7 @@ const othersLine = (others: number) => (others > 0 ? `${others} waiting in other
 export function FlowCaughtUp({ resting, onResting }: { resting: number; onResting?: () => void }) {
   return (
     <>
-      <p className="loki-content-list-empty-title">You're caught up</p>
+      <p className="m-0 font-semibold">You're caught up</p>
       {resting > 0 && (
         <>
           <p className="loki-meta loki-meta--wrap">{resting} resting</p>
@@ -64,11 +64,11 @@ export function VisitSummary({
   const did = decided.length > 0 || replies > 0;
   return (
     <EmptyPane icon="inbox" title={did ? "This Visit" : "Nothing Needs You"} style={{ position: "absolute", inset: 0 }}>
-      {did && <p className="loki-empty-pane-summary">{passSummary(decided, replies)}</p>}
+      {did && <p className="mt-0 mb-1 text-sm font-semibold text-loki-fg">{passSummary(decided, replies)}</p>}
       <p className="loki-meta loki-meta--wrap">{running > 0 ? `${running} still running` : "No agent is working right now"}</p>
       <p className="loki-meta loki-meta--wrap">Anything new lands in the list while Flow stays open</p>
       {onEverything && (
-        <div className="loki-empty-pane-row">
+        <div className="mt-3 flex items-center justify-center gap-2">
           {quiet && <span className="loki-meta">{quiet}</span>}
           <Button onClick={onEverything}>Back to Everything</Button>
         </div>
@@ -169,7 +169,7 @@ export function ChatItemHeader({
         ]
       : [];
   return (
-    <div data-item-header className="loki-card-toolbar">
+    <div data-item-header className={CARD_TOOLBAR_CLS} style={{ zIndex: 2 }}>
       <LeadRoom />
       <ToolbarTitle
         title={view.title}

@@ -319,11 +319,11 @@ describe("drawing a Slack card's body", () => {
       }),
     );
     expect(html).toContain("<strong>done</strong>");
-    expect(html).toContain('<strong><a class="loki-mail-link" href="https://x.test/pr"');
+    expect(html).toMatch(/<strong><a[^>]*href="https:\/\/x\.test\/pr"/);
     expect(html).not.toContain("slack://open");
     expect(html).toContain('<img class="loki-emoji" src="https://emoji.example.test/shipit.png"');
-    expect(html).toContain('<blockquote class="loki-slack-quote">quoted</blockquote>');
-    expect(html).toContain('<pre class="loki-slack-pre">npm test</pre>');
+    expect(html).toMatch(/<blockquote[^>]*>quoted<\/blockquote>/);
+    expect(html).toMatch(/<pre[^>]*>npm test<\/pre>/);
     expect(html).toContain('style="border-left-color:#2eb886"');
   });
 
@@ -334,9 +334,9 @@ describe("drawing a Slack card's body", () => {
         newest: "a",
       }),
     );
-    expect(html).toContain('<span class="loki-mention">@channel</span>');
+    expect(html).toMatch(/<span class="loki-mention[^"]*">@channel<\/span>/);
     expect(html).toContain("3 replies");
-    expect(html).toContain('class="loki-slack-reply"');
+    expect(html).toContain("ml-5 pl-3 border-l-2 border-loki-border");
     expect(html).toContain("More messages in the channel since");
   });
 
@@ -363,15 +363,15 @@ describe("drawing a Slack card's body", () => {
       more_before: false,
       more_after: false,
     });
-    expect(html.match(/loki-slack-brought/g)).toHaveLength(1);
-    expect(html.indexOf("loki-slack-brought")).toBeGreaterThan(html.indexOf(">a<"));
+    expect(html.match(/bg-loki-mention/g)).toHaveLength(1);
+    expect(html.indexOf("bg-loki-mention")).toBeGreaterThan(html.indexOf(">a<"));
   });
 
   test("covers AE4, AE5: with nothing more on a side there is no button; a channel or DM button carries no count", () => {
     const html = draw([m("a", "Ravi", 0, { unread: true })], { view: "channel", thread_ts: null, more_before: true, more_after: false });
     expect(html).toContain("load earlier");
     expect(html).not.toContain("load later");
-    expect(html).not.toContain("loki-slack-brought");
+    expect(html).not.toContain("bg-loki-mention");
     const none = draw([m("a", "Ravi", 0)], { view: "thread", thread_ts: "x", more_before: 0, more_after: 0 });
     expect(none).not.toContain("loki-slack-load");
   });
@@ -386,10 +386,10 @@ describe("drawing a Slack card's body", () => {
 
   test("a post whose replies are all read still opens its thread; without a way to open it, it only counts them", () => {
     const html = draw([m("p", "Ravi", 0, { replies: 4 })], { view: "channel", thread_ts: null, more_before: false, more_after: false });
-    expect(html).toMatch(/<button[^>]*loki-slack-open[^>]*>4 replies<\/button>/);
+    expect(html).toMatch(/<button[^>]*>4 replies<\/button>/);
     const old = renderToStaticMarkup(createElement(SlackThread, { messages: [m("p", "Ravi", 0, { replies: 4 })], newest: "p" }));
     expect(old).toContain("4 replies");
-    expect(old).not.toContain("loki-slack-open");
+    expect(old).not.toContain("<button");
   });
 
   test("a load in flight says so on its button and holds both", () => {
@@ -494,17 +494,17 @@ describe("reactions on a Slack card (plan 079)", () => {
   test("pills show each emoji and its count, the person's own marked, and a react button where the card can react", () => {
     const html = draw([m("a", "Ravi", 0, { reactions })], { load: () => {}, openThread: () => {}, busy: null, react: () => {} });
     expect(html).toContain('aria-pressed="true"');
-    expect(html.match(/class="loki-slack-reaction"/g)).toHaveLength(3);
-    expect(html).toContain("👀</span><span>2</span>");
+    expect(html.match(/aria-pressed="/g)).toHaveLength(3);
+    expect(html).toContain("<span>👀</span>2");
     expect(html).toContain('src="https://example.test/shipit.png"');
     expect(html).toContain("<span>:mystery:</span>");
-    expect(html).toContain('class="loki-slack-hoverbar"');
+    expect(html).toContain('role="toolbar" aria-label="React"');
   });
 
   test("where the card cannot react, the pills show but do nothing and there is no hover bar", () => {
     const html = draw([m("a", "Ravi", 0, { reactions })], { load: () => {}, openThread: () => {}, busy: null });
-    expect(html.match(/disabled=""/g)).toHaveLength(3);
-    expect(html).not.toContain('class="loki-slack-hoverbar"');
+    expect(html.match(/\sdisabled=""/g)).toHaveLength(3);
+    expect(html).not.toContain('role="toolbar" aria-label="React"');
   });
 
   test("a refused reaction says why under the message it was for, and nowhere else", () => {
@@ -533,7 +533,7 @@ describe("reactions on a Slack card (plan 079)", () => {
     const shipit = { name: "shipit", emoji: { kind: "emoji" as const, text: ":shipit:", image: "https://example.test/shipit.png" } };
     const quick = quickChoices([{ name: "100", emoji: { kind: "emoji", text: "💯" } }, shipit]);
     const html = draw([m("a", "Ravi", 0)], { load: () => {}, openThread: () => {}, busy: null, react: () => {}, quick });
-    const bar = html.slice(html.indexOf("loki-slack-hoverbar"));
+    const bar = html.slice(html.indexOf('role="toolbar" aria-label="React"'));
     expect([...bar.matchAll(/title="React with :([^:]+):"/g)].map((x) => x[1])).toEqual(["100", "shipit", "eyes"]);
     expect(bar).toContain('aria-label="Add a reaction"');
   });
@@ -577,7 +577,6 @@ describe("files on a Slack card (plan 080)", () => {
         ],
       }),
     );
-    expect(html).toContain('class="loki-slack-files"');
     expect(html).toContain('title="Open invoice.pdf in Slack"');
     expect(html).toContain("PDF · 2.0 KB");
     expect(html).toContain("file deleted");
@@ -616,7 +615,7 @@ describe("files on a Slack card (plan 080)", () => {
     vi.unstubAllGlobals();
     expect(html).toContain(`/chat-images/${"a".repeat(32)}.png`);
     expect(html).toContain('width="360" height="200"');
-    expect(html).toContain("<figcaption>site.png</figcaption>");
+    expect(html).toMatch(/<figcaption[^>]*>site\.png<\/figcaption>/);
     expect(html).not.toContain("loki-chip");
   });
 

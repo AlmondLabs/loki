@@ -3,9 +3,17 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { PendingApproval } from "../core/attention/model.ts";
 import type { ReplyProposal } from "../core/frame-types.ts";
-import { ApprovalProposal, QuestionProposal, QuickReplyChips, ReplyProposalView } from "../app/src/item/proposal.tsx";
+import {
+  ApprovalProposal,
+  QuestionProposal,
+  QuickReplyChips,
+  ReplyProposalView,
+  kickerOf,
+  quotedSubject,
+  replyPeopleSource,
+  sendNote,
+} from "../app/src/item/proposal.tsx";
 import { replyEdit, replySend } from "../app/src/workspace/use-reply-card.ts";
-import { kickerOf, quotedSubject, replyPeopleSource, sendNote } from "../app/src/workspace/reply-proposal-card.tsx";
 import { Conversation } from "../app/src/chat/conversation.tsx";
 
 const html = (el: ReturnType<typeof createElement>) => renderToStaticMarkup(el);
@@ -121,7 +129,7 @@ describe("a reply proposal", () => {
         onDecide: decide,
       }),
     );
-    expect(out).toContain('<span class="loki-mention" data-mention="U5">@Grace Lee</span> and @grace, look');
+    expect(out).toMatch(/<span class="loki-mention[^"]*" data-mention="U5">@Grace Lee<\/span> and @grace, look/);
   });
 
   test("says whom a Gmail mention adds to cc and whom a Slack mention will not reach (R11, R22)", () => {
@@ -286,12 +294,12 @@ describe("the pane's seam", () => {
   test("the desktop draws the Proposal, with no footer buttons", () => {
     const out = pane();
     expect(out).toContain('data-proposal="approval"');
-    expect(out).not.toContain("loki-approve");
+    expect(out).not.toContain('data-approve-footer=""');
   });
 
-  test("the phone keeps its own card", () => {
+  test("the phone shares ApprovalProposal with touch buttons", () => {
     const out = pane(true);
-    expect(out).toContain("data-approval");
-    expect(out).not.toContain("data-proposal");
+    expect(out).toContain('data-proposal="approval"');
+    expect(out).toContain("min-h-11");
   });
 });

@@ -1,5 +1,5 @@
 import { Listeners } from "../core/listeners.ts";
-import type { RestartAnswer } from "../mod/frames/daemon.ts";
+import type { RestartAnswer } from "../mod/frames/misc.ts";
 import type { Report } from "./report.ts";
 
 export interface DevReloadOptions {

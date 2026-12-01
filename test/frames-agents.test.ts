@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { AgentsDeps } from "../mod/frames/agents.ts";
-import type { LanDeps } from "../mod/frames/lan.ts";
+import type { AgentsDeps, LanDeps } from "../mod/frames/misc.ts";
 import type { ChatBackend } from "../mod/frames/chat.ts";
 import type { PayloadOf } from "../core/frames.ts";
 import { FrameChatClient } from "../core/attention/chat-client.ts";

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
+import { mkdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   hasTriggers,
@@ -16,7 +16,7 @@ import {
   type PolicyStatus,
   type PolicyTriggers,
 } from "../core/policies.ts";
-import { writeJsonAtomic } from "../mod/json-file.ts";
+import { readJson, writeJsonAtomic } from "../mod/json-file.ts";
 import { commitMemoryFiles, memoryRoot, sharedMemoryRoot } from "./memory.ts";
 
 export const POLICIES_FILENAME = "policies.json";
@@ -117,12 +117,8 @@ export class PoliciesStore {
   }
 
   private readFrom(file: string): PolicyFile {
-    if (!existsSync(file)) return { version: POLICY_FILE_VERSION, policies: [] };
-    try {
-      return parsePolicyFile(JSON.parse(readFileSync(file, "utf8")) as unknown);
-    } catch {
-      return { version: POLICY_FILE_VERSION, policies: [] };
-    }
+    const raw = readJson(file);
+    return raw ? parsePolicyFile(raw) : { version: POLICY_FILE_VERSION, policies: [] };
   }
 
   private async writeAndCommit(loc: LayerLocation, fileData: PolicyFile, message: string, author: PolicyAuthor): Promise<void> {

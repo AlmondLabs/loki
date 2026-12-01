@@ -1,7 +1,7 @@
 import { memo, type ReactNode } from "react";
+import { Loader2Icon } from "lucide-react";
 import { capitalFirst } from "../kit/words";
 import { Badge } from "@/ui/badge";
-import { Loader } from "@/ui/ai-elements/loader";
 import type { TurnPart, TurnState } from "./entries";
 
 const STATE: Record<TurnState, { words: (failed: number) => string; className: string }> = {
@@ -36,7 +36,7 @@ export const AgentTurn = memo(function AgentTurn({
           {took && <span>Worked {took}</span>}
           {state !== "done" && (
             <Badge variant="outline" data-state={state} className={look.className}>
-              {state === "working" && <Loader size={12} aria-hidden />}
+              {state === "working" && <Loader2Icon className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />}
               {state === "needs you" && <span aria-hidden className="size-1.5 rounded-full bg-loki-attention" />}
               {said}
             </Badge>

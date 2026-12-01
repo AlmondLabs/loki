@@ -22,7 +22,7 @@ function LinkLine({ link: l, now, onClose }: { link: LinkSeen; now: number; onCl
       <span aria-hidden>
         <Glyph icon={ARROW_ICON[l.way]} inline />
       </span>
-      <span className="loki-chat-link-name" title={linkWords(l, now)}>
+      <span className="truncate" style={{ maxWidth: 160 }} title={linkWords(l, now)}>
         {name}
       </span>
       <span className="loki-meta">{timeLeft(l, new Date(now))}</span>
@@ -48,7 +48,7 @@ export function LinkHeader({ links, onClose, touch = false }: { links: LinkSeen[
   const label = "Links to other chats";
   if (live.length === 1)
     return (
-      <div className="loki-chat-links" aria-label={label}>
+      <div className="loki-chat-links flex min-w-0 flex-wrap items-center gap-2" aria-label={label}>
         <Chip static touch={touch} title={linkWords(live[0], now)} aria-label={linkWords(live[0], now)}>
           <LinkLine link={live[0]} now={now} onClose={onClose} />
         </Chip>
@@ -56,7 +56,7 @@ export function LinkHeader({ links, onClose, touch = false }: { links: LinkSeen[
     );
   const count = `${String(live.length)} links`;
   return (
-    <span className="loki-chat-links loki-chat-links--folded">
+    <span className="loki-chat-links relative flex min-w-0 flex-nowrap items-center gap-2">
       <Popover
         trigger={
           <Chip touch={touch} title={label}>
@@ -73,9 +73,9 @@ export function LinkHeader({ links, onClose, touch = false }: { links: LinkSeen[
         width={touch ? 300 : 320}
         style={{ maxWidth: "none", padding: 4, ...(touch ? { right: 0 } : {}) }}
       >
-        <ul className="loki-chat-link-list">
+        <ul className="m-0 list-none p-0">
           {live.map((l) => (
-            <li key={l.id} className="loki-chat-link-row" aria-label={linkWords(l, now)}>
+            <li key={l.id} className="flex items-center gap-2 rounded-md px-2 py-1" aria-label={linkWords(l, now)}>
               <LinkLine link={l} now={now} onClose={onClose} />
             </li>
           ))}

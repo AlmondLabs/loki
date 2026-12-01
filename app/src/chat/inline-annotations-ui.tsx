@@ -387,7 +387,7 @@ export function AnnotationOverlay({
         <div
           data-annotate-pill
           data-grow=""
-          className="loki-popover loki-annotate-pill"
+          className="loki-popover loki-annotate-pill glass-strong shadow-float border border-transparent box-border overflow-hidden"
           style={{
             left: pillPos.left,
             top: pillPos.top,
@@ -489,7 +489,7 @@ function EditorPopover({
       aria-labelledby={titleId}
       data-annotate-popover
       data-grow=""
-      className="loki-popover loki-annotate-popover"
+      className="loki-popover loki-annotate-popover glass-strong shadow-float border border-transparent box-border overflow-hidden"
       style={{
         left: pos.left,
         top: pos.top,

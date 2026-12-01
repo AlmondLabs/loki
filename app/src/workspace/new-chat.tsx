@@ -77,7 +77,7 @@ export function NewChat({
   const lacks = where.lacks.length > 0 ? `${where.remote ? where.remote.name : osWords().Machine} needs ${where.lacks.join("; ")}` : null;
 
   return (
-    <div className="loki-canvas-pane loki-new-chat" ref={paneRef}>
+    <div className="loki-new-chat absolute inset-0 flex flex-col bg-loki-bg" ref={paneRef}>
       <PaneHeader
         title="New Chat"
         line={<ToolbarTitle title="New Chat" facts={[]} titleAs="h1" />}
@@ -96,8 +96,8 @@ export function NewChat({
           />
         }
       />
-      <div className="loki-canvas-pane-body">
-        <div className="loki-canvas-pane-panel loki-canvas-pane-messages" role="region" aria-label="New chat">
+      <div className="relative min-h-0 flex-1">
+        <div className="loki-canvas-pane-messages absolute inset-0 flex flex-col" role="region" aria-label="New chat">
           <Conversation
             view={UNSENT}
             actions={{ onSend: send }}
@@ -109,7 +109,7 @@ export function NewChat({
             dim={false}
             notice={
               (error ?? lacks) && (
-                <div className="loki-meta loki-meta--negative loki-meta--wrap loki-new-chat-notice" role="status">
+                <div className="loki-meta loki-meta--negative loki-meta--wrap mx-auto w-full max-w-3xl pb-2" role="status">
                   {error ?? lacks}
                 </div>
               )
@@ -161,7 +161,7 @@ function ToLine({
   const token = (
     <button
       type="button"
-      className="loki-new-chat-token"
+      className="inline-flex h-6 cursor-default items-center gap-2 rounded-full border-0 bg-loki-accent-soft pr-2 pl-1 font-inherit text-loki-accent"
       aria-haspopup="menu"
       aria-describedby="loki-new-chat-to"
       title="Choose Agent"
@@ -175,11 +175,11 @@ function ToLine({
   const folder = field.folder.trim();
   const folderFailed = !!folder && field.status?.ok === false;
   return (
-    <div className="loki-new-chat-to">
-      <span className="loki-new-chat-to-label" id="loki-new-chat-to">
+    <div className="flex min-h-9 items-center gap-2 border-y border-loki-border pr-3 pl-5 text-sm text-loki-fg">
+      <span className="text-loki-muted" id="loki-new-chat-to">
         To:
       </span>
-      <span className="loki-new-chat-anchor">
+      <span className="relative inline-flex">
         {native ? (
           cloneElement(token, {
             onClick: (e: MouseEvent<HTMLButtonElement>) =>
@@ -189,8 +189,8 @@ function ToLine({
           <DrawnMenu label="Agents" entries={entries} open={menuOpen} onOpenChange={setMenuOpen} trigger={token} anchor="left" width={220} />
         )}
       </span>
-      <span className="loki-new-chat-spacer" />
-      <span className="loki-new-chat-anchor">
+      <span className="flex-1" />
+      <span className="relative inline-flex">
         <FolderPopover
           field={field}
           agentName={agent?.name ?? null}
@@ -200,7 +200,7 @@ function ToLine({
           trigger={
             <button
               type="button"
-              className="loki-new-chat-folder"
+              className="h-6 max-w-70 cursor-default truncate rounded-full border-0 bg-transparent px-2 font-inherit text-xs text-loki-muted hover:bg-loki-hover data-[failed]:text-loki-negative"
               data-failed={folderFailed || undefined}
               title={folder ? `Folder: ${folder}${lives ? `, on ${lives}` : ""}` : "Choose Folder"}
             >

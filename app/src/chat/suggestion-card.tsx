@@ -11,6 +11,7 @@ import type { SuggestionAction } from "../../../core/frames.ts";
 import type { Suggestion, SuggestionTarget } from "../../../core/frame-types.ts";
 import { Button, Chip, Field, IconButton, Meta, Row, Sheet, sentence } from "../components";
 import { Icon } from "../shared/icons";
+import { PHONE_SOLID_SHEET, PHONE_SOLID_SHEET_STYLE } from "../phone/ui";
 import { MARKDOWN_COMPONENTS } from "./markdown-image";
 import { buildSearchIndex, rankHits, type Indexed } from "../shared/search";
 import { isMainChat } from "../../../core/chat-scope.ts";
@@ -204,7 +205,7 @@ export function SuggestionChip({ source, rt, blocked = null, touch = false, tick
   return (
     <>
       <Chip
-        className="loki-suggestion-chip"
+        className="loki-suggestion-chip min-h-7 flex-none gap-1 px-2 font-semibold text-loki-accent"
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -216,11 +217,15 @@ export function SuggestionChip({ source, rt, blocked = null, touch = false, tick
       </Chip>
       {open && (
         <SuggestionPanel touch={touch} count={list.length} onClose={() => setOpen(false)}>
-          <div className="loki-suggestions" role="region" aria-label="Suggestions for other chats">
+          <div className="loki-suggestions min-h-0 flex-1 overflow-y-auto py-1" role="region" aria-label="Suggestions for other chats">
             {settled.map(([id, t]) => (
-              <div key={id} className="loki-suggestion loki-suggestion-told" role="status">
-                <span className="loki-suggestion-title">{t.title}</span>
-                <span className="loki-suggestion-note">{t.message}</span>
+              <div
+                key={id}
+                className="flex items-center gap-2 border-t border-loki-border px-4 py-2 font-sans text-sm text-loki-fg first:border-t-0 in-[.loki-phone]:px-3 in-[.loki-phone]:py-2"
+                role="status"
+              >
+                <span className="min-w-0 font-semibold wrap-anywhere">{t.title}</span>
+                <span className="text-xs text-loki-muted">{t.message}</span>
                 <Button size={touch ? "touch" : "sm"} bare onClick={() => setTold((all) => ({ ...all, [id]: undefined }))}>
                   Dismiss
                 </Button>
@@ -262,8 +267,8 @@ const stopEvent = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
 function SuggestionPanel({ touch, count, onClose, children }: { touch: boolean; count: number; onClose: () => void; children: ReactNode }) {
   const head = (
-    <div className="loki-suggestion-modal-head">
-      <span className="loki-suggestion-modal-title">Suggestions</span>
+    <div className="flex items-center gap-3 border-b border-loki-border py-3 pr-3 pl-4 in-[.loki-phone]:pt-1 in-[.loki-phone]:pr-2 in-[.loki-phone]:pb-2 in-[.loki-phone]:pl-3">
+      <span className="text-base font-bold text-loki-fg">Suggestions</span>
       {count > 0 && <Meta>{`${count} waiting`}</Meta>}
       <span className="flex-1" />
       <IconButton size={touch ? 36 : 28} label="Close" title={touch ? undefined : `Close (${formatKeys("escape")})`} onClick={onClose}>
@@ -276,14 +281,14 @@ function SuggestionPanel({ touch, count, onClose, children }: { touch: boolean; 
     // shell's root, would otherwise swipe the Inbox card underneath.
     return (
       <div className="contents" onPointerDown={stopEvent} onPointerMove={stopEvent} onPointerUp={stopEvent} onPointerCancel={stopEvent}>
-        <Sheet label="Suggestions" onClose={onClose} placement="bottom" className="loki-phone-sheet loki-suggestion-sheet">
+        <Sheet label="Suggestions" onClose={onClose} placement="bottom" className={PHONE_SOLID_SHEET} style={PHONE_SOLID_SHEET_STYLE}>
           {head}
           {children}
         </Sheet>
       </div>
     );
   const sheet = (
-    <Sheet label="Suggestions" onClose={onClose} width={720} top="8vh" className="loki-suggestion-modal">
+    <Sheet label="Suggestions" onClose={onClose} width={720} top="8vh" className="loki-suggestion-modal" style={{ minHeight: "min(420px, 70vh)" }}>
       {head}
       {children}
     </Sheet>
@@ -327,15 +332,25 @@ export function SuggestionCardView({
   const reason = note ?? s.reason ?? (target.gone ? "The chat this was for is gone or archived: pick another chat" : null);
   const off = busy || sending || !!blocked;
   return (
-    <div className="loki-suggestion" data-suggestion={s.id} data-open={open || undefined}>
-      <button type="button" className="loki-suggestion-head" aria-expanded={open} onClick={onToggle}>
-        <span className="loki-suggestion-kicker">Suggests</span>
-        <span className="loki-suggestion-title">{s.title}</span>
-        <span className="loki-suggestion-target">→ {target.name}</span>
+    <div
+      className="border-t border-loki-border px-4 py-2 font-sans text-sm text-loki-fg first:border-t-0 in-[.loki-phone]:px-3 in-[.loki-phone]:py-2"
+      data-suggestion={s.id}
+      data-open={open || undefined}
+    >
+      <button
+        type="button"
+        className="grid w-full min-w-0 cursor-pointer items-baseline gap-x-2 gap-y-0.5 border-0 bg-transparent px-0 py-0.5 text-left font-inherit text-inherit"
+        style={{ gridTemplateColumns: "auto 1fr" }}
+        aria-expanded={open}
+        onClick={onToggle}
+      >
+        <span className="flex-none text-xs font-bold text-loki-accent">Suggests</span>
+        <span className="min-w-0 font-semibold wrap-anywhere">{s.title}</span>
+        <span className="col-start-2 min-w-0 text-xs text-loki-muted wrap-anywhere">→ {target.name}</span>
       </button>
       {open && (
-        <div className="loki-suggestion-body">
-          <div className="loki-suggestion-text loki-md">
+        <div className="grid gap-2 py-1">
+          <div className="loki-md rounded-lg border border-loki-border bg-loki-well p-3 wrap-anywhere">
             <Markdown remarkPlugins={REMARK_PLUGINS} components={MARKDOWN_COMPONENTS}>
               {s.text}
             </Markdown>
@@ -353,16 +368,16 @@ function SuggestionNotes({ sending, reason, blocked }: { sending: boolean; reaso
   return (
     <>
       {sending && (
-        <div className="loki-suggestion-note" role="status">
+        <div className="text-xs text-loki-muted" role="status">
           Sending…
         </div>
       )}
       {!sending && reason && (
-        <div className="loki-suggestion-note" data-refused role="alert">
+        <div className="text-xs text-loki-negative" data-refused role="alert">
           {reason}
         </div>
       )}
-      {blocked && <div className="loki-suggestion-note">{blocked}</div>}
+      {blocked && <div className="text-xs text-loki-muted">{blocked}</div>}
     </>
   );
 }
@@ -382,7 +397,7 @@ function SuggestionActions({
 }) {
   const size = touch ? "touch" : "sm";
   return (
-    <div className="loki-suggestion-actions">
+    <div className="flex flex-wrap items-center gap-2">
       {!gone && (
         <>
           <Button size={size} tone="positive" disabled={off} onClick={() => onDecide("send")} data-action="send">
@@ -433,8 +448,8 @@ function ChatPicker({
 
   if (agent)
     return (
-      <div className="loki-suggestion-picker">
-        <div className="loki-suggestion-note">{agent.title}, in the folder</div>
+      <div className="grid gap-2">
+        <div className="text-xs text-loki-muted">{agent.title}, in the folder</div>
         <Field
           size={size}
           mono
@@ -451,7 +466,7 @@ function ChatPicker({
           autoComplete="off"
           autoFocus
         />
-        <div className="loki-suggestion-actions">
+        <div className="flex flex-wrap items-center gap-2">
           <Button size={size} tone="positive" disabled={disabled || !folder.trim()} onClick={() => onPick({ agent_id: agent.id, folder: folder.trim() })}>
             Choose
           </Button>
@@ -463,7 +478,7 @@ function ChatPicker({
     );
 
   return (
-    <div className="loki-suggestion-picker">
+    <div className="grid gap-2">
       <Field
         size={size}
         value={query}
@@ -474,18 +489,18 @@ function ChatPicker({
         autoComplete="off"
         autoFocus
       />
-      <ul className="loki-suggestion-hits" aria-label="Chats and agents">
+      <ul className="m-0 grid list-none gap-0.5 p-0" aria-label="Chats and agents">
         {choices.map((c) => (
           <li key={c.key}>
-            <Row dense={!touch} touch={touch} disabled={disabled} onClick={() => choose(c)} className="loki-suggestion-hit">
+            <Row dense={!touch} touch={touch} disabled={disabled} onClick={() => choose(c)} className="flex w-full items-baseline gap-2">
               <span className="loki-truncate">{c.title}</span>
-              {c.line && <span className="loki-suggestion-hit-line">{c.line}</span>}
+              {c.line && <span className="text-xs text-loki-muted">{c.line}</span>}
             </Row>
           </li>
         ))}
-        {!choices.length && <li className="loki-suggestion-note">No chat or agent by that name</li>}
+        {!choices.length && <li className="text-xs text-loki-muted">No chat or agent by that name</li>}
       </ul>
-      <div className="loki-suggestion-actions">
+      <div className="flex flex-wrap items-center gap-2">
         <Button size={size} tone="paper" onClick={onCancel}>
           Cancel
         </Button>

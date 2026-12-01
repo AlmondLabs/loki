@@ -10,6 +10,11 @@ export const MAIL_MODES: ReadonlyArray<{ mode: MailMode; word: string }> = [
   { mode: "forward", word: "forward" },
 ];
 
+export const MAIL_SUGGEST_ROW =
+  "flex min-w-0 cursor-pointer items-baseline gap-2 rounded-md border-0 bg-transparent px-2 py-1 text-left font-inherit text-xs text-inherit aria-selected:bg-loki-hover hover:bg-loki-hover";
+export const MAIL_WHO_BTN =
+  "min-w-0 cursor-pointer truncate border-0 bg-transparent p-0 text-left font-inherit text-loki-muted hover:not-disabled:text-loki-accent";
+
 export function startAddressing(compose: MailCompose): MailAddressing {
   return { mode: "reply_all", ...compose.modes.reply_all, bcc: [], from: compose.default_from, signature: true };
 }
@@ -129,11 +134,11 @@ function RecipientRow({
   const listId = useId();
   const label = { to: "To", cc: "Cc", bcc: "Bcc" }[row];
   return (
-    <div className="loki-mail-row">
+    <div className="flex min-w-0 items-center gap-2 border-b border-loki-border last:border-b-0">
       <Meta className="flex-none" style={{ width: 28 }}>
         {label}
       </Meta>
-      <div className="loki-mail-row-chips">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1 py-0.5">
         {list.map((entry, i) => (
           <Chip
             key={addressOf(entry)}
@@ -175,7 +180,13 @@ function RecipientRow({
             style={{ fontSize: size, width: "100%" }}
           />
           {found.length > 0 && (
-            <div id={listId} className="loki-mail-suggest" role="listbox" aria-label="Suggestions">
+            <div
+              id={listId}
+              className="glass-strong shadow-sheet border border-transparent absolute top-full left-0 z-20 flex max-w-full flex-col rounded-xl p-1"
+              style={{ minWidth: 240 }}
+              role="listbox"
+              aria-label="Suggestions"
+            >
               {found.map((p, i) => (
                 <button
                   key={p.address}
@@ -184,10 +195,10 @@ function RecipientRow({
                   tabIndex={-1}
                   role="option"
                   aria-selected={i === at}
-                  className="loki-mail-suggest-row"
+                  className={MAIL_SUGGEST_ROW}
                   onPointerDown={addBeforeBlur(p)}
                 >
-                  <span className="loki-mail-suggest-name">{p.name || p.address}</span>
+                  <span className="font-semibold">{p.name || p.address}</span>
                   {p.name && <Meta>{p.address}</Meta>}
                 </button>
               ))}
@@ -269,11 +280,11 @@ export function MailAddressLine({
   );
   if (!open)
     return (
-      <div className="loki-mail-line">
+      <div className="flex min-w-0 items-baseline gap-2 text-xs">
         {lead}
         <button
           type="button"
-          className="loki-mail-line-who"
+          className={MAIL_WHO_BTN}
           disabled={disabled}
           onClick={() => onOpen(true)}
           title={touch ? undefined : "Who it goes to: press to change"}
@@ -284,10 +295,10 @@ export function MailAddressLine({
     );
   return (
     <div className="flex flex-col" style={{ gap: touch ? "var(--phone-space-1)" : 2 }}>
-      <div className="loki-mail-line">
+      <div className="flex min-w-0 items-baseline gap-2 text-xs">
         {lead}
         <span className="flex-1" />
-        <button type="button" className="loki-mail-line-who flex-none" onClick={() => onOpen(false)}>
+        <button type="button" className={`${MAIL_WHO_BTN} flex-none`} onClick={() => onOpen(false)}>
           {control("done")}
         </button>
       </div>

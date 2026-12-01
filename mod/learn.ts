@@ -1,9 +1,9 @@
 import { lokiDir } from "./paths.ts";
-import { existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
-import { join, sep } from "node:path";
+import { existsSync, readdirSync, renameSync } from "node:fs";
+import { join } from "node:path";
 import { newSchedule, review, type Grade, type Schedule } from "../core/learn/fsrs.ts";
 import { isLearnId, type Card, type CardWithSchedule, type DismissedLead, type Lead, type Lesson, type Rejected } from "../core/learn/model.ts";
-import { writeJsonAtomic } from "./json-file.ts";
+import { StatJsonCache } from "./json-file.ts";
 
 export function learnDir(): string {
   const env = process.env.LOKI_LEARN_DIR ?? process.env.LOKI_RECALL_DIR;
@@ -18,7 +18,6 @@ export function learnDir(): string {
   return next;
 }
 
-const writeJson = (path: string, value: unknown) => writeJsonAtomic(path, value, { pretty: true, newline: true });
 export const isoDay = (now: number): string => {
   const d = new Date(now);
   const two = (n: number) => String(n).padStart(2, "0");
@@ -31,7 +30,7 @@ export function newCardId(now = Date.now()): string {
 
 export class LearnStore {
   readonly dir: string;
-  private readonly fileCache = new Map<string, { mtimeMs: number; size: number; value: unknown }>();
+  private readonly cache = new StatJsonCache();
 
   constructor(dir = learnDir()) {
     this.dir = dir;
@@ -43,46 +42,16 @@ export class LearnStore {
     return join(this.dir, kind, `${id}.json`);
   };
 
-  private readCached(file: string): unknown {
-    try {
-      const st = statSync(file);
-      const cached = this.fileCache.get(file);
-      if (cached && cached.mtimeMs === st.mtimeMs && cached.size === st.size) return cached.value;
-      const value = JSON.parse(readFileSync(file, "utf8")) as unknown;
-      if (value === null || typeof value !== "object") {
-        this.fileCache.delete(file);
-        return null;
-      }
-      this.fileCache.set(file, { mtimeMs: st.mtimeMs, size: st.size, value });
-      return value;
-    } catch {
-      this.fileCache.delete(file);
-      return null;
-    }
-  }
-
-  private writeCached(file: string, value: unknown): void {
-    writeJson(file, value);
-    try {
-      const st = statSync(file);
-      this.fileCache.set(file, { mtimeMs: st.mtimeMs, size: st.size, value });
-    } catch {
-      this.fileCache.delete(file);
-    }
-  }
-
-  private removeCached(file: string): void {
-    rmSync(file, { force: true });
-    this.fileCache.delete(file);
-  }
+  private readCached = (file: string): unknown => this.cache.read(file);
+  private writeCached = (file: string, value: unknown): void => this.cache.write(file, value);
+  private removeCached = (file: string): void => this.cache.remove(file);
 
   private listJson<T>(dir: string): T[] {
     let names: string[];
     try {
       names = readdirSync(dir).filter((f) => f.endsWith(".json"));
     } catch {
-      const prefix = `${dir}${sep}`;
-      for (const k of [...this.fileCache.keys()]) if (k.startsWith(prefix)) this.fileCache.delete(k);
+      this.cache.prunePrefix(dir);
       return [];
     }
     const seen = new Set<string>();
@@ -90,11 +59,10 @@ export class LearnStore {
     for (const f of names) {
       const full = join(dir, f);
       seen.add(full);
-      const v = this.readCached(full) as T | null;
+      const v = this.cache.read(full) as T | null;
       if (v !== null) out.push(v);
     }
-    const prefix = `${dir}${sep}`;
-    for (const k of [...this.fileCache.keys()]) if (k.startsWith(prefix) && !seen.has(k)) this.fileCache.delete(k);
+    this.cache.prunePrefix(dir, seen);
     return out;
   }
 

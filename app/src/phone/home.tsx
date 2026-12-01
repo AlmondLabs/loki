@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from "react";
 import { labelQuery, toggleLabelTerm, type LabelView } from "../../../core/labels.ts";
 import { labelColor } from "../chat/labels";
 import type { AttentionItem } from "../../../core/attention/model.ts";
@@ -13,13 +13,26 @@ import { avatarUrl } from "../workspace/env";
 import { BADGE } from "../workspace/catch-up";
 import { agentChips } from "../shell/chat-tree";
 import type { SidebarSection } from "../shell/sidebar-model";
-import { Button, Chip, Field, Sheet } from "../components";
+import { Button, Chip, Field } from "../components";
 import { Icon, type IconName } from "./icons";
 import { chatTitle, homeLists, shortcutLine, type HomeAttention, type HomeCounts, type LinkState, type Shortcut } from "./model";
 import type { Me } from "./pair";
 import { navigate, openConversation, type Route } from "./router";
-import { PhoneRow, RowIcon, RowSection, SkeletonRows } from "./rows";
-import { Scroll, useTopClearance } from "./ui";
+import { PhoneRow, PRESENCE_DOT, RowIcon, RowSection, SkeletonRows } from "./rows";
+import {
+  EmptyState,
+  PHONE_ERROR,
+  PHONE_ICON_BTN,
+  PHONE_LIST,
+  PHONE_META,
+  PHONE_PAGE,
+  PHONE_TITLE,
+  PHONE_TYPE,
+  PhoneSheet,
+  Scroll,
+  safeX,
+  useTopClearance,
+} from "./ui";
 import { RenameSheet } from "./rename-sheet";
 import { chosenFolder, folderName, foldersOf, shownFolders } from "./new-chat-folders";
 import { canRename } from "../shell/sidebar-model";
@@ -106,7 +119,7 @@ export function Home({
   const filtered = !!query.trim();
 
   return (
-    <div className="loki-phone-page" hidden={hidden}>
+    <div className={PHONE_PAGE} hidden={hidden}>
       <HomeHeader me={me} link={link} filtered={filtered} onMenu={() => setSheet("menu")} banner={banner} />
       <Scroll memory="home" flush flip={filtered ? undefined : homeOrder(attention, more, groups, folded)}>
         <ShortcutRail counts={counts} />
@@ -128,7 +141,17 @@ export function Home({
           onClearFilters={() => setQuery("")}
         />
       </Scroll>
-      <button type="button" className="loki-phone-compose" aria-label="New chat" onClick={() => setSheet("new")}>
+      <button
+        type="button"
+        className="loki-phone-compose absolute grid place-items-center w-14 h-14 p-0 border border-loki-glass-edge rounded-full glass shadow-float text-loki-fg cursor-pointer transition active:scale-95 active:bg-loki-hover"
+        style={{
+          zIndex: "var(--phone-layer-bar)",
+          right: "calc(var(--phone-space-4) + var(--phone-safe-right))",
+          bottom: "calc(max(var(--phone-nav-clearance, 0px), var(--phone-safe-bottom)) + var(--phone-space-3))",
+        }}
+        aria-label="New chat"
+        onClick={() => setSheet("new")}
+      >
         <Icon name="compose" size={24} />
       </button>
 
@@ -163,7 +186,7 @@ function FilterPills({ query, labelList, onQuery }: { query: string; labelList: 
   const { labels, text } = labelQuery(query);
   if (!labels.length && !text) return null;
   return (
-    <div className="loki-phone-pills" role="group" aria-label="Filters on">
+    <div className="flex flex-wrap gap-x-2 gap-y-0 pt-1" style={safeX()} role="group" aria-label="Filters on">
       {labels.map((l) => (
         <FilterPill key={l} label={l} tone={labelColor(l, labelList)} onClear={() => onQuery(toggleLabelTerm(query, l))} />
       ))}
@@ -221,7 +244,7 @@ function AttentionSection({
       onTitle={() => navigate({ kind: "tab", tab: "flow" })}
       titleLabel={`Needs your attention, ${waiting} waiting. Open Flow`}
     >
-      <ul className="loki-phone-list" aria-label="Needs your attention">
+      <ul className={PHONE_LIST} aria-label="Needs your attention">
         {attention.map((a) => (
           <AttentionRow key={`${a.item.agent_id}/${a.item.id}`} entry={a} onTopCard={onTopCard} />
         ))}
@@ -229,11 +252,12 @@ function AttentionSection({
           <li data-flip="inbox-more">
             <button
               type="button"
-              className="loki-phone-row loki-phone-row--quiet"
+              className="loki-phone-row flex-1 min-w-0 flex items-center gap-3 min-h-13 w-full py-2 border-0 bg-transparent text-loki-muted text-left cursor-pointer select-none active:bg-loki-hover"
+              style={safeX()}
               data-launch="home:inbox-more"
               onClick={() => navigate({ kind: "tab", tab: "flow" })}
             >
-              <span className="loki-phone-row-copy loki-phone-link">{more} more in Flow</span>
+              <span className="flex-1 min-w-0 grid gap-0.5 text-phone-link">{more} more in Flow</span>
             </button>
           </li>
         )}
@@ -284,7 +308,7 @@ function DeskSections({
             open={filtered || !folded.includes(g.id)}
             onToggle={filtered ? undefined : () => onToggle(g.id)}
           >
-            <ul className="loki-phone-list" aria-label={pinned ? "Pinned chats" : `${g.title}'s chats`}>
+            <ul className={PHONE_LIST} aria-label={pinned ? "Pinned chats" : `${g.title}'s chats`}>
               {g.rows.map((r) => (
                 <DeskRow
                   key={r.desk.scope}
@@ -300,24 +324,29 @@ function DeskSections({
         );
       })}
       {!filtered && (
-        <ul className="loki-phone-list" aria-label="New chat">
+        <ul className={PHONE_LIST} aria-label="New chat">
           <li data-flip="new-workspace">
-            <button type="button" className="loki-phone-row loki-phone-row--quiet" onClick={onNew}>
+            <button
+              type="button"
+              className="loki-phone-row group flex-1 min-w-0 flex items-center gap-3 min-h-13 w-full py-2 border-0 bg-transparent text-loki-muted text-left cursor-pointer select-none active:bg-loki-hover"
+              style={safeX()}
+              data-quiet=""
+              onClick={onNew}
+            >
               <RowIcon name="plus" />
-              <span className="loki-phone-row-copy">New chat</span>
+              <span className="flex-1 min-w-0 grid gap-0.5">New chat</span>
             </button>
           </li>
         </ul>
       )}
       {empty &&
-        (loaded ? <p className="loki-phone-empty">No chats yet. New chat starts one: an agent in a folder.</p> : <SkeletonRows label="Reading the chats…" />)}
+        (loaded ? <EmptyState body="No chats yet. New chat starts one: an agent in a folder." status={false} /> : <SkeletonRows label="Reading the chats…" />)}
       {nothingMatches && (
-        <div className="loki-phone-empty">
-          <p>No chats match.</p>
+        <EmptyState body="No chats match." status={false}>
           <Button size="touch" tone="paper" onClick={onClearFilters}>
             Clear Filter
           </Button>
-        </div>
+        </EmptyState>
       )}
     </>
   );
@@ -326,16 +355,20 @@ function DeskSections({
 function HomeHeader({ me, link, filtered, onMenu, banner }: { me: Me; link: LinkState; filtered: boolean; onMenu: () => void; banner?: ReactNode }) {
   const top = useTopClearance<HTMLElement>();
   return (
-    <header ref={top} className="loki-phone-topbar loki-phone-home-top">
-      <div className="loki-phone-home-bar">
-        <img src="/mark.png" alt="" aria-hidden className="loki-phone-workspace" width={44} height={44} />
-        <h1 className="loki-phone-large-title loki-phone-home-title" data-phone-heading tabIndex={-1}>
+    <header
+      ref={top}
+      className="absolute top-0 inset-x-0 pointer-events-none [&>*]:pointer-events-auto"
+      style={{ zIndex: "var(--phone-layer-bar)", paddingTop: "var(--phone-safe-top)", background: "linear-gradient(var(--loki-bg) 75%, transparent)" }}
+    >
+      <div className="flex items-center gap-3 min-h-16 pt-2 pb-3" style={safeX()}>
+        <img src="/mark.png" alt="" aria-hidden className="block flex-none w-11 h-11 rounded-xl bg-loki-bg" width={44} height={44} />
+        <h1 className={`${PHONE_TITLE} m-0 flex-1 min-w-0 truncate`} style={PHONE_TYPE.large} data-phone-heading tabIndex={-1}>
           loki
         </h1>
-        <div className="loki-phone-home-actions">
+        <div className="flex items-center flex-none pr-1 rounded-full glass">
           <button
             type="button"
-            className="loki-phone-icon-btn loki-phone-home-menu"
+            className={`${PHONE_ICON_BTN} data-[on]:text-phone-link`}
             aria-label={filtered ? "Home menu, filters on" : "Home menu"}
             aria-haspopup="dialog"
             data-on={filtered || undefined}
@@ -345,15 +378,20 @@ function HomeHeader({ me, link, filtered, onMenu, banner }: { me: Me; link: Link
           </button>
           <button
             type="button"
-            className="loki-phone-profile"
+            className="relative grid place-items-center flex-none w-11 h-11 p-0 border-0 rounded-full bg-transparent cursor-pointer"
             aria-label={`More, ${me.name}, ${LINK_WORD[link]}`}
             data-launch="home:profile"
             onClick={() => navigate({ kind: "tab", tab: "more" })}
           >
-            <span aria-hidden className="loki-phone-profile-face">
+            <span aria-hidden className="grid place-items-center w-9 h-9 rounded-full bg-phone-affirm text-phone-on-affirm font-bold" style={PHONE_TYPE.body}>
               {(me.name || "?").slice(0, 1).toUpperCase()}
             </span>
-            <span aria-hidden className="loki-phone-presence" data-link={link} data-on={link === "online"} />
+            <span
+              aria-hidden
+              className={`${PRESENCE_DOT} !right-0.5 !bottom-0.5 data-[link=offline]:border-loki-negative`}
+              data-link={link}
+              data-on={link === "online"}
+            />
           </button>
         </div>
       </div>
@@ -371,7 +409,7 @@ const SHORTCUTS: Array<{ kind: Shortcut; label: string; icon: IconName; to: Rout
 
 function ShortcutRail({ counts }: { counts: HomeCounts }) {
   return (
-    <nav className="loki-phone-rail" aria-label="Shortcuts">
+    <nav className="loki-phone-rail flex gap-2 overflow-x-auto overscroll-x-contain py-4 border-b border-loki-border" style={safeX()} aria-label="Shortcuts">
       {SHORTCUTS.map((s) => {
         const line = shortcutLine(s.kind, counts);
         const lit = (s.kind === "flow" && counts.flow > 0) || (s.kind === "learn" && counts.learn > 0);
@@ -379,18 +417,22 @@ function ShortcutRail({ counts }: { counts: HomeCounts }) {
           <button
             key={s.kind}
             type="button"
-            className="loki-phone-tile"
+            className="flex-none w-28 min-h-23 flex flex-col items-start gap-0.5 p-3 box-border border border-loki-border rounded-xl bg-loki-panel text-loki-fg text-left cursor-pointer transition active:scale-95 data-[lit]:bg-loki-selection active:bg-loki-hover"
             data-lit={lit || undefined}
             data-launch={`home:${s.kind}`}
             aria-label={`${s.label}, ${line}`}
             onClick={() => navigate(s.to)}
           >
-            <span className="loki-phone-tile-icon">
+            <span className="relative mb-1">
               <Icon name={s.icon} size={22} />
-              {lit && <span aria-hidden className="loki-phone-tile-dot" />}
+              {lit && <span aria-hidden className="absolute -top-0.5 -right-1.5 w-2 h-2 rounded-full bg-phone-unread" />}
             </span>
-            <span className="loki-phone-tile-label">{s.label}</span>
-            <span className="loki-phone-tile-line">{line}</span>
+            <span className="font-bold leading-tight" style={PHONE_TYPE.emph}>
+              {s.label}
+            </span>
+            <span className="max-w-full truncate leading-tight text-loki-muted tabular-nums" style={PHONE_TYPE.meta}>
+              {line}
+            </span>
           </button>
         );
       })}
@@ -400,10 +442,15 @@ function ShortcutRail({ counts }: { counts: HomeCounts }) {
 
 function FilterPill({ label, tone, onClear }: { label: string; tone?: string; onClear: () => void }) {
   return (
-    <button type="button" className="loki-phone-pill" aria-label={`Clear Filter ${label}`} onClick={onClear}>
-      <span className="loki-phone-pill-face">
-        {tone && <span aria-hidden className="loki-label-dot" style={{ "--label-tone": tone } as CSSProperties} />}
-        <span className="loki-phone-ellipsis">{label}</span>
+    <button
+      type="button"
+      className="flex items-center min-h-11 max-w-full p-0 border-0 bg-transparent text-loki-fg cursor-pointer"
+      aria-label={`Clear Filter ${label}`}
+      onClick={onClear}
+    >
+      <span className="inline-flex items-center gap-1 min-w-0 h-8 px-3 box-border rounded-full bg-loki-accent-soft font-bold" style={PHONE_TYPE.meta}>
+        {tone && <span aria-hidden className="size-2 flex-none rounded-full" style={{ background: tone }} />}
+        <span className="min-w-0 truncate">{label}</span>
         <Icon name="close" size={14} />
       </span>
     </button>
@@ -417,7 +464,7 @@ function AttentionRow({ entry: { item, desk, opens }, onTopCard }: { entry: Home
   return (
     <PhoneRow
       title={title}
-      flags={<span className="loki-phone-row-agent">· {item.agent_name ?? "agent"}</span>}
+      flags={<span className="flex-none font-normal text-loki-muted">· {item.agent_name ?? "agent"}</span>}
       time={ago(item.last_message_at)}
       badge={row.badge}
       live={row.live}
@@ -457,7 +504,7 @@ export function DeskRow({
       title={name}
       flags={
         <>
-          {d.pinned && !inPinned && <Icon name="pin" size={14} title="Pinned" className="loki-phone-row-flag" />}
+          {d.pinned && !inPinned && <Icon name="pin" size={14} title="Pinned" className="text-loki-muted" />}
           <HomeMark row={d} agentHome={agentHome} here={homes?.here} />
         </>
       }
@@ -515,18 +562,20 @@ export function DeskActions({
   if (renaming && onRename)
     return <RenameSheet name={d.title ?? ""} onRename={onRename} onClose={onClose} purpose={d.purpose} onPurpose={onPurpose ?? undefined} />;
   return (
-    <Sheet label={`${chatTitle(d)} actions`} onClose={onClose} placement="bottom" className="loki-phone-sheet">
-      <div className="loki-phone-sheet-head">
+    <PhoneSheet label={`${chatTitle(d)} actions`} error={error} onClose={onClose}>
+      <div className="flex items-center gap-3 min-w-0">
         <AgentFace name={d.agent_name} src={d.agent_id ? avatarUrl(d.agent_id) : null} size={36} />
-        <div className="loki-phone-sheet-copy">
-          <div className="loki-phone-title loki-phone-ellipsis">{chatTitle(d)}</div>
-          <div className="loki-phone-meta loki-phone-ellipsis">
+        <div className="flex-1 min-w-0 grid gap-0.5">
+          <div className={`${PHONE_TITLE} truncate`} style={PHONE_TYPE.emph}>
+            {chatTitle(d)}
+          </div>
+          <div className={`${PHONE_META} truncate`} style={PHONE_TYPE.meta}>
             {d.agent_name ?? "agent"}
             {d.status !== "live" ? ` · ${d.status}` : ""}
           </div>
         </div>
       </div>
-      <ul className="loki-phone-list">
+      <ul className={PHONE_LIST}>
         <SheetRow icon="chevron-right" label="Open chat" onClick={() => (onClose(), openChat(d))} />
         {onPin && <SheetRow icon="pin" label={d.pinned ? "Unpin" : "Pin to the top"} onClick={() => (onPin(!d.pinned), onClose())} />}
         {canRename(d) && (
@@ -542,15 +591,7 @@ export function DeskActions({
           />
         )}
       </ul>
-      {error && (
-        <p role="alert" className="loki-phone-error">
-          {error}
-        </p>
-      )}
-      <Button size="touch" tone="paper" block onClick={onClose}>
-        Cancel
-      </Button>
-    </Sheet>
+    </PhoneSheet>
   );
 }
 
@@ -569,10 +610,20 @@ export function SheetRow({
 }) {
   return (
     <li>
-      <button type="button" className="loki-phone-menu-row" disabled={disabled} onClick={onClick}>
+      <button
+        type="button"
+        className="flex items-center gap-3 w-full min-h-13 px-1 border-0 border-b border-loki-border bg-transparent text-loki-fg text-left cursor-pointer active:bg-loki-hover disabled:text-loki-muted disabled:cursor-default"
+        style={PHONE_TYPE.emph}
+        disabled={disabled}
+        onClick={onClick}
+      >
         <Icon name={icon} size={22} />
-        <span className="loki-phone-menu-row-label">{label}</span>
-        {aside && <span className="loki-phone-menu-row-aside">{aside}</span>}
+        <span className="flex-1 min-w-0 truncate">{label}</span>
+        {aside && (
+          <span className="text-loki-muted" style={PHONE_TYPE.body}>
+            {aside}
+          </span>
+        )}
       </button>
     </li>
   );
@@ -593,10 +644,11 @@ function HomeMenu({
 }) {
   const on = labelQuery(query).labels;
   return (
-    <Sheet label="Home menu" onClose={onClose} placement="bottom" className="loki-phone-sheet">
+    <PhoneSheet label="Home menu" cancelLabel="Done" onClose={onClose}>
       <Field
         type="search"
         size="touch"
+        className="w-full box-border"
         name="desk-filter"
         value={query}
         onChange={(e) => onQuery(e.target.value)}
@@ -612,31 +664,31 @@ function HomeMenu({
         data-form-type="other"
       />
       {!!labelList?.length && (
-        <div className="loki-phone-pills" role="group" aria-label="Labels">
+        <div className="flex flex-wrap gap-x-2 gap-y-0 p-0" role="group" aria-label="Labels">
           {labelList.map((l) => (
             <button
               key={l.name}
               type="button"
-              className="loki-phone-pill"
+              className="group/pill flex items-center min-h-11 max-w-full p-0 border-0 bg-transparent text-loki-fg cursor-pointer"
               aria-pressed={on.includes(l.name)}
               onClick={() => onQuery(toggleLabelTerm(query, l.name))}
             >
-              <span className="loki-phone-pill-face">
-                <span aria-hidden className="loki-label-dot" style={{ "--label-tone": labelColor(l.name, labelList) } as CSSProperties} />
-                <span className="loki-phone-ellipsis">{l.name}</span>
+              <span
+                className="inline-flex items-center gap-1 min-w-0 h-8 px-3 box-border rounded-full bg-loki-accent-soft font-bold group-aria-[pressed=false]/pill:bg-transparent group-aria-[pressed=false]/pill:ring-1 group-aria-[pressed=false]/pill:ring-inset group-aria-[pressed=false]/pill:ring-loki-border group-aria-[pressed=false]/pill:font-normal"
+                style={PHONE_TYPE.meta}
+              >
+                <span aria-hidden className="size-2 flex-none rounded-full" style={{ background: labelColor(l.name, labelList) }} />
+                <span className="min-w-0 truncate">{l.name}</span>
               </span>
             </button>
           ))}
         </div>
       )}
-      <ul className="loki-phone-list">
+      <ul className={PHONE_LIST}>
         <SheetRow icon="refresh" label="Refresh chats" onClick={onRefresh} />
         <SheetRow icon="archive" label="Archived chats" onClick={() => (onClose(), navigate({ kind: "archive" }))} />
       </ul>
-      <Button size="touch" tone="paper" block onClick={onClose}>
-        Done
-      </Button>
-    </Sheet>
+    </PhoneSheet>
   );
 }
 
@@ -706,14 +758,24 @@ function NewSheet({
     onClose,
   );
   return (
-    <Sheet label="New chat" onClose={onClose} placement="bottom" className="loki-phone-sheet">
-      <div className="loki-phone-sheet-copy">
-        <div className="loki-phone-meta">New chat</div>
-        <div className="loki-phone-title">{agentName ? `With ${agentName}` : "With an agent"}</div>
-      </div>
+    <PhoneSheet
+      label="New chat"
+      title={
+        <div className="grid gap-0.5">
+          <div className={`${PHONE_META} font-normal`} style={PHONE_TYPE.meta}>
+            New chat
+          </div>
+          <div>{agentName ? `With ${agentName}` : "With an agent"}</div>
+        </div>
+      }
+      error={error}
+      onClose={onClose}
+      primary={{ label: busy ? "Starting…" : "Start", tone: "brass", disabled: !canStart, onClick: () => void start() }}
+    >
       <AgentPicker agents={agents} agentId={agentId} onPick={setAgentId} />
       <Field
         size="touch"
+        className="w-full box-border"
         name="conversation-name"
         value={name}
         onChange={(e) => setName(e.target.value)}
@@ -727,20 +789,7 @@ function NewSheet({
       />
       <FolderPicker folders={folders} folder={folder} onPick={setFolder} />
       <FolderLine recent={recent} folder={folder} agentName={agentName} />
-      {error && (
-        <p role="alert" className="loki-phone-error">
-          {error}
-        </p>
-      )}
-      <div className="loki-phone-sheet-actions">
-        <Button size="touch" tone="paper" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button size="touch" tone="brass" onClick={() => void start()} disabled={!canStart}>
-          {busy ? "Starting…" : "Start"}
-        </Button>
-      </div>
-    </Sheet>
+    </PhoneSheet>
   );
 }
 
@@ -754,14 +803,18 @@ function AgentPicker({
   onPick: (id: string) => void;
 }) {
   return (
-    <div role="radiogroup" aria-label="Agent" className="loki-phone-chips loki-phone-chips--wrap">
+    <div role="radiogroup" aria-label="Agent" className="loki-phone-chips flex flex-wrap gap-2">
       {agents.map((a) => (
         <Chip key={a.id} touch role="radio" active={a.id === agentId} aria-checked={a.id === agentId} onClick={() => onPick(a.id)}>
           <AgentFace name={a.name} src={avatarUrl(a.id)} size={18} />
           {a.name ?? "agent"}
         </Chip>
       ))}
-      {agents.length === 0 && <span className="loki-phone-meta">No agents yet. Is loki running on the Mac?</span>}
+      {agents.length === 0 && (
+        <span className={PHONE_META} style={PHONE_TYPE.meta}>
+          No agents yet. Is loki running on the Mac?
+        </span>
+      )}
     </div>
   );
 }
@@ -772,7 +825,7 @@ function FolderPicker({ folders, folder, onPick }: { folders: string[]; folder: 
   const shown = shownFolders(folders, folder, all);
   const home = /^\/Users\/[^/]+/;
   return (
-    <div role="radiogroup" aria-label="Folder" className="loki-phone-chips loki-phone-chips--wrap">
+    <div role="radiogroup" aria-label="Folder" className="loki-phone-chips flex flex-wrap gap-2">
       {shown.map((f) => (
         <Chip key={f} touch role="radio" active={f === folder} aria-checked={f === folder} aria-label={f.replace(home, "~")} onClick={() => onPick(f)}>
           {folderName(f)}
@@ -790,7 +843,7 @@ function FolderPicker({ folders, folder, onPick }: { folders: string[]; folder: 
 function FolderLine({ recent, folder, agentName }: { recent: Partial<Record<string, string[]>> | null; folder: string | null; agentName: string | null }) {
   const short = folder ? folder.replace(/^\/Users\/[^/]+/, "~") : null;
   return (
-    <p className={folder || recent === null ? "loki-phone-meta loki-phone-wrap" : "loki-phone-error"}>
+    <p className={folder || recent === null ? `${PHONE_META} m-0` : PHONE_ERROR} style={PHONE_TYPE.meta}>
       {recent === null
         ? "Asking the Mac for folders…"
         : folder

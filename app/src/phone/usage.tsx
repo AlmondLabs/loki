@@ -5,53 +5,54 @@ import { useUsage, type UsageApi } from "../shared/use-usage";
 import { PERIOD_LABELS, PERIODS, modelName, money, originName, shareText, tokenCount } from "../shared/usage-words";
 import { sentence } from "../components";
 import { FactRow, MenuRow, RowGroup } from "./rows";
-import { BackButton, Scroll, TopBar } from "./ui";
+import { BackButton, PHONE_GROUP_NOTE, PHONE_TYPE, PageShell, safeX } from "./ui";
 
 export function UsageScreen({ usage, banner, backLabel = "more", onBack }: { usage: UsageApi; banner?: ReactNode; backLabel?: string; onBack: () => void }) {
   const { period, pick, setFilter, failed, summary, priced, agentName, narrowed } = useUsage(usage);
   return (
-    <div className="loki-phone-page">
-      <TopBar left={<BackButton onClick={onBack} label={backLabel} />} title="Usage" banner={banner} />
-      <Scroll memory="usage" flush>
-        <div className="loki-phone-groups">
-          <RowGroup title="Period" radio>
-            {PERIODS.map((p) => (
-              <MenuRow key={p} icon="clock" label={sentence(PERIOD_LABELS[p])} checked={period === p} onClick={() => pick(p)} />
-            ))}
-          </RowGroup>
-          {!summary ? (
-            <p className="loki-phone-group-note">{failed ? "The Mac did not answer." : "Loading…"}</p>
-          ) : (
-            <>
-              {narrowed && (
-                <RowGroup title="Showing">
-                  <MenuRow icon="close" label={`Only ${narrowed}`} aside="Show all" onClick={() => setFilter({})} />
-                </RowGroup>
-              )}
-              <RowGroup title="Estimated">
-                <FactRow label="Cost" value={money(summary.cost.total)} />
-                <FactRow label="Tokens" value={tokenCount(summary.tokens.total)} />
-                <FactRow label="Cache saved" value={money(summary.cache_savings)} />
-                {summary.unpriced_tokens > 0 && <FactRow label="No price" value={`${tokenCount(summary.unpriced_tokens)} tokens`} />}
+    <PageShell left={<BackButton onClick={onBack} label={backLabel} />} title="Usage" banner={banner} memory="usage" flush>
+      <div className="grid">
+        <RowGroup title="Period" radio>
+          {PERIODS.map((p) => (
+            <MenuRow key={p} icon="clock" label={sentence(PERIOD_LABELS[p])} checked={period === p} onClick={() => pick(p)} />
+          ))}
+        </RowGroup>
+        {!summary ? (
+          <p className={PHONE_GROUP_NOTE} style={{ ...safeX(), ...PHONE_TYPE.meta, lineHeight: "var(--phone-leading)" }}>
+            {failed ? "The Mac did not answer." : "Loading…"}
+          </p>
+        ) : (
+          <>
+            {narrowed && (
+              <RowGroup title="Showing">
+                <MenuRow icon="close" label={`Only ${narrowed}`} aside="Show all" onClick={() => setFilter({})} />
               </RowGroup>
-              <div className="loki-phone-group-note">
-                <UsageBars series={summary.series} hourly={period === "24h"} />
-              </div>
-              <Lines
-                title="By origin"
-                lines={summary.by_origin}
-                name={originName}
-                priced={() => true}
-                onPick={(key) => setFilter({ origin: key as UsageOrigin })}
-              />
-              <Lines title="By agent" lines={summary.by_agent} name={agentName} priced={() => true} onPick={(key) => setFilter({ agent_id: key })} />
-              <Lines title="By model" lines={summary.by_model} name={modelName} priced={priced} onPick={(key) => setFilter({ model: key })} />
-              <p className="loki-phone-group-note">Estimated at each provider&apos;s API prices. A subscription sign-in is billed by its plan, not by these.</p>
-            </>
-          )}
-        </div>
-      </Scroll>
-    </div>
+            )}
+            <RowGroup title="Estimated">
+              <FactRow label="Cost" value={money(summary.cost.total)} />
+              <FactRow label="Tokens" value={tokenCount(summary.tokens.total)} />
+              <FactRow label="Cache saved" value={money(summary.cache_savings)} />
+              {summary.unpriced_tokens > 0 && <FactRow label="No price" value={`${tokenCount(summary.unpriced_tokens)} tokens`} />}
+            </RowGroup>
+            <div className={PHONE_GROUP_NOTE} style={{ ...safeX(), ...PHONE_TYPE.meta, lineHeight: "var(--phone-leading)" }}>
+              <UsageBars series={summary.series} hourly={period === "24h"} />
+            </div>
+            <Lines
+              title="By origin"
+              lines={summary.by_origin}
+              name={originName}
+              priced={() => true}
+              onPick={(key) => setFilter({ origin: key as UsageOrigin })}
+            />
+            <Lines title="By agent" lines={summary.by_agent} name={agentName} priced={() => true} onPick={(key) => setFilter({ agent_id: key })} />
+            <Lines title="By model" lines={summary.by_model} name={modelName} priced={priced} onPick={(key) => setFilter({ model: key })} />
+            <p className={PHONE_GROUP_NOTE} style={{ ...safeX(), ...PHONE_TYPE.meta, lineHeight: "var(--phone-leading)" }}>
+              Estimated at each provider&apos;s API prices. A subscription sign-in is billed by its plan, not by these.
+            </p>
+          </>
+        )}
+      </div>
+    </PageShell>
   );
 }
 

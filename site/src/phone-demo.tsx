@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Flow, useDeck, type FlowMoves } from "../../app/src/phone/flow";
 import type { MoveResult } from "../../core/attention/use-attention.ts";
 import type { SuggestionSource } from "../../app/src/chat/suggestion-card";
-import "../../app/src/phone/phone.css";
 import { DEMO_AGENTS, DemoChats } from "./demo-chats";
 
 const PHONE = { w: 393 + 22, h: 852 + 22 };

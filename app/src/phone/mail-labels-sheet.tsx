@@ -1,7 +1,8 @@
 import { useEffect, useEffectEvent, useState } from "react";
-import { Button, Chip, Sheet, sentence } from "../components";
+import { Chip, sentence } from "../components";
 import type { AccountLabel } from "../../../core/frame-types.ts";
 import { messageOf } from "../../../core/errors.ts";
+import { PHONE_META, PHONE_TYPE, PhoneSheet } from "./ui";
 
 const SYSTEM_PICKS = new Set(["STARRED", "IMPORTANT"]);
 
@@ -48,15 +49,24 @@ export function MailLabelsSheet({
     else onClose();
   };
   return (
-    <Sheet label="Labels in Gmail" onClose={onClose} placement="bottom" className="loki-phone-sheet">
-      <div className="loki-phone-title">Labels in Gmail</div>
+    <PhoneSheet
+      label="Labels in Gmail"
+      title="Labels in Gmail"
+      error={error}
+      onClose={onClose}
+      primary={{ label: busy ? "Adding…" : "Add", tone: "positive", disabled: !picked.length || busy, onClick: () => void add() }}
+    >
       {labels === null && !error ? (
-        <p className="loki-phone-meta">Asking Gmail for labels…</p>
+        <p className={`${PHONE_META} m-0`} style={PHONE_TYPE.meta}>
+          Asking Gmail for labels…
+        </p>
       ) : labels?.length === 0 ? (
-        <p className="loki-phone-meta loki-phone-wrap">This account has no labels of its own yet; make one in Gmail.</p>
+        <p className={`${PHONE_META} m-0`} style={PHONE_TYPE.meta}>
+          This account has no labels of its own yet; make one in Gmail.
+        </p>
       ) : (
         labels && (
-          <div role="group" aria-label="Labels" className="loki-phone-chips loki-phone-chips--wrap">
+          <div role="group" aria-label="Labels" className="loki-phone-chips flex flex-wrap gap-2">
             {labels.map((l) => (
               <Chip key={l.id} touch active={picked.includes(l.id)} aria-pressed={picked.includes(l.id)} onClick={() => toggle(l.id)}>
                 {l.type === "system" ? sentence(l.name.toLowerCase()) : l.name}
@@ -65,17 +75,6 @@ export function MailLabelsSheet({
           </div>
         )
       )}
-      {error && (
-        <p role="alert" className="loki-phone-error">
-          {error}
-        </p>
-      )}
-      <Button size="touch" tone="positive" block disabled={!picked.length || busy} onClick={() => void add()}>
-        {busy ? "Adding…" : "Add"}
-      </Button>
-      <Button size="touch" tone="paper" block onClick={onClose}>
-        Cancel
-      </Button>
-    </Sheet>
+    </PhoneSheet>
   );
 }

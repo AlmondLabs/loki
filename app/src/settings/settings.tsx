@@ -8,7 +8,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { inDesktop, keyboard, modBase, notYetOn, platform, systemName, type Platform } from "../workspace/env";
 import { formatKeys, keyFor, keyRows, registerActions, takenBy, wasFor } from "../shell/keymap";
 import { osWords, runsOn } from "../shell/os-words";
-import { Button, Dot, Field, IconButton, Sheet, Switch, sentence } from "../components";
+import { Button, Dot, Field, IconButton, PANE_LINE_CLS, Sheet, Switch, sentence } from "../components";
 import type { ConnectProvider } from "../../../core/attention/protocol.ts";
 import { ProviderSettings } from "./providers";
 import { Phone, type PhoneApi } from "./phone";
@@ -182,7 +182,7 @@ export function Settings({
     <div className="grid grid-cols-[200px_1fr] flex-1" style={{ minHeight: 0 }}>
       <nav
         aria-label="Preferences"
-        className={cn(windowed && "loki-settings-nav", "flex flex-col")}
+        className={cn(windowed && "loki-settings-nav bg-loki-panel", "flex flex-col")}
         style={{
           minHeight: 0,
           padding: windowed ? "0 8px 0" : "8px 8px 0",
@@ -207,7 +207,7 @@ export function Settings({
         />
       </nav>
       <div className="flex flex-col min-w-0" style={{ minHeight: 0, background: "var(--loki-bg)" }}>
-        <div data-drag-region={windowed ? "" : undefined} className="loki-pane-header-line flex-none" style={{ borderBottom: "1px solid var(--loki-border)" }}>
+        <div data-drag-region={windowed ? "" : undefined} className={`${PANE_LINE_CLS} flex-none`} style={{ borderBottom: "1px solid var(--loki-border)" }}>
           <h3 className="loki-title flex-1 min-w-0" style={{ margin: 0 }}>
             {pageTitle(page)}
           </h3>

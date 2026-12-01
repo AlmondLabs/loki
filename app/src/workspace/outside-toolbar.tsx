@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 import { ArchiveIcon, ClockIcon, ExternalLinkIcon, MailOpenIcon, MessageSquareIcon, MessageSquareShareIcon, TagIcon } from "lucide-react";
 import type { JiraCardTicket, OutsideFacts } from "../../../core/frame-types.ts";
-import { ToolbarGroup, ToolbarTitle, type ToolbarMove } from "../item/toolbar";
+import { CARD_TOOLBAR_CLS, ToolbarGroup, ToolbarTitle, type ToolbarMove } from "../item/toolbar";
 import { outsideItem, type ItemFlag, type ItemProperty, type ItemVerb } from "../item/item-view";
 import { LeadRoom, Meta } from "../components";
 import { keyFor } from "../shell/keymap";
@@ -41,7 +41,7 @@ export function OutsideItemHeader({
   }));
   const line = [...flags, ...view.header.properties];
   return (
-    <div data-item-header className="loki-card-toolbar">
+    <div data-item-header className={CARD_TOOLBAR_CLS} style={{ zIndex: 2 }}>
       <LeadRoom />
       <CardFace name={who} src={facts.sender_avatar ?? null} mark={MARK[facts.provider]} />
       <ToolbarTitle
@@ -171,7 +171,7 @@ function OutsideHeadLine({
 }) {
   const parts = [
     what && (
-      <span key="what" className="loki-card-head-what" title={what}>
+      <span key="what" className="min-w-0 truncate text-sm text-loki-fg" title={what}>
         {what}
       </span>
     ),

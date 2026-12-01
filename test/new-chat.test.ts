@@ -31,7 +31,7 @@ describe("a new chat", () => {
     const out = html(createElement(NewChat, props));
     expect(out).toContain(">New Chat</h1>");
     expect(out).toContain(">To:</span>");
-    expect(out).toMatch(/class="loki-new-chat-token"[^>]*aria-haspopup="menu"[^>]*>.*<span>Atlas<\/span><\/button>/s);
+    expect(out).toMatch(/<button[^>]*aria-haspopup="menu"[^>]*>.*<span>Atlas<\/span><\/button>/s);
     expect(out).toContain('placeholder="Message Atlas"');
   });
 
@@ -39,12 +39,12 @@ describe("a new chat", () => {
     expect(html(createElement(NewChat, { ...props, defaultAgentId: "gone" }))).toContain("<span>Friday</span>");
     const none = html(createElement(NewChat, { ...props, agents: [] }));
     expect(none).toContain("<span>No Agents</span>");
-    expect(none).toMatch(/class="loki-new-chat-token"[^>]*disabled/);
+    expect(none).toMatch(/<button[^>]*aria-haspopup="menu"[^>]*disabled/);
   });
 
   test("offers the folder at the end of the To: line, and its empty thread says nothing", () => {
     const out = html(createElement(NewChat, props));
-    expect(out).toMatch(/class="loki-new-chat-folder"[^>]*>Choose Folder…<\/button>/);
+    expect(out).toMatch(/<button[^>]*title="Choose Folder"[^>]*>Choose Folder…<\/button>/);
     expect(out).not.toContain("nothing here yet");
     expect(out).not.toContain("loading the thread");
   });

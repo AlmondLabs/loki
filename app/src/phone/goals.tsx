@@ -13,13 +13,14 @@ import {
   type GoalHorizon,
 } from "../../../core/goals.ts";
 import { goalRowPreview, resolveDiscoverAgentId } from "../goals/views";
-import { Button, Chip, Field, Sheet, TextArea } from "../components";
+import { GoalChildrenCard, GoalHabitCard, GoalNotes, GoalProgressCard } from "../goals/goal-detail";
+import { buildOptionLabels } from "../goals/goal-editor-sheet";
+import { Button, Chip, Field, TextArea } from "../components";
 import { useNow } from "../components/use-now";
 import type { GoalsModel } from "../shell/use-goals";
-import { ago } from "../shared/ago";
 import { Icon } from "./icons";
-import { RowGroup, SkeletonRows } from "./rows";
-import { BackButton, Scroll, TopBar } from "./ui";
+import { RowGroup, SimpleRow, SkeletonRows } from "./rows";
+import { BackButton, EmptyState, PHONE_ICON_BTN, PHONE_META, PHONE_TYPE, PageShell, PhoneSheet } from "./ui";
 
 export function PhoneGoals({
   goals,
@@ -87,33 +88,32 @@ export function PhoneGoals({
           onAddChild={(parent) => setAdding({ horizon: childHorizonFor(parent.horizon), parentId: parent.id })}
         />
       ) : (
-        <div className="loki-phone-page">
-          <TopBar
-            left={back}
-            title="Goals"
-            sub={snap ? `${active.length} active${suggested.length ? ` · ${suggested.length} suggested` : ""}` : undefined}
-            right={
-              <button type="button" className="loki-phone-icon-btn" aria-label="New goal" onClick={() => setAdding({ horizon: "short", parentId: "" })}>
-                <Icon name="plus" size={22} />
-              </button>
-            }
-            banner={banner}
+        <PageShell
+          left={back}
+          title="Goals"
+          sub={snap ? `${active.length} active${suggested.length ? ` · ${suggested.length} suggested` : ""}` : undefined}
+          right={
+            <button type="button" className={PHONE_ICON_BTN} aria-label="New goal" onClick={() => setAdding({ horizon: "short", parentId: "" })}>
+              <Icon name="plus" size={22} />
+            </button>
+          }
+          banner={banner}
+          memory="goals"
+          flush
+        >
+          <PhoneGoalsBody
+            loading={!snap}
+            empty={allGoals.length === 0}
+            suggested={suggested}
+            active={active}
+            allGoals={allGoals}
+            agentsCount={agents.length}
+            now={now}
+            onSelect={setSelectedId}
+            onDiscover={requestDiscover}
+            onAdd={() => setAdding({ horizon: "short", parentId: "" })}
           />
-          <Scroll flush memory="goals">
-            <PhoneGoalsBody
-              loading={!snap}
-              empty={allGoals.length === 0}
-              suggested={suggested}
-              active={active}
-              allGoals={allGoals}
-              agentsCount={agents.length}
-              now={now}
-              onSelect={setSelectedId}
-              onDiscover={requestDiscover}
-              onAdd={() => setAdding({ horizon: "short", parentId: "" })}
-            />
-          </Scroll>
-        </div>
+        </PageShell>
       )}
 
       {adding && (
@@ -167,10 +167,8 @@ function PhoneGoalsBody({
   if (loading) return <SkeletonRows label="Loading goals…" rows={4} />;
   if (empty) {
     return (
-      <div className="loki-phone-empty">
-        <p className="loki-phone-headline">No goals yet</p>
-        <p>Set your short, medium, and long term goals with an agent or add one here.</p>
-        <div className="grid gap-2" style={{ marginTop: 12 }}>
+      <EmptyState headline="No goals yet" body="Set your short, medium, and long term goals with an agent or add one here." status={false}>
+        <div className="grid gap-2 mt-3">
           <Button size="touch" tone="positive" block onClick={onDiscover} disabled={agentsCount === 0}>
             Discover Goals
           </Button>
@@ -178,7 +176,7 @@ function PhoneGoalsBody({
             Add a Goal
           </Button>
         </div>
-      </div>
+      </EmptyState>
     );
   }
   return (
@@ -186,16 +184,7 @@ function PhoneGoalsBody({
       {suggested.length > 0 && (
         <RowGroup title="Suggested">
           {suggested.map((g) => (
-            <li key={g.id} className="loki-phone-row-item">
-              <button type="button" className="loki-phone-row" onClick={() => onSelect(g.id)}>
-                <span className="loki-phone-row-copy">
-                  <span className="loki-phone-row-title">
-                    <span className="loki-phone-ellipsis">{g.title}</span>
-                  </span>
-                  <span className="loki-phone-row-preview">{HORIZON_LABEL[g.horizon]} · Tap to adopt or dismiss</span>
-                </span>
-              </button>
-            </li>
+            <SimpleRow key={g.id} title={g.title} preview={`${HORIZON_LABEL[g.horizon]} · Tap to adopt or dismiss`} onClick={() => onSelect(g.id)} />
           ))}
         </RowGroup>
       )}
@@ -208,24 +197,14 @@ function PhoneGoalsBody({
             {items.map((g) => {
               const health = goalHealth(g, now, allGoals);
               return (
-                <li key={g.id} className="loki-phone-row-item">
-                  <button type="button" className="loki-phone-row" onClick={() => onSelect(g.id)}>
-                    <span className="loki-phone-row-copy">
-                      <span className="loki-phone-row-title">
-                        <span className="loki-phone-ellipsis">{g.title}</span>
-                        <span className="loki-phone-row-time">{health.label}</span>
-                      </span>
-                      <span className="loki-phone-row-preview">{goalRowPreview(g, allGoals, health.label)}</span>
-                    </span>
-                  </button>
-                </li>
+                <SimpleRow key={g.id} title={g.title} meta={health.label} preview={goalRowPreview(g, allGoals, health.label)} onClick={() => onSelect(g.id)} />
               );
             })}
           </RowGroup>
         );
       })}
       {agentsCount > 0 && (
-        <div style={{ padding: "8px 16px 24px" }}>
+        <div className="pt-2 px-4 pb-6">
           <Button size="touch" tone="paper" block onClick={onDiscover}>
             Discover Goals
           </Button>
@@ -274,137 +253,42 @@ export function PhoneGoalDetail({
   const showChildren = subtree.descendants.length > 0 || (goal.horizon !== "short" && (goal.status === "active" || goal.status === "paused"));
 
   return (
-    <div className="loki-phone-page">
-      <TopBar left={back} title={goal.title} sub={`${HORIZON_LABEL[goal.horizon]} · ${health.label}`} banner={banner} />
-      <Scroll>
-        <div className="grid gap-4" style={{ padding: "12px 16px 24px" }}>
-          <Button size="touch" tone="positive" block onClick={goal.status === "suggested" ? onAdopt : onWork}>
-            {goal.status === "suggested" ? "Adopt Goal" : "Work on This"}
-          </Button>
-          {ancestors.length > 0 && (
-            <div className="grid gap-2">
-              <div className="loki-phone-meta">Supports</div>
-              <div className="loki-phone-chips loki-phone-chips--wrap">
-                {ancestors.map((ancestor) => (
-                  <Chip key={ancestor.id} touch onClick={() => onSelectGoal(ancestor.id)}>
-                    {ancestor.title}
-                  </Chip>
-                ))}
-              </div>
+    <PageShell left={back} title={goal.title} sub={`${HORIZON_LABEL[goal.horizon]} · ${health.label}`} banner={banner}>
+      <div className="grid gap-4 pt-3 px-4 pb-6">
+        <Button size="touch" tone="positive" block onClick={goal.status === "suggested" ? onAdopt : onWork}>
+          {goal.status === "suggested" ? "Adopt Goal" : "Work on This"}
+        </Button>
+        {ancestors.length > 0 && (
+          <div className="grid gap-2">
+            <div className={PHONE_META} style={PHONE_TYPE.meta}>
+              Supports
             </div>
-          )}
-          <PhoneGoalNotes goal={goal} />
-          {goal.lead_habit && week && <PhoneGoalHabit label={goal.lead_habit.label} week={week} onToggleHabit={onToggleHabit} />}
-          {showChildren && (
-            <div className="grid gap-2">
-              <div className="loki-phone-meta">{summaryLabel ? `Supporting goals · ${summaryLabel}` : "No supporting goals yet"}</div>
-              {subtree.descendants.length > 0 && (
-                <ul className="loki-phone-list">
-                  {subtree.descendants.map(({ goal: child, depth }) => (
-                    <li key={child.id} className={depth === 2 ? "loki-phone-row-item pl-4" : depth >= 3 ? "loki-phone-row-item pl-8" : "loki-phone-row-item"}>
-                      <button type="button" className="loki-phone-row" onClick={() => onSelectGoal(child.id)}>
-                        <span className="loki-phone-row-copy">
-                          <span className="loki-phone-row-title">
-                            <span className="loki-phone-ellipsis">{child.title}</span>
-                            <span className="loki-phone-row-time">{goalHealth(child, now, goals).label}</span>
-                          </span>
-                          <span className="loki-phone-row-preview">{HORIZON_LABEL[child.horizon]}</span>
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <Button size="touch" tone="paper" block onClick={() => onAddChild(goal)}>
-                Add Supporting Goal
-              </Button>
+            <div className="loki-phone-chips flex flex-wrap gap-2">
+              {ancestors.map((ancestor) => (
+                <Chip key={ancestor.id} touch onClick={() => onSelectGoal(ancestor.id)}>
+                  {ancestor.title}
+                </Chip>
+              ))}
             </div>
-          )}
-          <PhoneGoalProgress onLogProgress={onLogProgress} />
-          <PhoneGoalEntries entries={goal.entries} now={now} />
-          <PhoneGoalFooter status={goal.status} onAchieve={onAchieve} onDelete={onDelete} />
-        </div>
-      </Scroll>
-    </div>
-  );
-}
-
-function PhoneGoalNotes({ goal }: { goal: Goal }) {
-  if (!goal.why && !goal.next_step && !goal.obstacle) return null;
-  return (
-    <div className="grid gap-2">
-      {goal.why && <p className="loki-phone-body">{goal.why}</p>}
-      {goal.next_step && <p className="loki-phone-meta">{`Next: ${goal.next_step}`}</p>}
-      {goal.obstacle && <p className="loki-phone-meta">{`Obstacle: ${goal.obstacle}${goal.fallback_plan ? ` -> ${goal.fallback_plan}` : ""}`}</p>}
-    </div>
-  );
-}
-
-function PhoneGoalHabit({
-  label,
-  week,
-  onToggleHabit,
-}: {
-  label: string;
-  week: ReturnType<typeof weeklyHabitProgress>;
-  onToggleHabit: (day: string, done: boolean) => void;
-}) {
-  return (
-    <div className="grid gap-2">
-      <div className="loki-phone-meta">{`${label} (${week.done}/${week.target} this week)`}</div>
-      <div className="flex flex-wrap gap-2">
-        {week.days.map((d) => (
-          <Chip key={d.day} touch active={d.done} onClick={() => onToggleHabit(d.day, !d.done)}>
-            {d.label}
-          </Chip>
-        ))}
+          </div>
+        )}
+        <GoalNotes goal={goal} />
+        {goal.lead_habit && week && <GoalHabitCard label={goal.lead_habit.label} week={week} onToggleHabit={onToggleHabit} touch />}
+        {showChildren && (
+          <GoalChildrenCard
+            items={subtree.descendants}
+            allGoals={goals}
+            summaryLabel={summaryLabel}
+            now={now}
+            onAddChild={() => onAddChild(goal)}
+            onSelectGoal={onSelectGoal}
+            touch
+          />
+        )}
+        <GoalProgressCard entries={goal.entries} now={now} onLogProgress={onLogProgress} touch />
+        <PhoneGoalFooter status={goal.status} onAchieve={onAchieve} onDelete={onDelete} />
       </div>
-    </div>
-  );
-}
-
-function PhoneGoalProgress({ onLogProgress }: { onLogProgress: (note: string) => Promise<boolean> }) {
-  const [note, setNote] = useState("");
-  const [saving, setSaving] = useState(false);
-
-  const submit = async () => {
-    const clean = note.trim();
-    if (!clean || saving) return;
-    setSaving(true);
-    try {
-      if (await onLogProgress(clean)) setNote("");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div className="grid gap-2">
-      <Field
-        size="touch"
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-        placeholder="Log progress note"
-        onKeyDown={(e) => e.key === "Enter" && void submit()}
-      />
-      <Button size="touch" tone="paper" block onClick={() => void submit()} disabled={saving || !note.trim()}>
-        {saving ? "Logging…" : "Log Progress"}
-      </Button>
-    </div>
-  );
-}
-
-function PhoneGoalEntries({ entries, now }: { entries: Goal["entries"]; now: number }) {
-  if (entries.length === 0) return null;
-  return (
-    <div className="grid gap-2">
-      {[...entries].reverse().map((e) => (
-        <div key={e.id} className="grid gap-1">
-          <div className="loki-phone-body">{e.note}</div>
-          <div className="loki-phone-meta">{ago(e.at, now)}</div>
-        </div>
-      ))}
-    </div>
+    </PageShell>
   );
 }
 
@@ -443,7 +327,7 @@ export function PhoneNewGoalSheet({
   const [nextStep, setNextStep] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const parentChoices = goals.filter((g) => (g.status === "active" || g.status === "paused") && HORIZON_RANK[g.horizon] >= HORIZON_RANK[horizon]);
+  const { parentChoices } = buildOptionLabels(goals, [], undefined, horizon, "");
 
   const pickHorizon = (next: GoalHorizon) => {
     setHorizon(next);
@@ -471,12 +355,14 @@ export function PhoneNewGoalSheet({
   };
 
   return (
-    <Sheet label="New goal" onClose={onClose} placement="bottom" className="loki-phone-sheet">
-      <div className="loki-phone-sheet-copy">
-        <div className="loki-phone-title">New goal</div>
-      </div>
+    <PhoneSheet
+      label="New goal"
+      title="New goal"
+      onClose={onClose}
+      primary={{ label: busy ? "Saving…" : "Add Goal", tone: "positive", disabled: busy || !title.trim(), onClick: () => void submit() }}
+    >
       <Field size="touch" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Goal title" />
-      <div className="loki-phone-chips">
+      <div className="loki-phone-chips flex gap-2 overflow-x-auto">
         {GOAL_HORIZONS.map((h) => (
           <Chip key={h} touch active={horizon === h} onClick={() => pickHorizon(h)}>
             {HORIZON_LABEL[h]}
@@ -485,8 +371,10 @@ export function PhoneNewGoalSheet({
       </div>
       {(parentChoices.length > 0 || parentId) && (
         <div className="grid gap-2">
-          <div className="loki-phone-meta">Supports goal</div>
-          <div className="loki-phone-chips loki-phone-chips--wrap">
+          <div className={PHONE_META} style={PHONE_TYPE.meta}>
+            Supports goal
+          </div>
+          <div className="loki-phone-chips flex flex-wrap gap-2">
             <Chip touch active={!parentId} onClick={() => setParentId("")}>
               None
             </Chip>
@@ -500,15 +388,7 @@ export function PhoneNewGoalSheet({
       )}
       <TextArea size="touch" rows={2} value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Outcome (optional)" />
       <Field size="touch" value={nextStep} onChange={(e) => setNextStep(e.target.value)} placeholder="Next concrete step (optional)" />
-      <div className="loki-phone-sheet-actions">
-        <Button size="touch" tone="paper" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button size="touch" tone="positive" onClick={() => void submit()} disabled={busy || !title.trim()}>
-          {busy ? "Saving…" : "Add Goal"}
-        </Button>
-      </div>
-    </Sheet>
+    </PhoneSheet>
   );
 }
 
@@ -538,26 +418,21 @@ function PhoneDiscoverGoalSheet({
   };
 
   return (
-    <Sheet label="Discover goals" onClose={onClose} placement="bottom" className="loki-phone-sheet">
-      <div className="loki-phone-sheet-copy">
-        <div className="loki-phone-title">Discover goals</div>
-        <p className="loki-phone-meta">Choose which agent to map your goals with.</p>
-      </div>
-      <div className="loki-phone-chips">
+    <PhoneSheet
+      label="Discover goals"
+      title="Discover goals"
+      sub="Choose which agent to map your goals with."
+      busy={busy}
+      onClose={onClose}
+      primary={{ label: busy ? "Starting…" : "Start Discovery", tone: "positive", disabled: busy || !picked, onClick: () => void submit() }}
+    >
+      <div className="loki-phone-chips flex gap-2 overflow-x-auto">
         {agents.map((a) => (
           <Chip key={a.id} touch active={picked === a.id} onClick={() => setPicked(a.id)}>
             {a.name}
           </Chip>
         ))}
       </div>
-      <div className="loki-phone-sheet-actions">
-        <Button size="touch" tone="paper" onClick={onClose} disabled={busy}>
-          Cancel
-        </Button>
-        <Button size="touch" tone="positive" onClick={() => void submit()} disabled={busy || !picked}>
-          {busy ? "Starting…" : "Start Discovery"}
-        </Button>
-      </div>
-    </Sheet>
+    </PhoneSheet>
   );
 }

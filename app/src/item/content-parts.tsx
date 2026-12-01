@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AppAttachment, Blocks, SlackFiles } from "../workspace/slack-thread";
+import { AppAttachment, Blocks, SlackFiles, SlackText } from "../workspace/slack-thread";
 import { MailFiles } from "../workspace/mail-thread";
 import { MailHtml } from "../workspace/mail-html";
 import { LinkedText } from "../workspace/mail-html";
@@ -20,11 +20,7 @@ export function ContentParts({ parts, source, title }: { parts: readonly ItemPar
 function partOf(p: ItemPart, source: ItemSource, title: string): ReactNode {
   switch (p.kind) {
     case "text":
-      return (
-        <p className="m-0 whitespace-pre-wrap">
-          <LinkedText text={p.text} />
-        </p>
-      );
+      return <p className="m-0 whitespace-pre-wrap">{source === "slack" ? <SlackText text={p.text} /> : <LinkedText text={p.text} />}</p>;
     case "blocks":
       return (
         <div className="whitespace-pre-wrap">

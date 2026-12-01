@@ -21,14 +21,14 @@ describe("list row markup", () => {
   const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
   test("an unread row draws a bold title and a badge whose words do not rely on colour, its tooltip among them", () => {
     const out = html(createElement(ListRow, { title: "Loki mobile", unread: true, badge: 3, onOpen: () => {} }));
-    expect(out).toContain("loki-list-row--unread");
-    expect(out).toMatch(/class="loki-list-badge" aria-hidden="true" title="3 waiting">3</);
+    expect(out).toMatch(/class="loki-list-row[^"]*font-bold"/);
+    expect(out).toMatch(/class="loki-list-badge[^"]*" aria-hidden="true" title="3 waiting">3</);
     expect(out).toContain(">unread, 3 waiting</span>");
   });
   test("a quiet row shows its time and no badge; the current one is marked for assistive tech", () => {
     const out = html(createElement(ListRow, { title: "Budget", time: "3h", current: true, onOpen: () => {} }));
     expect(out).not.toContain("loki-list-badge");
-    expect(out).not.toContain("loki-list-row--unread");
+    expect(out).not.toContain("font-bold");
     expect(out).toContain('aria-current="page"');
     expect(out).toContain(">3h<");
   });
@@ -42,22 +42,20 @@ describe("list row markup", () => {
         onOpen: () => {},
       }),
     );
-    expect(out).toContain(
-      '<span class="loki-list-row-title"><span class="loki-list-row-name">ira</span><span class="mark">Sign In</span><span class="loki-list-row-time">3h</span></span>',
+    expect(out).toMatch(
+      /<span class="[^"]*items-center[^"]*"><span class="min-w-0 truncate">ira<\/span><span class="mark">Sign In<\/span><span class="loki-list-row-time[^"]*">3h<\/span><\/span>/,
     );
   });
   test("a one-line row draws the same markup as before but for where the time sits", () => {
     const out = html(createElement(ListRow, { title: "Budget", time: "3h", onOpen: () => {} }));
-    expect(out).toBe(
-      '<li class="loki-list-item"><button type="button" class="loki-list-row">' +
-        '<span class="loki-list-row-copy"><span class="loki-list-row-title"><span class="loki-list-row-name">Budget</span>' +
-        '<span class="loki-list-row-time">3h</span></span></span></button></li>',
+    expect(out).toMatch(
+      /^<li class="loki-list-item[^"]*"><button type="button" class="loki-list-row[^"]*"><span class="[^"]*flex-col"><span class="[^"]*items-center[^"]*"><span class="min-w-0 truncate">Budget<\/span><span class="loki-list-row-time[^"]*">3h<\/span><\/span><\/span><\/button><\/li>$/,
     );
   });
   test("a badge or the live mark at the end still takes the time's place, at the row's right edge", () => {
     const out = html(createElement(ListRow, { title: "Budget", time: "3h", badge: 2, onOpen: () => {} }));
     expect(out).not.toContain("loki-list-row-time");
-    expect(out).toMatch(/<\/span><\/span><span class="sr-only">[^<]*<\/span><span class="loki-list-badge"/);
+    expect(out).toMatch(/<\/span><\/span><span class="sr-only">[^<]*<\/span><span class="loki-list-badge/);
   });
   test("a folded section says so and draws no list", () => {
     const out = html(

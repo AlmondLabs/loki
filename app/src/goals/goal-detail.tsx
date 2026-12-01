@@ -12,7 +12,7 @@ import {
   type Goal,
   type GoalDescendant,
 } from "../../../core/goals.ts";
-import { Button, Chip, Field, Meta } from "../components";
+import { Button, Chip, Field, Meta, PANE_LINE_CLS, PANE_TRAILING_CLS } from "../components";
 import { useNow } from "../components/use-now";
 import { ToolbarGroup, ToolbarTitle, type ToolbarMove } from "../item/toolbar";
 import type { ItemProperty } from "../item/item-view";
@@ -119,16 +119,16 @@ export function GoalDetail({
   return (
     <div className="flex flex-1 flex-col min-h-0">
       <header className="loki-pane-header">
-        <div className="loki-pane-header-line" data-drag-region="">
+        <div className={PANE_LINE_CLS} style={{ gridArea: "line" }} data-drag-region="">
           <ToolbarTitle title={goal.title} facts={goalFacts(goal, health, owner)} titleAs="h1" />
         </div>
-        <div className="loki-pane-header-trailing">
+        <div className={PANE_TRAILING_CLS} style={{ gridArea: "tools" }}>
           <ToolbarGroup label="Goal actions" moves={goalMoves(goal, { onWork, onEdit, onToggleStatus, onAdopt, onDelete })} />
         </div>
       </header>
 
-      <div className="flex-1 min-h-0" style={{ overflowY: "auto", padding: "20px 20px 32px" }}>
-        <div className="grid gap-4 loki-goal-detail-column">
+      <div className="flex-1 min-h-0 overflow-y-auto px-5 pt-5 pb-8">
+        <div className="grid gap-4" style={{ maxWidth: 760 }}>
           {goal.status === "suggested" && <GoalSuggestedBanner onDelete={onDelete} onAdopt={onAdopt} />}
           <GoalSummaryCard
             goal={goal}
@@ -158,9 +158,14 @@ export function GoalDetail({
   );
 }
 
+const GOAL_CARD = "rounded-xl border border-loki-border bg-loki-panel p-4";
+const GOAL_BODY = "m-0 text-sm leading-normal text-loki-fg whitespace-pre-wrap wrap-anywhere";
+export const GOAL_SUBROW =
+  "flex cursor-pointer items-center justify-between gap-2 rounded-md border border-loki-border bg-loki-well px-3 py-2 text-left text-sm text-loki-fg transition-colors hover:bg-loki-hover";
+
 function GoalSuggestedBanner({ onDelete, onAdopt }: { onDelete: () => void; onAdopt: () => void }) {
   return (
-    <div className="loki-goal-card flex flex-wrap items-center justify-between gap-3">
+    <div className={`${GOAL_CARD} flex flex-wrap items-center justify-between gap-3`}>
       <div className="grid gap-1 min-w-0 flex-1">
         <div className="loki-label">Suggested from your recent conversations</div>
         <Meta wrap>Adopt this candidate to track it and let loki proactively help, or dismiss it if it is not a priority.</Meta>
@@ -174,6 +179,38 @@ function GoalSuggestedBanner({ onDelete, onAdopt }: { onDelete: () => void; onAd
         </Button>
       </div>
     </div>
+  );
+}
+
+export function GoalNotes({ goal, showEmpty = false }: { goal: Goal; showEmpty?: boolean }) {
+  return (
+    <>
+      {goal.why && (
+        <div className="grid gap-1">
+          <span className="loki-label">Outcome</span>
+          <p className={GOAL_BODY}>{goal.why}</p>
+        </div>
+      )}
+
+      {goal.next_step && (
+        <div className="grid gap-1">
+          <span className="loki-label">Next step</span>
+          <p className={GOAL_BODY}>{goal.next_step}</p>
+        </div>
+      )}
+
+      {(goal.obstacle || goal.fallback_plan) && (
+        <div className="grid gap-1">
+          <span className="loki-label">Obstacle and fallback (WOOP)</span>
+          {goal.obstacle && <p className={GOAL_BODY}>{`Obstacle: ${goal.obstacle}`}</p>}
+          {goal.fallback_plan && <p className={GOAL_BODY}>{`If-then plan: ${goal.fallback_plan}`}</p>}
+        </div>
+      )}
+
+      {showEmpty && !goal.why && !goal.next_step && !goal.obstacle && (
+        <Meta wrap>Add an outcome, next step, or obstacle so loki can prep concrete moves for you.</Meta>
+      )}
+    </>
   );
 }
 
@@ -197,7 +234,7 @@ function GoalSummaryCard({
   onSelectGoal: (id: string) => void;
 }) {
   return (
-    <div className="loki-goal-card grid gap-3">
+    <div className={`${GOAL_CARD} grid gap-3`}>
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Chip static tone={toneColor}>
@@ -227,44 +264,24 @@ function GoalSummaryCard({
         </div>
       )}
 
-      {goal.why && (
-        <div className="grid gap-1">
-          <span className="loki-label">Outcome</span>
-          <p className="loki-goal-body">{goal.why}</p>
-        </div>
-      )}
-
-      {goal.next_step && (
-        <div className="grid gap-1">
-          <span className="loki-label">Next step</span>
-          <p className="loki-goal-body">{goal.next_step}</p>
-        </div>
-      )}
-
-      {(goal.obstacle || goal.fallback_plan) && (
-        <div className="grid gap-1">
-          <span className="loki-label">Obstacle and fallback (WOOP)</span>
-          {goal.obstacle && <p className="loki-goal-body">{`Obstacle: ${goal.obstacle}`}</p>}
-          {goal.fallback_plan && <p className="loki-goal-body">{`If-then plan: ${goal.fallback_plan}`}</p>}
-        </div>
-      )}
-
-      {!goal.why && !goal.next_step && !goal.obstacle && <Meta wrap>Add an outcome, next step, or obstacle so loki can prep concrete moves for you.</Meta>}
+      <GoalNotes goal={goal} showEmpty />
     </div>
   );
 }
 
-function GoalHabitCard({
+export function GoalHabitCard({
   label,
   week,
   onToggleHabit,
+  touch = false,
 }: {
   label: string;
   week: ReturnType<typeof weeklyHabitProgress>;
   onToggleHabit: (day: string, done: boolean) => void;
+  touch?: boolean;
 }) {
   return (
-    <div className="loki-goal-card grid gap-3">
+    <div className={`${GOAL_CARD} grid gap-3`}>
       <div className="flex items-center justify-between gap-2">
         <div className="grid gap-0.5">
           <span className="loki-label">{label}</span>
@@ -274,12 +291,18 @@ function GoalHabitCard({
           {week.done >= week.target ? "Target met" : `${week.target - week.done} left`}
         </Chip>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {week.days.map((d) => (
           <button
             key={d.day}
             type="button"
-            className="loki-goal-habit-day"
+            className={`inline-flex ${touch ? "min-h-11 min-w-11" : "size-8"} cursor-pointer items-center justify-center rounded-md border text-xs font-semibold transition-colors ${
+              d.done
+                ? "border-loki-positive bg-loki-positive text-loki-on-affirm"
+                : d.today
+                  ? "border-loki-accent bg-loki-well text-loki-muted"
+                  : "border-loki-control-border bg-loki-well text-loki-muted"
+            }`}
             data-done={d.done || undefined}
             data-today={d.today || undefined}
             aria-pressed={d.done}
@@ -294,13 +317,14 @@ function GoalHabitCard({
   );
 }
 
-function GoalChildrenCard({
+export function GoalChildrenCard({
   items,
   allGoals,
   summaryLabel,
   now,
   onAddChild,
   onSelectGoal,
+  touch = false,
 }: {
   items: readonly GoalDescendant[];
   allGoals: readonly Goal[];
@@ -308,15 +332,17 @@ function GoalChildrenCard({
   now: number;
   onAddChild: () => void;
   onSelectGoal: (id: string) => void;
+  touch?: boolean;
 }) {
+  const indent = (depth: number) => (touch ? (depth >= 3 ? "pl-8" : depth === 2 ? "pl-4" : "") : depth >= 3 ? "ml-8" : depth === 2 ? "ml-4" : "");
   return (
-    <div className="loki-goal-card grid gap-2">
-      <div className="flex items-center justify-between gap-2">
+    <div className={`${GOAL_CARD} grid gap-2`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="grid gap-0.5">
           <span className="loki-label">Supporting goals</span>
-          <Meta>{summaryLabel ?? "No supporting goals yet"}</Meta>
+          <Meta>{summaryLabel ? (touch ? `Supporting goals · ${summaryLabel}` : summaryLabel) : "No supporting goals yet"}</Meta>
         </div>
-        <Button size="sm" onClick={onAddChild}>
+        <Button size={touch ? "touch" : "sm"} onClick={onAddChild}>
           Add Supporting Goal
         </Button>
       </div>
@@ -326,7 +352,7 @@ function GoalChildrenCard({
             <button
               key={child.id}
               type="button"
-              className="loki-goal-subrow"
+              className={`${GOAL_SUBROW} ${touch ? "min-h-11" : ""} ${indent(depth)}`}
               data-depth={depth > 1 ? Math.min(depth, 3) : undefined}
               onClick={() => onSelectGoal(child.id)}
             >
@@ -343,16 +369,18 @@ function GoalChildrenCard({
   );
 }
 
-function GoalProgressCard({
+export function GoalProgressCard({
   entries,
   now,
   onLogProgress,
   onOpenChat,
+  touch = false,
 }: {
   entries: Goal["entries"];
   now: number;
   onLogProgress: (note: string) => Promise<boolean>;
-  onOpenChat: (agentId: string, conversationId: string) => void;
+  onOpenChat?: (agentId: string, conversationId: string) => void;
+  touch?: boolean;
 }) {
   const [note, setNote] = useState("");
   const [savingNote, setSavingNote] = useState(false);
@@ -370,18 +398,18 @@ function GoalProgressCard({
   };
 
   return (
-    <div className="loki-goal-card grid gap-3">
+    <div className={`${GOAL_CARD} grid gap-3`}>
       <span className="loki-label">Progress and evidence</span>
-      <div className="flex items-center gap-2">
+      <div className={touch ? "grid gap-2" : "flex items-center gap-2"}>
         <Field
-          size="sm"
-          className="flex-1"
+          size={touch ? "touch" : "sm"}
+          className={touch ? undefined : "flex-1"}
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder="Log a milestone, step completed, or blocker"
           onKeyDown={(e) => e.key === "Enter" && void submitNote()}
         />
-        <Button size="sm" tone="positive" onClick={() => void submitNote()} disabled={savingNote || !note.trim()}>
+        <Button size={touch ? "touch" : "sm"} tone="positive" block={touch} onClick={() => void submitNote()} disabled={savingNote || !note.trim()}>
           {savingNote ? "Logging…" : "Log Progress"}
         </Button>
       </div>
@@ -389,16 +417,16 @@ function GoalProgressCard({
       {entries.length === 0 ? (
         <Meta wrap>No evidence logged yet. Reflection and your chats also record progress here automatically.</Meta>
       ) : (
-        <ul className="loki-goal-timeline">
+        <ul className="m-0 grid list-none gap-2 p-0">
           {[...entries].reverse().map((entry) => (
-            <li key={entry.id} className="loki-goal-entry">
+            <li key={entry.id} className="grid gap-0.5 border-t border-loki-border py-2 first:border-t-0 first:pt-0">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="loki-goal-entry-note">{entry.note}</span>
+                <span className="text-sm leading-snug text-loki-fg wrap-anywhere">{entry.note}</span>
                 <Meta>{ago(entry.at, now)}</Meta>
               </div>
               <div className="flex items-center gap-2">
                 <Meta>{entrySourceLabel(entry.source)}</Meta>
-                {entry.chat_id && entry.agent_id && (
+                {entry.chat_id && entry.agent_id && onOpenChat && (
                   <Button size="sm" bare tone="brass" onClick={() => onOpenChat(entry.agent_id ?? "", entry.chat_id ?? "")}>
                     View Chat
                   </Button>

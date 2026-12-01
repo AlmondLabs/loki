@@ -73,7 +73,7 @@ export function SettingsWindow() {
     recall,
   };
   return (
-    <div className="loki-settings-window">
+    <div className="fixed inset-0 flex flex-col">
       <Settings key={opening.n} {...preferencesProps(sources)} windowed initialPage={opening.page} />
       <Notices />
     </div>

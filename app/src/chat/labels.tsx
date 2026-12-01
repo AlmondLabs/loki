@@ -43,13 +43,13 @@ export function LabelChips({
   if (dots) {
     const shown = labels.slice(0, max ?? labels.length);
     return (
-      <span className="loki-labels loki-labels--dots" title={labels.join(", ")}>
+      <span className="ml-1 inline-flex min-w-0 flex-none flex-nowrap items-center gap-1" title={labels.join(", ")}>
         <span className="sr-only">{`labels: ${labels.join(", ")}`}</span>
         {shown.map((name) => (
-          <span key={name} aria-hidden className="loki-label-dot" style={{ "--label-tone": labelColor(name, list) } as CSSProperties} />
+          <span key={name} aria-hidden className="size-1.5 flex-none rounded-full" data-label-dot="" style={{ background: labelColor(name, list) }} />
         ))}
         {labels.length > shown.length && (
-          <span aria-hidden className="loki-label-more">
+          <span aria-hidden className="text-xs text-loki-muted">
             +{labels.length - shown.length}
           </span>
         )}
@@ -58,28 +58,37 @@ export function LabelChips({
   }
   const shown = max === undefined ? labels : labels.slice(0, max);
   const rest = labels.length - shown.length;
+  const chipClass = "loki-label-chip inline-flex items-center gap-1 truncate rounded-full border-0 px-2 font-sans text-xs font-semibold text-loki-fg";
   return (
-    <span className="loki-labels">
+    <span className="inline-flex min-w-0 flex-wrap items-center gap-1">
       {shown.map((name) => {
-        const style = { "--label-tone": labelColor(name, list) } as CSSProperties;
+        const tone = labelColor(name, list);
+        const style = { "--label-tone": tone, maxWidth: 120, lineHeight: "18px", background: `color-mix(in srgb, ${tone} 16%, transparent)` } as CSSProperties;
         const inner = (
           <>
-            <span aria-hidden className="loki-label-dot" />
+            <span aria-hidden className="size-1.5 flex-none rounded-full" data-label-dot="" style={{ background: tone }} />
             {name}
           </>
         );
         return onPick ? (
-          <button key={name} type="button" className="loki-label-chip" style={style} onClick={() => onPick(name)} title={`Show the chats labelled ${name}`}>
+          <button
+            key={name}
+            type="button"
+            className={`${chipClass} cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1`}
+            style={style}
+            onClick={() => onPick(name)}
+            title={`Show the chats labelled ${name}`}
+          >
             {inner}
           </button>
         ) : (
-          <span key={name} className="loki-label-chip" style={style}>
+          <span key={name} className={chipClass} style={style}>
             {inner}
           </span>
         );
       })}
       {rest > 0 && (
-        <span className="loki-label-more" title={labels.slice(shown.length).join(", ")}>
+        <span className="text-xs text-loki-muted" title={labels.slice(shown.length).join(", ")}>
           +{rest}
         </span>
       )}
@@ -138,8 +147,12 @@ export function LabelEditor({
     setQuery("");
   };
 
+  const optionClass = `flex w-full cursor-pointer items-center gap-2 border-0 border-t border-loki-border first:border-t-0 bg-transparent px-2 text-left text-sm text-loki-fg hover:bg-loki-hover focus-visible:bg-loki-hover disabled:cursor-default disabled:text-loki-muted ${
+    touch ? "min-h-11" : "min-h-8"
+  }`;
+
   return (
-    <div className="loki-label-editor" data-touch={touch || undefined}>
+    <div className="grid gap-2" data-touch={touch || undefined}>
       <Field
         ref={fieldRef}
         size={touch ? "touch" : "sm"}
@@ -160,38 +173,30 @@ export function LabelEditor({
         }}
         onKeyDown={onKeyDown}
       />
-      <div role="group" aria-label="Labels" className="loki-label-list">
+      <div role="group" aria-label="Labels" className="grid overflow-y-auto rounded-lg border border-loki-border bg-loki-panel" style={{ maxHeight: 260 }}>
         {matches.map((name) => {
           const on = labels.includes(name);
           return (
-            <button
-              key={name}
-              type="button"
-              role="checkbox"
-              aria-checked={on}
-              className="loki-label-option"
-              disabled={!on && full}
-              onClick={() => toggle(name)}
-            >
-              <span aria-hidden className="loki-label-dot" style={{ "--label-tone": labelColor(name, list) } as CSSProperties} />
-              <span className="loki-label-option-name">{name}</span>
-              {on && <Icon name="check" size={14} className="loki-label-check" />}
+            <button key={name} type="button" role="checkbox" aria-checked={on} className={optionClass} disabled={!on && full} onClick={() => toggle(name)}>
+              <span aria-hidden className="size-2 flex-none rounded-full" data-label-dot="" style={{ background: labelColor(name, list) }} />
+              <span className="min-w-0 flex-1 truncate">{name}</span>
+              {on && <Icon name="check" size={14} className="flex-none text-loki-accent" />}
             </button>
           );
         })}
         {canCreate && typed && (
-          <button type="button" className="loki-label-option" disabled={full} onClick={() => (toggle(typed), setQuery(""))}>
+          <button type="button" className={optionClass} disabled={full} onClick={() => (toggle(typed), setQuery(""))}>
             <Icon name="plus" size={14} />
             <span>
               Create <strong>{typed}</strong>
             </span>
           </button>
         )}
-        {!matches.length && !canCreate && <p className="loki-label-empty">{q ? "No label matches" : "No labels yet: type one to make it"}</p>}
+        {!matches.length && !canCreate && <p className="m-0 p-2 text-xs text-loki-muted">{q ? "No label matches" : "No labels yet: type one to make it"}</p>}
       </div>
-      {full && <p className="loki-label-empty">A chat holds {LABELS_PER_CHAT} labels at most.</p>}
+      {full && <p className="m-0 p-2 text-xs text-loki-muted">A chat holds {LABELS_PER_CHAT} labels at most.</p>}
       {error && (
-        <p role="alert" className="loki-label-error">
+        <p role="alert" className="m-0 text-xs text-loki-negative">
           {error}
         </p>
       )}
@@ -214,11 +219,11 @@ export function LabelsDialog({
 }) {
   const sheet = (
     <Sheet label="Labels" onClose={onClose} width={400} top="16vh">
-      <div className="loki-labels-dialog">
-        <div className="loki-labels-dialog-title">Labels</div>
-        <div className="loki-labels-dialog-chat">{title}</div>
+      <div className="grid gap-2 p-4">
+        <div className="text-base font-bold text-loki-fg">Labels</div>
+        <div className="-mt-1 truncate text-xs text-loki-muted">{title}</div>
         <LabelEditor current={current} list={list} onChange={onChange} />
-        <div className="loki-labels-dialog-foot">
+        <div className="flex justify-end">
           <Button size="sm" onClick={onClose}>
             Done
           </Button>

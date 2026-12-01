@@ -12,6 +12,7 @@ import {
 } from "react";
 import { Meta, sentence } from "../components";
 import { caretOffset, fitLeft } from "../shared/caret-offset";
+import { MAIL_SUGGEST_ROW } from "./mail-address";
 
 export interface MentionChoice {
   key: string;
@@ -171,15 +172,16 @@ export function useMentions({
 
   const onCaret = (el: HTMLTextAreaElement | null) => setCaret(el && el.selectionStart === el.selectionEnd ? el.selectionStart : null);
 
+  const suggestCls = "glass-strong shadow-sheet border border-transparent absolute left-0 bottom-full z-20 flex max-w-full flex-col rounded-xl p-1";
   const drawn =
     list.length === 0 ? (
       status && (
-        <div ref={listRef} className="loki-mail-suggest loki-mention-list" role="status">
+        <div ref={listRef} className={suggestCls} style={{ minWidth: 240 }} role="status">
           <Meta>{status}</Meta>
         </div>
       )
     ) : (
-      <div ref={listRef} id={listId} className="loki-mail-suggest loki-mention-list" role="listbox" aria-label="People to Mention">
+      <div ref={listRef} id={listId} className={suggestCls} style={{ minWidth: 240 }} role="listbox" aria-label="People to Mention">
         {list.map((c, i) => (
           <button
             key={c.key}
@@ -188,10 +190,10 @@ export function useMentions({
             tabIndex={-1}
             role="option"
             aria-selected={i === at}
-            className="loki-mail-suggest-row"
+            className={MAIL_SUGGEST_ROW}
             onPointerDown={pickBeforeBlur(c)}
           >
-            <span className="loki-mail-suggest-name">{c.label}</span>
+            <span className="font-semibold">{c.label}</span>
             {c.sub && <Meta>{c.sub}</Meta>}
           </button>
         ))}

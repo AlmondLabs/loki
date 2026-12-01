@@ -2,7 +2,7 @@ import { messageOf } from "../../core/errors.ts";
 import { GOAL_DISCOVERY_CHAT_TITLE, goalChatTitle, goalDiscoveryBrief, goalWorkBrief, type Goal, type GoalsSnapshot } from "../../core/goals.ts";
 import type { GoalPulseRunResult } from "../../daemon/goal-pulse.ts";
 import type { GoalsStore } from "../../daemon/goals-store.ts";
-import { fail, reply, type FrameContext, type FrameHandlers } from "./context.ts";
+import { fail, reply, unavailable, type FrameContext, type FrameHandlers } from "./context.ts";
 
 export interface GoalsDeps {
   goals?: {
@@ -13,22 +13,21 @@ export interface GoalsDeps {
   };
 }
 
+const GOALS_REQUESTS = [
+  "goals_list",
+  "goals_create",
+  "goals_update",
+  "goals_delete",
+  "goals_progress_add",
+  "goals_habit_toggle",
+  "goals_settings_set",
+  "goals_pulse_run",
+  "goals_work_start",
+  "goals_discover_start",
+] as const;
+
 export function goalsFrames({ goals }: GoalsDeps): FrameHandlers {
-  if (!goals) {
-    const off = () => fail("goals are not available in this mod");
-    return {
-      goals_list: off,
-      goals_create: off,
-      goals_update: off,
-      goals_delete: off,
-      goals_progress_add: off,
-      goals_habit_toggle: off,
-      goals_settings_set: off,
-      goals_pulse_run: off,
-      goals_work_start: off,
-      goals_discover_start: off,
-    };
-  }
+  if (!goals) return unavailable(GOALS_REQUESTS, "goals are not available in this mod");
 
   const { store } = goals;
   const snapshot = (): GoalsSnapshot => store.snapshot();

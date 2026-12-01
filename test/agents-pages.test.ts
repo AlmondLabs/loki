@@ -231,8 +231,7 @@ describe("agents as sources", () => {
     );
     expect(html).toContain('aria-label="friday, working, 2 waiting"');
     expect(html).toContain("loki-list-row-live");
-    expect(html).toContain('class="loki-place-action"');
-    expect(html).toContain('aria-label="New Agent"');
+    expect(html).toMatch(/<button[^>]*aria-label="New Agent"/);
   });
 });
 

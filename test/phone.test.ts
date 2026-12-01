@@ -615,16 +615,16 @@ describe("an outside card's thread on the phone (plan 2026-11-10-1451, U5, R21)"
 
   test("a Jira card shows every event, the person's own as you, and the New line before the first unread one", () => {
     const html = draw("jira");
-    expect(html.match(/New since you last read/g)?.length).toBe(1);
-    expect(html.indexOf("New since you last read")).toBeGreaterThan(html.indexOf("On it"));
-    expect(html.indexOf("New since you last read")).toBeLessThan(html.indexOf("Can you look at the rotation?"));
-    expect(html).toContain(">you<");
+    expect(html.match(/New since you last looked/g)?.length).toBe(1);
+    expect(html.indexOf("New since you last looked")).toBeGreaterThan(html.indexOf("On it"));
+    expect(html.indexOf("New since you last looked")).toBeLessThan(html.indexOf("Can you look at the rotation?"));
+    expect(html).toContain(">You<");
   });
-  test("a Slack card on the phone keeps its plain list, with no New line", () => {
-    expect(draw("slack")).not.toContain("New since you last read");
+  test("a Slack card on the phone shares the same thread view with its New line", () => {
+    expect(draw("slack")).toContain("New since you last looked");
   });
-  test("a Jira card offers its earlier events in the phone's words", () => {
-    expect(draw("jira", { view: "channel", thread_ts: null, more_before: true, more_after: false })).toContain(">Load earlier<");
+  test("a Jira card offers its earlier events", () => {
+    expect(draw("jira", { view: "channel", thread_ts: null, more_before: true, more_after: false })).toContain(">load earlier<");
   });
 });
 
@@ -659,11 +659,11 @@ describe("a Jira card shaped like the ticket, on the phone (plan 089)", () => {
     expect(html).not.toContain("watching");
     expect(html).not.toContain("open in jira");
   });
-  test("its comments keep the New line and load earlier in the phone's words", () => {
+  test("its comments keep the New line and load earlier", () => {
     const html = draw(jiraTicket(), { view: "channel", thread_ts: null, more_before: true, more_after: false });
-    expect(html).toContain(">Load earlier<");
-    expect(html.indexOf("New since you last read")).toBeGreaterThan(html.indexOf("On it"));
-    expect(html.indexOf("New since you last read")).toBeLessThan(html.indexOf("Can you look at the rotation?"));
+    expect(html).toContain(">load earlier<");
+    expect(html.indexOf("New since you last looked")).toBeGreaterThan(html.indexOf("On it"));
+    expect(html.indexOf("New since you last looked")).toBeLessThan(html.indexOf("Can you look at the rotation?"));
   });
 });
 
@@ -675,20 +675,20 @@ describe("the phone's top bar floats over its screen (plan 2026-11-16-0959, U3)"
 
   test("back and actions sit in glass groups; the title is bare text between them", async () => {
     const html = await bar({ left: createElement("button", { id: "back" }), right: createElement("button", { id: "act" }) });
-    expect(html).toMatch(/<div class="loki-phone-topbar-group">\s*<button id="back">/);
-    expect(html).toMatch(/<div class="loki-phone-topbar-group loki-phone-topbar-actions">\s*<button id="act">/);
-    expect(must(/<h1[^>]*>Agents<\/h1>/.exec(html), "the title")[0]).not.toContain("topbar-group");
+    expect(html).toMatch(/<div class="[^"]*\bglass\b[^"]*">\s*<button id="back">/);
+    expect(html).toMatch(/<div class="[^"]*\bglass\b[^"]*gap-1">\s*<button id="act">/);
+    expect(must(/<h1[^>]*>Agents<\/h1>/.exec(html), "the title")[0]).not.toContain("glass");
   });
 
   test("a screen's banner and a pass's progress ride in the floating layer, so the clearance counts them", async () => {
     const html = await bar({ banner: createElement("p", { id: "banner" }, "Mac unreachable"), progress: 0.5 });
     const header = must(/<header[\s\S]*<\/header>/.exec(html), "the header")[0];
     expect(header).toContain('id="banner"');
-    expect(header).toContain("loki-phone-progress-fill");
-    expect(header.indexOf('id="banner"')).toBeLessThan(header.indexOf("loki-phone-progress"));
+    expect(header).toContain("scaleX(0.500)");
+    expect(header.indexOf('id="banner"')).toBeLessThan(header.indexOf("scaleX(0.500)"));
   });
 
   test("a bar with nothing beside the title draws no empty groups", async () => {
-    expect(await bar({})).not.toContain("loki-phone-topbar-group");
+    expect(await bar({})).not.toContain("glass");
   });
 });

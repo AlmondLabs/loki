@@ -2,7 +2,8 @@ import { describe, expect, test } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { MailCompose, OutsideFacts, OutsideMessage } from "../core/frame-types.ts";
-import { MailThread, fileSize, mailWhen, sentToLine } from "../app/src/workspace/mail-thread.tsx";
+import { fileSize, mailWhen, sentToLine } from "../app/src/workspace/mail-thread.tsx";
+import { ItemMailThread } from "../app/src/item/outside-rows.tsx";
 import { OutsideCard, OutsideReply, type ReplyBoxControl } from "../app/src/workspace/outside-card.tsx";
 import type { AttentionItem } from "../core/attention/model.ts";
 import { gmailThreadText } from "../mod/account-ops/gmail.ts";
@@ -52,10 +53,10 @@ describe("the thread", () => {
   ];
 
   test("folds the mails before the newest and gives the newest its header line and its files", () => {
-    const html = renderToStaticMarkup(createElement(MailThread, { messages: mails, own: OWN }));
-    expect(html.match(/loki-mail-msg--folded/g)).toHaveLength(1);
+    const html = renderToStaticMarkup(createElement(ItemMailThread, { messages: mails, own: OWN }));
+    expect(html.match(/data-row="folded"/g)).toHaveLength(1);
     expect(html).toContain("Hi team, since Tuesday…");
-    expect(html).toContain("&lt;asha@northwind.test&gt;");
+    expect(html).toContain("asha@northwind.test");
     expect(html).toContain("to you, cc Dev Patel");
     expect(html.match(/shot\.png/g)?.length).toBeGreaterThanOrEqual(2);
     expect(html).toContain("4.0 KB");
@@ -113,7 +114,7 @@ describe("the reply box", () => {
 
   test("on the desktop a mail's box is one frame with send and discard, and leaves the card's moves to the card", () => {
     const moves = createElement("span", null, "the moves");
-    const html = renderToStaticMarkup(createElement(OutsideReply, { facts, box, compose, actions: moves, items: true }));
+    const html = renderToStaticMarkup(createElement(OutsideReply, { facts, box, compose, actions: moves }));
     expect(html).toContain("data-reply-box");
     expect(html.match(/data-slot="input-group"/g)).toHaveLength(1);
     expect(html).toContain('aria-label="Send"');
@@ -140,10 +141,10 @@ describe("the reply box", () => {
     expect(card(true)).not.toContain("sam@acme.test");
   });
 
-  test("on the phone the box keeps its moves on the send row", () => {
+  test("on the phone the box keeps its moves alongside the reply box", () => {
     const moves = createElement("span", null, "the moves");
     const html = renderToStaticMarkup(createElement(OutsideReply, { facts, box, compose, actions: moves, touch: true }));
-    expect(html).not.toContain("loki-mail-compose");
+    expect(html).toContain("data-reply-box");
     expect(html).toContain("the moves");
   });
 });

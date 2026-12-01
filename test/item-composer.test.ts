@@ -2,8 +2,7 @@ import { describe, expect, test } from "vitest";
 import { createElement, type KeyboardEvent } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { TranscriptRow } from "../core/attention/transcript.ts";
-import { useMessageBox, type MessageBoxProps } from "../app/src/chat/chat-input.tsx";
-import { Composer } from "../app/src/item/composer.tsx";
+import { Composer, useMessageBox, type MessageBoxProps } from "../app/src/item/composer.tsx";
 import { Conversation, Thread } from "../app/src/chat/conversation.tsx";
 
 const html = (el: ReturnType<typeof createElement>) => renderToStaticMarkup(el);

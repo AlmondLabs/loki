@@ -1,20 +1,11 @@
 import { useRef, useState } from "react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuShortcut,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-} from "@/ui/dropdown-menu";
+import { Menu as MenuPrimitive } from "@base-ui/react/menu";
+import { MENU_ITEM_CLS, MENU_POPUP_CLS, MENU_SHORTCUT_CLS, MenuContent, MenuSeparator } from "./menu-items";
 import { cx } from "../components/parts";
 import { keyboard, type Platform } from "../workspace/env";
 import { lastInput } from "../kit/motion";
 import { KEYMAP, formatKeys, keyFor, keysOf, labelOf, menuSpec, runAction, type Binding } from "./keymap";
-import { MenuIcon } from "lucide-react";
+import { ChevronRightIcon, MenuIcon } from "lucide-react";
 import { Glyph } from "../shared/icons";
 
 export interface TitleMenuEntry {
@@ -55,33 +46,41 @@ const keyBefore = (items: TitleMenuGroup["items"], i: number): string => {
   return before && !("separator" in before) ? before.id : "start";
 };
 
-const ITEM = "justify-between gap-3";
-
 export function TitleMenuItems({ groups, onPick, os = keyboard }: { groups: TitleMenuGroup[]; onPick: (id: string) => void; os?: Platform }) {
   return (
     <>
       {groups.map((g) => (
-        <DropdownMenuSub key={g.title}>
-          <DropdownMenuSubTrigger data-menu={g.title}>{g.title}</DropdownMenuSubTrigger>
-          <DropdownMenuSubContent aria-label={g.title} className="loki-popover" style={{ minWidth: 260 }}>
-            {g.items.map((it, i) =>
-              "separator" in it ? (
-                <DropdownMenuSeparator key={`sep-after-${keyBefore(g.items, i)}`} />
-              ) : (
-                <DropdownMenuItem key={it.id} data-menu-id={it.id} className={ITEM} onClick={() => onPick(it.id)}>
-                  <span>{it.label}</span>
-                  {it.keys && <DropdownMenuShortcut>{it.keys}</DropdownMenuShortcut>}
-                </DropdownMenuItem>
-              ),
-            )}
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
+        <MenuPrimitive.SubmenuRoot key={g.title}>
+          <MenuPrimitive.SubmenuTrigger
+            data-menu={g.title}
+            className="flex cursor-default items-center gap-1 rounded-md px-2 py-1 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-popup-open:bg-accent data-popup-open:text-accent-foreground data-open:bg-accent data-open:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+          >
+            {g.title}
+            <ChevronRightIcon className="ml-auto" />
+          </MenuPrimitive.SubmenuTrigger>
+          <MenuPrimitive.Portal>
+            <MenuPrimitive.Positioner className="isolate z-toast" align="start" side="right" sideOffset={0}>
+              <MenuPrimitive.Popup aria-label={g.title} className={`${MENU_POPUP_CLS} w-auto min-w-24`} style={{ minWidth: 260 }}>
+                {g.items.map((it, i) =>
+                  "separator" in it ? (
+                    <MenuSeparator key={`sep-after-${keyBefore(g.items, i)}`} />
+                  ) : (
+                    <MenuPrimitive.Item key={it.id} data-menu-id={it.id} className={MENU_ITEM_CLS} onClick={() => onPick(it.id)}>
+                      <span>{it.label}</span>
+                      {it.keys && <span className={MENU_SHORTCUT_CLS}>{it.keys}</span>}
+                    </MenuPrimitive.Item>
+                  ),
+                )}
+              </MenuPrimitive.Popup>
+            </MenuPrimitive.Positioner>
+          </MenuPrimitive.Portal>
+        </MenuPrimitive.SubmenuRoot>
       ))}
-      <DropdownMenuSeparator />
-      <DropdownMenuItem data-menu-id={HIDE} className={ITEM} onClick={() => onPick(HIDE)}>
+      <MenuSeparator />
+      <MenuPrimitive.Item data-menu-id={HIDE} className={MENU_ITEM_CLS} onClick={() => onPick(HIDE)}>
         <span>{labelOf(HIDE_BINDING, os)}</span>
-        <DropdownMenuShortcut>{keyFor(HIDE, os)}</DropdownMenuShortcut>
-      </DropdownMenuItem>
+        <span className={MENU_SHORTCUT_CLS}>{keyFor(HIDE, os)}</span>
+      </MenuPrimitive.Item>
     </>
   );
 }
@@ -92,17 +91,22 @@ export function TitleMenu({ os = keyboard, labels = {}, className }: { os?: Plat
   const trigger = useRef<HTMLButtonElement>(null);
   const grows = open && lastInput() === "pointer";
   return (
-    <span className={className ? `loki-title-menu-anchor ${className}` : "loki-title-menu-anchor"}>
-      <DropdownMenu open={open} onOpenChange={setOpen}>
-        <DropdownMenuTrigger
+    <span className={cx("relative flex", className)}>
+      <MenuPrimitive.Root open={open} onOpenChange={setOpen}>
+        <MenuPrimitive.Trigger
           ref={trigger}
           render={
-            <button type="button" className="loki-title-btn loki-title-btn--menu" aria-label="Menu" title="Menu">
+            <button
+              type="button"
+              className="grid h-full w-12 cursor-default place-items-center rounded-none border-0 bg-transparent p-0 text-loki-muted aria-expanded:bg-loki-hover aria-expanded:text-loki-fg hover:bg-loki-hover hover:text-loki-fg focus-visible:outline-2 focus-visible:outline-loki-accent focus-visible:-outline-offset-2 [.loki-browser-menu_&]:size-7 [.loki-browser-menu_&]:rounded-lg"
+              aria-label="Menu"
+              title="Menu"
+            >
               <Glyph icon={MenuIcon} size={16} />
             </button>
           }
         />
-        <DropdownMenuContent
+        <MenuContent
           ref={popup}
           aria-label="loki"
           align="start"
@@ -112,12 +116,12 @@ export function TitleMenu({ os = keyboard, labels = {}, className }: { os?: Plat
             if (a && a !== document.body && !popup.current?.contains(a)) return false;
             return trigger.current ?? true;
           }}
-          className={cx("loki-popover loki-popover--anchored", !grows && "data-open:animate-none")}
+          className={cx("loki-popover", !grows && "data-open:animate-none")}
           style={{ minWidth: 180 }}
         >
           <TitleMenuItems groups={titleMenus(os, KEYMAP, labels)} os={os} onPick={runMenuItem} />
-        </DropdownMenuContent>
-      </DropdownMenu>
+        </MenuContent>
+      </MenuPrimitive.Root>
     </span>
   );
 }

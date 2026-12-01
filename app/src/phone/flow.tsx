@@ -8,13 +8,12 @@ import { Icon } from "./icons";
 import { draftKey, useDraft } from "../shared/drafts";
 import { useOutsideReply } from "../shared/outside-replies";
 import { useReplyHold } from "../shared/reply-hold";
-import { TopBar } from "./ui";
+import { PHONE_ICON_BTN, PhoneSheet, TopBar } from "./ui";
 import { HandoffPicker } from "../workspace/handoff-picker";
 import { cardActions, otherLanesLine, type CardActionKind, type Via } from "./deck";
 import { ReturnTimeSheet } from "./return-time-sheet";
 import { MailLabelsSheet } from "./mail-labels-sheet";
 import { LaneSheet, LaneTitle } from "./lane-sheet";
-import { Sheet } from "../components";
 import { CardActionsSheet } from "./card-actions";
 import { FlowHint, useFlowHint } from "./flow-hint";
 import { EmptyDeck, Reveal, Stack, UndoButton, dragWords } from "./flow-card";
@@ -299,7 +298,14 @@ function FlowMain({
     );
   }
   return (
-    <div ref={deckRef} className="loki-phone-deck">
+    <div
+      ref={deckRef}
+      className="flex-1 min-h-0 relative"
+      style={{
+        margin:
+          "calc(var(--phone-top-clearance) + var(--phone-space-1)) calc(var(--phone-space-2) + var(--phone-safe-right)) 0 calc(var(--phone-space-2) + var(--phone-safe-left))",
+      }}
+    >
       <Reveal drag={drag} width={width} item={current} typed={typed} sending={sending} />
       <Stack
         onTyped={onTyped}
@@ -392,9 +398,9 @@ function FlowSheets({
         />
       )}
       {handingOff && handoff && (
-        <Sheet label="Hand Off" onClose={() => setHandingOff(null)} placement="bottom" className="loki-phone-sheet">
+        <PhoneSheet label="Hand Off" cancelLabel={null} onClose={() => setHandingOff(null)}>
           <HandoffPicker item={handingOff} source={handoff} touch onCancel={() => setHandingOff(null)} onDone={() => setHandingOff(null)} />
-        </Sheet>
+        </PhoneSheet>
       )}
       {labelling && (
         <MailLabelsSheet load={() => moves.labelsOf(labelling)} onAdd={(ids) => moves.label(labelling, ids, "tap")} onClose={() => setLabelling(null)} />
@@ -477,13 +483,19 @@ export function Flow({
   useFlowFocus(rootRef, !!current, hidden);
 
   const backButton = current ? (
-    <button type="button" className="loki-phone-icon-btn" aria-label={`Back to ${backLabel}`} onClick={onClose}>
+    <button type="button" className={PHONE_ICON_BTN} aria-label={`Back to ${backLabel}`} onClick={onClose}>
       <Icon name="back" size={22} />
     </button>
   ) : undefined;
 
   return (
-    <div ref={rootRef} className="loki-phone-flow loki-phone-above-nav" data-away={hidden || undefined} aria-hidden={hidden || undefined}>
+    <div
+      ref={rootRef}
+      className="loki-phone-flow flex-1 min-h-0 flex flex-col relative data-[away]:absolute data-[away]:inset-0 data-[away]:invisible data-[away]:pointer-events-none"
+      style={{ marginBottom: "var(--phone-nav-clearance, 0px)" }}
+      data-away={hidden || undefined}
+      aria-hidden={hidden || undefined}
+    >
       <TopBar
         left={backButton}
         inline
@@ -492,7 +504,7 @@ export function Flow({
         right={undo ? <UndoButton key={idOf(undo.item)} via={undo.via} onUndo={undoLast} /> : undefined}
         banner={current ? undefined : banner}
       />
-      <div className="loki-phone-sr-only" role="status" aria-live="polite">
+      <div className="sr-only" role="status" aria-live="polite">
         {said}
       </div>
 

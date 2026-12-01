@@ -1,4 +1,7 @@
-import { Reasoning, ReasoningContent, ReasoningTrigger } from "@/ui/ai-elements/reasoning";
+import { Collapsible } from "@base-ui/react/collapsible";
+import { BrainIcon, ChevronDownIcon } from "lucide-react";
+import { useState } from "react";
+import { Streamdown } from "streamdown";
 import type { TranscriptRow } from "../../../core/attention/transcript.ts";
 
 export function thoughtOf(rows: readonly TranscriptRow[]): { text: string; seconds: number | undefined } | null {
@@ -12,15 +15,20 @@ export function thoughtOf(rows: readonly TranscriptRow[]): { text: string; secon
 export const thoughtWords = (seconds: number | undefined): string =>
   seconds === undefined ? "Thought" : `Thought for ${seconds} ${seconds === 1 ? "second" : "seconds"}`;
 
-const words = (seconds: number | undefined) => <span>{thoughtWords(seconds)}</span>;
-
 export function Thought({ rows }: { rows: readonly TranscriptRow[] }) {
+  const [open, setOpen] = useState(false);
   const t = thoughtOf(rows);
   if (!t) return null;
   return (
-    <Reasoning data-thought duration={t.seconds} defaultOpen={false} className="mb-2">
-      <ReasoningTrigger getThinkingMessage={(_streaming, seconds) => words(seconds)} className="text-xs" />
-      <ReasoningContent className="mt-2 text-xs">{t.text}</ReasoningContent>
-    </Reasoning>
+    <Collapsible.Root data-thought open={open} onOpenChange={setOpen} className="not-prose mb-2">
+      <Collapsible.Trigger className="flex w-full items-center gap-2 text-xs text-muted-foreground hover:text-foreground">
+        <BrainIcon className="size-4" />
+        <span>{thoughtWords(t.seconds)}</span>
+        <ChevronDownIcon className={`size-4 transition-transform ${open ? "rotate-180" : "rotate-0"}`} />
+      </Collapsible.Trigger>
+      <Collapsible.Panel className="mt-2 text-xs text-muted-foreground outline-hidden">
+        <Streamdown className="size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">{t.text}</Streamdown>
+      </Collapsible.Panel>
+    </Collapsible.Root>
   );
 }

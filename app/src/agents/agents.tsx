@@ -409,7 +409,14 @@ export function useAgentsPlace({
     return (
       <>
         {header(true)}
-        <div ref={detailRef} tabIndex={-1} id={`loki-agent-page-${page}`} role="tabpanel" aria-label={AGENT_PAGE_LABEL[page]} className="loki-agents-page">
+        <div
+          ref={detailRef}
+          tabIndex={-1}
+          id={`loki-agent-page-${page}`}
+          role="tabpanel"
+          aria-label={AGENT_PAGE_LABEL[page]}
+          className="relative grid flex-1 min-w-0 min-h-0 grid-rows-[minmax(0,1fr)]"
+        >
           {item()}
         </div>
       </>
@@ -419,7 +426,7 @@ export function useAgentsPlace({
   return {
     list: listColumn,
     detail: (
-      <div className="loki-agents-detail" onPointerDown={(e) => e.stopPropagation()}>
+      <div className="absolute inset-0 flex flex-col bg-loki-bg" onPointerDown={(e) => e.stopPropagation()}>
         {detailBody}
         {creating && <NewAgent models={models} onLoadModels={loadModels} onCreate={created} onCancel={() => setCreating(false)} canCancel />}
       </div>

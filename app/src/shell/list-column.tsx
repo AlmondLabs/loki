@@ -22,7 +22,7 @@ export function ListColumn({
 }) {
   return (
     <nav
-      className="loki-column"
+      className="loki-column absolute bottom-2 box-border flex flex-col border-r-0 bg-transparent"
       aria-label="Sidebar"
       aria-hidden={!shown}
       onPointerDown={(e) => e.stopPropagation()}
@@ -83,7 +83,8 @@ export function ColumnEdge({
       aria-valuemax={max}
       aria-valuenow={width}
       tabIndex={shown ? 0 : -1}
-      className="loki-column-edge"
+      className="loki-column-edge absolute inset-y-0 z-10 cursor-col-resize touch-none"
+      style={{ right: -3, width: 6 }}
       onPointerDown={onPointerDown}
       onKeyDown={onKeyDown}
     />

@@ -3,7 +3,6 @@ import { harnessOf, type ModelEntry } from "../../../core/models.ts";
 import { ModelChoices, modelName, type PickerView } from "../chat/model-picker";
 import { Button, Popover } from "../components";
 import { Icon } from "../shared/icons";
-import "../chat/chat.css";
 
 export function ModelSelect({
   value,

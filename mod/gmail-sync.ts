@@ -1,9 +1,8 @@
-import { PAST_CAP } from "../core/account-refill.ts";
 import { messageOf } from "../core/errors.ts";
 import { addressesIn, mailTraits } from "../core/mail-filter.ts";
 import type { OutsideChange, OutsideMessageChange, OutsideWrite } from "../core/frame-types.ts";
 import type { AccountThreads, OutsideSource, ThreadRecord } from "./account-threads.ts";
-import type { AccountSync } from "./account-watcher.ts";
+import { batchAccount, pastRoom, runPool, SYNC_CONCURRENCY, type AccountSync } from "./account-watcher.ts";
 import type { AccountRecord, Accounts } from "./accounts.ts";
 import { type GmailClient, type GmailHistoryRecord, type GmailMessage } from "./gmail.ts";
 import { GoogleError, RATE_LIMITS } from "./google-auth.ts";
@@ -33,17 +32,7 @@ interface GmailCursor {
 
 const CURSOR_VERSION = 3;
 const PREVIEW_LINES = 3;
-const SYNC_CONCURRENCY = 4;
 const WAITS = ["rateLimitExceeded", "userRateLimitExceeded"];
-
-async function runPool<T>(items: readonly T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
-  const queue = [...items];
-  await Promise.all(
-    Array.from({ length: Math.min(limit, queue.length) }, async () => {
-      for (let item = queue.shift(); item !== undefined; item = queue.shift()) await fn(item);
-    }),
-  );
-}
 
 const NEVER_MOVED: ReadonlySet<string> = new Set(["TRASH", "SPAM", "SENT", "DRAFT", "CHAT"]);
 
@@ -201,8 +190,7 @@ export class GmailSync implements AccountSync {
 
   async tick(): Promise<void> {
     const own = (this.own ??= [...new Set([...(await this.opts.client.sendAsAddresses()), this.opts.account.address].map((a) => a.trim().toLowerCase()))]);
-    const runBatch = <T>(fn: () => Promise<T>) => (this.opts.threads.batch ? this.opts.threads.batch(this.accountId, fn) : fn());
-    await runBatch(async () => {
+    await batchAccount(this.opts.threads, this.accountId, async () => {
       const cursor = this.cursor();
       if (!cursor) {
         const profile = await this.opts.client.profile();
@@ -375,7 +363,7 @@ export class GmailSync implements AccountSync {
 
   private async listFlow(own: string[]): Promise<void> {
     if (!this.cursor()?.more) return;
-    let room = PAST_CAP - this.opts.threads.list(this.accountId).filter((r) => r.state === "open" && !this.opts.resting?.(r)).length;
+    let room = pastRoom(this.opts.threads, this.accountId, this.opts.resting);
     if (room <= 0) return;
     let pageToken: string | undefined;
     do {

@@ -1,11 +1,9 @@
 import { homesOf } from "../shell/chat-sidebar";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
-import { useAttention } from "../../../core/attention/use-attention.ts";
 import { catchUpQueue } from "../../../core/attention/queue.ts";
 import type { AttentionItem } from "../../../core/attention/model.ts";
 import { modBase } from "../workspace/env";
 import { useWorkspace } from "../workspace/use-workspace";
-import { resolveLane, useActiveLaneId } from "../shared/active-lane";
 import { savePurpose } from "../workspace/rename-chat";
 import { lokiModels } from "../workspace/workers-pane";
 import { AgentPage, FilePage } from "./agent-page";
@@ -54,14 +52,14 @@ import type { Runtime } from "../../../core/attention/protocol.ts";
 import type { ModelSelection } from "../../../core/models.ts";
 import type { ModelEntry } from "../chat/model-picker";
 import { Banner, Button } from "../components";
-import { pageActivity, pageVisibility } from "../shared/page-activity";
-import "./phone.css";
+import { useShellAttention } from "../shell/use-shell-attention";
 import { useLaneFollower } from "../shared/lane-follower";
+import { PHONE_TITLE, PHONE_TYPE } from "./ui";
 
 type Gate = { kind: "checking" } | { kind: "unpaired" } | { kind: "paired"; me: Me } | { kind: "unreachable" };
 
 type DeskApi = ReturnType<typeof useWorkspace>;
-type CatchUp = ReturnType<typeof useAttention>;
+type CatchUp = ReturnType<typeof useShellAttention>;
 type ConversationRoute = Extract<Route, { kind: "conversation" }>;
 
 const closeInbox = () => {
@@ -92,15 +90,21 @@ export function Phone() {
   if (gate.kind === "checking")
     return (
       <Splash>
-        <p className="loki-phone-body">Opening…</p>
+        <p className="m-0" style={PHONE_TYPE.body}>
+          Opening…
+        </p>
       </Splash>
     );
   if (gate.kind === "unreachable")
     return (
       <Splash>
-        <h1 className="loki-phone-large-title">The Mac did not answer</h1>
-        <p className="loki-phone-body loki-phone-splash-line">Same Wi‑Fi, and loki open on the Mac with Preferences › Phone switched on.</p>
-        <Button size="touch" tone="paper" onClick={check} className="loki-phone-splash-action">
+        <h1 className={`${PHONE_TITLE} m-0`} style={PHONE_TYPE.large}>
+          The Mac did not answer
+        </h1>
+        <p className="mt-2 mb-0 text-loki-muted" style={PHONE_TYPE.body}>
+          Same Wi‑Fi, and loki open on the Mac with Preferences › Phone switched on.
+        </p>
+        <Button size="touch" tone="paper" onClick={check} className="mt-5">
           Try Again
         </Button>
       </Splash>
@@ -162,27 +166,7 @@ function usePrefill(conv: ConversationRoute | null) {
 function Paired({ me, onUnpaired }: { me: Me; onUnpaired: () => void }) {
   const desk = useWorkspace();
   const { attention } = desk;
-  const [laneId, setLaneId] = useActiveLaneId("phone");
-  const catchUp = useAttention({
-    lane: { id: laneId, setId: setLaneId, lanes: attention.lanes, setLanes: null, resolve: resolveLane },
-    enabled: attention.available,
-    makeClient: attention.makeClient,
-    seen: attention.seen,
-    viewed: attention.viewed,
-    focus: attention.focus,
-    engage: attention.engage,
-    rests: attention.rests,
-    rest: attention.rest,
-    returnTimes: attention.returnTimes,
-    markSeen: attention.markSeen,
-    unmarkSeen: attention.unmarkSeen,
-    loadLocalHistory: attention.loadHistory,
-    loadLocalStep: attention.loadStep,
-    listConversations: attention.listFlow,
-    sent: (rt) => desk.models.sentIn(rt.conversation_id, rt.agent_id),
-    activity: pageActivity,
-    visibility: pageVisibility,
-  });
+  const catchUp = useShellAttention(desk, "phone");
   useLaneFollower("phone", catchUp.flow);
   const { route, from, arrival } = useRouteState();
 
@@ -690,8 +674,13 @@ function Screen({
 
 function Splash({ children }: { children: React.ReactNode }) {
   return (
-    <main className="loki-phone loki-phone-shell loki-phone-splash">
-      <div className="loki-phone-splash-inner">{children}</div>
+    <main
+      className="loki-phone loki-phone-shell grid place-items-center text-loki-muted text-center"
+      style={{
+        padding: "calc(var(--phone-space-6) + var(--phone-safe-top)) var(--phone-space-6) calc(var(--phone-space-6) + var(--phone-safe-bottom))",
+      }}
+    >
+      <div className="max-w-sm">{children}</div>
     </main>
   );
 }

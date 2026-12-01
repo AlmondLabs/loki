@@ -60,7 +60,7 @@ export function WorkersHeader({
   const open = useContext(OpenWorker);
   if (activeChat && subagents && subagents.length > 1) {
     return (
-      <span className="loki-workers-strip loki-workers-strip--switcher" role="group" aria-label="Workers">
+      <span className="loki-workers-strip--switcher flex max-w-full flex-nowrap gap-1 overflow-x-auto" role="group" aria-label="Workers">
         {subagents.map((w) => {
           const Icon = STATUS_ICONS[w.status];
           const label = w.name || subagentDisplayName(w.id);
@@ -70,13 +70,14 @@ export function WorkersHeader({
             <Chip
               key={w.chat_id}
               touch={touch}
+              className={`flex-none whitespace-nowrap ${active ? "border-loki-accent font-semibold text-loki-fg" : ""}`}
               aria-pressed={active}
               onClick={open ? () => open(w.chat_id) : undefined}
               title={w.description || label}
               aria-label={w.description ? `${label}: ${w.description}` : label}
               data-state={state}
             >
-              <span className="loki-workers-mark" data-state={state}>
+              <span className={state === "failed" ? "text-loki-negative" : undefined} data-state={state}>
                 <Icon size={12} className={w.status === "running" ? "loki-icon animate-spin" : "loki-icon"} aria-hidden />
               </span>
               <span className="truncate">{label}</span>
@@ -91,14 +92,14 @@ export function WorkersHeader({
   const Icon = ICONS[s.state];
   const inside = (
     <>
-      <span className="loki-workers-mark" data-state={s.state}>
+      <span className={s.state === "failed" ? "text-loki-negative" : undefined} data-state={s.state}>
         <Icon size={12} className={s.state === "working" ? "loki-icon animate-spin" : "loki-icon"} aria-hidden />
       </span>
       <span className="truncate">{s.text}</span>
     </>
   );
   return (
-    <span className="loki-workers-strip" data-state={s.state}>
+    <span className="inline-flex min-w-0" data-state={s.state}>
       <Chip touch={touch} onClick={open ? () => open(s.target) : undefined} title={s.detail} aria-label={s.detail} style={{ minWidth: 0, maxWidth: "100%" }}>
         {inside}
       </Chip>

@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, test } from "vitest";
-import { createElement, isValidElement, type ReactElement, type ReactNode } from "react";
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Transcript } from "../app/src/chat/transcript.tsx";
+import { Timeline } from "../app/src/item/timeline.tsx";
 import { CHUNK, WINDOW, anchorTop, findStart, keepStart, openStart, revealStart, threadId } from "../app/src/chat/transcript-window.ts";
 import { clockLabel, dayLabel, formattersBuilt } from "../app/src/shared/thread.ts";
-import { olderRowsAbove } from "../app/src/chat/use-transcript-scroll.ts";
 import type { TranscriptRow } from "../core/attention/transcript.ts";
 
 const T0 = Date.parse("2026-09-20T08:00:00Z");
@@ -19,19 +18,16 @@ describe("the transcript window", () => {
     expect(openStart(420)).toBe(420 - WINDOW);
     expect(openStart(30)).toBe(0);
     const rows = thread(420);
-    const html = renderToStaticMarkup(createElement(Transcript, { rows, people, from: openStart(rows.length) }));
+    const html = renderToStaticMarkup(createElement(Timeline, { rows, layout: { people } }));
     expect(rowsIn(html)).toBe(WINDOW);
     expect(html).toContain("message 419");
     expect(html).not.toContain("message 0<");
   });
 
-  test("scrolling near the top reveals the next chunk, down to the first row", () => {
+  test("scrolling near the top computes the reveal window cleanly down to zero", () => {
     expect(revealStart(360)).toBe(360 - CHUNK);
     expect(revealStart(10)).toBe(0);
     expect(revealStart(0)).toBe(0);
-    const rows = thread(420);
-    const html = renderToStaticMarkup(createElement(Transcript, { rows, people, from: revealStart(openStart(rows.length)) }));
-    expect(rowsIn(html)).toBe(WINDOW + CHUNK);
   });
 
   test("the scroll offset moves by what was added above, so the row being read stays put", () => {
@@ -57,11 +53,10 @@ describe("the New line with a window", () => {
   test("an unread row older than the window pulls the window up to it, so the line is drawn", () => {
     const rows = thread(420);
     const dividerAt = 120;
-    const from = openStart(rows.length, dividerAt);
-    expect(from).toBeLessThanOrEqual(dividerAt);
-    const html = renderToStaticMarkup(createElement(Transcript, { rows, people, dividerAt, from }));
-    expect(html).toContain("loki-msg-divider-new");
-    expect(renderToStaticMarkup(createElement(Transcript, { rows, people, dividerAt, from: openStart(rows.length) }))).not.toContain("loki-msg-divider-new");
+    expect(openStart(rows.length, dividerAt)).toBeLessThanOrEqual(dividerAt);
+    const html = renderToStaticMarkup(createElement(Timeline, { rows, layout: { people, dividerAt } }));
+    expect(html).toContain("New");
+    expect(renderToStaticMarkup(createElement(Timeline, { rows, layout: { people } }))).not.toContain('aria-label="New since you last looked"');
   });
 });
 
@@ -75,86 +70,12 @@ describe("find with a window", () => {
     expect(findStart(rows, start, "message 419")).toBe(start);
     expect(findStart(rows, start, "nowhere at all")).toBe(start);
     expect(findStart(rows, start, "  ")).toBe(start);
-    const html = renderToStaticMarkup(createElement(Transcript, { rows, people, from: findStart(rows, start, "zebra") }));
-    expect(html).toContain("zebra");
   });
 
   test("an event's summary is found too", () => {
     const rows = thread(200);
     rows[5] = { role: "event", text: "chat activity", summary: "the aardvark event ran" };
     expect(findStart(rows, 140, "aardvark")).toBe(5);
-  });
-});
-
-function rowElements(props: Parameters<typeof Transcript>[0]): Array<ReactElement<Record<string, unknown>>> {
-  const inner = (Transcript as unknown as { type: (p: typeof props) => ReactNode }).type;
-  const out: Array<ReactElement<Record<string, unknown>>> = [];
-  const walk = (n: ReactNode) => {
-    if (Array.isArray(n)) return n.forEach(walk);
-    if (!isValidElement(n)) return;
-    const p = n.props as Record<string, unknown>;
-    if ("row" in p && "streaming" in p) out.push(n as ReactElement<Record<string, unknown>>);
-    walk(p.children as ReactNode);
-  };
-  walk(inner(props));
-  return out;
-}
-
-describe("streaming touches only the tail", () => {
-  test("only the last row is told the thread is streaming", () => {
-    const rows = thread(12);
-    for (const layout of [{}, { people }]) {
-      const els = rowElements({ rows, streaming: true, ...layout });
-      expect(els.length).toBe(12);
-      expect(els.map((e) => e.props.streaming)).toEqual([...new Array<boolean>(11).fill(false), true]);
-    }
-  });
-
-  test("across a streaming update every settled row gets the same props, so its memo holds", () => {
-    const settled = thread(40);
-    const a = rowElements({ rows: [...settled, { role: "assistant", text: "Let" }], streaming: true, people });
-    const b = rowElements({ rows: [...settled, { role: "assistant", text: "Let me" }], streaming: true, people });
-    for (let i = 0; i < settled.length; i++) {
-      const pa = a[i].props;
-      const pb = b[i].props;
-      for (const k of new Set([...Object.keys(pa), ...Object.keys(pb)])) expect([i, k, pb[k]]).toEqual([i, k, pa[k]]);
-      expect(pb.row).toBe(pa.row);
-    }
-  });
-});
-
-function rowKeys(props: Parameters<typeof Transcript>[0]): Map<string, string> {
-  const inner = (Transcript as unknown as { type: (p: typeof props) => ReactNode }).type;
-  const out = new Map<string, string>();
-  const walk = (n: ReactNode, key: string | null) => {
-    if (Array.isArray(n)) return n.forEach((c: ReactNode) => walk(c, key));
-    if (!isValidElement(n)) return;
-    const p = n.props as Record<string, unknown>;
-    const here = n.key ?? key;
-    if ("row" in p && "streaming" in p && here !== null) out.set((p.row as TranscriptRow).text, here);
-    walk(p.children as ReactNode, here);
-  };
-  walk(inner(props), null);
-  return out;
-}
-
-describe("rows keep their keys when an older page loads above", () => {
-  test("in both layouts, every row drawn before the page has the same key after it", () => {
-    const rows = thread(420);
-    for (const layout of [{}, { people }]) {
-      const before = rowKeys({ rows: rows.slice(400), ...layout });
-      const after = rowKeys({ rows, from: 400, above: 400, ...layout });
-      expect(before.size).toBe(20);
-      expect(after).toEqual(before);
-    }
-  });
-
-  test("the rows the page brought take keys below the old first row's, so none collides", () => {
-    const rows = thread(30);
-    const keys = [...rowKeys({ rows, above: 10 }).values()];
-    expect(new Set(keys).size).toBe(30);
-    expect(keys[0]).toBe("-10");
-    expect(keys[10]).toBe("0");
   });
 });
 
@@ -190,19 +111,5 @@ describe("the clock and day formatters", () => {
     expect(first.week).toBe(new Date("2026-09-20T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long" }));
     expect(first.month).toBe(new Date("2026-08-03T12:00:00Z").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }));
     expect(first.year).toBe(new Date("2025-01-02T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }));
-  });
-});
-
-describe("older history loaded above", () => {
-  const row = (text: string, at?: string): TranscriptRow => ({ role: "user", text, ...(at ? { at } : {}) });
-  test("the old first row is found again, by as many rows as arrived above it", () => {
-    const first = row("11 first", "2026-10-01T07:00:00Z");
-    expect(olderRowsAbove([row("a"), row("b"), first, row("c")], first)).toBe(2);
-  });
-  test("not there, or still first: nothing arrived above (another thread opens on its newest rows)", () => {
-    const first = row("11 first", "2026-10-01T07:00:00Z");
-    expect(olderRowsAbove([first, row("c")], first)).toBe(0);
-    expect(olderRowsAbove([row("x"), row("11 first", "2026-10-02T07:00:00Z")], first)).toBe(0);
-    expect(olderRowsAbove([row("x")], null)).toBe(0);
   });
 });

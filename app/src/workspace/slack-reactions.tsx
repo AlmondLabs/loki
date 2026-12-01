@@ -67,12 +67,14 @@ export function Emoji({ emoji, name }: { emoji: EmojiChoice["emoji"] | null; nam
 export function Reactions({ reactions, onToggle }: { reactions: readonly SlackReaction[]; onToggle?: (r: SlackReaction) => void }) {
   if (reactions.length === 0) return null;
   return (
-    <div className="loki-slack-reactions">
+    <div className="mt-1 flex flex-wrap items-center gap-1">
       {reactions.map((r) => (
         <button
           key={r.name}
           type="button"
-          className="loki-slack-reaction"
+          className={`loki-slack-reaction inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-px font-inherit text-xs text-loki-fg disabled:cursor-default ${
+            r.mine ? "border-loki-accent bg-loki-accent-soft" : "border-loki-border bg-loki-hover"
+          }`}
           data-mine={r.mine ? "true" : undefined}
           disabled={!onToggle}
           title={`:${r.name}:`}
@@ -136,9 +138,12 @@ export function EmojiPicker({
       onPick(quick[Number(e.key) - 1]);
     }
   };
+  const choiceClass =
+    "inline-flex cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-1 py-0.5 font-inherit text-sm hover:bg-loki-hover focus-visible:bg-loki-hover";
   return (
     <div
-      className="loki-emoji-picker"
+      className="mt-2 flex flex-col gap-2 rounded-lg border border-loki-border bg-loki-panel p-2"
+      style={{ maxWidth: 360 }}
       role="dialog"
       aria-label="React with an emoji"
       onBlur={(e) => {
@@ -146,7 +151,7 @@ export function EmojiPicker({
       }}
     >
       <input
-        className="loki-emoji-search"
+        className="rounded-md border border-loki-border bg-transparent px-2 py-1 font-inherit text-xs text-loki-fg"
         autoFocus
         value={query}
         placeholder={search ? "Search emoji" : "Pick one"}
@@ -155,12 +160,12 @@ export function EmojiPicker({
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={onKey}
       />
-      <div className="loki-emoji-choices">
-        {note && <span className="loki-emoji-note">{note}</span>}
+      <div className="flex flex-wrap gap-1">
+        {note && <span className="text-xs text-loki-muted">{note}</span>}
         {choices?.map((c, i) => (
-          <button key={c.name} type="button" className="loki-emoji-choice" title={`:${c.name}:`} onClick={() => onPick(c)}>
+          <button key={c.name} type="button" className={choiceClass} title={`:${c.name}:`} onClick={() => onPick(c)}>
             <Emoji emoji={c.emoji} name={c.name} />
-            {!q && <kbd>{i + 1}</kbd>}
+            {!q && <kbd className="font-inherit text-xs text-loki-muted">{i + 1}</kbd>}
           </button>
         ))}
       </div>

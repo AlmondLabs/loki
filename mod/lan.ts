@@ -6,7 +6,7 @@ import type { Scope } from "../core/chat-scope.ts";
 import type { DeviceStore } from "./devices.ts";
 import { TOO_MANY_WRONG_CODES, type CodeCheck, type PairingCodes } from "./pairing.ts";
 import { DEFAULT_LAN_PORT } from "./paths.ts";
-import { attachWs, closeServer, listenWithRetry, profileRoute, type Audience, type Authorize, type WsBridge, type WsHandlers } from "./server.ts";
+import { attachWs, closeServer, listenWithRetry, profileRoute, sendJson, type Audience, type Authorize, type WsBridge, type WsHandlers } from "./server.ts";
 import { uploadRoute } from "./uploads.ts";
 import { chatImageRoute } from "./chat-images.ts";
 import { buildIdOf, createStaticApp, resolveAppDist, type StaticHandler } from "./static.ts";
@@ -356,32 +356,32 @@ export class LanListener {
     }
     try {
       if (url.pathname.startsWith("/peer/")) return this.peerRoute(req, res, url);
-      if (!this.enabledFlag && url.pathname !== "/health") return json(res, 404, { error: "not found" });
+      if (!this.enabledFlag && url.pathname !== "/health") return sendJson(res, 404, { error: "not found" });
       switch (url.pathname) {
         case "/health":
-          return json(res, 200, { ok: true, build: buildIdOf(this.dist), ...(this.opts.health?.() ?? {}) });
+          return sendJson(res, 200, { ok: true, build: buildIdOf(this.dist), ...(this.opts.health?.() ?? {}) });
         case "/pair": {
-          if (req.method !== "POST") return json(res, 405, { error: "POST" });
+          if (req.method !== "POST") return sendJson(res, 405, { error: "POST" });
           const refused = crossSite(req, this.allowedHosts());
-          if (refused) return json(res, refused.status, { error: refused.error });
+          if (refused) return sendJson(res, refused.status, { error: refused.error });
           return this.pair(req, res);
         }
         case "/me": {
           const who = this.authorize(req, url);
           const device = who.deviceId ? this.opts.devices.get(who.deviceId) : null;
-          if (!device) return json(res, 401, { error: "not paired" });
-          return json(res, 200, { device_id: device.id, name: device.name });
+          if (!device) return sendJson(res, 401, { error: "not paired" });
+          return sendJson(res, 200, { device_id: device.id, name: device.name });
         }
         case "/unpair": {
-          if (req.method !== "POST") return json(res, 405, { error: "POST" });
+          if (req.method !== "POST") return sendJson(res, 405, { error: "POST" });
           const refused = crossSite(req, this.allowedHosts());
-          if (refused) return json(res, refused.status, { error: refused.error });
+          if (refused) return sendJson(res, refused.status, { error: refused.error });
           const who = this.authorize(req, url);
           if (who.deviceId) {
             this.forget(who.deviceId);
             this.tell("devices", this.status());
           }
-          return json(res, 200, { ok: true }, { "set-cookie": clearCookie() });
+          return sendJson(res, 200, { ok: true }, { "set-cookie": clearCookie() });
         }
       }
       if (profileRoute(req, res, url, this.authorize, this.opts.profile, 401)) return;
@@ -409,8 +409,8 @@ export class LanListener {
 
   private peerRoute(req: IncomingMessage, res: ServerResponse, url: URL): void {
     const peers = this.opts.peers;
-    if (!peers) return json(res, 404, { error: "not found" });
-    if (this.via(req) !== "tailscale") return json(res, 403, { error: "Macs pair over Tailscale only" });
+    if (!peers) return sendJson(res, 404, { error: "not found" });
+    if (this.via(req) !== "tailscale") return sendJson(res, 403, { error: "Macs pair over Tailscale only" });
     const bearer = () => {
       const token = deviceToken(req);
       return token && token !== this.opts.desktopToken ? peers.verify(token) : null;
@@ -418,42 +418,42 @@ export class LanListener {
     if (this.peerChatRoute?.(req, res, url)) return;
     switch (url.pathname) {
       case "/peer/pair": {
-        if (req.method !== "POST") return json(res, 405, { error: "POST" });
+        if (req.method !== "POST") return sendJson(res, 405, { error: "POST" });
         const ip = req.socket.remoteAddress ?? "?";
-        if (this.attempts.blocked(ip)) return json(res, 429, { error: TOO_MANY_WRONG_CODES });
-        if (!(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) return json(res, 415, { error: "send application/json" });
+        if (this.attempts.blocked(ip)) return sendJson(res, 429, { error: TOO_MANY_WRONG_CODES });
+        if (!(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) return sendJson(res, 415, { error: "send application/json" });
         void readJson(req)
           .then((body) => peers.accept(body, (check) => this.attempts.check(ip, check)))
           .then(
-            (answer) => json(res, answer.status, answer.body),
-            () => json(res, 400, { error: "bad request body" }),
+            (answer) => sendJson(res, answer.status, answer.body),
+            () => sendJson(res, 400, { error: "bad request body" }),
           );
         return;
       }
       case "/peer/hello": {
-        if (!bearer()) return json(res, 401, { error: "not paired" });
-        return json(res, 200, peers.hello());
+        if (!bearer()) return sendJson(res, 401, { error: "not paired" });
+        return sendJson(res, 200, peers.hello());
       }
       case "/peer/uploads": {
-        if (!this.opts.uploads) return json(res, 404, { error: "not found" });
+        if (!this.opts.uploads) return sendJson(res, 404, { error: "not found" });
         const peerAuth: Authorize = () => ({ ok: !!bearer() });
         uploadRoute(req, res, new URL(`/uploads${url.search}`, "http://0.0.0.0"), { authorize: peerAuth, dir: this.opts.uploads, denied: 401 });
         return;
       }
       case "/peer/unpair": {
-        if (req.method !== "POST") return json(res, 405, { error: "POST" });
+        if (req.method !== "POST") return sendJson(res, 405, { error: "POST" });
         const mac = bearer();
-        if (!mac) return json(res, 401, { error: "not paired" });
+        if (!mac) return sendJson(res, 401, { error: "not paired" });
         const answer = peers.forgotBy(mac);
-        return json(res, answer.status, answer.body);
+        return sendJson(res, answer.status, answer.body);
       }
     }
-    json(res, 404, { error: "not found" });
+    sendJson(res, 404, { error: "not found" });
   }
 
   private pair(req: IncomingMessage, res: ServerResponse): void {
     const ip = req.socket.remoteAddress ?? "?";
-    if (this.attempts.blocked(ip)) return json(res, 429, { error: TOO_MANY_WRONG_CODES });
+    if (this.attempts.blocked(ip)) return sendJson(res, 429, { error: TOO_MANY_WRONG_CODES });
     void readJson(req).then(
       (body) => {
         const result = this.attempts.check(ip, (): CodeCheck<string> => {
@@ -461,15 +461,15 @@ export class LanListener {
           if (!this.opts.codes.redeem(body.code)) return { code: "wrong", status: 404, body: { error: "unknown or expired code" } };
           return { code: "right", value: typeof body.name === "string" && body.name.trim() ? body.name : "Phone" };
         });
-        if (result.code === "blocked") return json(res, 429, { error: TOO_MANY_WRONG_CODES });
-        if (result.code !== "right") return json(res, result.status, result.body);
+        if (result.code === "blocked") return sendJson(res, 429, { error: TOO_MANY_WRONG_CODES });
+        if (result.code !== "right") return sendJson(res, result.status, result.body);
         const name = result.value;
         const { id, token } = this.opts.devices.mint(name);
         log("lan:paired", { id, name });
         this.tell("devices", this.status());
-        json(res, 200, { device_id: id, name: this.opts.devices.get(id)?.name ?? name }, { "set-cookie": setCookie(token) });
+        sendJson(res, 200, { device_id: id, name: this.opts.devices.get(id)?.name ?? name }, { "set-cookie": setCookie(token) });
       },
-      () => json(res, 400, { error: "bad request body" }),
+      () => sendJson(res, 400, { error: "bad request body" }),
     );
   }
 }
@@ -675,11 +675,6 @@ export function deviceToken(req: IncomingMessage): string | null {
 
 const setCookie = (token: string) => `${DEVICE_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${COOKIE_MAX_AGE}`;
 const clearCookie = () => `${DEVICE_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
-
-function json(res: ServerResponse, status: number, body: object, headers: Record<string, string> = {}): void {
-  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers });
-  res.end(JSON.stringify(body));
-}
 
 function readJson(req: IncomingMessage): Promise<Record<string, unknown> | null> {
   return new Promise((resolve, reject) => {

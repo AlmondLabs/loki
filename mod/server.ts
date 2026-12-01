@@ -30,6 +30,11 @@ export function sameSecret(given: string | null | undefined, secret: string): bo
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+export function sendJson(res: ServerResponse, status: number, body: object, headers: Record<string, string> = {}): void {
+  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers });
+  res.end(JSON.stringify(body));
+}
+
 export type Route = (req: IncomingMessage, res: ServerResponse, url: URL) => boolean;
 
 export async function startServer(opts: {
@@ -48,8 +53,7 @@ export async function startServer(opts: {
     try {
       const url = new URL(req.url ?? "/", "http://127.0.0.1");
       if (url.pathname === "/health") {
-        res.writeHead(200, { "content-type": "application/json" });
-        res.end(JSON.stringify({ ok: true, ...(opts.health?.() ?? {}) }));
+        sendJson(res, 200, { ok: true, ...(opts.health?.() ?? {}) });
         return;
       }
       if (profileRoute(req, res, url, authorize, opts.profile, 403)) return;

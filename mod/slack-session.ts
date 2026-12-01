@@ -15,6 +15,7 @@ import { copyFile, cp, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { messageOf } from "../core/errors.ts";
+import { rec, str } from "./json-file.ts";
 import { log } from "./log.ts";
 import { execProgram } from "./programs.ts";
 import { readLevelDb } from "./slack-leveldb.ts";
@@ -88,9 +89,6 @@ export function securityKeychain(exec: SlackExec = defaultExec): KeychainReader 
   return async (service, account) =>
     (await exec("security", ["find-generic-password", "-w", "-s", service, ...(account ? ["-a", account] : [])], KEYCHAIN_TIMEOUT)).trim();
 }
-
-const rec = (v: unknown): Record<string, unknown> => (typeof v === "object" && v !== null ? (v as Record<string, unknown>) : {});
-const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
 /** A Local Storage value as text: Chromium writes 0 then UTF-16, or 1 then Latin-1. */
 function storageText(value: Buffer): string {

@@ -35,13 +35,13 @@ describe("how directly a card is meant for the person", () => {
 describe("the face", () => {
   test("a Slack card's face carries the mark of where it came from", () => {
     const html = renderToStaticMarkup(createElement(CardFace, { name: "Grace Hopper", src: null, mark: "slack" }));
-    expect(html).toContain('class="loki-card-mark loki-card-mark--slack"');
+    expect(html).toContain("text-loki-mark-slack");
     expect(html).toContain('aria-label="From Slack"');
   });
 
   test("a Jira card's face carries its own mark", () => {
     const html = renderToStaticMarkup(createElement(CardFace, { name: "Grace Hopper", src: null, mark: "jira" }));
-    expect(html).toContain('class="loki-card-mark loki-card-mark--jira"');
+    expect(html).toContain("text-loki-mark-jira");
     expect(html).toContain('aria-label="From Jira"');
     expect(html).toContain("◆");
   });

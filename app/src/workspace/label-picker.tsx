@@ -1,7 +1,8 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import type { AttentionItem } from "../../../core/attention/model.ts";
 import type { AccountLabel } from "../../../core/frame-types.ts";
 import { Meta, Row } from "../components";
+import { useAsyncPicker } from "./handoff-picker";
 
 export function pickableLabels(labels: readonly AccountLabel[]): AccountLabel[] {
   return labels.filter((l) => l.type === "user").sort((a, b) => a.name.localeCompare(b.name));
@@ -18,32 +19,26 @@ export function LabelPicker({
   onPick: (labelIds: string[]) => Promise<string | null>;
   onCancel: () => void;
 }) {
-  const [labels, setLabels] = useState<AccountLabel[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [hi, setHi] = useState(0);
-  const listRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
+  const {
+    data: labels,
+    error,
+    busy,
+    hi,
+    setHi,
+    listRef,
+    pick,
+    onKey,
+  } = useAsyncPicker(
+    `${item.agent_id}/${item.id}`,
+    async () => {
+      const out = await labelsOf(item);
+      return typeof out === "string" ? out : pickableLabels(out);
+    },
+    onCancel,
+  );
 
-  const ask = useEffectEvent(() => labelsOf(item));
-  const card = `${item.agent_id}/${item.id}`;
-  useEffect(() => {
-    let gone = false;
-    void ask().then((out) => {
-      if (gone) return;
-      if (typeof out === "string") setError(out);
-      else setLabels(pickableLabels(out));
-    });
-    return () => {
-      gone = true;
-    };
-  }, [card]);
   useEffect(() => boxRef.current?.focus({ preventScroll: true }), []);
-  const ready = labels !== null;
-  useEffect(() => {
-    if (ready) listRef.current?.focus({ preventScroll: true });
-  }, [ready]);
-
   const cancel = useEffectEvent(onCancel);
   useLayoutEffect(() => {
     const box = boxRef.current;
@@ -59,27 +54,19 @@ export function LabelPicker({
   }, []);
 
   const options = labels ?? [];
-  const choose = (id: string) => {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    void onPick([id]).then((err) => {
-      setBusy(false);
-      if (err) setError(err);
-    });
-  };
-  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    e.stopPropagation();
-    if (e.key === "Escape") onCancel();
-    else if (e.key === "ArrowDown") setHi((i) => Math.min(i + 1, options.length - 1));
-    else if (e.key === "ArrowUp") setHi((i) => Math.max(i - 1, 0));
-    else if (e.key === "Enter" && options[hi]) choose(options[hi].id);
-    else return;
-    e.preventDefault();
-  };
+  const choose = (id: string) => pick(() => onPick([id]));
+  const handleKey = onKey(options.length, (i) => choose(options[i].id));
 
   return (
-    <div ref={boxRef} role="dialog" tabIndex={-1} aria-label="Add a Label" className="loki-popover loki-label-menu flex flex-col gap-0" onKeyDown={onKey}>
+    <div
+      ref={boxRef}
+      role="dialog"
+      tabIndex={-1}
+      aria-label="Add a Label"
+      className="loki-popover loki-label-menu glass-strong shadow-float border border-transparent box-border absolute z-20 rounded-xl overflow-hidden p-0 flex flex-col gap-0 [&_[role=listbox]]:p-1 [&_[role=listbox]]:rounded-[inherit] [&_.loki-meta]:px-2 [&_.loki-meta]:py-1"
+      style={{ top: "auto", bottom: 6, right: 18, width: 220, maxWidth: "calc(100% - 16px)" }}
+      onKeyDown={handleKey}
+    >
       {busy && <Meta>Adding the label…</Meta>}
       {!labels && !error && <Meta>Loading labels…</Meta>}
       {labels?.length === 0 && <Meta wrap>This account has no labels of its own yet. Make them in Gmail.</Meta>}

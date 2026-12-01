@@ -5,7 +5,7 @@ import type { AccountProvider, AccountView } from "../../../core/frame-types.ts"
 import type { MacAccountView } from "../../../core/frames.ts";
 import { Button, Chip, Field, Sheet } from "../components";
 import type { AgentName } from "./accounts";
-import { Block, Segmented, Setting } from "./layout";
+import { Block, SETTINGS_BLOCK_CLS, Segmented, Setting } from "./layout";
 
 export interface LanesApi {
   lanes: Lane[] | null;
@@ -306,7 +306,7 @@ export function LaneEditor({
           {nameError}
         </div>
       )}
-      <div className="loki-settings-block">
+      <div className={SETTINGS_BLOCK_CLS}>
         <Setting label="Chats" help="All takes in agents added later.">
           <Segmented
             label={`Chats in ${title}`}
@@ -353,7 +353,7 @@ export function LaneEditor({
             />
           ))}
       </div>
-      <div className="loki-settings-block">
+      <div className={SETTINGS_BLOCK_CLS}>
         <Setting label="Schedule" help="Every Mac and your phone switch to this lane at these times, from the first start or end after you save." />
         {draft.times.map((t, i) => (
           <TimeRow

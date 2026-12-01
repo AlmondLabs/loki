@@ -3,6 +3,7 @@ import { headerMailboxes } from "../core/mail-header.ts";
 import type { Accounts } from "./accounts.ts";
 import type { GoogleApp } from "./google-app.ts";
 import { GOOGLE_TIMEOUT_MS, GoogleAuth, GoogleError } from "./google-auth.ts";
+import { list, rec, str } from "./json-file.ts";
 
 const API = "https://gmail.googleapis.com/gmail/v1/users/me";
 /** Gmail's upload route for a send, which takes a message up to Gmail's 25 MB where the JSON route stops far sooner. */
@@ -123,10 +124,6 @@ export interface GmailClientOptions {
   now?: () => Date;
   timeout?: () => AbortSignal;
 }
-
-const str = (v: unknown): string => (typeof v === "string" ? v : "");
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? (v as unknown[]) : []);
-const rec = (v: unknown): Record<string, unknown> => (typeof v === "object" && v !== null ? (v as Record<string, unknown>) : {});
 
 function parsePart(v: unknown): GmailMessagePart {
   const r = rec(v);

@@ -83,12 +83,12 @@ export function flowRows(queue: readonly AttentionItem[]): ContentRow[] {
       title: from,
       preview: (
         <>
-          <span className="loki-flow-row-subject">{about}</span>
-          <span className="loki-flow-row-line">{line || "\u00a0"}</span>
+          <span className="loki-flow-row-subject block truncate text-loki-fg">{about}</span>
+          <span className="block truncate">{line || "\u00a0"}</span>
         </>
       ),
       flags: mend && (
-        <span className="loki-flow-row-mark" title={mend}>
+        <span className="loki-flow-row-mark flex-none text-xs font-normal text-loki-muted" title={mend}>
           Sign In
         </span>
       ),

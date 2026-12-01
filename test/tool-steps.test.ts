@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { StepDetail, StepsTouch, ToolSteps } from "../app/src/chat/tool-steps.tsx";
+import { StepOpened, Work } from "../app/src/item/work.tsx";
 import { TOOL_TEXT_MAX, toolInput, toolLabel, toolOutput, toolStep, withResult } from "../core/harness.ts";
 import { shownStep } from "../core/attention/pi-steps.ts";
 import { shellTitle } from "../core/shell-title.ts";
@@ -356,10 +356,10 @@ describe("a described step's line and what opens under it (plan 2026-11-23-1851,
       command: "env -i HOME=/h uv run pytest -q tests/a.py",
       detail: "42 passed",
     };
-    const out = renderToStaticMarkup(createElement(StepDetail, { row }));
-    expect(out).toContain('<h3 class="loki-steps-heading">Command</h3><pre class="loki-steps-code">env -i HOME=/h uv run pytest -q tests/a.py</pre>');
+    const out = renderToStaticMarkup(createElement(StepOpened, { row, running: false }));
+    expect(out).toMatch(/<h4[^>]*>Command<\/h4><pre[^>]*>env -i HOME=\/h uv run pytest -q tests\/a\.py<\/pre>/);
     expect(times(out, "env -i HOME=/h uv run pytest -q tests/a.py")).toBe(1);
-    expect(out.indexOf(">Command<")).toBeLessThan(out.indexOf(">Result<"));
+    expect(out.indexOf(">Command<")).toBeLessThan(out.indexOf("42 passed"));
     expect(out).toContain("42 passed");
   });
 
@@ -370,22 +370,15 @@ describe("a described step's line and what opens under it (plan 2026-11-23-1851,
       text: "subagent · Reproduce the login loop",
       tool: { name: "subagent", description: "Reproduce the login loop", input: prompt, output: "Reproduced." },
     };
-    const out = renderToStaticMarkup(createElement(StepDetail, { row }));
-    expect(out).toContain(`<h3 class="loki-steps-heading">Asked</h3><pre class="loki-steps-code">${prompt}</pre>`);
+    const out = renderToStaticMarkup(createElement(StepOpened, { row, running: false }));
+    expect(out).toMatch(new RegExp(`<h4[^>]*>Asked</h4><p[^>]*>${prompt}</p>`));
     expect(times(out, prompt)).toBe(1);
-    expect(out.indexOf(">Asked<")).toBeLessThan(out.indexOf(">Output<"));
+    expect(out.indexOf(">Asked<")).toBeLessThan(out.indexOf("Reproduced."));
   });
 
-  test("on the phone, the failure under a closed stretch keeps failed beside its cut title", () => {
-    const steps = createElement(ToolSteps, { rows: [bash(), described("Bash", "Run the CRM tests", true)], running: false });
-    const out = renderToStaticMarkup(createElement(StepsTouch.Provider, { value: true }, steps));
-    expect(out).toContain('<span class="loki-truncate">Run the CRM tests</span><span>failed</span>');
-  });
-
-  test("on the desktop, no failure is named under a closed stretch; the line counts it (plan 2026-11-24-1701)", () => {
-    const out = renderToStaticMarkup(createElement(ToolSteps, { rows: [bash(), described("Bash", "Run the CRM tests", true)], running: false }));
+  test("under a closed stretch, the summary line counts what failed (plan 2026-11-24-1701)", () => {
+    const out = renderToStaticMarkup(createElement(Work, { rows: [bash(), described("Bash", "Run the CRM tests", true)], running: false, arrived: false }));
     expect(out).toContain("· 1 failed");
-    expect(out).not.toContain("loki-steps-failure");
   });
 });
 

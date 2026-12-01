@@ -47,18 +47,22 @@ function QuestionCardFor({
     });
 
   return (
-    <div data-question className="loki-question">
+    <div
+      data-question
+      className="grid flex-none gap-2 overflow-y-auto border-t border-loki-accent bg-loki-brass-soft px-5 py-2 in-[.loki-phone]:mx-3 in-[.loki-phone]:mt-2 in-[.loki-phone]:p-3 in-[.loki-phone]:border in-[.loki-phone]:border-loki-border in-[.loki-phone]:rounded-xl in-[.loki-phone]:bg-loki-panel"
+      style={{ maxHeight: touch ? "70%" : "38%" }}
+    >
       {question.questions.map((q, qi) => {
         const sel = picked[q.question] ?? [];
         const shown = q.options.find((o) => o.label === peek) ?? q.options.find((o) => sel.includes(o.label));
         return (
           <div key={qi} className="grid gap-2">
             <div className="flex flex-wrap items-baseline gap-2">
-              <span className="loki-label loki-question-kicker">
+              <span className="loki-label text-loki-accent in-[.loki-phone]:text-loki-fg">
                 {qi === 0 ? (many ? `Asks you · ${question.questions.length}` : "Asks you") : `${qi + 1}`}
               </span>
               {q.header && <span className="loki-label">{q.header}</span>}
-              <span className="loki-question-text">{q.question}</span>
+              <span className="font-sans text-sm font-semibold text-loki-fg in-[.loki-phone]:font-bold">{q.question}</span>
             </div>
             <div
               role={q.multiSelect ? "group" : "radiogroup"}
@@ -119,9 +123,9 @@ function QuestionCardFor({
                 <>
                   <span className="flex-1" />
                   <Button
-                    size="sm"
+                    size={touch ? "touch" : "sm"}
                     tone="positive"
-                    className="loki-question-answer"
+                    className={touch ? "border-phone-affirm bg-phone-affirm text-phone-on-affirm font-bold px-4" : undefined}
                     onClick={submit}
                     disabled={!complete}
                     title={complete ? "Send these answers" : many ? "Answer every question" : "Pick one, or type below"}

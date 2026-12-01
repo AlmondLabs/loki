@@ -135,7 +135,7 @@ export function Learn({
 
   const shown = viewList(view, { snap, pass, query, picked, now });
   const listColumn = (
-    <div className="loki-learn-list" onKeyDown={view === "review" ? (e) => holdDeckKeys(e.nativeEvent) : undefined}>
+    <div className="flex flex-1 flex-col min-h-0" onKeyDown={view === "review" ? (e) => holdDeckKeys(e.nativeEvent) : undefined}>
       <ContentList
         key={view}
         {...(view === "review" ? { ref: listRef } : {})}
@@ -239,7 +239,7 @@ export function Learn({
   const body = item();
 
   const detail = (
-    <div ref={detailRef} tabIndex={-1} className="loki-learn-detail" onPointerDown={(e) => e.stopPropagation()}>
+    <div ref={detailRef} tabIndex={-1} className="absolute inset-0 flex flex-col bg-loki-bg" onPointerDown={(e) => e.stopPropagation()}>
       <LearnHeader recall={recall} />
       {body === null ? (
         <div className="flex-1" style={{ position: "relative" }}>

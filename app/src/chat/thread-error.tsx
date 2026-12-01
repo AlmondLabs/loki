@@ -18,7 +18,7 @@ export function ThreadError({
   const retry = onRetry ? retryMessage(rows) : null;
   const moving = onKeepHere && error.includes(MOVE_OUT_OF_REACH);
   return (
-    <div className="loki-thread-error" role="alert">
+    <div className="mt-3 flex flex-wrap items-center gap-2 font-sans text-xs text-loki-negative wrap-anywhere" role="alert">
       <span>{e.text}</span>
       {moving && (
         <Button size="sm" onClick={() => void onKeepHere()}>
@@ -31,9 +31,14 @@ export function ThreadError({
         </Button>
       )}
       {e.raw && (
-        <details className="loki-thread-error-raw">
-          <summary>Details</summary>
-          <pre>{e.raw}</pre>
+        <details className="basis-full text-loki-muted">
+          <summary className="w-max cursor-pointer">Details</summary>
+          <pre
+            className="mt-1 overflow-auto whitespace-pre-wrap rounded-lg border border-loki-border bg-loki-panel p-2 font-mono text-xs"
+            style={{ maxHeight: 160 }}
+          >
+            {e.raw}
+          </pre>
         </details>
       )}
     </div>

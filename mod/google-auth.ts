@@ -1,6 +1,7 @@
 import type { GoogleService } from "../core/frame-types.ts";
 import { contactsOf, servicesOf, type Accounts, type GoogleGrants } from "./accounts.ts";
 import { GOOGLE_TOKEN_URL, SHARED_GOOGLE_APP, grantedContacts, grantedServices, parseGmailSecret, type GmailSecret, type GoogleApp } from "./google-app.ts";
+import { list, rec, str } from "./json-file.ts";
 
 const EXPIRY_MARGIN_MS = 60 * 1000;
 export const GOOGLE_TIMEOUT_MS = 20_000;
@@ -57,10 +58,6 @@ export interface GoogleRequest {
   headers?: Record<string, string>;
   timeoutMs?: number;
 }
-
-const str = (v: unknown): string => (typeof v === "string" ? v : "");
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? (v as unknown[]) : []);
-const rec = (v: unknown): Record<string, unknown> => (typeof v === "object" && v !== null ? (v as Record<string, unknown>) : {});
 
 /** Google's reasons for a refusal, from either shape of its error answers (OAuth's string, the APIs' object). */
 export function reasonsOf(body: Record<string, unknown>): string[] {

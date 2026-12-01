@@ -1,18 +1,71 @@
 import { cn } from "@/lib/utils";
-import { memo, useState } from "react";
-import { BrainIcon, ListChecksIcon, WrenchIcon } from "lucide-react";
-import type { PlanItem, TranscriptRow } from "../../../core/attention/transcript.ts";
-import { ChainOfThought, ChainOfThoughtContent, ChainOfThoughtHeader, ChainOfThoughtStep } from "@/ui/ai-elements/chain-of-thought";
-import { ToggleGroup, ToggleGroupItem } from "@/ui/toggle-group";
+import { createContext, memo, useContext, useEffect, useState, type ReactNode } from "react";
+import { Collapsible } from "@base-ui/react/collapsible";
+import { Toggle } from "@base-ui/react/toggle";
+import { ToggleGroup } from "@base-ui/react/toggle-group";
+import { BrainIcon, CheckCircleIcon, ChevronDownIcon, ListChecksIcon, WrenchIcon, XCircleIcon, type LucideIcon } from "lucide-react";
+import type { PlanItem, TranscriptRow, WholeRow } from "../../../core/attention/transcript.ts";
 import { isNamedStep, stepFailed, stepKind, stepName, stepTarget, stepTitle, stepIconOf, stepLines, workSummary, type StepLine } from "../shared/tool-steps";
+import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
-import { Shimmer } from "@/ui/ai-elements/shimmer";
-import { Task, TaskContent, TaskItem, TaskTrigger } from "@/ui/ai-elements/task";
-import { Tool, ToolContent, ToolHeader, ToolInput, ToolOutput } from "@/ui/ai-elements/tool";
-import { useWhole } from "../chat/tool-steps";
-import { glyphOf } from "../shared/icons";
+import { Glyph, glyphOf } from "../shared/icons";
 import { AgentPlan, planProgress } from "./agent-plan";
 import { thoughtOf, thoughtWords } from "./thought";
+
+export const StepsLoad = createContext<((row: number) => Promise<WholeRow | null>) | null>(null);
+
+const fetched = new WeakMap<TranscriptRow, WholeRow>();
+const ownWhole = (row: TranscriptRow): WholeRow => ({ step: row.tool ?? null, detail: row.detail ?? null });
+const fills = (row: TranscriptRow, whole: WholeRow | null): whole is WholeRow => (row.role === "event" ? !!whole?.detail : !!whole?.step);
+
+export function useWhole(row: TranscriptRow): { whole: WholeRow | undefined; state: "ready" | "loading" | "failed"; retry: () => void } {
+  const load = useContext(StepsLoad);
+  const lean = row.tool?.row ?? row.row;
+  const [got, setGot] = useState<{ row: TranscriptRow; whole: WholeRow | null } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const have = fetched.get(row) ?? (got?.row === row ? got.whole : undefined);
+  useEffect(() => {
+    if (lean === undefined || !load || fetched.has(row)) return;
+    let live = true;
+    void load(lean).then((whole) => {
+      const filled = fills(row, whole) ? whole : null;
+      if (filled) fetched.set(row, filled);
+      if (live) setGot({ row, whole: filled });
+    });
+    return () => {
+      live = false;
+    };
+  }, [row, lean, load, attempt]);
+  if (lean === undefined || !load) return { whole: ownWhole(row), state: "ready", retry: () => {} };
+  if (have) return { whole: have, state: "ready", retry: () => {} };
+  return {
+    whole: undefined,
+    state: have === null ? "failed" : "loading",
+    retry: () => {
+      setGot(null);
+      setAttempt((n) => n + 1);
+    },
+  };
+}
+
+export function EventDetail({ row }: { row: TranscriptRow }) {
+  const { whole, state, retry } = useWhole(row);
+  if (state === "loading") return <p className="m-0 text-xs text-muted-foreground">Loading…</p>;
+  if (state === "failed")
+    return (
+      <p className="m-0 flex items-center gap-2 text-xs text-muted-foreground">
+        Could not load this step.{" "}
+        <Button size="xs" variant="outline" onClick={retry}>
+          Try Again
+        </Button>
+      </p>
+    );
+  return whole?.detail ? (
+    <pre className="mt-2 ml-3 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-md border border-loki-border bg-loki-well p-2 text-xs text-loki-fg">
+      {whole.detail}
+    </pre>
+  ) : null;
+}
 
 type Filter = "all" | "failed" | "steps" | "housekeeping";
 const FILTER_FROM = 8;
@@ -59,32 +112,43 @@ export const Work = memo(
       }),
       ...after.map((r) => ({ thought: r })),
     ].filter((item) => "step" in item || filter === "all");
+    const HeaderIcon = running ? WrenchIcon : ListChecksIcon;
     return (
       <div data-row="tool" data-arrived={arrived || undefined} className="flex flex-col gap-2">
         {plan && (planAsBefore ? <PlanAsBefore items={plan} /> : <AgentPlan items={plan} />)}
         {rows.length > 0 && (
-          <ChainOfThought open={open} onOpenChange={(next) => (next ? show() : setOpen(false))} className="max-w-none space-y-0">
-            <ChainOfThoughtHeader icon={running ? WrenchIcon : ListChecksIcon} className={running && !waiting ? "shimmer" : undefined}>
-              {waiting ? "Waiting on you" : workSummary(rows, running)}
-            </ChainOfThoughtHeader>
-            <ChainOfThoughtContent>
+          <Collapsible.Root open={open} onOpenChange={(next) => (next ? show() : setOpen(false))} className="not-prose max-w-none">
+            <Collapsible.Trigger
+              className={cn(
+                "flex w-fit max-w-full cursor-pointer items-center gap-2 text-sm text-muted-foreground hover:text-foreground",
+                running && !waiting && "shimmer",
+              )}
+            >
+              <HeaderIcon className="size-4" />
+              <span className="min-w-0 text-left">{waiting ? "Waiting on you" : workSummary(rows, running)}</span>
+              <ChevronDownIcon className={cn("size-4 transition-transform", open ? "rotate-180" : "rotate-0")} />
+            </Collapsible.Trigger>
+            <Collapsible.Panel className="mt-2 space-y-3 text-popover-foreground">
               {rows.length > FILTER_FROM && (
                 <ToggleGroup
-                  size="sm"
-                  variant="outline"
                   aria-label="Show"
                   value={[filter]}
                   onValueChange={(v: unknown[]) => {
                     if (isFilter(v[0])) setFilter(v[0]);
                   }}
+                  className="flex w-fit flex-row items-center gap-2 rounded-md"
                 >
                   {FILTERS.map(([f, label]) => {
                     const n = rows.filter(KEEP[f]).length;
                     if (f === "failed" && !n) return null;
                     return (
-                      <ToggleGroupItem key={f} value={f}>
+                      <Toggle
+                        key={f}
+                        value={f}
+                        className="inline-flex h-7 min-w-7 shrink-0 items-center justify-center gap-1 rounded-md border border-input bg-transparent px-2 text-xs font-semibold whitespace-nowrap transition-transform hover:bg-muted hover:text-foreground aria-pressed:bg-muted"
+                      >
                         {label} <span className="text-muted-foreground tabular-nums">{n}</span>
-                      </ToggleGroupItem>
+                      </Toggle>
                     );
                   })}
                 </ToggleGroup>
@@ -104,8 +168,8 @@ export const Work = memo(
                   <ThoughtStep key={`t${i}`} row={item.thought} />
                 ),
               )}
-            </ChainOfThoughtContent>
-          </ChainOfThought>
+            </Collapsible.Panel>
+          </Collapsible.Root>
         )}
       </div>
     );
@@ -123,12 +187,45 @@ export const Work = memo(
 
 const NO_ROWS: readonly TranscriptRow[] = [];
 
+function StepRow({
+  icon: StepIcon,
+  status = "complete",
+  label,
+  className,
+  children,
+}: {
+  icon: LucideIcon;
+  status?: "complete" | "active" | "pending";
+  label: ReactNode;
+  className?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex gap-2 text-sm fade-in-0 slide-in-from-top-2 animate-in",
+        status === "active" ? "text-foreground" : status === "pending" ? "text-muted-foreground/50" : "text-muted-foreground",
+        className,
+      )}
+    >
+      <div className="relative mt-0.5">
+        <StepIcon className="size-4" />
+        <div className="-mx-px absolute top-7 bottom-0 left-1/2 w-px bg-border" />
+      </div>
+      <div className="flex-1 space-y-2 overflow-hidden">
+        <div>{label}</div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function ThoughtStep({ row }: { row: TranscriptRow }) {
   const [open, setOpen] = useState(false);
   const t = thoughtOf([row]);
   if (!t) return null;
   return (
-    <ChainOfThoughtStep
+    <StepRow
       icon={BrainIcon}
       status="complete"
       label={
@@ -138,7 +235,7 @@ function ThoughtStep({ row }: { row: TranscriptRow }) {
       }
     >
       {open && <p className="m-0 text-xs whitespace-pre-wrap text-muted-foreground">{t.text}</p>}
-    </ChainOfThoughtStep>
+    </StepRow>
   );
 }
 
@@ -175,7 +272,7 @@ export function Step({
   const asking = active && waiting;
   const tag = asking ? "Waiting" : line.tag;
   return (
-    <ChainOfThoughtStep
+    <StepRow
       icon={glyphOf(line.icon)}
       status={active ? "active" : "complete"}
       className={!active && !failed && isNamedStep(row) ? "text-foreground" : undefined}
@@ -188,13 +285,7 @@ export function Step({
           onClick={onToggle}
           className="flex w-full min-w-0 cursor-pointer items-baseline gap-3 text-left hover:text-foreground"
         >
-          {active && !waiting ? (
-            <Shimmer as="span" className="min-w-0 truncate">
-              {line.title}
-            </Shimmer>
-          ) : (
-            <span className="min-w-0 truncate">{line.title}</span>
-          )}
+          {active && !waiting ? <span className="shimmer min-w-0 truncate">{line.title}</span> : <span className="min-w-0 truncate">{line.title}</span>}
           <span className={cn("ml-auto shrink-0 text-xs", failed ? "text-loki-negative" : asking ? "text-loki-attention" : "text-muted-foreground")}>
             {tag}
           </span>
@@ -202,7 +293,7 @@ export function Step({
       }
     >
       {open && <StepOpened row={row} running={active} />}
-    </ChainOfThoughtStep>
+    </StepRow>
   );
 }
 
@@ -226,55 +317,78 @@ export function StepOpened({ row, running }: { row: TranscriptRow; running: bool
     const asked = row.role === "event" ? undefined : t?.input;
     const said = whole?.detail ?? t?.output ?? null;
     return (
-      <Task defaultOpen>
-        <TaskTrigger title={stepTarget(row) ?? stepName(row)} icon={glyphOf(stepIconOf(row))} />
-        <TaskContent>
-          {command && (
-            <TaskItem className="space-y-2">
-              <h4 className="font-semibold text-xs">Command</h4>
-              <pre className="m-0 font-mono text-xs whitespace-pre-wrap">{command}</pre>
-            </TaskItem>
-          )}
-          {asked && (
-            <TaskItem className="space-y-2">
-              <h4 className="font-semibold text-xs">Asked</h4>
-              <p className="m-0 whitespace-pre-wrap">{asked}</p>
-            </TaskItem>
-          )}
-          {said ? (
-            <TaskItem>
-              <pre className={failed ? "m-0 font-mono text-xs whitespace-pre-wrap text-loki-negative" : "m-0 font-mono text-xs whitespace-pre-wrap"}>
-                {said}
-              </pre>
-            </TaskItem>
-          ) : (
-            <TaskItem>{running ? "still working" : "nothing more was recorded"}</TaskItem>
-          )}
-        </TaskContent>
-      </Task>
+      <Collapsible.Root defaultOpen>
+        <Collapsible.Trigger className="group flex w-full cursor-pointer items-center gap-2 text-left text-sm text-muted-foreground hover:text-foreground">
+          <Glyph icon={glyphOf(stepIconOf(row))} size={16} />
+          <p className="min-w-0 truncate text-sm">{stepTarget(row) ?? stepName(row)}</p>
+          <ChevronDownIcon className="size-4 shrink-0 transition-transform group-data-[panel-open]:rotate-180" />
+        </Collapsible.Trigger>
+        <Collapsible.Panel className="text-popover-foreground">
+          <div className="mt-4 space-y-2 border-l-2 border-muted pl-4">
+            {command && (
+              <div className="space-y-2 text-sm text-muted-foreground">
+                <h4 className="font-semibold text-xs">Command</h4>
+                <pre className="m-0 font-mono text-xs whitespace-pre-wrap">{command}</pre>
+              </div>
+            )}
+            {asked && (
+              <div className="space-y-2 text-sm text-muted-foreground">
+                <h4 className="font-semibold text-xs">Asked</h4>
+                <p className="m-0 whitespace-pre-wrap">{asked}</p>
+              </div>
+            )}
+            {said ? (
+              <div className="text-sm text-muted-foreground">
+                <pre className={failed ? "m-0 font-mono text-xs whitespace-pre-wrap text-loki-negative" : "m-0 font-mono text-xs whitespace-pre-wrap"}>
+                  {said}
+                </pre>
+              </div>
+            ) : (
+              <div className="text-sm text-muted-foreground">{running ? "still working" : "nothing more was recorded"}</div>
+            )}
+          </div>
+        </Collapsible.Panel>
+      </Collapsible.Root>
     );
   }
   const t = whole?.step;
   const shell = kind === "command";
+  const statusText = running ? "running" : failed ? "failed" : "done";
   return (
-    <Tool open className="mb-0">
-      <ToolHeader
-        chevron={false}
-        title={stepTitle(stepName(row))}
-        type={`tool-${kind}`}
-        state={running ? "input-available" : failed ? "output-error" : "output-available"}
-      />
-      <ToolContent>
-        {t?.description && <p className="m-0 px-4 pt-3 text-xs text-muted-foreground">{t.description}</p>}
-        {t?.input && <ToolInput input={t.input} label={shell ? "Command" : "Input"} />}
-        {t?.output ? (
-          <ToolOutput output={failed ? undefined : t.output} errorText={failed ? t.output : undefined} />
-        ) : (
-          <p className="m-0 px-4 pb-3 text-xs text-muted-foreground">
-            {running ? "nothing came back yet" : failed ? "it failed without saying why" : "no output was recorded"}
-          </p>
-        )}
-      </ToolContent>
-    </Tool>
+    <div className="not-prose mb-0 w-full rounded-md border">
+      <div className="flex w-full items-center gap-2 p-3">
+        <WrenchIcon className="size-4 text-muted-foreground" />
+        <span className="font-semibold text-sm">{stepTitle(stepName(row))}</span>
+        <Badge className="gap-1 rounded-full text-xs" variant="secondary">
+          {failed ? (
+            <XCircleIcon className="size-4 text-loki-negative" />
+          ) : (
+            <CheckCircleIcon className={cn("size-4", running ? "animate-pulse text-muted-foreground" : "text-loki-positive")} />
+          )}
+          {statusText}
+        </Badge>
+      </div>
+      {t?.description && <p className="m-0 px-4 pt-3 text-xs text-muted-foreground">{t.description}</p>}
+      {t?.input && (
+        <div className="space-y-2 overflow-hidden p-4">
+          <h4 className="font-semibold text-muted-foreground text-xs">{shell ? "Command" : "Input"}</h4>
+          <pre className="overflow-x-auto rounded-md bg-muted/50 p-3 font-mono text-xs whitespace-pre-wrap">{t.input}</pre>
+        </div>
+      )}
+      {t?.output ? (
+        <div className="space-y-2 p-4">
+          <h4 className="font-semibold text-muted-foreground text-xs">{failed ? "output · failed" : "output"}</h4>
+          <div
+            className={cn("overflow-x-auto rounded-md text-xs [&_table]:w-full", failed ? "bg-destructive/10 text-destructive" : "bg-muted/50 text-foreground")}
+          >
+            <pre className="p-3 font-mono whitespace-pre-wrap">{t.output}</pre>
+          </div>
+        </div>
+      ) : (
+        <p className="m-0 px-4 pb-3 text-xs text-muted-foreground">
+          {running ? "nothing came back yet" : failed ? "it failed without saying why" : "no output was recorded"}
+        </p>
+      )}
+    </div>
   );
 }

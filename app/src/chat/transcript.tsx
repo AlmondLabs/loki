@@ -1,130 +1,56 @@
-import { Fragment, createContext, memo, useContext, useEffect, useId, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
-import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import { MARKDOWN_COMPONENTS } from "./markdown-image";
-
-import type { FileRef, TranscriptRow } from "../../../core/attention/transcript.ts";
+import { createContext, useContext, useId, useState, type ReactNode } from "react";
+import type { TranscriptRow } from "../../../core/attention/transcript.ts";
 import { commandFailed, commandRunning } from "../../../core/attention/thread.ts";
 import { withoutReplies } from "../../../core/harness.ts";
-import { chatImageUrl, inDesktop } from "../workspace/env";
-import { revealItemInDir } from "../shell/desktop";
-import { fileSize } from "./attachments";
-import { Button, IconButton } from "../components";
-import { AgentFace } from "../workspace/agent-chip";
-import { Icon, Glyph, type IconName } from "../shared/icons";
-import { clockLabel, dayPills } from "../shared/thread";
+import { Button } from "../components";
+import { Icon, type IconName } from "../shared/icons";
 import { threadId } from "./transcript-window";
-import { streamBlocks } from "./stream-blocks";
-import { EventDetail, ToolSteps } from "./tool-steps";
-import { isWorkRow, toolRuns } from "../shared/tool-steps";
-import { BotIcon, CheckIcon, CopyIcon, LoaderCircleIcon } from "lucide-react";
-import { Marker, MarkerContent, MarkerIcon } from "@/ui/marker";
+import { EventDetail } from "../item/work";
+import { mergeProps } from "@base-ui/react/merge-props";
+import { useRender } from "@base-ui/react/use-render";
+import { cn } from "@/lib/utils";
+import { BotIcon, LoaderCircleIcon } from "lucide-react";
+
+const MARKER_CLS =
+  "group/marker relative flex min-h-4 w-full items-center gap-2 text-left text-sm text-muted-foreground [&_svg:not([class*='size-'])]:size-4 [a]:underline [a]:underline-offset-3 [a]:hover:text-foreground";
+
+export function Marker({ className, variant = "default", render, ...props }: useRender.ComponentProps<"div"> & { variant?: "default" | "separator" }) {
+  return useRender({
+    defaultTagName: "div",
+    props: mergeProps<"div">(
+      {
+        className: cn(
+          MARKER_CLS,
+          variant === "separator" &&
+            "before:mr-1 before:h-px before:min-w-0 before:flex-1 before:bg-border after:ml-1 after:h-px after:min-w-0 after:flex-1 after:bg-border",
+          className,
+        ),
+      },
+      props,
+    ),
+    render,
+    state: { slot: "marker", variant },
+  });
+}
+
+export function MarkerIcon({ className, ...props }: React.ComponentProps<"span">) {
+  return <span data-slot="marker-icon" aria-hidden="true" className={cn("size-4 shrink-0 [&_svg:not([class*='size-'])]:size-4", className)} {...props} />;
+}
+
+export function MarkerContent({ className, ...props }: React.ComponentProps<"span">) {
+  return (
+    <span
+      data-slot="marker-content"
+      className={cn(
+        "min-w-0 wrap-break-word group-data-[variant=separator]/marker:flex-none group-data-[variant=separator]/marker:text-center *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
 
 export type { TranscriptRow };
-
-export const Transcript = memo(function Transcript({
-  rows,
-  streaming = false,
-  dim = true,
-  onCancelQueued,
-  people,
-  dividerAt = null,
-  dividerDay = null,
-  from = 0,
-  above = 0,
-  arrivedFrom = Infinity,
-  busy = false,
-}: {
-  rows: TranscriptRow[];
-  streaming?: boolean;
-  dim?: boolean;
-  onCancelQueued?: (row: TranscriptRow) => void;
-  from?: number;
-  above?: number;
-  arrivedFrom?: number;
-  busy?: boolean;
-} & MessageLayout) {
-  const first = Math.max(0, Math.min(from, rows.length));
-  const shown = first ? rows.slice(first) : rows;
-  const timed = !!people && shown.some((r) => !!r.at && Number.isFinite(Date.parse(r.at)));
-  let pills: Array<string | null> | null = null;
-  if (timed) {
-    const dayOf: Array<string | null> = rows.map(() => null);
-    dayPills(shown).forEach((label, k) => {
-      dayOf[first + k] = label;
-    });
-    pills = dayOf;
-  }
-  const firsts = people ? runStarts(rows, dividerAt, pills, first) : null;
-  const tools = toolRuns(rows, first, (k) => !!pills?.[k] || k === dividerAt);
-  const message = (m: TranscriptRow, i: number) => {
-    const last = i === rows.length - 1;
-    if (isWorkRow(m)) {
-      const end = tools.get(i);
-      if (end === undefined) return null;
-      const run = rows.slice(i, end);
-      const tail = run[run.length - 1];
-      const running = busy && end === rows.length && tail.role === "tool" && !tail.tool?.output && tail.tool?.row === undefined;
-      return (
-        <Fragment key={i - above}>
-          {dividerAt === i && <Divider day={timed ? null : dividerDay} />}
-          <ToolSteps rows={run} running={running} arrived={i >= arrivedFrom || undefined} />
-        </Fragment>
-      );
-    }
-    return (
-      <Fragment key={i - above}>
-        {dividerAt === i && <Divider day={timed ? null : dividerDay} />}
-        <Row
-          row={m}
-          last={last}
-          streaming={streaming && last}
-          dim={dim}
-          onCancelQueued={m.queued ? onCancelQueued : undefined}
-          person={people && (m.role === "user" || m.role === "assistant") ? people[m.role] : undefined}
-          first={firsts?.[i] ?? false}
-          arrived={i >= arrivedFrom}
-        />
-      </Fragment>
-    );
-  };
-  if (!pills) return <>{shown.map((m, k) => message(m, first + k))}</>;
-  const days: Array<{ label: string | null; start: number; end: number }> = [];
-  pills.slice(first).forEach((label, k) => {
-    if (label || !days.length) days.push({ label, start: k, end: k + 1 });
-    else days[days.length - 1].end = k + 1;
-  });
-  const draw = (d: { start: number; end: number }) => shown.slice(d.start, d.end).map((m, k) => message(m, first + d.start + k));
-  return (
-    <>
-      {days.map((d) =>
-        d.label ? (
-          <section key={`day-${d.label}`} className="loki-msg-day" aria-label={d.label}>
-            <div className="loki-msg-day-pill-wrap">
-              <span className="loki-msg-day-pill">{d.label}</span>
-            </div>
-            {draw(d)}
-          </section>
-        ) : (
-          <Fragment key="lead">{draw(d)}</Fragment>
-        ),
-      )}
-    </>
-  );
-});
-
-export function runStarts(rows: TranscriptRow[], dividerAt: number | null = null, pills: Array<string | null> | null = null, from = 0): boolean[] {
-  const out: boolean[] = new Array<boolean>(rows.length).fill(false);
-  let author: TranscriptRow["role"] | null = null;
-  for (let i = from; i < rows.length; i++) {
-    const m = rows[i];
-    if (i === dividerAt || pills?.[i]) author = null;
-    const speaks = m.role === "user" || m.role === "assistant";
-    out[i] = speaks && m.role !== author;
-    if (speaks) author = m.role;
-  }
-  return out;
-}
 
 export interface Person {
   name: string;
@@ -138,170 +64,15 @@ export interface MessageLayout {
   dividerDay?: string | null;
 }
 
-function Divider({ day }: { day: string | null }) {
-  return (
-    <div className="loki-msg-divider" role="separator" aria-label={day ? `New since you last looked, ${day}` : "New since you last looked"}>
-      {day && <span className="loki-msg-divider-day">{day}</span>}
-      <span className="loki-msg-divider-rule" />
-      <span className="loki-msg-divider-new">New</span>
-    </div>
-  );
-}
-
 export const MessageHold = createContext<((row: TranscriptRow) => void) | null>(null);
-
-const HOLD_MS = 500;
-const HOLD_SLOP = 8;
-
-function useMessageHold(row: TranscriptRow) {
-  const onHold = useContext(MessageHold);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const from = useRef({ x: 0, y: 0 });
-  if (!onHold || !row.text) return {};
-  const end = () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-  };
-  return {
-    "data-hold": "",
-    onPointerDown: (e: PointerEvent) => {
-      if (e.pointerType === "mouse" || (e.target as Element).closest("button, a, summary, input, textarea")) return;
-      end();
-      from.current = { x: e.clientX, y: e.clientY };
-      timer.current = setTimeout(() => {
-        timer.current = null;
-        onHold(row);
-      }, HOLD_MS);
-    },
-    onPointerMove: (e: PointerEvent) => {
-      if (timer.current && Math.hypot(e.clientX - from.current.x, e.clientY - from.current.y) > HOLD_SLOP) end();
-    },
-    onPointerUp: end,
-    onPointerCancel: end,
-    onPointerLeave: end,
-    // Outside (Android): a long press arrives as a context menu, as a right-click does; it opens the message's actions.
-    onContextMenu: (e: MouseEvent) => {
-      e.preventDefault();
-      end();
-      onHold(row);
-    },
-  };
-}
-
-const Row = memo(function Row({
-  row: m,
-  last,
-  streaming,
-  dim,
-  onCancelQueued,
-  person,
-  first = false,
-  arrived = false,
-}: {
-  row: TranscriptRow;
-  last: boolean;
-  streaming: boolean;
-  dim: boolean;
-  onCancelQueued?: (row: TranscriptRow) => void;
-  person?: Person;
-  first?: boolean;
-  arrived?: boolean;
-}) {
-  const a = arrived || undefined;
-  if (m.role === "event") return <EventRow row={m} arrived={a} />;
-  if (person) return <Message row={m} last={last} streaming={streaming} person={person} first={first} onCancelQueued={onCancelQueued} arrived={a} />;
-  return <Bubble row={m} last={last} streaming={streaming} dim={dim} onCancelQueued={onCancelQueued} arrived={a} />;
-});
-
-function Message({
-  row: m,
-  last,
-  streaming,
-  person,
-  first,
-  onCancelQueued,
-  arrived,
-}: {
-  row: TranscriptRow;
-  last: boolean;
-  streaming: boolean;
-  person: Person;
-  first: boolean;
-  onCancelQueued?: (row: TranscriptRow) => void;
-  arrived?: true;
-}) {
-  const time = clockLabel(m.at);
-  const hold = useMessageHold(m);
-  const copyable = !!shownText(m) && !(last && streaming);
-  return (
-    <div
-      data-row={m.role}
-      data-queued={m.queued ? "true" : undefined}
-      data-first={first ? "true" : undefined}
-      data-arrived={arrived}
-      className="loki-msg"
-      {...hold}
-    >
-      <span className="loki-msg-face" aria-hidden>
-        {first && <AgentFace name={person.face ?? person.name} src={person.avatar ?? null} size={36} />}
-      </span>
-      <div className="loki-msg-copy">
-        {first && <div className="loki-msg-name">{person.name}</div>}
-        {!first && <span className="sr-only">{person.name}: </span>}
-        <div className="loki-msg-body">{m.role === "assistant" ? <AssistantBody row={m} cursor={last && streaming} /> : <UserBody row={m} />}</div>
-        {m.queued && (
-          <Button bare size="sm" tone="brass" onClick={() => onCancelQueued?.(m)} disabled={!onCancelQueued} className="loki-msg-queued">
-            Queued · sends when this turn ends{onCancelQueued ? " · take back" : ""}
-          </Button>
-        )}
-        {(copyable || time) && (
-          <div className="loki-msg-actions">
-            {copyable && <CopyMarkdown text={shownText(m)} className="loki-msg-action" />}
-            {time && (
-              <time className="loki-msg-time" dateTime={m.at}>
-                {time}
-              </time>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
 export const OpenChat = createContext<((agentId: string, conversationId: string) => void) | null>(null);
-
+export const OpenWorker = createContext<((subagentChat: string) => void) | null>(null);
 export const SUGGESTED = "suggested in another chat";
 
 export function suggestedSource(m: TranscriptRow): { agent_id: string; conversation_id: string } | null {
   const link = m.link;
   return link?.agent_id && link.conversation_id ? link : null;
 }
-
-function SuggestedRow({ row: m, arrived }: { row: TranscriptRow; arrived?: true }) {
-  const open = useContext(OpenChat);
-  const from = suggestedSource(m);
-  const words = (
-    <>
-      <span aria-hidden>↩ </span>
-      {SUGGESTED}
-      {m.summary && <span className="loki-event-aside">{m.summary}</span>}
-    </>
-  );
-  return (
-    <div data-row="event" data-arrived={arrived} className="loki-event-row">
-      {open && from ? (
-        <button type="button" className="loki-suggested-chip" onClick={() => open(from.agent_id, from.conversation_id)} title="Open the chat it came from">
-          {words}
-        </button>
-      ) : (
-        <span className="loki-suggested-chip">{words}</span>
-      )}
-    </div>
-  );
-}
-
-export const OpenWorker = createContext<((subagentChat: string) => void) | null>(null);
 
 export function SubagentEventRow({ row: m, arrived }: { row: TranscriptRow; arrived?: true }) {
   const open = useContext(OpenWorker);
@@ -425,104 +196,6 @@ export function kindedEvent(m: TranscriptRow, arrived?: true): ReactNode {
   }
 }
 
-function EventRow({ row: m, arrived }: { row: TranscriptRow; arrived?: true }) {
-  const kinded = kindedEvent(m, arrived);
-  if (kinded) return kinded;
-  if (m.subagent_chat) return <SubagentEventRow row={m} arrived={arrived} />;
-  if (m.text === SUGGESTED) return <SuggestedRow row={m} arrived={arrived} />;
-  return <DetailEventRow row={m} arrived={arrived} />;
-}
-
-function DetailEventRow({ row: m, arrived }: { row: TranscriptRow; arrived?: true }) {
-  const [open, setOpen] = useState(false);
-  const more = !!m.detail || m.row !== undefined;
-  return (
-    <details data-row="event" data-arrived={arrived} className="loki-event-row" onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="loki-event-summary" style={{ cursor: more ? "pointer" : "default", listStyle: more ? "disclosure-closed" : "none" }}>
-        ⟳ {m.text}
-        {m.summary && <span className="loki-event-aside">{m.summary}</span>}
-      </summary>
-      {open && more && <EventDetail row={m} />}
-    </details>
-  );
-}
-
-function Bubble({
-  row: m,
-  last,
-  streaming,
-  dim,
-  onCancelQueued,
-  arrived,
-}: {
-  row: TranscriptRow;
-  last: boolean;
-  streaming: boolean;
-  dim: boolean;
-  onCancelQueued?: (row: TranscriptRow) => void;
-  arrived?: true;
-}) {
-  return (
-    <div
-      data-row={m.role}
-      data-queued={m.queued ? "true" : undefined}
-      data-arrived={arrived}
-      className="flex flex-col"
-      style={{ alignItems: m.role === "user" ? "flex-end" : "flex-start", margin: "8px 0" }}
-    >
-      <div className="loki-bubble" data-role={m.role}>
-        <div
-          className="min-w-0"
-          style={{
-            maxWidth: "78%",
-            overflowWrap: "anywhere",
-            padding: "8px 12px",
-            borderRadius: "var(--radius-xl)",
-            background: m.role === "user" ? "var(--loki-user-bubble)" : "var(--loki-bubble)",
-            border: m.queued ? "1px dashed var(--loki-accent)" : undefined,
-            opacity: m.queued ? 0.7 : !dim || last || m.role === "user" ? 1 : 0.85,
-            color: "var(--loki-fg)",
-          }}
-        >
-          {m.role === "assistant" ? <AssistantBody row={m} cursor={last && streaming} /> : <UserBody row={m} />}
-        </div>
-        {shownText(m) && !(last && streaming) && <CopyMarkdown text={shownText(m)} />}
-      </div>
-      {m.queued && (
-        <Button bare size="sm" tone="brass" onClick={() => onCancelQueued?.(m)} disabled={!onCancelQueued} style={{ marginTop: 4 }}>
-          Queued · sends when this turn ends{onCancelQueued ? " · take back" : ""}
-        </Button>
-      )}
-    </div>
-  );
-}
-
-function CopyMarkdown({ text, className = "loki-bubble-copy" }: { text: string; className?: string }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 1400);
-    return () => clearTimeout(t);
-  }, [copied]);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-    } catch {}
-  };
-  return (
-    <IconButton
-      size={24}
-      className={className}
-      label={copied ? "Copied" : "Copy as Markdown"}
-      data-copied={copied ? "true" : undefined}
-      onClick={() => void copy()}
-    >
-      <Glyph icon={copied ? CheckIcon : CopyIcon} size={13} />
-    </IconButton>
-  );
-}
-
 export function useArrivedFrom(rows: TranscriptRow[] | undefined): number {
   const id = rows ? threadId(rows) : null;
   const [opened, setOpened] = useState<{ id: string | null; count: number }>({ id, count: rows?.length ?? Infinity });
@@ -530,129 +203,6 @@ export function useArrivedFrom(rows: TranscriptRow[] | undefined): number {
   return opened.id === id ? opened.count : Infinity;
 }
 
-interface HastNode {
-  type: string;
-  tagName?: string;
-  value?: string;
-  properties?: Record<string, unknown>;
-  children?: HastNode[];
-}
-
-export function rehypeWords() {
-  const wrap = (node: HastNode, inCode: boolean) => {
-    if (!node.children) return;
-    const code = inCode || node.tagName === "pre" || node.tagName === "code";
-    node.children = node.children.flatMap((child): HastNode[] => {
-      if (child.type !== "text" || code) {
-        wrap(child, code);
-        return [child];
-      }
-      const words = child.value?.match(/\S+\s*|\s+/g) ?? [];
-      return words.map((w) =>
-        /^\s+$/.test(w)
-          ? { type: "text", value: w }
-          : { type: "element", tagName: "span", properties: { className: ["loki-word"] }, children: [{ type: "text", value: w }] },
-      );
-    });
-  };
-  return (tree: HastNode) => wrap(tree, false);
-}
-const LIVE_PLUGINS = [rehypeWords];
-const REMARK_PLUGINS = [remarkGfm];
-
-const LiveBlock = memo(function LiveBlock({ text }: { text: string }) {
-  return (
-    <Markdown remarkPlugins={REMARK_PLUGINS} rehypePlugins={LIVE_PLUGINS} components={MARKDOWN_COMPONENTS}>
-      {text}
-    </Markdown>
-  );
-});
-
-const StaticMarkdown = memo(function StaticMarkdown({ text }: { text: string }) {
-  return (
-    <Markdown remarkPlugins={REMARK_PLUGINS} components={MARKDOWN_COMPONENTS}>
-      {text}
-    </Markdown>
-  );
-});
-
 export function shownText(m: TranscriptRow): string {
   return m.role === "assistant" ? withoutReplies(m.text) : m.text;
-}
-
-export function AssistantBody({ row: m, cursor }: { row: TranscriptRow; cursor: boolean }) {
-  const text = withoutReplies(m.text);
-  if (!cursor) {
-    return (
-      <div className="loki-md">
-        <StaticMarkdown text={text} />
-      </div>
-    );
-  }
-  return (
-    <div className="loki-md loki-md--live">
-      {streamBlocks(text).map((block) => (
-        <LiveBlock key={block.at} text={block.text} />
-      ))}
-      <span style={{ opacity: 0.6 }}>▍</span>
-    </div>
-  );
-}
-
-function FileChip({ file }: { file: FileRef }) {
-  const body = (
-    <>
-      <Icon name="file" size={16} />
-      <span className="loki-file-chip-name">{file.name}</span>
-      {file.size !== undefined && <span className="loki-file-chip-size">{fileSize(file.size)}</span>}
-    </>
-  );
-  if (!inDesktop)
-    return (
-      <span className="loki-file-chip" title={file.path}>
-        {body}
-      </span>
-    );
-  return (
-    <button
-      type="button"
-      className="loki-file-chip"
-      title={`Show ${file.path} in its folder`}
-      onClick={() => void revealItemInDir(file.path).catch((err: unknown) => console.warn("loki: reveal file", err))}
-    >
-      {body}
-    </button>
-  );
-}
-
-function UserBody({ row: m }: { row: TranscriptRow }) {
-  return (
-    <>
-      {m.images && m.images.length > 0 && (
-        <div className="flex flex-wrap gap-2" style={{ marginBottom: m.text ? 8 : 0 }}>
-          {m.images.map((src, k) => (
-            <img
-              key={k}
-              src={chatImageUrl(src)}
-              alt=""
-              className="block"
-              style={{ maxWidth: 220, maxHeight: 160, borderRadius: "var(--radius-md)", border: "1px solid var(--loki-border)" }}
-            />
-          ))}
-        </div>
-      )}
-      {m.files && m.files.length > 0 && (
-        <div className="loki-bubble-files" style={{ marginBottom: m.text ? 8 : 0 }}>
-          {m.files.map((f) => (
-            <FileChip key={f.path} file={f} />
-          ))}
-        </div>
-      )}
-      {m.text && (
-        <div className="loki-md">
-          <StaticMarkdown text={m.text} />
-        </div>
-      )}
-    </>
-  );
 }

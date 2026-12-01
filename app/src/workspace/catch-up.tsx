@@ -22,7 +22,7 @@ import { PlaceColumns } from "../shell/place-columns";
 import type { useDeckActions } from "./use-deck-actions";
 import { useDeckKeys } from "./use-deck-keys";
 import { useFlowDeck } from "./use-flow-deck";
-import { OutsideCard, threadSourceOf, useMailCompose, wentTo } from "./outside-card";
+import { CARD_PICKER_CLS, OutsideCard, threadSourceOf, useMailCompose, wentTo } from "./outside-card";
 import { addressingFor } from "./mail-address";
 import { HandoffPicker } from "./handoff-picker";
 import { ReturnPicker } from "./return-picker";
@@ -188,7 +188,7 @@ export function FlowPlace(props: FlowPlaceProps) {
   const title = lane ? lane.name : "Flow";
   const pills = onKind ? kindPills(items, kind) : [];
   const listColumn = (
-    <div ref={listHost} className="loki-flow-list">
+    <div ref={listHost} className="flex flex-1 flex-col min-h-0">
       <ContentList
         ref={list}
         label={title}
@@ -268,7 +268,7 @@ export function FlowPlace(props: FlowPlaceProps) {
     <PlaceColumns
       list={listColumn}
       detail={
-        <div className="loki-flow-detail" onPointerDown={(e) => e.stopPropagation()}>
+        <div className="absolute inset-0 flex flex-col bg-loki-bg" onPointerDown={(e) => e.stopPropagation()}>
           {detail}
         </div>
       }
@@ -376,7 +376,7 @@ function Card({
           />
         </OpenWorker.Provider>
       </OpenChat.Provider>
-      {picker && <div className="loki-card-picker">{picker}</div>}
+      {picker && <div className={CARD_PICKER_CLS}>{picker}</div>}
     </div>
   );
 }

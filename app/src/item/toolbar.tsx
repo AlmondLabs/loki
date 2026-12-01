@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
+import { cx } from "../components/parts";
 import type { ItemProperty } from "./item-view";
+
+export const CARD_TOOLBAR_CLS = "loki-card-toolbar relative flex min-h-13 items-center gap-3 bg-loki-bg py-1 pr-3 pl-5 [&>.loki-toolbar-title]:flex-1";
 
 export function ToolbarTitle({
   title,
@@ -19,22 +22,27 @@ export function ToolbarTitle({
   menu?: ReactNode;
 }) {
   return (
-    <div className="loki-toolbar-title">
-      <Title className="loki-toolbar-name" title={onOpen ? undefined : title}>
+    <div className="loki-toolbar-title mt-0.5 flex min-w-0 flex-col self-start" style={{ gap: 1 }}>
+      <Title className="m-0 truncate text-base font-semibold text-loki-fg" title={onOpen ? undefined : title}>
         {menu ??
           (onOpen ? (
-            <button type="button" className="loki-toolbar-open" title={openTitle ?? title} onClick={onOpen}>
+            <button
+              type="button"
+              className="max-w-full cursor-default truncate border-0 bg-transparent p-0 text-left text-inherit hover:underline"
+              title={openTitle ?? title}
+              onClick={onOpen}
+            >
               {title}
             </button>
           ) : (
             title
           ))}
       </Title>
-      <p className="loki-toolbar-sub">
+      <p className="m-0 truncate text-xs text-loki-muted [&_.loki-chat-links]:ml-2 [&_.loki-chat-links]:inline-flex [&_.loki-chat-links]:align-bottom [&_.loki-chat-strips]:ml-2 [&_.loki-chat-strips]:inline-flex [&_.loki-chat-strips]:flex-nowrap [&_.loki-chat-strips]:align-bottom [&_.loki-chat-strips_.loki-chat-links]:ml-0 [&_.loki-chip]:min-h-0 [&_.loki-chip]:border-0 [&_.loki-chip]:p-0 [&_.loki-chip]:text-xs [&_.loki-chip]:font-normal">
         {facts.map((p, i) => (
           <span key={`${p.key}-${i}`}>
             {i > 0 && " · "}
-            {p.tone === "attention" && <span aria-hidden className="loki-toolbar-dot" />}
+            {p.tone === "attention" && <span aria-hidden className="mr-1 inline-block size-1.5 rounded-full bg-loki-attention align-middle" />}
             {p.label}
           </span>
         ))}
@@ -55,12 +63,18 @@ export interface ToolbarMove {
 
 export function ToolbarGroup({ label, moves }: { label: string; moves: readonly ToolbarMove[] }) {
   return (
-    <span className="loki-toolbar-group" role="group" aria-label={label}>
+    <span className="loki-toolbar-group glass shadow-low inline-flex h-7 items-center rounded-full px-0.5" role="group" aria-label={label}>
       {moves.map((m) => (
         <button
           key={m.label}
           type="button"
-          className={["loki-toolbar-item", !m.icon && "loki-toolbar-item--text", m.prominent && "loki-toolbar-item--prominent"].filter(Boolean).join(" ")}
+          data-prominent={m.prominent || undefined}
+          className={cx(
+            "grid h-6 cursor-default place-items-center rounded-full border-0 p-0 disabled:opacity-35 [&_svg]:size-4 [&_svg]:stroke-[1.75]",
+            !m.icon && "w-auto px-2 font-sans text-xs font-semibold text-loki-accent",
+            m.prominent ? "bg-loki-affirm text-loki-on-affirm" : "bg-transparent text-loki-fg [&:hover:not(:disabled)]:bg-loki-hover",
+          )}
+          style={m.icon ? { width: 32 } : undefined}
           aria-label={m.label}
           title={m.title ?? m.label}
           disabled={m.disabled}

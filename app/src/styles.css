@@ -8,7 +8,6 @@
 @source inline("text-xs text-sm text-base text-2xl");
 @source inline("rounded-sm rounded-md rounded-lg rounded-xl");
 @import "./kit/tokens.css";
-@import "./components/components.css";
 
 @theme inline {
   --color-loki-bg: var(--loki-bg);
@@ -31,6 +30,21 @@
   --color-loki-segment: var(--loki-segment);
   --color-loki-glass-edge: var(--loki-glass-edge);
   --color-loki-well: var(--loki-well);
+  --color-loki-veil: var(--loki-veil);
+  --color-loki-brass-soft: var(--loki-brass-soft);
+  --color-loki-code: var(--loki-code);
+  --color-loki-mention: var(--loki-mention);
+  --color-loki-mention-bar: var(--loki-mention-bar);
+  --color-loki-mark-slack: var(--loki-mark-slack);
+  --color-loki-mark-mail: var(--loki-mark-mail);
+  --color-loki-mark-jira: var(--loki-mark-jira);
+  --color-phone-link: var(--phone-link);
+  --color-phone-affirm: var(--phone-affirm);
+  --color-phone-on-affirm: var(--phone-on-affirm);
+  --color-phone-unread: var(--phone-unread);
+  --color-phone-on-unread: var(--phone-on-unread);
+  --color-phone-nav-active: var(--phone-nav-active);
+  --color-phone-presence: var(--phone-presence);
   --font-loki: var(--loki-font);
   --font-loki-display: var(--loki-display);
   --font-loki-label: var(--loki-label);
@@ -156,5 +170,915 @@ body,
     & .loki-settings-nav {
       background: var(--loki-panel);
     }
+  }
+}
+
+/* Merged desktop + shared primitives (formerly components.css). */
+.loki-veil[data-grow],
+.loki-sheet-veil[data-grow] {
+  animation: loki-veil 160ms ease-out both;
+}
+@keyframes loki-popover-grow {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+.loki-popover[data-grow] {
+  animation: loki-popover-grow var(--spring-smooth-ms) var(--spring-smooth);
+}
+
+.loki-notices[data-sonner-toaster][data-sonner-theme] {
+  --normal-bg: var(--loki-panel);
+  --normal-border: var(--loki-border);
+  --normal-text: var(--loki-fg);
+  --border-radius: var(--radius-lg);
+  font-family: var(--loki-font);
+}
+.loki-notices[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled] {
+  font-size: var(--text-xs);
+  box-shadow: var(--loki-shadow-float);
+}
+.loki-notices[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled] [data-description] {
+  color: var(--loki-muted);
+}
+.loki-notices[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled] .loki-notice-action {
+  background: var(--loki-affirm);
+  color: var(--loki-on-affirm);
+  border-radius: var(--radius-md);
+  font-weight: 600;
+}
+.loki-notices[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled] .loki-notice-cancel {
+  background: transparent;
+  color: var(--loki-muted);
+  border: 1px solid var(--loki-border);
+  border-radius: var(--radius-md);
+}
+
+.loki-list-row[aria-current] {
+  background: color-mix(in srgb, var(--loki-selection), var(--loki-fg) 8%);
+  color: var(--loki-fg);
+}
+.loki-list-row[aria-current] .loki-list-row-preview,
+.loki-list-row[aria-current] .loki-list-row-time {
+  color: var(--loki-fg);
+}
+.loki-list-item[data-current] .loki-list-row-actions {
+  background: color-mix(in srgb, var(--loki-selection), var(--loki-fg) 8%);
+}
+@keyframes loki-live-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+.loki-list-row-live {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--loki-positive);
+  animation: loki-live-pulse 1.6s ease-in-out infinite;
+}
+@keyframes loki-badge-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+.loki-list-badge[data-pop] {
+  animation: loki-badge-pop var(--spring-bouncy-ms) var(--spring-bouncy);
+}
+
+.loki-pane-header {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "line tabs tools" "sub tabs tools";
+  align-items: center;
+  column-gap: 8px;
+  padding-right: 12px;
+  background: transparent;
+}
+.loki-pane-header:has(> [data-slot="tabs"] > .loki-tabs) {
+  grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
+}
+.loki-pane-header .loki-tabs {
+  grid-area: tabs;
+  background: var(--loki-glass);
+  -webkit-backdrop-filter: var(--loki-glass-blur);
+  backdrop-filter: var(--loki-glass-blur);
+  box-shadow:
+    inset 0 0.5px 0 var(--loki-glass-hi),
+    0 0 0 0.5px var(--loki-glass-edge),
+    var(--loki-shadow-low);
+}
+.loki-pane-header .loki-tab {
+  min-height: 28px;
+  padding: 0 12px;
+  border-bottom: 0;
+  border-radius: var(--loki-radius-pill);
+}
+.loki-pane-header .loki-tab[aria-selected="true"] {
+  background: var(--loki-selection);
+}
+.loki-pane-header:has(.loki-toolbar-title) .loki-tab {
+  min-height: 22px;
+  padding: 0 12px;
+  font-size: var(--text-xs);
+}
+.loki-card-toolbar::after,
+.loki-new-chat ~ *,
+.loki-new-chat > .loki-pane-header::after {
+  content: none;
+}
+.loki-card-toolbar::after,
+.loki-pane-header:has(.loki-toolbar-title)::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: 16px;
+  background: linear-gradient(var(--loki-bg), transparent);
+  pointer-events: none;
+}
+.loki-new-chat > .loki-pane-header {
+  position: relative;
+  z-index: 2;
+  grid-template-areas: "line tabs tools" "sub sub sub";
+  padding-right: 0;
+  background: var(--loki-bg);
+}
+.loki-new-chat [data-pane-sub] {
+  padding: 0;
+  white-space: normal;
+  overflow: visible;
+}
+.loki-pane-header:has(.loki-tabs),
+.loki-pane-header:has(.loki-toolbar-title) {
+  position: relative;
+  z-index: 2;
+  background: linear-gradient(var(--loki-bg) 75%, transparent);
+}
+.loki-pane-header:is(:has(.loki-tabs), :has(.loki-toolbar-title)) :is(.loki-tabs, .loki-toolbar-group) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.loki-canvas-pane-messages {
+  top: calc(-1 * var(--loki-header-height));
+}
+.loki-canvas-pane-messages [data-slot="message-scroller-content"] {
+  padding-top: calc(var(--loki-header-height) + 20px);
+}
+:has(> .loki-dock) [data-slot="message-scroller-content"] {
+  padding-bottom: calc(var(--loki-dock-height) + 20px);
+}
+:has(> .loki-dock) [data-slot="message-scroller-button"] {
+  bottom: calc(var(--loki-dock-height) + 12px);
+}
+.loki-dock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  background: linear-gradient(transparent, var(--loki-bg) 70%);
+}
+.loki-dock [data-proposal],
+.loki-dock [data-slot="input-group"],
+.loki-flow-card [data-reply-box] [data-slot="input-group"] {
+  border-color: transparent;
+  border-radius: 24px;
+  background: var(--loki-glass-strong);
+  -webkit-backdrop-filter: var(--loki-glass-blur);
+  backdrop-filter: var(--loki-glass-blur);
+  box-shadow:
+    inset 0 0.5px 0 var(--loki-glass-hi),
+    0 0 0 0.5px var(--loki-glass-edge),
+    var(--loki-shadow-float);
+}
+.loki-dock .loki-composer-capsule[data-slot="input-group"] {
+  min-height: 30px;
+}
+.loki-composer-capsule .loki-composer-field {
+  min-height: 30px;
+  padding: 4px 4px 4px 12px;
+  line-height: 18px;
+}
+.loki-composer-round[data-kind="stop"] svg {
+  width: 10px;
+  height: 10px;
+  fill: currentColor;
+}
+
+.loki-list-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  box-sizing: border-box;
+  border-right: 1px solid var(--loki-border);
+  background: var(--loki-bg);
+}
+.loki-column-edge:is(:hover, :active, :focus-visible) {
+  background: linear-gradient(to right, transparent 2px, var(--loki-accent) 2px, var(--loki-accent) 4px, transparent 4px);
+}
+
+.loki-lead-room {
+  display: none;
+}
+[data-lead] .loki-lead-room {
+  display: block;
+  flex: none;
+  width: var(--loki-lead);
+  align-self: stretch;
+}
+:root[data-vibrant] .loki-content-list-head {
+  align-self: center;
+  margin-top: 0;
+}
+.loki-content-list-rows[data-divided] .loki-list-row {
+  padding-block: 8px;
+}
+.loki-content-list-rows[data-divided] .loki-list-item + .loki-list-item::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 40px;
+  right: 12px;
+  border-top: 1px solid var(--loki-border);
+  pointer-events: none;
+}
+.loki-content-list-rows[data-divided] .loki-list-item[data-current]::before,
+.loki-content-list-rows[data-divided] .loki-list-item[data-current] + .loki-list-item::before {
+  border-top-color: transparent;
+}
+.loki-content-list-rows:focus-within .loki-list-item[data-current] > .loki-list-row,
+.loki-content-list-rows:focus-within .loki-list-item[data-current] .loki-list-row-actions {
+  background: var(--loki-affirm);
+  color: var(--loki-on-affirm);
+}
+.loki-content-list-rows:focus-within
+  .loki-list-item[data-current]
+  :is(.loki-list-row-preview, .loki-flow-row-subject, .loki-flow-row-mark, .loki-list-row-time, .loki-list-badge) {
+  background: transparent;
+  color: var(--loki-on-affirm);
+}
+.loki-content-list-rows .loki-list-item[data-current] > .loki-list-row:focus-visible {
+  outline: 2px solid transparent;
+}
+
+.loki-flow-card {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.loki-shell-glass {
+  display: block;
+}
+.loki-shell-glass[data-empty] {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .loki-content-list-rows[data-divided] .loki-list-item:hover::before,
+  .loki-content-list-rows[data-divided] .loki-list-item:hover + .loki-list-item::before {
+    border-top-color: transparent;
+  }
+}
+
+:root {
+  button:focus-visible,
+  select:focus-visible,
+  summary:focus-visible,
+  [role="button"]:focus-visible,
+  [tabindex]:focus-visible,
+  a:focus-visible {
+    outline: 3px solid var(--loki-accent);
+    outline-offset: 1px;
+    animation: none;
+  }
+  &[data-vibrant]:not([data-glass="solid"]) .loki-shell-glass {
+    display: block;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow:
+      inset 0 0 0 0.5px var(--loki-glass-edge),
+      0 0 0 200vmax var(--loki-bg);
+  }
+  &[data-vibrant]:not([data-glass="solid"]) .loki-shell-glass[data-empty] {
+    box-shadow: 0 0 0 200vmax var(--loki-bg);
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    &[data-vibrant]:not([data-glass="solid"]) .loki-shell-glass {
+      background: var(--loki-glass);
+      box-shadow: 0 0 0 0.5px var(--loki-glass-edge);
+    }
+    &[data-vibrant]:not([data-glass="solid"]) .loki-shell-glass[data-empty] {
+      display: none;
+    }
+  }
+}
+
+/* Chat markdown, animations, hover/focus interactions, and `:not(.loki-phone *)` message layout (formerly chat.css). */
+.loki-md > :first-child {
+  margin-top: 0;
+}
+.loki-md > :last-child {
+  margin-bottom: 0;
+}
+.loki-md p {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+}
+.loki-md :is(h1, h2, h3, h4) {
+  margin: 12px 0 4px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--loki-fg);
+}
+.loki-md h1 {
+  font-size: var(--text-base);
+}
+.loki-md :is(ul, ol) {
+  margin: 4px 0 8px;
+  padding-left: 20px;
+}
+.loki-md ul {
+  list-style: disc outside;
+}
+.loki-md ol {
+  list-style: decimal outside;
+}
+.loki-md ol ol {
+  list-style: lower-alpha outside;
+}
+.loki-md ul ul {
+  list-style: circle outside;
+}
+.loki-md li {
+  margin: 2px 0;
+  display: list-item;
+}
+.loki-md li::marker {
+  color: var(--loki-muted);
+  font-variant-numeric: tabular-nums;
+}
+.loki-md li > p {
+  margin: 0;
+}
+.loki-md code {
+  font-family: var(--loki-mono);
+  font-size: var(--text-xs);
+  background: var(--loki-code);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+.loki-md pre {
+  margin: 8px 0;
+  padding: 12px;
+  background: var(--loki-well);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-x: hidden;
+  border: 1px solid var(--loki-border);
+  border-radius: var(--radius-lg);
+}
+.loki-md pre code {
+  background: transparent;
+  padding: 0;
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+.loki-md blockquote {
+  margin: 8px 0;
+  padding: 2px 12px;
+  border-left: 2px solid var(--loki-border);
+  color: var(--loki-muted);
+}
+.loki-md a {
+  color: var(--loki-accent);
+  text-decoration: none;
+}
+.loki-md hr {
+  border: 0;
+  border-top: 1px solid var(--loki-border);
+  margin: 8px 0;
+}
+.loki-md table {
+  border-collapse: collapse;
+  margin: 8px 0;
+  font-size: var(--text-xs);
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.loki-md :is(th, td) {
+  border: 1px solid var(--loki-border);
+  padding: 4px 8px;
+  text-align: left;
+  overflow-wrap: break-word;
+}
+.loki-md :is(th, td) :is(a, code) {
+  overflow-wrap: anywhere;
+}
+.loki-md th {
+  color: var(--loki-muted);
+  font-weight: 600;
+}
+.loki-md strong {
+  color: var(--loki-fg);
+}
+.loki-composer-capsule:has(.loki-composer-field:focus-visible) {
+  outline: 2px solid transparent;
+  outline-offset: -1px;
+  animation: none;
+}
+.loki-composer-field:focus-visible {
+  outline-color: transparent;
+  animation: none;
+}
+img.loki-emoji {
+  display: inline-block;
+  width: 1.375em;
+  height: 1.375em;
+  vertical-align: -0.3em;
+  object-fit: contain;
+}
+.loki-workers-strip--switcher,
+.loki-workers-pills {
+  scrollbar-width: none;
+}
+:is(.loki-workers-strip--switcher, .loki-workers-pills)::-webkit-scrollbar {
+  display: none;
+}
+.loki-mention,
+.loki-mode-pill,
+.loki-slack-reaction,
+.loki-suggestions,
+.loki-suggestion-modal,
+.loki-workers-bar,
+.loki-worker-pill {
+  min-width: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  .loki-md a:hover {
+    text-decoration: underline;
+  }
+  button.loki-label-chip:hover {
+    background: color-mix(in srgb, var(--label-tone) 28%, transparent);
+  }
+}
+
+html:has(.loki-phone-shell),
+html:has(.loki-phone-shell) body {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.loki-phone-shell {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+  background: var(--loki-bg);
+  transition: background-color 200ms ease-out;
+}
+@supports (height: 100svh) {
+  .loki-phone-shell {
+    height: 100svh;
+  }
+}
+@supports (height: 100dvh) {
+  .loki-phone-shell {
+    height: 100dvh;
+  }
+}
+.loki-phone-shell[data-keyboard] {
+  top: var(--phone-viewport-top, 0px);
+  bottom: auto;
+  height: var(--phone-viewport-height, 100%);
+  --phone-safe-bottom: 0px;
+}
+.loki-phone-shell[data-keyboard] .loki-phone-notice {
+  display: none;
+}
+.loki-phone-shell[data-edge-drag] {
+  background: var(--phone-behind);
+}
+.loki-phone-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  transform-origin: 50% 0;
+  transition:
+    transform var(--spring-smooth-ms) var(--spring-smooth),
+    border-radius var(--spring-smooth-ms) var(--spring-smooth);
+}
+.loki-phone-shell[data-edge-drag] > .loki-phone-main {
+  background: var(--loki-bg);
+  box-shadow: var(--phone-lift-shadow);
+}
+.loki-phone-shell:not([data-screen="tab"]) > .loki-phone-main {
+  touch-action: pan-y pinch-zoom;
+}
+.loki-phone-shell:has(> .loki-veil--bottom:not([data-leaving])) {
+  background: var(--phone-behind);
+}
+.loki-phone-shell:has(> .loki-veil--bottom:not([data-leaving])) > .loki-phone-main {
+  overflow: hidden;
+  background: var(--loki-bg);
+  border-radius: var(--phone-radius-md);
+  transform: translateY(calc(var(--phone-safe-top) + 8px)) scale(0.94);
+}
+.loki-phone-shell[data-sheet-drag] > .loki-phone-main {
+  transition: none;
+}
+.loki-phone-shell:has(> .loki-veil--bottom:not([data-leaving])) > .loki-phone-dock {
+  opacity: 0;
+}
+.loki-phone {
+  --loki-focus-flash: var(--phone-focus);
+}
+.loki-phone :is(button, a, summary, select, [role="button"], [tabindex]):focus-visible {
+  outline: 2px solid var(--loki-muted);
+  outline-offset: 2px;
+  animation: loki-focus-flash 1s ease-out;
+}
+.loki-phone :is(input, textarea):focus-visible,
+.loki-phone .loki-phone-search-input:focus-visible,
+.loki-phone-search-field:focus-within {
+  outline: 2px solid transparent;
+  animation: none;
+}
+.loki-phone [data-phone-heading]:focus-visible {
+  outline-color: transparent;
+  animation: none;
+}
+.loki-phone button,
+.loki-phone a,
+.loki-phone [role="button"] {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.loki-phone-scroll::after {
+  content: "";
+  display: block;
+  height: var(--phone-nav-clearance, 0px);
+}
+.loki-phone-page:has(> .loki-phone-compose) .loki-phone-scroll::after {
+  height: calc(max(var(--phone-nav-clearance, 0px), var(--phone-safe-bottom)) + 56px + var(--phone-space-3));
+}
+.loki-phone-rail,
+.loki-phone-chips {
+  scrollbar-width: none;
+}
+.loki-phone-rail::-webkit-scrollbar,
+.loki-phone-chips::-webkit-scrollbar {
+  display: none;
+}
+.loki-phone-page[hidden] {
+  display: none;
+}
+.loki-phone-convo-body [data-thread-scroll] {
+  padding-top: calc(var(--phone-top-clearance) + var(--phone-space-4)) !important;
+  padding-bottom: calc(var(--loki-dock-height) + var(--phone-space-4)) !important;
+}
+.loki-phone-card [data-thread-scroll] {
+  touch-action: pan-y;
+  padding-bottom: calc(var(--loki-dock-height) + var(--phone-space-2)) !important;
+  scroll-padding-bottom: var(--loki-dock-height);
+}
+.loki-phone-convo-body [data-slot="message-scroller-button"],
+.loki-phone-card [data-slot="message-scroller-button"] {
+  bottom: calc(var(--loki-dock-height) + var(--phone-space-3)) !important;
+}
+.loki-phone .loki-dock [data-slot="input-group"],
+.loki-phone .loki-popover {
+  border-color: transparent;
+  background: var(--loki-glass-strong);
+  -webkit-backdrop-filter: var(--loki-glass-blur);
+  backdrop-filter: var(--loki-glass-blur);
+  box-shadow:
+    inset 0 0.5px 0 var(--loki-glass-hi),
+    0 0 0 0.5px var(--loki-glass-edge),
+    var(--loki-shadow-float);
+}
+.loki-phone :is(.loki-chip.loki-suggestion-chip, .loki-model-close) {
+  position: relative;
+}
+.loki-phone .loki-chip.loki-suggestion-chip::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+.loki-phone .loki-model-close::after {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
+}
+.loki-phone-card [data-reply-handle] {
+  touch-action: none;
+  cursor: grab;
+}
+.loki-phone-card [data-reply-handle] textarea {
+  pointer-events: none;
+  max-height: calc(var(--phone-touch) - var(--phone-space-2));
+  overflow: hidden;
+}
+.loki-phone .loki-composer-capsule[data-folded] {
+  flex-direction: row;
+  align-items: center;
+}
+.loki-phone .loki-composer-capsule[data-folded] > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.loki-phone .loki-phone-card [data-day-marker] {
+  display: none;
+}
+.loki-phone .loki-md pre {
+  max-width: 100%;
+  white-space: pre;
+  overflow-wrap: normal;
+  overflow-x: auto;
+  border-radius: var(--phone-radius-sm);
+  -webkit-overflow-scrolling: touch;
+}
+.loki-phone .loki-md :is(pre code, code) {
+  font-size: var(--phone-text-meta);
+  overflow-wrap: anywhere;
+}
+.loki-phone-row:not(:has(.loki-phone-row-preview)) {
+  min-height: var(--phone-touch);
+}
+.loki-phone-row:not(:has(.loki-phone-row-preview)) .loki-phone-row-time {
+  align-self: center;
+  padding-top: 0;
+}
+.loki-phone .loki-sheet-card--bottom {
+  animation: loki-sheet-rise var(--spring-smooth-ms) var(--spring-smooth) both;
+}
+.loki-phone :is(.loki-sheet-card--bottom[data-fits], .loki-model-head) {
+  touch-action: none;
+}
+.loki-phone :is(.loki-composer-round[data-kind="send"]:not(:disabled), .loki-composer-round[data-kind="stop"]),
+.loki-phone-nav-badge {
+  animation: loki-pop var(--spring-bouncy-ms) var(--spring-bouncy);
+}
+.loki-phone [data-arrived],
+.loki-phone-empty[data-done] > :not(.loki-phone-empty-mark) {
+  animation: loki-rise-in var(--spring-smooth-ms) var(--spring-smooth) both;
+}
+.loki-phone-empty[data-done] > .loki-phone-empty-mark {
+  animation: loki-mark-in var(--spring-bouncy-ms) var(--spring-bouncy) both;
+}
+.loki-phone [data-slot="message-scroller-button"],
+.loki-phone-undo {
+  animation: loki-chip-in var(--spring-smooth-ms) var(--spring-smooth);
+}
+.loki-phone-card[data-refused] {
+  animation: loki-shake 360ms ease-out;
+}
+.loki-phone-skel {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: var(--loki-hover);
+}
+.loki-phone-skel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--loki-panel) 70%, transparent), transparent);
+  animation: loki-skel-sweep 1.4s ease-in-out infinite;
+}
+.loki-phone [data-banner] {
+  animation: loki-banner-in var(--spring-smooth-ms) var(--spring-smooth);
+}
+html[data-nav="push"]:has(.loki-phone-shell)::view-transition-old(root) {
+  animation: loki-nav-under-out var(--spring-smooth-ms) var(--spring-smooth) both;
+}
+html[data-nav="push"]:has(.loki-phone-shell)::view-transition-new(root) {
+  animation: loki-nav-in var(--spring-smooth-ms) var(--spring-smooth) both;
+  box-shadow: var(--phone-lift-shadow);
+}
+html[data-nav="pop"]:has(.loki-phone-shell)::view-transition-old(root) {
+  z-index: 1;
+  animation: loki-nav-out var(--nav-ms, var(--spring-smooth-ms)) var(--nav-ease, var(--spring-smooth)) both;
+  box-shadow: var(--phone-lift-shadow);
+}
+html[data-nav="pop"]:has(.loki-phone-shell)::view-transition-new(root) {
+  animation: loki-nav-under-in var(--nav-ms, var(--spring-smooth-ms)) var(--nav-ease, var(--spring-smooth)) both;
+}
+html[data-nav="zoom"] .loki-phone-shell[data-screen="tab"] .loki-phone-flow:not([data-away]) .loki-phone-card[data-role="top"],
+html[data-nav="zoom"] .loki-phone-shell[data-screen="conversation"] > .loki-phone-main {
+  view-transition-name: loki-zoom;
+}
+html[data-nav="zoom"]:has(.loki-phone-shell)::view-transition-group(loki-zoom) {
+  animation-duration: var(--spring-smooth-ms);
+  animation-timing-function: var(--spring-smooth);
+  overflow: clip;
+}
+html[data-nav="zoom"]:has(.loki-phone-shell)::view-transition-old(loki-zoom),
+html[data-nav="zoom"]:has(.loki-phone-shell)::view-transition-new(loki-zoom) {
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  animation-duration: 220ms;
+}
+html[data-nav="zoom"]:has(.loki-phone-shell)::view-transition-old(root),
+html[data-nav="zoom"]:has(.loki-phone-shell)::view-transition-new(root) {
+  animation-duration: 220ms;
+}
+html[data-nav="fade"]:has(.loki-phone-shell)::view-transition-old(root),
+html[data-nav="fade"]:has(.loki-phone-shell)::view-transition-new(root) {
+  animation-duration: 160ms;
+}
+::highlight(loki-annotation) {
+  background-color: var(--loki-brass-soft);
+  color: inherit;
+}
+::highlight(loki-annotation-active) {
+  background-color: var(--loki-accent-soft);
+  color: inherit;
+}
+.loki-popover.loki-annotate-pill {
+  position: fixed;
+  padding: 0;
+  border-radius: var(--loki-radius-pill);
+}
+.loki-annotate-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 12px;
+  border: none;
+  border-radius: var(--loki-radius-pill);
+  background: transparent;
+  color: var(--loki-fg);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: default;
+  transition: transform 120ms ease-out;
+}
+.loki-annotate-pill-btn:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+  .loki-annotate-pill-btn:hover {
+    background: var(--loki-hover);
+  }
+}
+.loki-popover.loki-annotate-popover {
+  position: fixed;
+  width: 320px;
+  max-width: calc(100vw - 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: var(--radius-2xl);
+}
+.loki-annotate-header {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--loki-glass-edge);
+}
+.loki-annotate-quote {
+  border-left: 2px solid var(--loki-accent);
+  padding-left: 8px;
+}
+.loki-annotate-field {
+  width: 100%;
+  box-sizing: border-box;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  resize: none;
+  field-sizing: content;
+  min-height: 44px;
+  max-height: 128px;
+  font: inherit;
+  line-height: 1.45;
+}
+.loki-annotate-row + .loki-annotate-row {
+  border-top: 1px solid var(--loki-glass-edge);
+  padding-top: 8px;
+}
+.loki-annotate-row-btn {
+  cursor: default;
+}
+@media (hover: hover) and (pointer: fine) {
+  .loki-annotate-row-btn:hover {
+    color: var(--loki-fg);
+  }
+}
+@keyframes loki-pop {
+  from {
+    scale: 0.8;
+  }
+  to {
+    scale: 1;
+  }
+}
+@keyframes loki-sheet-rise {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes loki-nav-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes loki-nav-under-out {
+  to {
+    transform: translateX(-30%);
+    filter: brightness(0.7);
+  }
+}
+@keyframes loki-nav-out {
+  to {
+    transform: translateX(calc(100% - var(--nav-from, 0px)));
+  }
+}
+@keyframes loki-nav-under-in {
+  from {
+    transform: translateX(-30%);
+    filter: brightness(0.7);
+  }
+}
+@keyframes loki-word-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes loki-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes loki-chip-in {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+    scale: 0.9;
+  }
+}
+@keyframes loki-shake {
+  0%,
+  100% {
+    translate: 0;
+  }
+  20% {
+    translate: -8px 0;
+  }
+  40% {
+    translate: 7px 0;
+  }
+  60% {
+    translate: -4px 0;
+  }
+  80% {
+    translate: 2px 0;
+  }
+}
+@keyframes loki-skel-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes loki-mark-in {
+  from {
+    opacity: 0;
+    scale: 0.5;
+  }
+}
+@keyframes loki-banner-in {
+  from {
+    opacity: 0;
+    transform: translateY(-100%);
   }
 }

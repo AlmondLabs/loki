@@ -1,15 +1,5 @@
-import { useRef, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from "react";
-import type { MenuPositionerProps } from "@base-ui/react/menu";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuShortcut,
-  DropdownMenuTrigger,
-} from "@/ui/dropdown-menu";
+import { useRef, type ButtonHTMLAttributes, type ComponentProps, type ReactElement, type ReactNode } from "react";
+import { Menu as MenuPrimitive, type MenuPositionerProps } from "@base-ui/react/menu";
 import { Meta } from "../components";
 import { cx } from "../components/parts";
 import { lastInput } from "../kit/motion";
@@ -18,47 +8,77 @@ import { tidyEntries, type MenuEntry } from "./native-menu";
 import { CheckIcon } from "lucide-react";
 import { Glyph } from "../shared/icons";
 
+export const MENU_POPUP_CLS =
+  "loki-popover static max-w-none glass-strong border border-transparent z-toast max-h-(--available-height) w-(--anchor-width) min-w-32 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl p-1 text-popover-foreground shadow-float duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:overflow-hidden data-closed:fade-out-0 data-closed:zoom-out-95";
+export const MENU_ITEM_CLS =
+  "group/dropdown-menu-item relative flex cursor-default items-center justify-between gap-3 rounded-md px-2 py-1 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
+export const MENU_SHORTCUT_CLS = "ml-auto text-xs text-muted-foreground group-focus/dropdown-menu-item:text-accent-foreground";
+export const MENU_SEP_CLS = "-mx-1 my-1 h-px bg-border";
+
+export function MenuContent({
+  align = "start",
+  side = "bottom",
+  sideOffset = 4,
+  anchor,
+  className,
+  ...props
+}: Omit<MenuPrimitive.Popup.Props, "className"> & Pick<MenuPrimitive.Positioner.Props, "align" | "side" | "sideOffset" | "anchor"> & { className?: string }) {
+  return (
+    <MenuPrimitive.Portal>
+      <MenuPrimitive.Positioner className="isolate z-toast" align={align} side={side} sideOffset={sideOffset} anchor={anchor}>
+        <MenuPrimitive.Popup data-slot="dropdown-menu-content" className={cx(MENU_POPUP_CLS, className)} {...props} />
+      </MenuPrimitive.Positioner>
+    </MenuPrimitive.Portal>
+  );
+}
+
+export function MenuSeparator(props: ComponentProps<typeof MenuPrimitive.Separator>) {
+  return <MenuPrimitive.Separator className={MENU_SEP_CLS} {...props} />;
+}
+
 export function MenuItems({ entries }: { entries: MenuEntry[] }) {
   const tidy = tidyEntries(entries);
   const icons = tidy.some((e) => e.type === "item" && e.icon);
   let previous = "start";
   return tidy.map((e) => {
-    if (e.type === "separator") return <DropdownMenuSeparator key={`sep-after-${previous}`} />;
+    if (e.type === "separator") return <MenuSeparator key={`sep-after-${previous}`} />;
     previous = e.id;
     if (e.type === "submenu")
       return (
-        <DropdownMenuGroup key={e.id} aria-label={e.label}>
-          <DropdownMenuLabel>{e.label}</DropdownMenuLabel>
+        <MenuPrimitive.Group key={e.id} aria-label={e.label}>
+          <MenuPrimitive.GroupLabel className="px-2 py-1 text-xs font-semibold text-muted-foreground">{e.label}</MenuPrimitive.GroupLabel>
           <MenuItems entries={e.items} />
-        </DropdownMenuGroup>
+        </MenuPrimitive.Group>
       );
     const choice = e.checked !== undefined;
     return (
-      <DropdownMenuItem
+      <MenuPrimitive.Item
         key={e.id}
         // Outside (Base UI): a role and aria-checked given here win over its own, so a choice in a picker says it is one.
         role={choice ? "menuitemradio" : "menuitem"}
         aria-checked={choice ? e.checked : undefined}
         disabled={e.disabled}
         title={e.hint}
-        className="justify-between gap-3 data-disabled:pointer-events-auto"
+        className={`${MENU_ITEM_CLS} data-disabled:pointer-events-auto`}
         onClick={() => e.run()}
       >
-        <span className="loki-menu-label">
-          {icons && <span className="loki-menu-icon">{e.icon && <e.icon aria-hidden />}</span>}
+        <span className="inline-flex min-w-0 items-center gap-2">
+          {icons && (
+            <span className="inline-grid size-4 flex-none place-items-center [&_svg]:size-4 [&_svg]:stroke-[1.75]">{e.icon && <e.icon aria-hidden />}</span>
+          )}
           <span>
             {e.label}
             {e.detail && <Meta> {e.detail}</Meta>}
           </span>
         </span>
         {choice && e.checked ? (
-          <span aria-hidden className="loki-menu-check">
+          <span aria-hidden className="text-loki-accent">
             <Glyph icon={CheckIcon} />
           </span>
         ) : (
-          e.keys && <DropdownMenuShortcut>{formatKeys(e.keys)}</DropdownMenuShortcut>
+          e.keys && <span className={MENU_SHORTCUT_CLS}>{formatKeys(e.keys)}</span>
         )}
-      </DropdownMenuItem>
+      </MenuPrimitive.Item>
     );
   });
 }
@@ -91,7 +111,7 @@ export function DrawnMenu({
   const grows = open && lastInput() === "pointer";
   const point: MenuPositionerProps["anchor"] = at ? { getBoundingClientRect: () => DOMRect.fromRect({ x: at.x, y: at.y, width: 0, height: 0 }) } : undefined;
   const content: ReactNode = (
-    <DropdownMenuContent
+    <MenuContent
       ref={popup}
       aria-label={label}
       anchor={point}
@@ -103,16 +123,16 @@ export function DrawnMenu({
         if (a && a !== document.body && !popup.current?.contains(a)) return false;
         return opener?.() ?? triggerRef.current ?? true;
       }}
-      className={cx("loki-popover loki-popover--anchored", !grows && "data-open:animate-none")}
+      className={cx(!grows && "data-open:animate-none")}
       style={{ width }}
     >
       <MenuItems entries={entries} />
-    </DropdownMenuContent>
+    </MenuContent>
   );
   return (
-    <DropdownMenu open={open} onOpenChange={(next) => onOpenChange(next)}>
-      {trigger && <DropdownMenuTrigger ref={triggerRef} render={trigger} />}
+    <MenuPrimitive.Root open={open} onOpenChange={(next) => onOpenChange(next)}>
+      {trigger && <MenuPrimitive.Trigger ref={triggerRef} render={trigger} />}
       {content}
-    </DropdownMenu>
+    </MenuPrimitive.Root>
   );
 }

@@ -1,7 +1,6 @@
 import type { MacIdentity, PeerSummary } from "../../core/frame-types.ts";
 import type { Pushes, Replies, StateFolder } from "../../core/frames.ts";
-import { fail, reply, type FrameHandlers } from "./context.ts";
-import { messageOf } from "../../core/errors.ts";
+import { fail, reply, trying, type FrameHandlers } from "./context.ts";
 
 export interface PeerMoves {
   candidates: (macId: string) => Promise<Replies["peer_moves"]["chats"]>;
@@ -82,14 +81,11 @@ export function peersFrames({ peers }: PeersDeps): FrameHandlers {
       const group = need().group;
       return group ? reply({ macs: group.macs() }) : fail("this Mac does not introduce Macs");
     },
-    peer_introduce: async ({ mac_id: macId }, ctx) => {
+    peer_introduce: ({ mac_id: macId }, ctx) => {
       const group = need().group;
       if (!group || !ctx.client.peerId) return fail("only a paired Mac is introduced");
-      try {
-        return reply(await group.introduce(ctx.client.peerId, macId));
-      } catch (err) {
-        return fail(messageOf(err));
-      }
+      const peerId = ctx.client.peerId;
+      return trying(() => group.introduce(peerId, macId));
     },
     peer_invite_get: ({ for: macId }, ctx) => {
       const group = need().group;
@@ -110,13 +106,9 @@ export function peersFrames({ peers }: PeersDeps): FrameHandlers {
     peer_pair_begin: async (_, ctx) => ctx.push({ type: "peer_pair_code", ...(await need().begin()) }),
     peer_pair_join: async ({ host, code }, ctx) => {
       const p = need();
-      try {
-        const peer = await p.join(host, code);
-        ctx.broadcast({ type: "peers", ...p.view() });
-        return reply({ peer });
-      } catch (err) {
-        return fail(messageOf(err));
-      }
+      const out = await trying(async () => ({ peer: await p.join(host, code) }));
+      if (out.ok) ctx.broadcast({ type: "peers", ...p.view() });
+      return out;
     },
     peer_forget: async ({ mac_id: macId }, ctx) => {
       const p = need();

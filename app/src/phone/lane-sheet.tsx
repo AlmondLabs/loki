@@ -2,16 +2,23 @@ import type { AttentionItem } from "../../../core/attention/model.ts";
 import { clockText, timesLabel, untilTime } from "../../../core/attention/lane-times.ts";
 import type { Lane, ResolvedLane } from "../../../core/attention/lanes.ts";
 import type { FlowLane } from "../../../core/attention/use-attention.ts";
-import { Button, Sheet, sentence } from "../components";
+import { sentence } from "../components";
 import { useNow } from "../components/use-now";
 import { Icon } from "./icons";
 import { laneChoices } from "./deck";
+import { PHONE_META, PHONE_TYPE, PhoneSheet } from "./ui";
 
 export function LaneTitle({ lane, onOpen }: { lane: ResolvedLane | null; onOpen: () => void }) {
   const name = lane ? sentence(lane.name) : "Flow";
   return (
-    <button type="button" className="loki-phone-lane-title" aria-haspopup="dialog" aria-label={`${name}, choose a lane`} onClick={onOpen}>
-      <span className="loki-phone-lane-title-name">{name}</span>
+    <button
+      type="button"
+      className="inline-flex items-center gap-1 max-w-full min-h-11 p-0 border-0 bg-transparent text-inherit cursor-pointer"
+      aria-haspopup="dialog"
+      aria-label={`${name}, choose a lane`}
+      onClick={onOpen}
+    >
+      <span className="min-w-0 truncate">{name}</span>
       <Icon name="chevron-down" size={18} />
     </button>
   );
@@ -31,8 +38,7 @@ export function LaneSheet({ flow, items, onClose }: { flow: FlowLane; items: Att
   const now = useNow();
   const details = laneDetails(flow.lanes ?? [], flow.laneId, new Date(now));
   return (
-    <Sheet label="Choose a lane" onClose={onClose} placement="bottom" className="loki-phone-sheet">
-      <div className="loki-phone-title">Lanes</div>
+    <PhoneSheet label="Choose a lane" title="Lanes" onClose={onClose}>
       <div role="radiogroup" aria-label="Lanes">
         {laneChoices(flow.lanes, items).map((c) => {
           const chosen = c.id === (flow.lane?.id ?? "");
@@ -43,25 +49,27 @@ export function LaneSheet({ flow, items, onClose }: { flow: FlowLane; items: Att
               type="button"
               role="radio"
               aria-checked={chosen}
-              className="loki-phone-menu-row"
+              className="flex items-center gap-3 w-full min-h-13 px-1 border-0 border-b border-loki-border bg-transparent text-loki-fg text-left cursor-pointer active:bg-loki-hover"
+              style={PHONE_TYPE.emph}
               onClick={() => {
                 flow.setLaneId(c.id);
                 onClose();
               }}
             >
-              <span className="loki-phone-menu-row-label">
+              <span className="flex-1 min-w-0 truncate">
                 {sentence(c.name)}
                 {detail && " "}
-                {detail && <span className="loki-phone-meta loki-phone-menu-row-detail">{detail}</span>}
+                {detail && (
+                  <span className={`${PHONE_META} block font-normal whitespace-normal`} style={PHONE_TYPE.meta}>
+                    {detail}
+                  </span>
+                )}
               </span>
               {chosen && <Icon name="check" size={20} />}
             </button>
           );
         })}
       </div>
-      <Button size="touch" tone="paper" block onClick={onClose}>
-        Cancel
-      </Button>
-    </Sheet>
+    </PhoneSheet>
   );
 }

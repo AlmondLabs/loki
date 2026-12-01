@@ -11,6 +11,8 @@ import { useOutsideThread, type OutsideThreadSource } from "./use-outside-thread
 
 export { OutsideReply, replyBoxKey, type ReplyBoxControl } from "./outside-reply";
 export { OutsideLines, OutsideThread } from "./outside-thread";
+export const CARD_PICKER_CLS =
+  "border-t border-loki-border px-5 py-3 [&:has(>.loki-label-menu)]:relative [&:has(>.loki-label-menu)]:h-0 [&:has(>.loki-label-menu)]:border-t-0 [&:has(>.loki-label-menu)]:p-0";
 export {
   prefetchOutside,
   quoteOf,
@@ -97,7 +99,6 @@ export function OutsideCard({
       onTyping={onTyping}
       onEscapeEmpty={onEscapeEmpty}
       compose={compose}
-      items
     />
   ) : null;
   return (
@@ -106,11 +107,11 @@ export function OutsideCard({
       <div data-thread-scroll className="flex-1" style={{ minHeight: 0, overflow: "auto" }}>
         <div className="mx-auto w-full max-w-3xl" style={{ padding: facts.provider === "slack" ? "8px 20px 16px" : "16px 20px" }}>
           {facts.disconnected && <Disconnected facts={facts} cause={facts.disconnected} />}
-          <OutsideThread facts={facts} state={thread} own={own} items />
+          <OutsideThread facts={facts} state={thread} own={own} />
           {mailBox && <div style={{ marginLeft: MAIL_INDENT, marginTop: 16 }}>{reply}</div>}
         </div>
       </div>
-      {picker && <div className="loki-card-picker">{picker}</div>}
+      {picker && <div className={CARD_PICKER_CLS}>{picker}</div>}
       {reply && !mailBox && (
         <div className="mx-auto w-full max-w-3xl" style={{ padding: "12px 20px 16px" }}>
           {reply}

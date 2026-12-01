@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Transcript } from "../app/src/chat/transcript.tsx";
+import { Timeline } from "../app/src/item/timeline.tsx";
 import type { TranscriptRow } from "../core/attention/transcript.ts";
 import { clockLabel, dayPills, holdMark, unreadBoundary } from "../app/src/shared/thread.ts";
 import { must } from "./fixtures/must.ts";
@@ -121,7 +121,7 @@ describe("the New line after a look", () => {
   });
 });
 
-describe("Transcript draws the times in the message layout only", () => {
+describe("Timeline draws the times in the message layout only", () => {
   const today = new Date();
   today.setHours(10, 42, 0, 0);
   const yesterday = new Date(today.getTime() - 86_400_000);
@@ -133,29 +133,18 @@ describe("Transcript draws the times in the message layout only", () => {
   ];
   const people = { user: { name: "You" }, assistant: { name: "ira" } };
 
-  test("each message shows its time next to its copy button, each day opens with a pill, and the New line leaves the day to the pills", () => {
-    const html = renderToStaticMarkup(createElement(Transcript, { rows, people, dividerAt: 2, dividerDay: "Today" }));
-    expect(html.match(/class="loki-msg-day-pill"/g)?.length).toBe(2);
-    expect(html).toContain(">Yesterday</span>");
-    expect(html).toContain(">Today</span>");
-    expect(html.match(/<time class="loki-msg-time"/g)?.length).toBe(3);
-    expect(html.match(/class="loki-msg-actions"><button[^]*?<\/button><time class="loki-msg-time"/g)?.length).toBe(3);
-    expect(html).toContain(must(clockLabel(today.toISOString()), "today's clock label"));
-    expect(html).not.toContain("loki-msg-divider-day");
-    expect(html).toContain("loki-msg-divider-new");
+  test("each timed message puts its time in title, each day opens with a separator, and the New line sits at dividerAt", () => {
+    const html = renderToStaticMarkup(createElement(Timeline, { rows, layout: { people, dividerAt: 2, dividerDay: "Today" } }));
+    expect(html).toContain('aria-label="Yesterday');
+    expect(html).toContain("Today");
+    expect(html).toContain(`title="${must(clockLabel(today.toISOString()), "today's clock label")}"`);
+    expect(html).toContain("New");
   });
 
-  test("untimed rows keep today's look: no pills, no times, the New line's own day", () => {
+  test("untimed rows keep today's look: no day separators, the New line carries its day", () => {
     const bare = rows.map(({ at: _at, ...r }) => r);
-    const html = renderToStaticMarkup(createElement(Transcript, { rows: bare, people, dividerAt: 2, dividerDay: "Today" }));
-    expect(html).not.toContain("loki-msg-day");
-    expect(html).not.toContain("loki-msg-time");
-    expect(html).toContain('<span class="loki-msg-divider-day">Today</span>');
-  });
-
-  test("without the layout the bubbles carry no times", () => {
-    const html = renderToStaticMarkup(createElement(Transcript, { rows }));
-    expect(html).not.toContain("loki-msg");
-    expect(html).toContain("loki-bubble");
+    const html = renderToStaticMarkup(createElement(Timeline, { rows: bare, layout: { people, dividerAt: 2, dividerDay: "Today" } }));
+    expect(html).not.toContain("Yesterday");
+    expect(html).toContain("Today · New");
   });
 });

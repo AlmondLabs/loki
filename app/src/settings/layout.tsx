@@ -1,7 +1,8 @@
 import { useState } from "react";
+import { Select as SelectPrimitive } from "@base-ui/react/select";
+import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button, sentence } from "../components";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
 
 export function Fact({ label, value, mono = false }: { label: string; value: React.ReactNode; mono?: boolean }) {
   return (
@@ -25,6 +26,8 @@ export function Fact({ label, value, mono = false }: { label: string; value: Rea
   );
 }
 
+export const SETTINGS_BLOCK_CLS = "rounded-xl border border-loki-border bg-loki-bg px-3 divide-y divide-loki-border";
+
 export function Block({ title, help, children }: { title?: string; help?: string; children: React.ReactNode }) {
   return (
     <section className="grid">
@@ -33,7 +36,7 @@ export function Block({ title, help, children }: { title?: string; help?: string
           {title}
         </h4>
       )}
-      <div className="loki-settings-block">{children}</div>
+      <div className={SETTINGS_BLOCK_CLS}>{children}</div>
       {help && (
         <div className="loki-meta loki-meta--wrap" style={{ marginTop: 8, paddingInline: 12, lineHeight: 1.45 }}>
           {sentence(help)}
@@ -82,9 +85,16 @@ export function Segmented<T extends string>({
   label: string;
 }) {
   return (
-    <span role="group" aria-label={label} className="loki-segmented">
+    <span role="group" aria-label={label} className="inline-flex gap-0.5 rounded-lg border-0 bg-loki-hover p-0.5">
       {options.map((o) => (
-        <button key={o} type="button" aria-pressed={value === o} onClick={() => onPick(o)}>
+        <button
+          key={o}
+          type="button"
+          aria-pressed={value === o}
+          onClick={() => onPick(o)}
+          className="cursor-pointer rounded-md border border-transparent bg-transparent px-3 font-sans text-xs font-normal whitespace-nowrap text-loki-muted transition-colors [&:hover:not([aria-pressed=true])]:text-loki-fg aria-[pressed=true]:bg-loki-segment aria-[pressed=true]:font-semibold aria-[pressed=true]:text-loki-fg aria-[pressed=true]:shadow-low"
+          style={{ minHeight: 26 }}
+        >
           {labels[o] ?? o}
         </button>
       ))}
@@ -109,7 +119,7 @@ export function PopUp<T extends string>({
 }) {
   const items = options.map((o) => ({ value: o, label: labels[o] ?? o }));
   return (
-    <Select
+    <SelectPrimitive.Root
       items={items}
       value={value}
       onValueChange={(v) => {
@@ -117,24 +127,37 @@ export function PopUp<T extends string>({
         if (picked) onPick(picked);
       }}
     >
-      <SelectTrigger
-        size="sm"
+      <SelectPrimitive.Trigger
         aria-label={label}
         className={cn(
-          "max-w-full bg-loki-segment shadow-low ring-1 ring-loki-glass-edge border-transparent dark:bg-loki-segment",
+          "flex h-7 w-fit max-w-full items-center justify-between gap-2 rounded-sm border border-transparent bg-loki-segment py-2 pr-2 pl-2 text-sm whitespace-nowrap shadow-low ring-1 ring-loki-glass-edge select-none disabled:cursor-not-allowed disabled:opacity-50 dark:bg-loki-segment [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
           fullWidth ? "w-full min-w-0" : "min-w-24",
         )}
       >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {items.map((it) => (
-          <SelectItem key={it.value} value={it.value}>
-            {it.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+        <SelectPrimitive.Value className="block min-w-0 flex-1 truncate text-left" />
+        <SelectPrimitive.Icon render={<ChevronDownIcon className="pointer-events-none size-4 text-muted-foreground" />} />
+      </SelectPrimitive.Trigger>
+      <SelectPrimitive.Portal>
+        <SelectPrimitive.Positioner side="bottom" sideOffset={4} align="center" alignItemWithTrigger className="isolate z-toast">
+          <SelectPrimitive.Popup className="relative isolate z-toast max-h-(--available-height) w-(--anchor-width) min-w-36 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-popover text-popover-foreground shadow-float ring-1 ring-foreground/10">
+            <SelectPrimitive.List>
+              {items.map((it) => (
+                <SelectPrimitive.Item
+                  key={it.value}
+                  value={it.value}
+                  className="relative flex w-full cursor-default items-center gap-2 rounded-md py-1 pr-8 pl-2 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+                >
+                  <SelectPrimitive.ItemText className="block min-w-0 flex-1 truncate">{it.label}</SelectPrimitive.ItemText>
+                  <SelectPrimitive.ItemIndicator render={<span className="pointer-events-none absolute right-2 flex size-4 items-center justify-center" />}>
+                    <CheckIcon className="pointer-events-none" />
+                  </SelectPrimitive.ItemIndicator>
+                </SelectPrimitive.Item>
+              ))}
+            </SelectPrimitive.List>
+          </SelectPrimitive.Popup>
+        </SelectPrimitive.Positioner>
+      </SelectPrimitive.Portal>
+    </SelectPrimitive.Root>
   );
 }
 
@@ -150,7 +173,7 @@ export function Fold({ title, children }: { title: string; children: React.React
           {open ? "Hide" : "Show"}
         </Button>
       </div>
-      {open && <div className="loki-settings-block">{children}</div>}
+      {open && <div className={SETTINGS_BLOCK_CLS}>{children}</div>}
     </section>
   );
 }

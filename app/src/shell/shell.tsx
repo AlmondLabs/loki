@@ -574,7 +574,7 @@ export function Shell() {
   const placeSlots = useMemo(() => ({ list: listSlot, detail: detailSlot }), [listSlot, detailSlot]);
 
   return (
-    <div className="loki-shell" style={{ position: "relative", height: "100%", overflow: "hidden" }}>
+    <div className="loki-shell bg-loki-bg" style={{ position: "relative", height: "100%", overflow: "hidden" }}>
       <div style={{ position: "absolute", inset: 0 }}>
         <div
           aria-hidden
@@ -660,7 +660,7 @@ export function Shell() {
         >
           <div
             ref={chatSlot}
-            className="loki-list-column-slot"
+            className="flex min-h-0 flex-1 flex-col"
             style={{ position: "absolute", inset: 0, visibility: segment === "chats" ? undefined : "hidden" }}
           >
             <ChatListView
@@ -682,7 +682,11 @@ export function Shell() {
               drafting={drafting}
             />
           </div>
-          <div ref={setListSlot} className="loki-list-column-slot" style={{ position: "absolute", inset: 0, pointerEvents: placeOwner ? undefined : "none" }} />
+          <div
+            ref={setListSlot}
+            className="flex min-h-0 flex-1 flex-col"
+            style={{ position: "absolute", inset: 0, pointerEvents: placeOwner ? undefined : "none" }}
+          />
           {layout.listShown && <ColumnEdge label="Resize list" min={LIST_MIN} max={LIST_MAX} width={layout.list} onWidth={column.setList} />}
         </div>
 

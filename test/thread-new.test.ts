@@ -191,7 +191,7 @@ describe("the thread seam", () => {
     expect(renderToStaticMarkup(createElement(Thread, { rows }))).toContain("data-new-thread");
   });
 
-  test("the phone keeps its own thread", () => {
-    expect(renderToStaticMarkup(createElement(Thread, { rows, phone: true }))).not.toContain("data-new-thread");
+  test("the phone shares the unified thread", () => {
+    expect(renderToStaticMarkup(createElement(Thread, { rows, phone: true }))).toContain("data-new-thread");
   });
 });

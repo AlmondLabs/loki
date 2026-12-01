@@ -15,9 +15,9 @@ import { DeskRow } from "./home";
 import { Icon } from "./icons";
 import { lastSeen, liveDeskCount, liveDesksLabel, memoryFolders, modelBits, stripFrontmatter, type MemoryFolder } from "./model";
 import { navigate } from "./router";
-import { Avatar, PhoneRow, RowIcon, RowSection } from "./rows";
+import { Avatar, PhoneRow, RowIcon, RowSection, SimpleRow } from "./rows";
 import { Button } from "../components";
-import { BackButton, Scroll, TopBar } from "./ui";
+import { BackButton, EmptyState, PHONE_LIST, PHONE_META, PHONE_TYPE, PageShell, safeX } from "./ui";
 import type { ChatSummary, MemoryCommit } from "../../../core/frame-types.ts";
 import { isMainChat, MAIN_CHAT_ID } from "../../../core/chat-scope.ts";
 
@@ -80,28 +80,26 @@ export function AgentPage({
   const running = items.some((i) => i.agent_id === agentId && i.status === "running");
 
   return (
-    <div className="loki-phone-page">
-      <TopBar left={<BackButton onClick={onBack} label={backLabel} />} title={title} banner={banner} />
-      <Scroll memory={`agent:${agentId}`} flush>
-        <Hero agentId={agentId} name={title} details={d} desks={desks} running={running} />
-        <Conversations agentId={agentId} desks={desks} items={items} />
-        {fetched.kind === "reading" && <p className="loki-phone-empty">Reading the agent…</p>}
-        {fetched.kind === "unanswered" && (
-          <p className="loki-phone-empty">
-            This agent has no local record on the Mac (a remote or hidden agent), so its memory and skills are not readable here. Its conversations still work.
-          </p>
-        )}
-        {d && (
-          <>
-            <MemoryTree folders={folders} folded={folded} onFold={setFolded} onOpen={openFile} />
-            {(["self", "other"] as const).map((origin) => (
-              <Skills key={origin} origin={origin} skills={d.skills} onOpen={openFile} />
-            ))}
-            <Changes log={log} />
-          </>
-        )}
-      </Scroll>
-    </div>
+    <PageShell left={<BackButton onClick={onBack} label={backLabel} />} title={title} banner={banner} memory={`agent:${agentId}`} flush>
+      <Hero agentId={agentId} name={title} details={d} desks={desks} running={running} />
+      <Conversations agentId={agentId} desks={desks} items={items} />
+      {fetched.kind === "reading" && <EmptyState body="Reading the agent…" status={false} />}
+      {fetched.kind === "unanswered" && (
+        <EmptyState
+          body="This agent has no local record on the Mac (a remote or hidden agent), so its memory and skills are not readable here. Its conversations still work."
+          status={false}
+        />
+      )}
+      {d && (
+        <>
+          <MemoryTree folders={folders} folded={folded} onFold={setFolded} onOpen={openFile} />
+          {(["self", "other"] as const).map((origin) => (
+            <Skills key={origin} origin={origin} skills={d.skills} onOpen={openFile} />
+          ))}
+          <Changes log={log} />
+        </>
+      )}
+    </PageShell>
   );
 }
 
@@ -122,18 +120,32 @@ function Hero({
   const main = desks.find((x) => x.agent_id === agentId && isMainChat(x.conversation_id));
   const bits = d ? modelBits(d.agent.model, d.agent.model_settings) : [];
   return (
-    <section className="loki-phone-hero" aria-label={`${name}'s profile`}>
+    <section className="grid justify-items-start gap-1 pt-5 pb-4 border-b border-loki-border [&_>_span]:mb-2" style={safeX()} aria-label={`${name}'s profile`}>
       <Avatar name={name} src={avatarUrl(agentId)} size={72} presence={running} />
-      <div className="loki-phone-hero-name">{name}</div>
-      <div className="loki-phone-hero-state">
+      <div className="font-bold [overflow-wrap:anywhere]" style={PHONE_TYPE.large}>
+        {name}
+      </div>
+      <div className="text-loki-fg" style={PHONE_TYPE.body}>
         {running ? "Working now" : "Idle"} · {liveDesksLabel(live)}
         {main?.mode ? ` · main chat ${main.mode}` : ""}
       </div>
-      {d?.agent.description && <p className="loki-phone-hero-about">{d.agent.description}</p>}
-      {d && <div className="loki-phone-meta">{bits.join(" · ") || "The harness default model"}</div>}
-      {d?.lastCommit && <div className="loki-phone-meta">Memory changed {lastSeen(d.lastCommit.at)}</div>}
-      <div className="loki-phone-hero-actions">
-        <Button size="touch" tone="paper" onClick={() => mainChat(agentId)}>
+      {d?.agent.description && (
+        <p className="mt-1 mb-0 text-loki-fg [overflow-wrap:anywhere]" style={PHONE_TYPE.body}>
+          {d.agent.description}
+        </p>
+      )}
+      {d && (
+        <div className={PHONE_META} style={PHONE_TYPE.meta}>
+          {bits.join(" · ") || "The harness default model"}
+        </div>
+      )}
+      {d?.lastCommit && (
+        <div className={PHONE_META} style={PHONE_TYPE.meta}>
+          Memory changed {lastSeen(d.lastCommit.at)}
+        </div>
+      )}
+      <div className="flex gap-2 mt-3">
+        <Button size="touch" tone="paper" className="gap-2 rounded-lg" onClick={() => mainChat(agentId)}>
           <Icon name="compose" size={18} />
           Message
         </Button>
@@ -147,12 +159,12 @@ function Conversations({ agentId, desks, items }: { agentId: string; desks: Chat
   const marks = new Map(items.filter((i) => i.agent_id === agentId).map((i) => [i.id, i]));
   return (
     <RowSection icon="desk" title="Conversations" count={mine.length}>
-      <ul className="loki-phone-list" aria-label="Conversations">
+      <ul className={PHONE_LIST} aria-label="Conversations">
         {mine.map((x) => (
           <DeskRow key={x.scope} desk={x} mark={x.conversation_id ? marks.get(x.conversation_id) : undefined} onActions={null} />
         ))}
       </ul>
-      {mine.length === 0 && <p className="loki-phone-empty">No live chats. Message opens its main chat.</p>}
+      {mine.length === 0 && <EmptyState body="No live chats. Message opens its main chat." status={false} />}
     </RowSection>
   );
 }
@@ -175,18 +187,26 @@ function MemoryTree({
         return (
           <div key={f.name || "root"}>
             {f.name && (
-              <button type="button" className="loki-phone-subhead" aria-expanded={!closed} onClick={() => onFold(f.name, !closed)}>
+              <button
+                type="button"
+                className="flex items-center gap-2 w-full min-h-11 border-0 bg-transparent text-loki-muted font-bold text-left cursor-pointer active:bg-loki-hover"
+                style={{ ...safeX(), ...PHONE_TYPE.body }}
+                aria-expanded={!closed}
+                onClick={() => onFold(f.name, !closed)}
+              >
                 <Icon
                   name="chevron-down"
                   size={16}
-                  className={closed ? "loki-phone-section-chev loki-phone-section-chev--folded" : "loki-phone-section-chev"}
+                  className={closed ? "text-loki-muted transition-transform -rotate-90" : "text-loki-muted transition-transform"}
                 />
-                <span className="loki-phone-ellipsis">{f.name}</span>
-                <span className="loki-phone-section-count">{f.files.length}</span>
+                <span className="flex-1 min-w-0 truncate">{f.name}</span>
+                <span className="text-loki-muted tabular-nums" style={PHONE_TYPE.meta}>
+                  {f.files.length}
+                </span>
               </button>
             )}
             {!closed && (
-              <ul className="loki-phone-list" aria-label={f.name || "memory"}>
+              <ul className={PHONE_LIST} aria-label={f.name || "memory"}>
                 {f.files.map((x) => (
                   <PhoneRow
                     key={x.path}
@@ -203,7 +223,7 @@ function MemoryTree({
           </div>
         );
       })}
-      {folders.length === 0 && <p className="loki-phone-empty">No memory files.</p>}
+      {folders.length === 0 && <EmptyState body="No memory files." status={false} />}
     </RowSection>
   );
 }
@@ -213,7 +233,7 @@ function Skills({ origin, skills, onOpen }: { origin: "self" | "other"; skills: 
   if (origin === "other" && list.length === 0) return null;
   return (
     <RowSection icon="skill" title={origin === "self" ? "Skills" : "Installed skills"} count={list.length}>
-      <ul className="loki-phone-list" aria-label={origin === "self" ? "Skills" : "Installed skills"}>
+      <ul className={PHONE_LIST} aria-label={origin === "self" ? "Skills" : "Installed skills"}>
         {list.map((s) => (
           <PhoneRow
             key={s.name}
@@ -225,7 +245,7 @@ function Skills({ origin, skills, onOpen }: { origin: "self" | "other"; skills: 
           />
         ))}
       </ul>
-      {list.length === 0 && <p className="loki-phone-empty">None in memory.</p>}
+      {list.length === 0 && <EmptyState body="None in memory." status={false} />}
     </RowSection>
   );
 }
@@ -234,30 +254,46 @@ function Changes({ log }: { log: ReturnType<typeof useMemoryLog> }) {
   const { commits, openSha, diffs, showDiff } = log;
   return (
     <RowSection icon="history" title="Changes" count={commits?.length ?? null}>
-      {commits === null && <p className="loki-phone-empty">Reading the log…</p>}
-      {commits?.length === 0 && <p className="loki-phone-empty">No memory commits yet.</p>}
-      <ul className="loki-phone-list" aria-label="Changes">
+      {commits === null && <EmptyState body="Reading the log…" status={false} />}
+      {commits?.length === 0 && <EmptyState body="No memory commits yet." status={false} />}
+      <ul className={PHONE_LIST} aria-label="Changes">
         {(commits ?? []).map((c) => {
           const open = openSha === c.sha;
           const diff = diffs[c.sha];
           return (
-            <li key={c.sha} className="loki-phone-change" data-open={open || undefined}>
-              <button type="button" className="loki-phone-row loki-phone-change-row" aria-expanded={open} onClick={() => showDiff(c.sha)}>
-                <RowIcon name="history" />
-                <span className="loki-phone-row-copy">
-                  <span className="loki-phone-change-message">{c.message}</span>
-                  <span className="loki-phone-row-preview">{c.files.length === 1 ? c.files[0] : `${c.files.length} files`}</span>
-                </span>
-                <span className="loki-phone-row-time">{ago(c.at)}</span>
-              </button>
-              {open && (
-                <div className="loki-phone-diff">
-                  {!(c.sha in diffs) && <p className="loki-phone-meta">Reading the diff…</p>}
-                  {diff === null && <p className="loki-phone-meta">Nothing to show.</p>}
-                  {diff && <Diff text={diff} />}
-                </div>
-              )}
-            </li>
+            <SimpleRow
+              key={c.sha}
+              leading={<RowIcon name="history" />}
+              title={c.message}
+              titleClass="line-clamp-2 leading-tight [overflow-wrap:anywhere]"
+              preview={c.files.length === 1 ? c.files[0] : `${c.files.length} files`}
+              meta={ago(c.at)}
+              expanded={open}
+              onClick={() => showDiff(c.sha)}
+              below={
+                open && (
+                  <div
+                    className="max-h-90 overflow-auto overscroll-contain mb-3 py-2 px-3 border border-loki-border rounded-lg bg-loki-code"
+                    style={{
+                      marginLeft: "calc(var(--phone-gutter) + var(--phone-safe-left))",
+                      marginRight: "calc(var(--phone-gutter) + var(--phone-safe-right))",
+                    }}
+                  >
+                    {!(c.sha in diffs) && (
+                      <p className={PHONE_META} style={PHONE_TYPE.meta}>
+                        Reading the diff…
+                      </p>
+                    )}
+                    {diff === null && (
+                      <p className={PHONE_META} style={PHONE_TYPE.meta}>
+                        Nothing to show.
+                      </p>
+                    )}
+                    {diff && <Diff text={diff} />}
+                  </div>
+                )
+              }
+            />
           );
         })}
       </ul>
@@ -302,33 +338,56 @@ export function FilePage({
   const file = path.split("/").pop() ?? path;
   const dir = path.slice(0, Math.max(0, path.length - file.length - 1));
   return (
-    <div className="loki-phone-page">
-      <TopBar left={<BackButton onClick={onBack} label={agentName} />} title={file} sub={dir ? <span>{dir}/</span> : undefined} banner={banner} />
-      <Scroll>
-        <div className="loki-phone-file">
-          {content.kind === "reading" && <p className="loki-phone-meta">Reading…</p>}
-          {content.kind === "unanswered" && <p className="loki-phone-meta">Nothing to show here (binary, too large, or gone).</p>}
-          {content.kind === "read" && markdown && (
-            <div className="loki-phone-md loki-phone-body">
-              <Markdown remarkPlugins={[remarkGfm]} components={SHIFTED_HEADINGS}>
-                {stripFrontmatter(content.value)}
-              </Markdown>
-            </div>
-          )}
-          {content.kind === "read" && !markdown && <pre className="loki-phone-file-code">{content.value}</pre>}
-        </div>
-      </Scroll>
-      <div className="loki-phone-file-bar">
-        <Button
-          size="touch"
-          tone="brass"
-          block
-          onClick={() => mainChat(agentId, `Please update ${path}: `)}
-          title="Opens the agent's main chat with the request started"
+    <PageShell
+      left={<BackButton onClick={onBack} label={agentName} />}
+      title={file}
+      sub={dir ? <span>{dir}/</span> : undefined}
+      banner={banner}
+      after={
+        <div
+          className="flex-none border-t border-loki-border bg-loki-bg"
+          style={{
+            padding:
+              "var(--phone-space-2) calc(var(--phone-gutter) + var(--phone-safe-right)) calc(var(--phone-space-2) + var(--phone-safe-bottom)) calc(var(--phone-gutter) + var(--phone-safe-left))",
+          }}
         >
-          Ask {agentName} to update this
-        </Button>
+          <Button
+            size="touch"
+            tone="brass"
+            block
+            className="justify-center"
+            onClick={() => mainChat(agentId, `Please update ${path}: `)}
+            title="Opens the agent's main chat with the request started"
+          >
+            Ask {agentName} to update this
+          </Button>
+        </div>
+      }
+    >
+      <div className="[overflow-wrap:anywhere]">
+        {content.kind === "reading" && (
+          <p className={PHONE_META} style={PHONE_TYPE.meta}>
+            Reading…
+          </p>
+        )}
+        {content.kind === "unanswered" && (
+          <p className={PHONE_META} style={PHONE_TYPE.meta}>
+            Nothing to show here (binary, too large, or gone).
+          </p>
+        )}
+        {content.kind === "read" && markdown && (
+          <div className="loki-md" style={PHONE_TYPE.body}>
+            <Markdown remarkPlugins={[remarkGfm]} components={SHIFTED_HEADINGS}>
+              {stripFrontmatter(content.value)}
+            </Markdown>
+          </div>
+        )}
+        {content.kind === "read" && !markdown && (
+          <pre className="m-0 font-mono whitespace-pre-wrap [overflow-wrap:anywhere]" style={PHONE_TYPE.meta}>
+            {content.value}
+          </pre>
+        )}
       </div>
-    </div>
+    </PageShell>
   );
 }

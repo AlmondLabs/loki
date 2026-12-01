@@ -143,7 +143,7 @@ describe("the Inbox card's suggestions (plan 049)", () => {
   });
   test("the card's head says how many wait, as a button", () => {
     const html = inPage(createElement(Card, { item: item(), role: "top", style: {}, suggestions: 2, onSuggestions: () => {} }));
-    expect(html).toMatch(/<button[^>]*loki-phone-card-suggestions[^>]*>2 suggestions<\/button>/);
+    expect(html).toMatch(/<button[^>]*>2 suggestions<\/button>/);
   });
   test("without them the card draws none", () => {
     expect(render(item(), actions())).not.toContain("loki-suggestions");
@@ -230,8 +230,8 @@ describe("a Jira card's ticket inside the phone's card (plan 089)", () => {
     const html = ticketCard(jiraItem());
     expect(html).toContain("OPS-7 · Rotate the keys");
     expect(html).toContain("· Task · Operations");
-    expect(html).toMatch(/class="loki-jira-summary[^"]*"[^>]*>Rotate the keys</);
-    expect(html.indexOf("loki-phone-card-head")).toBeLessThan(html.indexOf("loki-jira-head"));
+    expect(html).toMatch(/>Rotate the keys</);
+    expect(html.indexOf("loki-phone-card-head")).toBeLessThan(html.indexOf("text-loki-mark-jira"));
     expect(html).toContain("Was In progress · Ada Lovelace");
     expect(html).toContain("Comments · 2");
     expect(html).not.toContain("watching");

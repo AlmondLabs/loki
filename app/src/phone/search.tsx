@@ -7,7 +7,7 @@ import { Avatar, PhoneRow, RowIcon, RowSection } from "./rows";
 import { cleanQuery } from "../shared/search";
 import { buildIndex, recentPlaceHits, search, type GroupId, type Hit, type SearchSources } from "./search-index";
 import { recentPlaces, recentSearches, scrollMemory, useScrollMemory } from "./session";
-import { useTopClearance } from "./ui";
+import { EmptyState, PHONE_ICON_BTN, PHONE_LIST, PHONE_PAGE, PHONE_SCROLL, PHONE_TYPE, safeX, useTopClearance } from "./ui";
 
 const keepFocusInField = (e: PointerEvent) => e.preventDefault();
 
@@ -75,18 +75,29 @@ export function Search({
       : link === "connecting"
         ? "Connecting to the Mac; showing what this phone already has."
         : null;
+  const noteCls = "m-0 py-2 text-loki-muted [overflow-wrap:anywhere]";
+  const covCls = "m-0 pt-4 pb-2 text-loki-muted [overflow-wrap:anywhere]";
   return (
-    <div className="loki-phone-page">
-      <header ref={top} className="loki-phone-topbar loki-phone-search-bar">
-        <button type="button" className="loki-phone-icon-btn" aria-label={`Back to ${backLabel}`} onClick={onBack}>
+    <div className={PHONE_PAGE}>
+      <header
+        ref={top}
+        className="absolute top-0 inset-x-0 flex items-center gap-1 pointer-events-none [&>*]:pointer-events-auto"
+        style={{
+          zIndex: "var(--phone-layer-bar)",
+          padding:
+            "calc(var(--phone-space-2) + var(--phone-safe-top)) calc(var(--phone-space-3) + var(--phone-safe-right)) var(--phone-space-3) calc(var(--phone-space-1) + var(--phone-safe-left))",
+          background: "linear-gradient(var(--loki-bg) 75%, transparent)",
+        }}
+      >
+        <button type="button" className={PHONE_ICON_BTN} aria-label={`Back to ${backLabel}`} onClick={onBack}>
           <Icon name="back" size={22} />
         </button>
-        <h1 className="loki-phone-sr-only" data-phone-heading tabIndex={-1}>
+        <h1 className="sr-only" data-phone-heading tabIndex={-1}>
           Search
         </h1>
         <form
           role="search"
-          className="loki-phone-search-field"
+          className="loki-phone-search-field flex-1 min-w-0 flex items-center min-h-11 pl-3 border border-loki-glass-edge rounded-full glass text-loki-muted"
           onSubmit={(e) => {
             e.preventDefault();
             remember();
@@ -94,11 +105,12 @@ export function Search({
             input.current?.blur();
           }}
         >
-          <Icon name="search" size={18} className="loki-phone-search-glass" />
+          <Icon name="search" size={18} className="mr-2" />
           <input
             ref={input}
             type="search"
-            className="loki-phone-search-input"
+            className="loki-phone-search-input flex-1 min-w-0 min-h-11 pr-3 border-0 bg-transparent text-loki-fg appearance-none placeholder:text-loki-muted placeholder:opacity-100 [&::-webkit-search-cancel-button]:appearance-none"
+            style={PHONE_TYPE.emph}
             name="phone-search"
             value={query}
             onChange={(e) => setQuery(e.target.value.slice(0, 200))}
@@ -115,45 +127,62 @@ export function Search({
             data-form-type="other"
           />
           {query && (
-            <button type="button" className="loki-phone-search-clear" aria-label="Clear search" onPointerDown={keepFocusInField} onClick={clear}>
-              <Icon name="close" size={16} />
+            <button
+              type="button"
+              className="flex-none grid place-items-center w-11 min-h-11 p-0 border-0 rounded-xl bg-transparent text-loki-muted cursor-pointer"
+              aria-label="Clear search"
+              onPointerDown={keepFocusInField}
+              onClick={clear}
+            >
+              <Icon name="close" size={16} className="p-0.5 rounded-full bg-loki-border text-loki-fg" />
             </button>
           )}
         </form>
       </header>
-      <p id="loki-phone-search-coverage" className="loki-phone-sr-only">
+      <p id="loki-phone-search-coverage" className="sr-only">
         {COVERAGE}
       </p>
-      <p className="loki-phone-sr-only" aria-live="polite">
+      <p className="sr-only" aria-live="polite">
         {typed ? (found ? `${found} ${found === 1 ? "result" : "results"}` : "No results") : ""}
       </p>
-      <div ref={scroller} className="loki-phone-scroll loki-phone-scroll--flush">
-        {link === "offline" && <p className="loki-phone-search-note">The Mac is unreachable. Searching what this phone already loaded.</p>}
-        {partial && <p className="loki-phone-search-note">{partial}</p>}
+      <div
+        ref={scroller}
+        className={PHONE_SCROLL}
+        style={{ padding: "var(--phone-top-clearance) 0 var(--phone-space-6)", scrollPaddingTop: "var(--phone-top-clearance)" }}
+      >
+        {link === "offline" && (
+          <p className={noteCls} style={{ ...safeX(), ...PHONE_TYPE.meta, lineHeight: "var(--phone-leading)" }}>
+            The Mac is unreachable. Searching what this phone already loaded.
+          </p>
+        )}
+        {partial && (
+          <p className={noteCls} style={{ ...safeX(), ...PHONE_TYPE.meta, lineHeight: "var(--phone-leading)" }}>
+            {partial}
+          </p>
+        )}
         {typed ? (
           groups.length > 0 ? (
             <>
               {groups.map((g) => (
                 <RowSection key={g.id} icon={GROUP_ICON[g.id]} title={g.title} count={g.total}>
-                  <ul aria-label={g.title} className="loki-phone-list">
+                  <ul aria-label={g.title} className={PHONE_LIST}>
                     {g.hits.map((h) => (
                       <HitRow key={h.key} hit={h} onOpen={() => open(h)} />
                     ))}
                   </ul>
                   {g.total > g.hits.length && (
-                    <p className="loki-phone-search-note">
+                    <p className={noteCls} style={{ ...safeX(), ...PHONE_TYPE.meta, lineHeight: "var(--phone-leading)" }}>
                       Showing {g.hits.length} of {g.total}. Keep typing to narrow.
                     </p>
                   )}
                 </RowSection>
               ))}
-              <p className="loki-phone-search-coverage">{COVERAGE}</p>
+              <p className={covCls} style={{ ...safeX(), ...PHONE_TYPE.meta, lineHeight: "var(--phone-leading)" }}>
+                {COVERAGE}
+              </p>
             </>
           ) : (
-            <div className="loki-phone-empty">
-              <p className="loki-phone-headline loki-phone-search-miss">No matches for “{typed}”</p>
-              <p>{COVERAGE}</p>
-            </div>
+            <EmptyState headline={`No matches for “${typed}”`} body={COVERAGE} status={false} />
           )
         ) : (
           <>
@@ -166,22 +195,24 @@ export function Search({
                 }}
               >
                 {recent.map((r) => (
-                  <li key={r} className="loki-phone-row-item">
+                  <li key={r} className="relative flex items-stretch">
                     <button
                       type="button"
-                      className="loki-phone-row loki-phone-row--quiet"
+                      className="loki-phone-row flex-1 min-w-0 flex items-center gap-3 min-h-13 w-full py-2 pr-0 border-0 bg-transparent text-loki-fg text-left cursor-pointer select-none active:bg-loki-hover"
+                      style={{ paddingLeft: "calc(var(--phone-gutter) + var(--phone-safe-left))" }}
                       onClick={() => (setQuery(r), recentSearches.add(r), setRecent(recentSearches.read()))}
                     >
                       <RowIcon name="clock" />
-                      <span className="loki-phone-row-copy">
-                        <span className="loki-phone-row-title">
-                          <span className="loki-phone-ellipsis">{r}</span>
+                      <span className="flex-1 min-w-0 grid gap-0.5">
+                        <span className="flex items-center gap-1 min-w-0 leading-tight font-normal" style={PHONE_TYPE.emph}>
+                          <span className="min-w-0 truncate">{r}</span>
                         </span>
                       </span>
                     </button>
                     <button
                       type="button"
-                      className="loki-phone-icon-btn loki-phone-search-remove"
+                      className={`${PHONE_ICON_BTN} self-center text-loki-muted`}
+                      style={{ marginRight: "calc(var(--phone-space-1) + var(--phone-safe-right))" }}
                       aria-label={`Remove “${r}” from recent searches`}
                       onClick={() => {
                         recentSearches.remove(r);
@@ -208,12 +239,11 @@ export function Search({
               </Recents>
             )}
             {recent.length === 0 && places.length === 0 ? (
-              <div className="loki-phone-empty">
-                <p className="loki-phone-headline">Search this phone</p>
-                <p>{COVERAGE}</p>
-              </div>
+              <EmptyState headline="Search this phone" body={COVERAGE} status={false} />
             ) : (
-              <p className="loki-phone-search-coverage">{COVERAGE}</p>
+              <p className={covCls} style={{ ...safeX(), ...PHONE_TYPE.meta, lineHeight: "var(--phone-leading)" }}>
+                {COVERAGE}
+              </p>
             )}
           </>
         )}
@@ -224,14 +254,25 @@ export function Search({
 
 function Recents({ title, onClear, children }: { title: string; onClear: () => void; children: ReactNode }) {
   return (
-    <section className="loki-phone-search-recents" aria-label={title}>
-      <div className="loki-phone-search-head">
-        <h2 className="loki-phone-search-head-title">{title}</h2>
-        <button type="button" className="loki-phone-search-clear-all" aria-label={`Clear ${title.toLowerCase()}`} onClick={onClear}>
+    <section className="pb-2" aria-label={title}>
+      <div
+        className="flex items-center gap-2 pt-2"
+        style={{ paddingLeft: "calc(var(--phone-gutter) + var(--phone-safe-left))", paddingRight: "calc(var(--phone-space-1) + var(--phone-safe-right))" }}
+      >
+        <h2 className="flex-1 min-w-0 m-0 font-bold text-loki-muted" style={PHONE_TYPE.meta}>
+          {title}
+        </h2>
+        <button
+          type="button"
+          className="min-w-11 min-h-11 px-3 border-0 rounded-full bg-transparent text-phone-link cursor-pointer"
+          style={PHONE_TYPE.body}
+          aria-label={`Clear ${title.toLowerCase()}`}
+          onClick={onClear}
+        >
           Clear
         </button>
       </div>
-      <ul aria-label={title} className="loki-phone-list">
+      <ul aria-label={title} className={PHONE_LIST}>
         {children}
       </ul>
     </section>

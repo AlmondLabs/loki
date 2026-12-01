@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ReplyProposalCards, sentText } from "../app/src/workspace/reply-proposal-card.tsx";
+import { ReplyProposals as ReplyProposalsList, sentText } from "../app/src/item/proposal.tsx";
 import { SENT_MS, cardReason, failedAction, justSent, replySend, revealLabel } from "../app/src/workspace/use-reply-card.ts";
 import { ReplyProposalView } from "../app/src/item/proposal.tsx";
 import type { ReplyProposal } from "../core/frame-types.ts";
@@ -18,7 +18,7 @@ import type { ModApi, ModTool, OutgoingMessage, SectionInput } from "../daemon/m
 import { ModRegistry } from "../daemon/mods/registry.ts";
 import { AccountThreads } from "../mod/account-threads.ts";
 import { Accounts } from "../mod/accounts.ts";
-import { replyFrames } from "../mod/frames/replies.ts";
+import { replyFrames } from "../mod/frames/misc.ts";
 import { GmailClient } from "../mod/gmail.ts";
 import { jiraAccountClient, type JiraSecret } from "../mod/jira.ts";
 import { jiraOutsideSource } from "../mod/jira-sync.ts";
@@ -1653,7 +1653,7 @@ describe("the reply card (plan 067, U10; plan 2026-11-14-1134, U7)", () => {
     conversation: () => ({ replyProposals: proposals }),
     replies: { decide: () => Promise.resolve({ done: true, message: null, proposal: null }) },
   });
-  const html = (props: Parameters<typeof ReplyProposalCards>[0]) => renderToStaticMarkup(createElement(ReplyProposalCards, { reveal: null, ...props }));
+  const html = (props: Parameters<typeof ReplyProposalsList>[0]) => renderToStaticMarkup(createElement(ReplyProposalsList, { reveal: null, ...props }));
   const desktop = (p: ReplyProposal, blocked: string | null = null) =>
     renderToStaticMarkup(createElement(ReplyProposalView, { proposal: p, blocked, reveal: () => {}, onDecide: source([]).replies.decide }));
   const actions = (out: string) => [...out.matchAll(/data-action="([\w-]+)"/g)].map((m) => m[1]);
@@ -1672,7 +1672,7 @@ describe("the reply card (plan 067, U10; plan 2026-11-14-1134, U7)", () => {
     const phone = html({ source: source([proposal]), rt, touch: true });
     expect(phone).toContain(">Send<");
     expect(phone).toContain(">Reject<");
-    expect(phone).toContain("loki-btn--touch");
+    expect(phone).toContain("min-h-11");
     const slack = html({ source: source([{ ...proposal, provider: "slack", to: [], cc: [], place: "the thread in #ops" }]), rt });
     expect(slack).toContain("in the thread in #ops");
   });
@@ -1690,7 +1690,7 @@ describe("the reply card (plan 067, U10; plan 2026-11-14-1134, U7)", () => {
     expect(out).toContain("Sends from your account with your signature");
     expect(out).not.toContain("draft");
     const cards = html({ source: source([{ ...proposal, attachments: files }]), rt, reveal: () => {} });
-    expect(actions(cards)).toEqual(["reveal", "remove-file", "reveal", "remove-file", "approve", "reject"]);
+    expect(actions(cards)).toEqual(["reveal", "remove-file", "reveal", "remove-file", "approve", "edit", "reject"]);
   });
 
   test("the phone card shows file names and sizes without Show in Finder, its Remove at touch size", () => {
@@ -1698,7 +1698,7 @@ describe("the reply card (plan 067, U10; plan 2026-11-14-1134, U7)", () => {
     expect(phone).toContain("invoice.pdf (482 KB)");
     expect(phone).toContain("hours.csv (300 B)");
     expect(phone).not.toContain("Show in");
-    expect(phone).toMatch(/loki-btn--touch[^>]*data-action="remove-file"/);
+    expect(phone).toMatch(/data-action="remove-file"[^>]*class="[^"]*min-h-11/);
     expect(html({ source: source([proposal]), rt })).not.toContain("data-attachments");
   });
 

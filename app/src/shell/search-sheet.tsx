@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { ListIcon, Sheet } from "../components";
+import { LIST_CLS, LIST_ITEM_CLS, LIST_ROW_COPY, LIST_ROW_NAME, LIST_ROW_PREVIEW, LIST_ROW_TITLE, ListIcon, Sheet } from "../components";
 import { AgentFace } from "../workspace/agent-chip";
 import { Icon } from "../shared/icons";
 import { cleanQuery } from "../shared/search";
@@ -10,7 +10,13 @@ import {
   ModelRow,
   ModelSwitchFoot,
   ModelSwitchList,
+  SEARCH_EMPTY,
+  SEARCH_GROUP,
+  SEARCH_GROUP_HEAD,
+  SEARCH_GROUP_TITLE,
+  SEARCH_MISS,
   modelOptionId,
+  searchRowClass,
   switcherGroups,
   useModelSwitch,
   type SwitchRow,
@@ -18,7 +24,6 @@ import {
 } from "../chat/model-switcher";
 import { preferredModelEntry } from "../chat/model-picker";
 import { selectionOf, type ReasoningEffort } from "../../../core/models.ts";
-import "./search-sheet.css";
 
 const keepFocusInField = (e: PointerEvent) => e.preventDefault();
 
@@ -189,12 +194,13 @@ export function SearchSheet({
       width={640}
       top="10vh"
       clear
-      className="loki-search"
+      className="overflow-hidden"
+      style={{ maxHeight: "min(560px, 80vh)" }}
       cardProps={{ "data-search": "" }}
     >
       <form
         role="search"
-        className="loki-search-bar"
+        className="m-0 flex flex-none items-center gap-3 border-b border-loki-border px-4 py-3"
         onSubmit={(e) => {
           e.preventDefault();
           if (inModels) {
@@ -202,13 +208,13 @@ export function SearchSheet({
           } else if (current) take(current);
         }}
       >
-        <Icon name="search" size={18} className="loki-search-glass" />
+        <Icon name="search" size={18} className="text-loki-muted" />
         {scoped && (
-          <span className="loki-search-scope">
+          <span className="inline-flex flex-none items-center gap-0.5 rounded-full bg-loki-selection py-0.5 pl-2 pr-1 text-xs font-semibold text-loki-fg">
             {inModels ? "Models" : "Permissions"}
             <button
               type="button"
-              className="loki-search-scope-x"
+              className="grid size-4 cursor-default place-items-center rounded-full border-0 bg-transparent p-0 text-loki-muted"
               aria-label="Search everything"
               tabIndex={-1}
               onPointerDown={(e) => e.preventDefault()}
@@ -219,7 +225,7 @@ export function SearchSheet({
           </span>
         )}
         <input
-          className="loki-search-input"
+          className="min-w-0 flex-1 border-0 bg-transparent py-1 font-sans text-base leading-snug text-loki-fg placeholder:text-loki-muted placeholder:opacity-100"
           value={query}
           onChange={(e) => {
             const text = e.target.value.slice(0, 200);
@@ -275,20 +281,20 @@ export function SearchSheet({
       <p className="sr-only" aria-live="polite">
         {!inModels && typed ? (found ? `${found} ${found === 1 ? "result" : "results"}` : "No results") : ""}
       </p>
-      <div ref={scroller} className="loki-search-body">
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto p-2">
         {inModels ? (
           models ? (
             <ModelSwitchList sw={sw} query={typed} />
           ) : (
-            <div className="loki-search-empty">
-              <p className="loki-search-miss">Open a chat to switch its model</p>
+            <div className={SEARCH_EMPTY}>
+              <p className={SEARCH_MISS}>Open a chat to switch its model</p>
             </div>
           )
         ) : inModes ? (
           modes ? (
             <>
               <div id={LIST_ID} role="listbox" aria-label="Permission modes">
-                <ul className="loki-list" role="presentation">
+                <ul className={LIST_CLS} role="presentation">
                   {modeHits.map((m, i) => (
                     <ModeRow
                       key={m.id}
@@ -302,25 +308,29 @@ export function SearchSheet({
                 </ul>
               </div>
               {modeHits.length === 0 && (
-                <div className="loki-search-empty">
-                  <p className="loki-search-miss">No mode matches “{typed}”</p>
+                <div className={SEARCH_EMPTY}>
+                  <p className={SEARCH_MISS}>No mode matches “{typed}”</p>
                 </div>
               )}
             </>
           ) : (
-            <div className="loki-search-empty">
-              <p className="loki-search-miss">Open a chat to change its permission mode</p>
+            <div className={SEARCH_EMPTY}>
+              <p className={SEARCH_MISS}>Open a chat to change its permission mode</p>
             </div>
           )
         ) : (
           <>
             {!typed && places.length > 0 && (
-              <div className="loki-search-group-head">
-                <span id="loki-search-recent" className="loki-search-group-title">
+              <div className={SEARCH_GROUP_HEAD}>
+                <span id="loki-search-recent" className={SEARCH_GROUP_TITLE}>
                   Recent
                 </span>
                 <span className="flex-1" />
-                <button type="button" className="loki-search-clear" onClick={() => (recentPlaces.clear(), setPlaceKeys([]))}>
+                <button
+                  type="button"
+                  className="cursor-pointer rounded-md border-0 bg-transparent px-1 py-0 font-sans text-xs text-loki-muted hover:text-loki-fg"
+                  onClick={() => (recentPlaces.clear(), setPlaceKeys([]))}
+                >
                   Clear
                 </button>
               </div>
@@ -333,7 +343,7 @@ export function SearchSheet({
                   </Group>
                 ))
               ) : (
-                <ul className="loki-list" role="presentation">
+                <ul className={LIST_CLS} role="presentation">
                   {places.map((h, i) => hitRow(h, i))}
                 </ul>
               )}
@@ -379,14 +389,14 @@ export function SearchSheet({
               )}
             </div>
             {typed && rows.length === 0 && (
-              <div className="loki-search-empty">
-                <p className="loki-search-miss">No matches for “{typed}”</p>
+              <div className={SEARCH_EMPTY}>
+                <p className={SEARCH_MISS}>No matches for “{typed}”</p>
               </div>
             )}
             {!typed && places.length === 0 && (
-              <div className="loki-search-empty">
-                <p className="loki-search-miss">Search loki</p>
-                <p className="loki-meta loki-meta--wrap">Chats and pages you open show here.</p>
+              <div className={SEARCH_EMPTY}>
+                <p className={SEARCH_MISS}>Search loki</p>
+                <p className="loki-meta loki-meta--wrap m-0">Chats and pages you open show here.</p>
               </div>
             )}
           </>
@@ -395,9 +405,11 @@ export function SearchSheet({
       {inModels ? (
         models && <ModelSwitchFoot sw={{ ...sw, pick: (row, effort) => pickModel(row, effort) }} />
       ) : inModes ? (
-        <p className="loki-meta loki-meta--wrap loki-search-coverage">Applies to this chat. ↑ ↓ to move, {formatKeys("enter")} to change.</p>
+        <p className="loki-meta loki-meta--wrap m-0 flex-none border-t border-loki-border px-4 py-2">
+          Applies to this chat. ↑ ↓ to move, {formatKeys("enter")} to change.
+        </p>
       ) : (
-        <p id="loki-search-coverage" className="loki-meta loki-meta--wrap loki-search-coverage">
+        <p id="loki-search-coverage" className="loki-meta loki-meta--wrap m-0 flex-none border-t border-loki-border px-4 py-2">
           {coverageLine({ commands: commands.length > 0, chat: models !== null })} ↑ ↓ to move, {formatKeys("enter")} to open.
         </p>
       )}
@@ -419,15 +431,15 @@ function ModeRow({
   onPick: () => void;
 }) {
   return (
-    <li id={optionId(`mode:${mode.id}`)} role="option" aria-selected={selected} className="loki-list-item">
-      <div className="loki-list-row loki-search-row" onPointerDown={(e) => e.preventDefault()} onPointerMove={selected ? undefined : onPoint} onClick={onPick}>
-        <span className="loki-list-row-copy">
-          <span className="loki-list-row-title">
-            <span className="loki-list-row-name">{mode.label}</span>
+    <li id={optionId(`mode:${mode.id}`)} role="option" aria-selected={selected} className={LIST_ITEM_CLS}>
+      <div className={searchRowClass(selected)} onPointerDown={(e) => e.preventDefault()} onPointerMove={selected ? undefined : onPoint} onClick={onPick}>
+        <span className={LIST_ROW_COPY}>
+          <span className={LIST_ROW_TITLE}>
+            <span className={LIST_ROW_NAME}>{mode.label}</span>
           </span>
-          {mode.description && <span className="loki-list-row-preview">{mode.description}</span>}
+          {mode.description && <span className={LIST_ROW_PREVIEW}>{mode.description}</span>}
         </span>
-        {current && <Icon name="check" size={16} className="loki-model-switch-check" />}
+        {current && <Icon name="check" size={16} className="flex-none text-loki-accent" />}
       </div>
     </li>
   );
@@ -435,14 +447,14 @@ function ModeRow({
 
 function CommandRow({ command, selected, onPoint, onRun }: { command: CommandHit; selected: boolean; onPoint: () => void; onRun: () => void }) {
   return (
-    <li id={optionId(`command:${command.id}`)} role="option" aria-selected={selected} className="loki-list-item">
-      <div className="loki-list-row loki-search-row" onPointerDown={(e) => e.preventDefault()} onPointerMove={selected ? undefined : onPoint} onClick={onRun}>
-        <span className="loki-list-row-lead">
+    <li id={optionId(`command:${command.id}`)} role="option" aria-selected={selected} className={LIST_ITEM_CLS}>
+      <div className={searchRowClass(selected)} onPointerDown={(e) => e.preventDefault()} onPointerMove={selected ? undefined : onPoint} onClick={onRun}>
+        <span className="relative inline-flex flex-none">
           <ListIcon name="menu" />
         </span>
-        <span className="loki-list-row-copy">
-          <span className="loki-list-row-title">
-            <span className="loki-list-row-name">{command.label}</span>
+        <span className={LIST_ROW_COPY}>
+          <span className={LIST_ROW_TITLE}>
+            <span className={LIST_ROW_NAME}>{command.label}</span>
           </span>
         </span>
         {command.keys && (
@@ -468,14 +480,14 @@ function groupStarts(groups: ReadonlyArray<{ hits: readonly unknown[] }>): numbe
 function Group({ title, note, children }: { title: string; note?: string | null; children: ReactNode }) {
   const id = `loki-search-group-${title.toLowerCase()}`;
   return (
-    <div role="group" aria-labelledby={id} className="loki-search-group">
-      <div className="loki-search-group-head">
-        <span id={id} className="loki-search-group-title">
+    <div role="group" aria-labelledby={id} className={SEARCH_GROUP}>
+      <div className={SEARCH_GROUP_HEAD}>
+        <span id={id} className={SEARCH_GROUP_TITLE}>
           {title}
         </span>
         {note && <span className="loki-meta">{note}</span>}
       </div>
-      <ul className="loki-list" role="presentation">
+      <ul className={LIST_CLS} role="presentation">
         {children}
       </ul>
     </div>
@@ -497,14 +509,14 @@ function HitRow({
 }) {
   const lead = "agent" in hit.lead ? <AgentFace name={hit.lead.agent.name} src={avatar(hit.lead.agent.id)} /> : <ListIcon name={hit.lead.icon} />;
   return (
-    <li id={optionId(hit.key)} role="option" aria-selected={selected} className="loki-list-item" data-dim={hit.dim || undefined} data-launch={hit.key}>
-      <div className="loki-list-row loki-search-row" onPointerDown={keepFocusInField} onPointerMove={selected ? undefined : onPoint} onClick={onOpen}>
-        <span className="loki-list-row-lead">{lead}</span>
-        <span className="loki-list-row-copy">
-          <span className="loki-list-row-title">
-            <span className="loki-list-row-name">{hit.title}</span>
+    <li id={optionId(hit.key)} role="option" aria-selected={selected} className={LIST_ITEM_CLS} data-dim={hit.dim || undefined} data-launch={hit.key}>
+      <div className={searchRowClass(selected)} onPointerDown={keepFocusInField} onPointerMove={selected ? undefined : onPoint} onClick={onOpen}>
+        <span className="relative inline-flex flex-none">{lead}</span>
+        <span className={LIST_ROW_COPY}>
+          <span className={LIST_ROW_TITLE}>
+            <span className={LIST_ROW_NAME}>{hit.title}</span>
           </span>
-          <span className="loki-list-row-preview">{hit.preview}</span>
+          <span className={LIST_ROW_PREVIEW}>{hit.preview}</span>
         </span>
         {selected && (
           <span className="loki-meta" aria-hidden>

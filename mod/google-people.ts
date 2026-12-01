@@ -2,6 +2,7 @@ import type { GoogleContactSource } from "../core/frame-types.ts";
 import type { Accounts } from "./accounts.ts";
 import type { GoogleApp } from "./google-app.ts";
 import { GoogleAuth } from "./google-auth.ts";
+import { list, rec, str } from "./json-file.ts";
 
 const API = "https://people.googleapis.com/v1";
 /** The most results Google gives a contacts or other contacts search in one call. */
@@ -25,10 +26,6 @@ export interface GooglePeopleOptions {
   fetch?: typeof fetch;
   now?: () => Date;
 }
-
-const str = (v: unknown): string => (typeof v === "string" ? v : "");
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? (v as unknown[]) : []);
-const rec = (v: unknown): Record<string, unknown> => (typeof v === "object" && v !== null ? (v as Record<string, unknown>) : {});
 
 function contactOf(v: unknown, source: GoogleContactSource): GoogleContact | null {
   const p = rec(v);

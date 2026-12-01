@@ -1,11 +1,11 @@
-@import "tailwindcss";
+@import "../../app/src/styles.css";
 @source "../../app/src";
 @source ".";
-@import "../../app/src/kit/tokens.css";
-@import "../../app/src/components/components.css";
 
 html,
-body {
+body,
+#root {
+  height: auto;
   margin: 0;
   background: var(--loki-bg);
   color: var(--loki-fg);

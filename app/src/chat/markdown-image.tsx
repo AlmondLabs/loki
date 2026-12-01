@@ -1,5 +1,4 @@
 import { useState, type ImgHTMLAttributes } from "react";
-import "./chat.css";
 
 export function isRemoteImage(src: string, base: string = location.href): boolean {
   try {
@@ -15,13 +14,18 @@ export function isRemoteImage(src: string, base: string = location.href): boolea
 export function MarkdownImage({ src, alt }: ImgHTMLAttributes<HTMLImageElement>) {
   const [shown, setShown] = useState(false);
   if (typeof src !== "string" || !src) return null;
-  if (shown || !isRemoteImage(src)) return <img src={src} alt={alt ?? ""} referrerPolicy="no-referrer" className="loki-md-img" />;
+  if (shown || !isRemoteImage(src)) return <img src={src} alt={alt ?? ""} referrerPolicy="no-referrer" className="h-auto max-w-full rounded-md" />;
   let host = src;
   try {
     host = new URL(src).host;
   } catch {}
   return (
-    <button type="button" className="loki-md-remote" title={src} onClick={() => setShown(true)}>
+    <button
+      type="button"
+      className="my-0.5 max-w-full cursor-pointer truncate rounded-md border border-dashed border-loki-border bg-transparent px-2 py-0.5 font-sans text-xs text-loki-muted hover:border-loki-muted hover:text-loki-fg"
+      title={src}
+      onClick={() => setShown(true)}
+    >
       Image from {host}
       {alt ? ` · ${alt}` : ""} · show
     </button>

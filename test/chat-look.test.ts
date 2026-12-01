@@ -23,7 +23,7 @@ describe("the approval", () => {
 });
 
 describe("the thread under the floating header and dock", () => {
-  const css = readFileSync(join(import.meta.dirname, "..", "app", "src", "components", "components.css"), "utf8");
+  const css = readFileSync(join(import.meta.dirname, "..", "app", "src", "styles.css"), "utf8");
   test("pads itself by the measured heights", () => {
     expect(css).toMatch(/padding-top: calc\(var\(--loki-header-height\) \+ 20px\);/);
     expect(css).toMatch(/padding-bottom: calc\(var\(--loki-dock-height\) \+ 20px\);/);
@@ -37,7 +37,7 @@ describe("the thread under the floating header and dock", () => {
 
   test("the dock is measured again when it comes back: kept in state, not in a ref that re-runs nothing", () => {
     const src = readFileSync(join(import.meta.dirname, "..", "app", "src", "chat", "conversation.tsx"), "utf8");
-    expect(src).toMatch(/ref=\{setDockEl\} className=\{proposals \? "loki-dock/);
+    expect(src).toMatch(/ref=\{setDockEl\}\s+className=\{touch \? "loki-dock" : "loki-dock px-5"\}/);
     expect(src).toMatch(/useCallback\(\(\) => dockEl, \[dockEl\]\)/);
   });
 });
@@ -95,12 +95,12 @@ describe("Flow (U6)", () => {
     const moves = { read: noop, later: noop, archive: noop, label: noop };
     const out = html(createElement(OutsideItemActions, { facts, thread: { kind: "loading" }, typing: false, moves, picking: false, onHandoff: noop }));
     expect([...out.matchAll(/aria-label="([^"]+)"/g)].map((m) => m[1])).toEqual(["Card actions", "Hand Off", "Label", "Later", "Mark as Read", "Archive"]);
-    expect(out).toMatch(/class="loki-toolbar-item loki-toolbar-item--prominent" aria-label="Archive" title="[^"]*\(⌘E\)"/);
+    expect(out).toMatch(/<button[^>]*data-prominent="true"[^>]*bg-loki-affirm[^>]*aria-label="Archive" title="[^"]*\(⌘E\)"/);
     expect(out).not.toContain("<kbd");
   });
 
   test("an outside Flow card's reply box is the glass capsule", () => {
-    const css = readFileSync(join(import.meta.dirname, "..", "app", "src", "components", "components.css"), "utf8");
+    const css = readFileSync(join(import.meta.dirname, "..", "app", "src", "styles.css"), "utf8");
     expect(css).toMatch(/\.loki-flow-card \[data-reply-box\] \[data-slot="input-group"\] \{[^}]*var\(--loki-glass-strong\)/);
   });
 });
@@ -221,8 +221,8 @@ describe("a Flow card asks one thing at a time (U16)", () => {
         openTitle: "Open Chat (O)",
       }),
     );
-    expect(title).toContain('<button type="button" class="loki-toolbar-open" title="Open Chat (O)">Signups</button>');
-    expect(title).toContain('class="loki-toolbar-dot"');
+    expect(title).toMatch(/<button type="button" class="[^"]*truncate[^"]*" title="Open Chat \(O\)">Signups<\/button>/);
+    expect(title).toContain("bg-loki-attention");
   });
 
   test("the card's moves are its header's, and the box has no row of buttons under it", () => {

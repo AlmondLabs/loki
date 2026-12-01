@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import type { SharedModels } from "../shell/command-center";
 import { Icon } from "../shared/icons";
+import { LIST_CLS, LIST_ITEM_CLS, LIST_ROW_CLS, LIST_ROW_COPY, LIST_ROW_NAME, LIST_ROW_PREVIEW, LIST_ROW_TITLE } from "../components";
 import { formatKeys } from "../shell/keymap";
 import { REASONING_EFFORTS, harnessOf, harnesses, selectionOf, type Harness, type ModelEntry, type ReasoningEffort } from "../../../core/models.ts";
 import { effortEntriesFor, effortTitle, groupModelEntries, modelLists, nameInHarness, preferredModelEntry, type ModelGroup } from "./model-picker";
-import "../shell/search-sheet.css";
 
 export interface SwitchRow {
   key: string;
@@ -180,55 +180,62 @@ export type ModelSwitch = ReturnType<typeof useModelSwitch>;
 
 export const modelOptionId = optionId;
 
+export const SEARCH_EMPTY = "flex flex-col items-start gap-1 px-3 py-4";
+export const SEARCH_MISS = "m-0 text-sm font-bold text-loki-fg";
+export const SEARCH_GROUP = "py-1";
+export const SEARCH_GROUP_HEAD = "flex min-h-6 items-baseline gap-2 px-3 pt-1 pb-0.5";
+export const SEARCH_GROUP_TITLE = "text-xs font-bold text-loki-muted";
+export const searchRowClass = (selected: boolean) => `${LIST_ROW_CLS} min-h-9${selected ? " bg-loki-selection text-loki-fg" : ""}`;
+
 export function ModelSwitchList({ sw, query }: { sw: ModelSwitch; query: string }) {
   if (!sw.loaded)
     return (
-      <div className="loki-search-empty">
-        <p className="loki-search-miss">Loading models…</p>
+      <div className={SEARCH_EMPTY}>
+        <p className={SEARCH_MISS}>Loading models…</p>
       </div>
     );
   if (!sw.groups.length)
     return (
-      <div className="loki-search-empty">
-        <p className="loki-search-miss">{query ? `No model matches “${query}”` : "No models from the harness"}</p>
+      <div className={SEARCH_EMPTY}>
+        <p className={SEARCH_MISS}>{query ? `No model matches “${query}”` : "No models from the harness"}</p>
       </div>
     );
   return (
     <div id={LIST_ID} role="listbox" aria-label="Models">
       {sw.groups.map((g) => (
-        <div key={g.id} role="group" aria-label={g.title} className="loki-search-group">
-          <div className="loki-search-group-head">
-            <span className="loki-search-group-title">{g.title}</span>
+        <div key={g.id} role="group" aria-label={g.title} className={SEARCH_GROUP}>
+          <div className={SEARCH_GROUP_HEAD}>
+            <span className={SEARCH_GROUP_TITLE}>{g.title}</span>
             {g.hidden > 0 && <span className="loki-meta">{`${g.hidden} more: type more letters`}</span>}
           </div>
-          <ul className="loki-list" role="presentation">
+          <ul className={LIST_CLS} role="presentation">
             {g.rows.map((r) => (
               <ModelRow key={r.key} row={r} selected={r === sw.active} onPoint={() => sw.point(r.key)} onPick={() => sw.pick(r)} />
             ))}
           </ul>
         </div>
       ))}
-      {!query && <p className="loki-meta loki-model-switch-more">Type to search every model</p>}
+      {!query && <p className="loki-meta m-0 px-3 py-1">Type to search every model</p>}
     </div>
   );
 }
 
 export function ModelRow({ row: r, selected, onPoint, onPick }: { row: SwitchRow; selected: boolean; onPoint: () => void; onPick: () => void }) {
   return (
-    <li id={optionId(r.key)} role="option" aria-selected={selected} aria-disabled={r.off || undefined} className="loki-list-item" data-dim={r.off || undefined}>
+    <li id={optionId(r.key)} role="option" aria-selected={selected} aria-disabled={r.off || undefined} className={LIST_ITEM_CLS} data-dim={r.off || undefined}>
       <div
-        className="loki-list-row loki-search-row"
+        className={searchRowClass(selected)}
         onPointerDown={(e) => e.preventDefault()}
         onPointerMove={r.off || selected ? undefined : onPoint}
         onClick={onPick}
       >
-        <span className="loki-list-row-copy">
-          <span className="loki-list-row-title">
-            <span className="loki-list-row-name">{r.name}</span>
+        <span className={LIST_ROW_COPY}>
+          <span className={LIST_ROW_TITLE}>
+            <span className={LIST_ROW_NAME}>{r.name}</span>
           </span>
-          {r.line && <span className="loki-list-row-preview">{r.line}</span>}
+          {r.line && <span className={LIST_ROW_PREVIEW}>{r.line}</span>}
         </span>
-        {r.current && <Icon name="check" size={16} className="loki-model-switch-check" />}
+        {r.current && <Icon name="check" size={16} className="flex-none text-loki-accent" />}
       </div>
     </li>
   );
@@ -237,10 +244,10 @@ export function ModelRow({ row: r, selected, onPoint, onPick }: { row: SwitchRow
 export function ModelSwitchFoot({ sw }: { sw: ModelSwitch }) {
   const { active, offered, shownEffort } = sw;
   return (
-    <div className="loki-model-switch-foot">
+    <div className="flex flex-none items-center justify-between gap-3 border-t border-loki-border py-2 pl-4 pr-3">
       {offered.length > 0 && active ? (
-        <div role="radiogroup" aria-label={`Effort for ${active.name}`} className="loki-model-switch-efforts">
-          <span className="loki-meta">Effort</span>
+        <div role="radiogroup" aria-label={`Effort for ${active.name}`} className="flex items-center gap-1">
+          <span className="loki-meta mr-1">Effort</span>
           {offered.map((e) => (
             <button
               key={e}
@@ -248,7 +255,9 @@ export function ModelSwitchFoot({ sw }: { sw: ModelSwitch }) {
               role="radio"
               aria-checked={e === shownEffort}
               tabIndex={-1}
-              className="loki-model-switch-effort"
+              className={`cursor-default rounded-full border-0 px-2 py-0.5 font-sans text-xs ${
+                e === shownEffort ? "bg-loki-selection font-semibold text-loki-fg" : "bg-transparent text-loki-muted"
+              }`}
               onPointerDown={(ev) => ev.preventDefault()}
               onClick={() => sw.pick(active, e)}
             >

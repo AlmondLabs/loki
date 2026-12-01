@@ -6,7 +6,7 @@ import type { AccountThreads, ThreadRecord } from "./account-threads.ts";
 import { accountLabel, type AccountRecord, type Accounts } from "./accounts.ts";
 import { fenceThread, inert } from "./account-ops/fence.ts";
 import type { ThreadText } from "./account-ops/thread.ts";
-import { readJson, writeJsonAtomic } from "./json-file.ts";
+import { readJsonList, writeJsonAtomic } from "./json-file.ts";
 import { log } from "./log.ts";
 import type { CallOutcome, ChatCall } from "./suggestions.ts";
 
@@ -183,9 +183,7 @@ export class Handoff {
   }
 
   private readPending(): Pending[] {
-    const raw = readJson(this.opts.file);
-    const list = typeof raw === "object" && raw !== null ? (raw as { pending?: unknown }).pending : null;
-    return Array.isArray(list) ? list.map(parsePending).filter((p): p is Pending => p !== null) : [];
+    return readJsonList(this.opts.file, "pending", parsePending);
   }
 
   private writePending(pending: Pending[]): void {

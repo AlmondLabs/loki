@@ -72,7 +72,7 @@ describe("a Flow row", () => {
   test("a chat's says its agent, its name, a line of what was said last, and the chat's symbol", () => {
     const [row] = flowRows([attentionItem("c1", { agent_name: "ira", title: "Signups", lastAssistantText: "Done.\nMore below." })]);
     expect(text(row)).toBe("|ira|Signups|Done.|");
-    expect(renderToStaticMarkup(createElement("span", null, row.lead))).toContain("loki-list-icon");
+    expect(renderToStaticMarkup(createElement("span", null, row.lead))).toContain("lucide-message-square");
   });
 
   test("a mail's says its sender, its subject and its newest line, with no Sign In mark while its account is fine", () => {
@@ -83,7 +83,7 @@ describe("a Flow row", () => {
   test("a chat with nothing said yet still draws its third line, empty, so every row is three lines tall", () => {
     const [row] = flowRows([attentionItem("c1", { agent_name: "ira", title: "Signups", lastAssistantText: null })]);
     const preview = renderToStaticMarkup(createElement("span", null, row.preview));
-    expect(preview).toContain('<span class="loki-flow-row-subject">Signups</span><span class="loki-flow-row-line">');
+    expect(preview).toMatch(/<span class="loki-flow-row-subject[^"]*">Signups<\/span><span class="block truncate">/);
     expect(text(row)).toMatch(/^\|ira\|Signups\|\s*\|$/);
   });
 

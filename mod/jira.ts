@@ -3,6 +3,7 @@ import type { AccountStatus } from "../core/frame-types.ts";
 import type { Accounts } from "./accounts.ts";
 import { textToAdf } from "./jira-text.ts";
 import type { JiraHistoryItem } from "./jira-text.ts";
+import { list, num, rec, str, strOrNull } from "./json-file.ts";
 import { log } from "./log.ts";
 
 export interface JiraSecret {
@@ -231,12 +232,6 @@ export interface JiraEventPageOptions {
   limit?: number;
   before?: number | null;
 }
-
-const rec = (v: unknown): Record<string, unknown> => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
-const str = (v: unknown): string => (typeof v === "string" ? v : "");
-const strOrNull = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
-const num = (v: unknown): number => (typeof v === "number" ? v : 0);
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? (v as unknown[]) : []);
 
 /**
  * A time Jira gave (`2026-11-10T19:35:27.259+0530`) in UTC to the millisecond, so times from people in different zones

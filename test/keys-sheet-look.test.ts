@@ -13,7 +13,7 @@ const sheet = () => createElement(KeysSheet, { segment: "chats", onClose: noop, 
 describe("the keys sheet", () => {
   test("dims nothing behind it, and names the view as the sidebar does", () => {
     const out = html(sheet());
-    expect(out).toContain("loki-sheet-veil--clear");
+    expect(out).toContain("bg-transparent");
     expect(out).toContain('aria-label="Keys for Chats"');
     expect(out).toContain(">Chats</span>");
   });

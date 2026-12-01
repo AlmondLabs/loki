@@ -44,7 +44,7 @@ describe("the item's title", () => {
     const out = html(
       createElement(OutsideItemHeader, { facts: facts({ subject }), unread: false, flash: null, went: null, cameBack: false, thread: { kind: "loading" } }),
     );
-    expect(out).toMatch(/<h2 class="loki-toolbar-name" title="a{200}"/);
+    expect(out).toMatch(/<h2 class="[^"]*truncate[^"]*" title="a{200}"/);
   });
 
   test("a chat with no labels shows no empty label chip", () => {
@@ -54,10 +54,10 @@ describe("the item's title", () => {
 });
 
 const items = (out: string) =>
-  [...out.matchAll(/<button[^>]*class="(loki-toolbar-item[^"]*)"[^>]*aria-label="([^"]+)"([^>]*)>/g)].map((m) => ({
+  [...out.matchAll(/<button\b([^>]*\baria-label="([^"]+)"[^>]*)>/g)].map((m) => ({
     label: m[2],
-    prominent: m[1].includes("--prominent"),
-    off: m[3].includes("disabled"),
+    prominent: m[1].includes('data-prominent="true"'),
+    off: /\sdisabled(?:=|\s|$)/.test(m[1]),
   }));
 
 describe("a chat card's moves as toolbar symbols (plan 2026-11-14-1330, R10)", () => {
@@ -127,8 +127,8 @@ describe("an outside card's toolbar and moves", () => {
   test("a mail's toolbar is its subject over a grey line that says it is unread; its moves are what it is given", () => {
     const out = head();
     expect(out).toMatch(/<h2[^>]*>Your invoice</);
-    expect(out).toContain('class="loki-toolbar-dot"');
-    expect(out).not.toContain("loki-toolbar-item");
+    expect(out).toContain("bg-loki-attention");
+    expect(out).not.toContain('role="group"');
     expect(head({ actions: createElement("span", null, "the moves") })).toContain("the moves");
   });
 

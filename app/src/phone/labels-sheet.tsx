@@ -1,6 +1,6 @@
-import { Button, Sheet } from "../components";
 import { LabelEditor } from "../chat/labels";
 import type { LabelView } from "../../../core/labels.ts";
+import { PhoneSheet } from "./ui";
 
 export function LabelsSheet({
   current,
@@ -14,12 +14,8 @@ export function LabelsSheet({
   onClose: () => void;
 }) {
   return (
-    <Sheet label="Labels" onClose={onClose} placement="bottom" className="loki-phone-sheet">
-      <div className="loki-phone-title">Labels</div>
+    <PhoneSheet label="Labels" title="Labels" cancelLabel="Done" onClose={onClose}>
       <LabelEditor current={current} list={list} touch onChange={onChange} />
-      <Button size="touch" tone="paper" block onClick={onClose}>
-        Done
-      </Button>
-    </Sheet>
+    </PhoneSheet>
   );
 }

@@ -1,36 +1,25 @@
 import { createHash, randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
 import type { DeviceSummary, DeviceVia } from "../core/frame-types.ts";
-import { writeJsonAtomic } from "./json-file.ts";
+import { isHexToken, isObj, readJsonList, SEEN_WRITE_INTERVAL_MS, writeJsonAtomic } from "./json-file.ts";
 
 export interface DeviceRecord extends DeviceSummary {
   /** sha256 hex of the device token. */
   token_hash: string;
 }
 
-const SEEN_WRITE_INTERVAL_MS = 60_000;
-
 export const hashToken = (token: string): string => createHash("sha256").update(token).digest("hex");
 
 export class DeviceStore {
-  private devices: DeviceRecord[] = [];
+  private devices: DeviceRecord[];
   private readonly path: string;
   private readonly now: () => number;
 
   constructor(path: string, opts: { now?: () => number } = {}) {
     this.path = path;
     this.now = opts.now ?? Date.now;
-    try {
-      const parsed = JSON.parse(readFileSync(path, "utf8")) as unknown;
-      if (Array.isArray(parsed)) {
-        this.devices = parsed.filter(
-          (d): d is DeviceRecord =>
-            typeof d === "object" && d !== null && typeof (d as DeviceRecord).id === "string" && typeof (d as DeviceRecord).token_hash === "string",
-        );
-      }
-    } catch {
-      this.devices = [];
-    }
+    this.devices = readJsonList(path, null, (d) =>
+      isObj(d) && typeof d.id === "string" && typeof d.token_hash === "string" ? (d as unknown as DeviceRecord) : null,
+    );
   }
 
   mint(name: string): { id: string; token: string } {
@@ -45,7 +34,7 @@ export class DeviceStore {
   }
 
   verify(token: string, via?: DeviceVia): DeviceRecord | null {
-    if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) return null;
+    if (!isHexToken(token)) return null;
     const hash = hashToken(token);
     const device = this.devices.find((d) => d.token_hash === hash);
     if (!device) return null;

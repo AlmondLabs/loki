@@ -186,12 +186,25 @@ export function ModeSwitch({ mode, modes, controls }: { mode: string | null; mod
       .finally(() => latest.current.controls.closeMode());
   }, [open]);
   return (
-    <span ref={chip} className="loki-mode-anchor">
+    <span ref={chip} className="relative inline-flex min-w-0 flex-initial">
       {native ? (
-        <ModeChip className="loki-model-pill loki-mode-pill" mode={mode} modes={modes} busy={controls.changingMode} onClick={controls.toggleMode} />
+        <ModeChip
+          className="relative min-h-7 min-w-0 flex-initial px-2 font-semibold text-loki-fg in-[.loki-phone]:min-h-9 in-[.loki-phone]:pr-3 in-[.loki-phone]:pl-4 loki-mode-pill"
+          mode={mode}
+          modes={modes}
+          busy={controls.changingMode}
+          onClick={controls.toggleMode}
+        />
       ) : (
         <ModeMenu
-          trigger={<ModeChip className="loki-model-pill loki-mode-pill" mode={mode} modes={modes} busy={controls.changingMode} />}
+          trigger={
+            <ModeChip
+              className="relative min-h-7 min-w-0 flex-initial px-2 font-semibold text-loki-fg in-[.loki-phone]:min-h-9 in-[.loki-phone]:pr-3 in-[.loki-phone]:pl-4 loki-mode-pill"
+              mode={mode}
+              modes={modes}
+              busy={controls.changingMode}
+            />
+          }
           open={controls.modeOpen}
           onOpenChange={(next) => (next ? !controls.modeOpen && controls.toggleMode() : controls.closeMode())}
           side="above"

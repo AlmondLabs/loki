@@ -27,9 +27,9 @@ const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticM
 describe("the Mac's chat list", () => {
   test("a running chat shows the pulsing dot in its time's place", () => {
     const out = html(createElement(ListRow, { title: "Release checklist", time: "3h", live: true, liveAtEnd: true, onOpen: () => {} }));
-    expect(out).toContain("loki-list-row-live--end");
+    expect(out).toContain('class="loki-list-row-live mx-1"');
+    expect(out).toContain('title="Working"');
     expect(out).not.toContain(">3h<");
-    expect(out).not.toContain("loki-list-row-lead");
   });
 
   test("an agent's section carries its face in the icon's place", () => {
@@ -51,9 +51,9 @@ describe("the phone's chat list", () => {
 
   test("waiting on you, the count; running, the pulsing dot; a chat away from its agent's Mac, the laptop", () => {
     const waiting = attentionItem("conv-1", { status: "question", unread: true });
-    expect(html(createElement(DeskRow, { desk: desk(), mark: waiting, onActions: null }))).toMatch(/loki-phone-badge">1</);
+    expect(html(createElement(DeskRow, { desk: desk(), mark: waiting, onActions: null }))).toMatch(/bg-phone-unread[^>]*>1</);
     const running = attentionItem("conv-1", { status: "running" });
-    expect(html(createElement(DeskRow, { desk: desk(), mark: running, onActions: null }))).toContain("loki-phone-row-live");
+    expect(html(createElement(DeskRow, { desk: desk(), mark: running, onActions: null }))).toContain("loki-live-pulse");
     const homes = { here: BOOK, of: () => ({ mac: BOOK, name: "MacBook" }) };
     const away = html(createElement(DeskRow, { desk: desk({ home: MINI, home_name: "Mac mini" }), mark: undefined, onActions: null, homes }));
     expect(away).toContain('title="lives on Mac mini, away from its agent');

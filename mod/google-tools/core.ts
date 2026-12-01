@@ -6,6 +6,9 @@ import type { ModTool, ToolContext } from "../../daemon/mods/api.ts";
 import { accountIdOf, accountLabel, servicesOf, type Accounts, type AccountRecord } from "../accounts.ts";
 import type { GmailClient } from "../gmail.ts";
 import { signInAgainFor, type GoogleAuth } from "../google-auth.ts";
+import { list, rec, str } from "../json-file.ts";
+
+export { list, rec, str };
 
 export interface GoogleToolDeps {
   accounts: Accounts;
@@ -109,10 +112,6 @@ export function count(args: Record<string, unknown>, key: string, fallback: numb
   const v = args[key];
   return typeof v === "number" && Number.isInteger(v) && v > 0 ? Math.min(v, max) : fallback;
 }
-
-export const str = (v: unknown): string => (typeof v === "string" ? v : "");
-export const list = (v: unknown): unknown[] => (Array.isArray(v) ? (v as unknown[]) : []);
-export const rec = (v: unknown): Record<string, unknown> => (typeof v === "object" && v !== null ? (v as Record<string, unknown>) : {});
 
 export function inChatFolder(ctx: Pick<ToolContext, "cwd">, path: string): string {
   if (!ctx.cwd) throw new Error("this chat has no folder to keep files in: set one for the chat first");

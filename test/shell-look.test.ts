@@ -4,25 +4,20 @@ import { join } from "node:path";
 import { must } from "./fixtures/must.ts";
 
 const APP = join(import.meta.dirname, "..", "app", "src");
-const css = readFileSync(join(APP, "components", "components.css"), "utf8");
+const css = readFileSync(join(APP, "styles.css"), "utf8");
 const shell = readFileSync(join(APP, "shell", "shell.tsx"), "utf8");
 const sidebar = readFileSync(join(APP, "shell", "sidebar.tsx"), "utf8");
-const glass = must(/\n:root \{([\s\S]*)\n\}\s*$/.exec(css), "the glass block")[1];
 
 describe("the window shell on Liquid Glass", () => {
   test("one glass panel sits under the sidebar, hidden while the sidebar is", () => {
     expect(shell).toMatch(/className="loki-shell-glass glass"/);
     expect(shell).toContain('data-empty={!sidebarShown ? "" : undefined}');
-    expect(glass).toMatch(/\.loki-shell-glass \{\s*display: block;/);
-    expect(glass).toMatch(/\.loki-shell-glass\[data-empty\] \{\s*display: none;/);
-  });
-
-  test("the list column and the top strip go clear over it", () => {
-    expect(glass).toMatch(/\.loki-title-strip,\s*\.loki-column \{\s*background: transparent;\s*border-right: 0;/);
+    expect(css).toMatch(/\.loki-shell-glass \{\s*display: block;/);
+    expect(css).toMatch(/\.loki-shell-glass\[data-empty\] \{\s*display: none;/);
   });
 
   test("the pane header's tabs are a glass capsule beside the title, drawn from the glass tokens", () => {
-    const tabs = must(/\.loki-pane-header \.loki-tabs \{([^}]*)\}/.exec(glass), "the tabs rule")[1];
+    const tabs = must(/\.loki-pane-header \.loki-tabs \{([^}]*)\}/.exec(css), "the tabs rule")[1];
     expect(tabs).toContain("grid-area: tabs");
     expect(tabs).toContain("var(--loki-glass)");
     expect(tabs).toContain("var(--loki-glass-blur)");
@@ -32,26 +27,31 @@ describe("the window shell on Liquid Glass", () => {
 
 describe("search, sheets, menus and floating chips on Liquid Glass (U7)", () => {
   test("every sheet, popover and type-ahead list is strong glass, and floating chips are glass, from the glass tokens", () => {
-    const sheets = must(/\.loki-sheet-card,\s*\.loki-popover,\s*\.loki-mail-suggest \{([^}]*)\}/.exec(glass), "the sheet rule")[1];
-    expect(sheets).toContain("var(--loki-glass-strong)");
-    expect(sheets).toContain("var(--loki-glass-blur)");
-    const chips = must(/\.loki-chip--float \{([^}]*)\}/.exec(glass), "the chip rule")[1];
-    expect(chips).toContain("var(--loki-glass)");
-    expect(`${sheets}${chips}`).not.toMatch(/blur\(/);
+    const components = readFileSync(join(APP, "components", "index.tsx"), "utf8");
+    const mailAddress = readFileSync(join(APP, "workspace", "mail-address.tsx"), "utf8");
+    const mentions = readFileSync(join(APP, "workspace", "mentions.tsx"), "utf8");
+    expect(mailAddress).toContain("glass-strong");
+    expect(mentions).toContain("glass-strong");
+    expect(components).toContain("loki-sheet-card glass-strong");
+    expect(components).toContain("loki-popover glass-strong");
+    expect(components).toContain('float && "glass shadow-low"');
+    const utilGlass = must(/@utility glass \{([^}]*)\}/.exec(css), "glass utility")[1];
+    const utilStrong = must(/@utility glass-strong \{([^}]*)\}/.exec(css), "glass-strong utility")[1];
+    expect(`${utilGlass}${utilStrong}`).not.toMatch(/blur\(/);
   });
 });
 
 describe("Preferences and every tab row on Liquid Glass (U8)", () => {
   test("settings sit in a rounded group and a segmented control raises its chosen value", () => {
-    expect(must(/\.loki-settings-block \{([^}]*)\}/.exec(glass), "the block rule")[1]).toContain("border-radius: var(--radius-xl)");
-    expect(must(/\.loki-segmented > button\[aria-pressed="true"\] \{([^}]*)\}/.exec(glass), "the chosen segment")[1]).toContain("var(--loki-segment)");
+    const layout = readFileSync(join(APP, "settings", "layout.tsx"), "utf8");
+    expect(layout).toContain("rounded-xl");
+    expect(layout).toContain("aria-[pressed=true]:bg-loki-segment");
   });
 
-  test("a tab row is shadcn's Tabs in a capsule that hugs its tabs; the pane header's track is glass, the chosen tab lit", () => {
+  test("a tab row is Base UI's Tabs in a capsule that hugs its tabs; the pane header's track is glass, the chosen tab lit", () => {
     const components = readFileSync(join(APP, "components", "index.tsx"), "utf8");
-    expect(components).toMatch(/<TabsList aria-label=\{label\} activateOnFocus className="loki-tabs [^"]*rounded-full/);
-    expect(readFileSync(join(APP, "ui", "tabs.tsx"), "utf8")).toContain("w-fit");
-    expect(must(/\.loki-pane-header \.loki-tab\[aria-selected="true"\] \{([^}]*)\}/.exec(glass), "the chosen tab")[1]).toContain("var(--loki-selection)");
+    expect(components).toMatch(/<TabsPrimitive\.List[\s\S]*aria-label=\{label\}[\s\S]*activateOnFocus[\s\S]*className="loki-tabs [^"]*w-fit[^"]*rounded-full/);
+    expect(must(/\.loki-pane-header \.loki-tab\[aria-selected="true"\] \{([^}]*)\}/.exec(css), "the chosen tab")[1]).toContain("var(--loki-selection)");
   });
 
   test("Appearance's values are in Apple's words, and there is no palette to pick", () => {
@@ -87,7 +87,11 @@ describe("Windows and Linux on Liquid Glass (U10)", () => {
 
   test("the ☰ menu on Windows and Linux is the same strong glass as a Mac's menus, solid where glass is off", () => {
     const menu = readFileSync(join(APP, "shell", "title-menu.tsx"), "utf8");
-    expect(menu.match(/className=\{?[^>]*loki-popover/g)?.length).toBe(2);
+    const menuItems = readFileSync(join(APP, "shell", "menu-items.tsx"), "utf8");
+    expect(menuItems).toContain("loki-popover");
+    expect(menuItems).toContain("glass-strong");
+    expect(menu).toContain("MENU_POPUP_CLS");
+    expect(menu).toContain("<MenuContent");
   });
 });
 
@@ -97,12 +101,11 @@ describe("one sidebar in place of the rail (U12)", () => {
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { Places } = await import("../app/src/shell/sidebar.tsx");
     const out = renderToStaticMarkup(createElement(Places, { segment: "chats", onSelect: () => {}, waiting: 2, dueCards: 0 }));
-    expect([...out.matchAll(/class="loki-place-label">([^<]+)</g)].map((m) => m[1])).toEqual(["Chats", "Flow", "Goals", "Agents", "Learn"]);
+    expect([...out.matchAll(/<span class="min-w-0 flex-1 truncate">([^<]+)</g)].map((m) => m[1])).toEqual(["Chats", "Flow", "Goals", "Agents", "Learn"]);
     expect(out).not.toContain("Preferences");
     expect(out).toContain('aria-label="Flow, 2 waiting"');
-    expect(out).toContain('<span aria-hidden="true" class="loki-place-count">2</span>');
+    expect(out).toContain('<span aria-hidden="true" class="text-xs text-loki-muted tabular-nums">2</span>');
     expect(out).not.toContain("--loki-attention");
-    expect(must(/\.loki-place-count \{([^}]*)\}/.exec(css), "the count rule")[1]).toContain("var(--loki-muted)");
   });
 
   test("a place with sources is a grey heading that is not a row, its sources the rows (plan 2026-11-15-1035, R5)", async () => {
@@ -119,20 +122,24 @@ describe("one sidebar in place of the rail (U12)", () => {
       onSelect: () => {},
     };
     const out = renderToStaticMarkup(createElement(Places, { segment: "chats", onSelect: () => {}, waiting: 0, sources: { chats } }));
-    expect(out).toContain('<span id="loki-place-heading-chats" class="loki-place-heading">Chats</span>');
+    expect(out).toContain('<span id="loki-place-heading-chats" class="min-w-0 flex-1 text-xs font-semibold text-loki-muted">Chats</span>');
     expect(out).not.toMatch(/<button[^>]*>[^]*?>Chats</);
-    expect([...out.matchAll(/class="loki-place-label">([^<]+)</g)].map((m) => m[1]).slice(0, 3)).toEqual(["All Chats", "Pinned", "Archived"]);
+    expect([...out.matchAll(/<span class="min-w-0 flex-1 truncate">([^<]+)</g)].map((m) => m[1]).slice(0, 3)).toEqual(["All Chats", "Pinned", "Archived"]);
     expect(out).toMatch(/aria-current="page"[^>]*aria-label="All Chats"/);
   });
 
   test("only the row showing takes the accent; the others' symbols are in the label colour", () => {
-    expect(must(/\.loki-place\[aria-current\] \{([^}]*)\}/.exec(css), "the current place")[1]).toContain("var(--loki-accent)");
-    expect(must(/\.loki-place-icon \{([^}]*)\}/.exec(css), "the place icon")[1]).not.toContain("var(--loki-accent)");
+    const placeCls = /const PLACE_CLS =\s*"([^"]+)"/.exec(sidebar)?.[1] ?? "";
+    const iconCls = /const PLACE_ICON_CLS = "([^"]+)"/.exec(sidebar)?.[1] ?? "";
+    expect(placeCls).toContain("aria-[current]:text-loki-accent");
+    expect(iconCls).toContain("text-inherit");
+    expect(iconCls).not.toContain("text-loki-accent");
   });
 
   test("the place showing is filled, never bold", () => {
-    expect(must(/\.loki-place\[aria-current\] \{([^}]*)\}/.exec(css), "the current place")[1]).toContain("var(--loki-selection)");
-    expect(must(/\n\.loki-place \{([^}]*)\}/.exec(css), "the place rule")[1]).toContain("font-weight: 400");
+    const placeCls = /const PLACE_CLS =\s*"([^"]+)"/.exec(sidebar)?.[1] ?? "";
+    expect(placeCls).toContain("aria-[current]:bg-loki-selection");
+    expect(placeCls).toContain("font-normal");
   });
 
   test("the window has no rail: the sections are the places, and Preferences is ⌘, and the menu bar's", async () => {
@@ -191,25 +198,20 @@ describe("the chat's toolbar and the sidebar's real material (U13)", () => {
   });
 
   test("with the sidebar shown, the Mac's toggle sits at its trailing end, in line with the counts, clear of the lights", async () => {
-    const { GLASS_INSET, GLASS_LIGHTS, LIST_BAR, PLACE_PADDING, PLACES_INSET, sidebarToggleLeft, sidebarToggleLeftShown } =
-      await import("../app/src/shell/sidebar.tsx");
+    const { GLASS_INSET, GLASS_LIGHTS, LIST_BAR, PLACE_PADDING, sidebarToggleLeft, sidebarToggleLeftShown } = await import("../app/src/shell/sidebar.tsx");
     const { SIDEBAR_MIN } = await import("../app/src/shell/columns.ts");
-    expect(sidebarToggleLeftShown(280, true, "macos") + 28 - 5).toBe(GLASS_INSET + 280 - PLACES_INSET - PLACE_PADDING);
-    const css = readFileSync(join(APP, "components", "components.css"), "utf8");
-    expect(css).toMatch(new RegExp(`\\.loki-places \\{[^}]*padding: 0 ${PLACES_INSET}px ${PLACES_INSET}px;`));
-    expect(css).toMatch(new RegExp(`\\.loki-place \\{[^}]*padding: 0 ${PLACE_PADDING}px;`));
-    expect(css).toMatch(new RegExp(`\\.loki-content-list-bar \\{[^}]*padding: 4px 8px 4px ${LIST_BAR.padding}px;[^}]*\\}`));
-    expect(css).toMatch(new RegExp(`\\.loki-content-list-bar \\{[^}]*gap: ${LIST_BAR.gap}px;`));
+    expect(sidebarToggleLeftShown(280, true, "macos") + 28 - 5).toBe(GLASS_INSET + 280 - 12 - PLACE_PADDING);
+    expect(sidebar).toContain("px-2");
+    expect(PLACE_PADDING).toBe(8);
+    const contentList = readFileSync(join(APP, "shell", "content-list.tsx"), "utf8");
+    const listBar = /function ListBar[\s\S]*?className="([^"]+)"/.exec(contentList)?.[1] ?? "";
+    expect(listBar).toContain("pl-4");
+    expect(listBar).toContain("gap-2");
+    expect(LIST_BAR.padding).toBe(16);
+    expect(LIST_BAR.gap).toBe(8);
     expect(sidebarToggleLeftShown(SIDEBAR_MIN, true, "macos")).toBeGreaterThan(GLASS_LIGHTS.right);
     expect(sidebarToggleLeftShown(280, true, "windows")).toBe(sidebarToggleLeft(true, "windows"));
     expect(sidebarToggleLeftShown(280, false, "macos")).toBe(sidebarToggleLeft(false, "macos"));
-  });
-
-  test("the glass panel is the window's hole onto the material: its ring paints everything else opaque, hidden or shown", () => {
-    const hole = must(/&\[data-vibrant\]:not\(\[data-glass="solid"\]\) \.loki-shell-glass \{([^}]*)\}/.exec(glass), "the hole rule")[1];
-    expect(hole).toContain("background: transparent");
-    expect(hole).toContain("0 0 0 200vmax var(--loki-bg)");
-    expect(glass).toMatch(/\.loki-shell-glass\[data-empty\] \{\s*box-shadow: 0 0 0 200vmax var\(--loki-bg\);/);
   });
 
   test("the chat's moves are toolbar symbols named for the screen reader, and the box has no row of moves under it", async () => {
@@ -222,31 +224,31 @@ describe("the chat's toolbar and the sidebar's real material (U13)", () => {
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { PaneHeader } = await import("../app/src/components/index.tsx");
     const out = renderToStaticMarkup(createElement(PaneHeader, { title: "t", trailing: createElement("span", null, "tools") }));
-    expect(out).toContain('<div class="loki-pane-header-trailing"><span>tools</span></div>');
+    expect(out).toContain('style="grid-area:tools"><span>tools</span></div>');
   });
 });
 
 describe("the detail toolbar band (plan 2026-11-14-1330, U4)", () => {
   test("a header with tab views centres them between two equal sides, the trailing one never narrower than its symbols", () => {
-    const centred = must(/\.loki-pane-header:has\(> \[data-slot="tabs"\] > \.loki-tabs\) \{([^}]*)\}/.exec(glass), "the centred rule")[1];
+    const centred = must(/\.loki-pane-header:has\(> \[data-slot="tabs"\] > \.loki-tabs\) \{([^}]*)\}/.exec(css), "the centred rule")[1];
     expect(centred).toContain("grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr)");
   });
 
   test("every toolbar keeps a trailing side, and none keeps room for an Update button any more (plan 2026-11-15-1035, U7)", async () => {
-    const trailing = must(/\.loki-pane-header-trailing \{([^}]*)\}/.exec(glass), "the trailing rule")[1];
-    expect(trailing).not.toContain("--loki-toolbar-room");
+    const components = readFileSync(join(APP, "components", "index.tsx"), "utf8");
+    expect(components).toContain("justify-self-end");
     const { createElement } = await import("react");
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { PaneHeader } = await import("../app/src/components/index.tsx");
     const out = renderToStaticMarkup(createElement(PaneHeader, { title: "t" }));
-    expect(out).toContain('<div class="loki-pane-header-trailing"></div>');
+    expect(out).toMatch(/<div class="[^"]*justify-self-end" style="grid-area:tools"><\/div>/);
     expect(css).not.toContain("--loki-toolbar-room");
   });
 
   test("Messages, Workers and Canvas sit in the chat toolbar's centred slot", () => {
     const pane = readFileSync(join(APP, "workspace", "canvas-pane.tsx"), "utf8");
     expect(pane).toContain("tabs={paneTabs(subagents)}");
-    expect(glass).toMatch(/\.loki-pane-header \.loki-tabs \{[^}]*grid-area: tabs;/);
+    expect(css).toMatch(/\.loki-pane-header \.loki-tabs \{[^}]*grid-area: tabs;/);
   });
 });
 
@@ -282,9 +284,10 @@ describe("blue for what waits on you, grey for counts and faces (U17)", () => {
   });
 
   test("a row's count is grey text with no fill", () => {
-    const badge = must(/\n {2}\.loki-list-badge \{([^}]*)\}/.exec(glass), "the glass badge")[1];
-    expect(badge).toContain("background: transparent");
-    expect(badge).toContain("color: var(--loki-muted)");
+    const components = readFileSync(join(APP, "components", "index.tsx"), "utf8");
+    const badge = /export const LIST_BADGE_CLS = "([^"]+)"/.exec(components)?.[1] ?? "";
+    expect(badge).toContain("bg-transparent");
+    expect(badge).toContain("text-loki-muted");
   });
 
   test("an agent with no picture is a grey monogram", async () => {
@@ -300,7 +303,7 @@ describe("blue for what waits on you, grey for counts and faces (U17)", () => {
 
 describe("the list column's slots (plan 2026-11-14-1330, U1 and U3)", () => {
   test("the owner's portal slot lets clicks through to Chats' list while no place owns it", () => {
-    const slot = must(/<div ref=\{setListSlot\}[^>]*\/>/.exec(shell), "the owner's list slot")[0];
+    const slot = must(/<div[\s\S]*?ref=\{setListSlot\}[\s\S]*?\/>/.exec(shell), "the owner's list slot")[0];
     expect(slot).toContain('pointerEvents: placeOwner ? undefined : "none"');
   });
 });

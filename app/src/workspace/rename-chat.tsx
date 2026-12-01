@@ -30,7 +30,7 @@ export async function saveRename(
 
 export const cleanPurpose = (value: string): string => value.replace(/\s+/g, " ").trim();
 
-export function RenameChat({ name, onClose, onRename, purpose = null, onPurpose }: RenameDeskProps) {
+export function useRenameForm({ name, purpose = null, onRename, onPurpose, onClose }: RenameDeskProps) {
   const [value, setValue] = useState(name);
   const [purposeValue, setPurposeValue] = useState(purpose ?? "");
   const [busy, setBusy] = useState(false);
@@ -51,18 +51,16 @@ export function RenameChat({ name, onClose, onRename, purpose = null, onPurpose 
     if (!canSave) return;
     setBusy(true);
     setError(null);
-    const renameArg = renamed ? next : null;
-    const purposeArg = repurposed ? nextPurpose : null;
     let err: string | null;
     try {
-      err = await saveRename({ name: renameArg, purpose: purposeArg }, onRename, onPurpose);
+      err = await saveRename({ name: renamed ? next : null, purpose: repurposed ? nextPurpose : null }, onRename, onPurpose);
     } catch (e) {
       setBusy(false);
       throw e;
     }
     setBusy(false);
-    if (!err) return onClose();
-    setError(err);
+    if (err) setError(err);
+    else onClose();
   };
   const onEnter = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter" && !e.nativeEvent.isComposing) {
@@ -70,6 +68,12 @@ export function RenameChat({ name, onClose, onRename, purpose = null, onPurpose 
       void save();
     }
   };
+  return { value, setValue, purposeValue, setPurposeValue, busy, error, setError, fieldRef, canSave, save, onEnter };
+}
+
+export function RenameChat(props: RenameDeskProps) {
+  const { onClose, onPurpose } = props;
+  const { value, setValue, purposeValue, setPurposeValue, busy, error, setError, fieldRef, canSave, save, onEnter } = useRenameForm(props);
 
   const sheet = (
     <Sheet label="Rename chat" onClose={onClose} width={440} top="18vh">

@@ -1,7 +1,8 @@
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readSync, statSync } from "node:fs";
+import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { TranscriptRow } from "../core/attention/transcript.ts";
 import type { PolicyCapEvent } from "../core/policies.ts";
+import { clipText, readTailText } from "../mod/json-file.ts";
 
 export const FRICTION_LEDGER_FILE = "friction-ledger.jsonl";
 const MAX_LEDGER_READ_BYTES = 512 * 1024;
@@ -83,11 +84,6 @@ function isHumanUserRow(row: TranscriptRow): boolean {
   return !SYSTEM_USER_PREFIXES.some((p) => trimmed.startsWith(p));
 }
 
-function clip(text: string, max: number): string {
-  const flat = text.replace(/\s+/g, " ").trim();
-  return flat.length > max ? `${flat.slice(0, max)}…` : flat;
-}
-
 function normalizeRubberStamp(text: string): string {
   return text
     .trim()
@@ -154,8 +150,8 @@ export function analyzeChatFriction(
         if (pushbacks.length < MAX_PUSHBACK_SAMPLES) {
           pushbacks.push({
             chat_title: part.title,
-            user_text: clip(text, 240),
-            prev_assistant: lastAssistantText ? clip(lastAssistantText, 200) : null,
+            user_text: clipText(text, 240),
+            prev_assistant: lastAssistantText ? clipText(lastAssistantText, 200) : null,
             category: pushbackCategory,
           });
         }
@@ -173,8 +169,8 @@ export function analyzeChatFriction(
         if (stops.length < MAX_STOP_SAMPLES) {
           stops.push({
             chat_title: part.title,
-            user_text: clip(text, 60),
-            prev_assistant: clip(lastAssistantText, 200),
+            user_text: clipText(text, 60),
+            prev_assistant: clipText(lastAssistantText, 200),
           });
         }
       }
@@ -225,34 +221,9 @@ export function appendFrictionRecords(stateDir: string, records: ReadonlyArray<F
   appendFileSync(join(stateDir, FRICTION_LEDGER_FILE), payload, "utf8");
 }
 
-function readTail(path: string): string {
-  const size = statSync(path).size;
-  if (size <= 0) return "";
-  const start = Math.max(0, size - MAX_LEDGER_READ_BYTES);
-  const length = size - start;
-  const fd = openSync(path, "r");
-  try {
-    const buf = Buffer.allocUnsafe(length);
-    const read = readSync(fd, buf, 0, length, start);
-    const text = buf.subarray(0, read).toString("utf8");
-    if (start === 0) return text;
-    const nl = text.indexOf("\n");
-    return nl >= 0 ? text.slice(nl + 1) : "";
-  } finally {
-    closeSync(fd);
-  }
-}
-
 /** Reads recent PolicyCapEvent records for an agent since a timestamp. */
 export function readRecentCapHits(stateDir: string, agentId: string, since: string | null): PolicyCapEvent[] {
-  const path = join(stateDir, FRICTION_LEDGER_FILE);
-  if (!existsSync(path)) return [];
-  let raw = "";
-  try {
-    raw = readTail(path);
-  } catch {
-    return [];
-  }
+  const raw = readTailText(join(stateDir, FRICTION_LEDGER_FILE), MAX_LEDGER_READ_BYTES);
   if (!raw) return [];
   const hits: PolicyCapEvent[] = [];
   for (const line of raw.split("\n")) {
@@ -298,7 +269,7 @@ export function formatChatFrictionSignal(report: ChatFrictionReport, capHits: re
   if (report.pushbacks.length > 0) {
     lines.push("", "Explicit pushbacks:");
     for (const p of report.pushbacks) {
-      const label = p.chat_title ? `"${clip(p.chat_title, 40)}"` : "chat";
+      const label = p.chat_title ? `"${clipText(p.chat_title, 40)}"` : "chat";
       lines.push(`- [${p.category}] ${label}: user="${p.user_text}"${p.prev_assistant ? ` | after="${p.prev_assistant}"` : ""}`);
     }
   }
@@ -306,7 +277,7 @@ export function formatChatFrictionSignal(report: ChatFrictionReport, capHits: re
   if (report.stops.length > 0) {
     lines.push("", "Rubber-stamp stops (agent paused for routine permission/continue):");
     for (const s of report.stops) {
-      const label = s.chat_title ? `"${clip(s.chat_title, 40)}"` : "chat";
+      const label = s.chat_title ? `"${clipText(s.chat_title, 40)}"` : "chat";
       lines.push(`- ${label}: user="${s.user_text}" | after="${s.prev_assistant}"`);
     }
   }
@@ -314,7 +285,7 @@ export function formatChatFrictionSignal(report: ChatFrictionReport, capHits: re
   if (report.high_ceremony_chats.length > 0) {
     lines.push("", "High ceremony churn:");
     for (const c of report.high_ceremony_chats) {
-      const label = c.title ? `"${clip(c.title, 40)}"` : "chat";
+      const label = c.title ? `"${clipText(c.title, 40)}"` : "chat";
       lines.push(`- ${label}: ${c.subagent_calls} subagents, ${c.memory_edits} memory edits across ${c.user_turns} user turns`);
     }
   }

@@ -138,7 +138,7 @@ export function CanvasPane(props: DeskPaneProps) {
   const live = agentState({ status: view.status, approval: view.approval, question: view.question });
   const name = title ?? agentName ?? "Chat";
   const links = view.links?.length ? (
-    <span className="loki-chat-strips">
+    <span className="loki-chat-strips flex min-w-0 flex-wrap items-center gap-2">
       <LinkHeader links={view.links} onClose={actions.onCloseLink ? (id) => void actions.onCloseLink?.(id) : undefined} />
     </span>
   ) : null;
@@ -167,25 +167,30 @@ export function CanvasPane(props: DeskPaneProps) {
   const subagents = view.subagents ?? NO_SUBAGENTS;
   return (
     <OpenWorker.Provider value={openWorker}>
-      <div className="loki-canvas-pane" ref={paneRef}>
+      <div className="absolute inset-0 flex flex-col bg-loki-bg" ref={paneRef}>
         <PaneHeader
           title={name}
           subtitle={purpose}
           lead={<Icon name="desk" size={18} />}
           aside={
-            <span className="loki-canvas-pane-agent">
+            <span className="inline-flex min-w-0 items-center gap-2 whitespace-nowrap">
               <AgentFace name={agentName} src={agentId ? avatarUrl(agentId) : null} size={18} />
               <span>{agentName ?? "no agent"}</span>
               {live && (
                 <>
-                  <span className="loki-canvas-pane-live" aria-hidden />
+                  <span className="size-2 flex-none rounded-full bg-loki-positive" aria-hidden />
                   <span>{live}</span>
                 </>
               )}
               {runtime && (
-                <span className="loki-canvas-pane-labels">
+                <span className="inline-flex min-w-0 items-center gap-2">
                   <LabelChips labels={chatLabels} list={catchUp.labels.list} onPick={props.onShowLabel} />
-                  <button type="button" className="loki-canvas-pane-label-add" onClick={() => setLabeling(true)} title="Label this chat (/label)">
+                  <button
+                    type="button"
+                    className="cursor-pointer whitespace-nowrap rounded-md border-0 bg-transparent p-0 text-xs text-loki-muted hover:text-loki-fg focus-visible:outline-2 focus-visible:outline-offset-2"
+                    onClick={() => setLabeling(true)}
+                    title="Label this chat (/label)"
+                  >
                     {chatLabels.length ? "Edit Labels" : "Add Label"}
                   </button>
                 </span>
@@ -202,12 +207,12 @@ export function CanvasPane(props: DeskPaneProps) {
           panelId={panelId}
         />
         <OpenChat.Provider value={props.onOpenChat}>
-          <div className="loki-canvas-pane-body">
+          <div className="relative min-h-0 flex-1">
             <div
               id={panelId("messages")}
               role="tabpanel"
               aria-label="Messages"
-              className="loki-canvas-pane-panel loki-canvas-pane-messages"
+              className="loki-canvas-pane-messages absolute inset-0 flex flex-col"
               style={{ visibility: tab === "messages" ? "inherit" : "hidden" }}
               aria-hidden={tab !== "messages"}
               onFocus={(e: FocusEvent) => (threadFocus.current = e.target as HTMLElement)}
@@ -239,7 +244,7 @@ export function CanvasPane(props: DeskPaneProps) {
                 id={panelId("workers")}
                 role="tabpanel"
                 aria-label="Workers"
-                className="loki-canvas-pane-panel loki-canvas-pane-workers"
+                className="absolute inset-0 flex flex-col"
                 style={{ visibility: tab === "workers" ? "inherit" : "hidden" }}
                 aria-hidden={tab !== "workers"}
               >
