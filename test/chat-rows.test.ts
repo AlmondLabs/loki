@@ -27,9 +27,9 @@ const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticM
 describe("the Mac's chat list", () => {
   test("a running chat shows the pulsing dot in its time's place", () => {
     const out = html(createElement(ListRow, { title: "Release checklist", time: "3h", live: true, liveAtEnd: true, onOpen: () => {} }));
-    expect(out).toContain("loki-list-row-live--end");
+    expect(out).toContain('class="loki-list-row-live mx-1"');
+    expect(out).toContain('title="Working"');
     expect(out).not.toContain(">3h<");
-    expect(out).not.toContain("loki-list-row-lead");
   });
 
   test("an agent's section carries its face in the icon's place", () => {

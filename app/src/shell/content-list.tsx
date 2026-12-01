@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
-import { Button, EmptyPane, Field, IconButton, LeadRoom, ListRow, ListSection, type ListRowProps } from "../components";
+import { Button, EmptyPane, Field, IconButton, LIST_CLS, LeadRoom, ListRow, ListSection, type ListRowProps } from "../components";
 import { Icon, type IconName } from "../shared/icons";
 import { registerActions } from "./keymap";
 import { createListSelection, heldRows, listKeyOf, type KeyPress, type ListSelection } from "./list-keys";
@@ -141,13 +141,13 @@ export function ContentList({
       <ListBar title={title} count={count} line={line} newAction={newAction} />
       {scope && <div className="flex-none px-1 pb-2">{scope}</div>}
       {onQuery && <ListSearch label={label} query={query} onQuery={onQuery} />}
-      <div ref={rowsRef} className="loki-content-list-rows" data-divided={divided || undefined}>
+      <div ref={rowsRef} className="loki-content-list-rows min-h-0 flex-1 overflow-y-auto px-1 pt-1 pb-2" data-divided={divided || undefined}>
         {shown.length === 0 ? (
           <ListEmpty searching={searching} empty={empty} newAction={emptyAction ? newAction : undefined} />
         ) : (
           groupsOf(shown).map((g) =>
             g.section === undefined ? (
-              <ul key={g.rows[0].id} className="loki-list">
+              <ul key={g.rows[0].id} className={LIST_CLS}>
                 {g.rows.map(row)}
               </ul>
             ) : (
@@ -211,9 +211,9 @@ function useHeldRows(rows: readonly ContentRow[], current: string | null, search
 
 function ListBar({ title, count, line, newAction }: Pick<ContentListProps, "title" | "line" | "newAction"> & { count: number | null }) {
   return (
-    <div className="loki-content-list-bar" data-drag-region="">
+    <div className="flex min-h-13 flex-none items-center gap-2 py-1 pr-2 pl-4" data-drag-region="">
       <LeadRoom />
-      <div className="loki-content-list-head">
+      <div className="loki-content-list-head mt-0.5 flex min-w-0 flex-col self-start" style={{ gap: 1 }}>
         <div className="flex min-w-0 items-baseline gap-2">
           <h2 className="m-0 min-w-0 truncate text-sm font-bold text-loki-fg">{title}</h2>
           {count !== null && <span className="flex-none text-xs text-loki-muted tabular-nums">{count}</span>}

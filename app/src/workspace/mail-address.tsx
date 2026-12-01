@@ -180,7 +180,13 @@ function RecipientRow({
             style={{ fontSize: size, width: "100%" }}
           />
           {found.length > 0 && (
-            <div id={listId} className="loki-mail-suggest" role="listbox" aria-label="Suggestions">
+            <div
+              id={listId}
+              className="glass-strong shadow-sheet border border-transparent absolute top-full left-0 z-20 flex max-w-full flex-col rounded-xl p-1"
+              style={{ minWidth: 240 }}
+              role="listbox"
+              aria-label="Suggestions"
+            >
               {found.map((p, i) => (
                 <button
                   key={p.address}

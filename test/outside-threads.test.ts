@@ -1645,7 +1645,7 @@ describe("a Jira card's comments look like a Slack card's messages (plan 091)", 
 
   test("faces on the first comment of each run, one name per run, clock times, day pills and the New line", () => {
     const html = draw();
-    expect(html).toContain("loki-slack-row");
+    expect(html).toContain("group/slack");
     expect(html).toContain("data-row-item");
     expect(html.match(/<img[^>]*src="https:\/\/avatar-management\.example\/ada\/48"/g)).toHaveLength(2);
     expect(html.match(/class="loki-truncate[^"]*">Ada Lovelace</g)).toHaveLength(2);
@@ -1659,14 +1659,14 @@ describe("a Jira card's comments look like a Slack card's messages (plan 091)", 
     const html = draw();
     expect(html).toContain("<strong>bold</strong>");
     expect(html).toMatch(/<span class="loki-mention[^"]*">@Mina Example<\/span>/);
-    expect(html.match(/loki-slack-brought/g)).toHaveLength(1);
-    expect(html.indexOf("loki-slack-brought")).toBeGreaterThan(html.indexOf("Plan is"));
-    expect(html.indexOf("loki-slack-brought")).toBeLessThan(html.indexOf("can you?"));
+    expect(html.match(/bg-loki-mention/g)).toHaveLength(1);
+    expect(html.indexOf("bg-loki-mention")).toBeGreaterThan(html.indexOf("Plan is"));
+    expect(html.indexOf("bg-loki-mention")).toBeLessThan(html.indexOf("can you?"));
   });
 
   test("no reactions, no hover bar, no replies to open; load earlier and the comments heading stay", () => {
     const html = draw();
-    expect(html).not.toContain("loki-slack-hoverbar");
+    expect(html).not.toContain('role="toolbar" aria-label="React"');
     expect(html).not.toContain("loki-slack-reaction");
     expect(html).not.toContain("replies");
     expect(html).toContain(">load earlier<");
@@ -1679,23 +1679,23 @@ describe("a Jira card's comments look like a Slack card's messages (plan 091)", 
     expect(html).not.toContain("Comments ·");
     expect(html.match(/>Ada Lovelace</g)).toHaveLength(2);
     expect(html).toContain(">load earlier<");
-    expect(html).not.toContain("loki-slack-hoverbar");
+    expect(html).not.toContain('role="toolbar" aria-label="React"');
   });
 
   test("the phone draws the shared item list with touch targets", () => {
     const html = draw({}, JIRA_FACTS, true);
-    expect(html).toContain("loki-slack-row");
+    expect(html).toContain("group/slack");
     expect(html).toContain("min-h-11");
-    expect(html).toContain("loki-slack-brought");
+    expect(html).toContain("bg-loki-mention");
     expect(html).toContain("@Mina Example");
     expect(html).toContain("can you?");
   });
 
   test("a Slack card is as it was: the wash on what brought it, the hover bar, and its replies to open", () => {
     const html = draw({ ticket: null }, FACTS);
-    expect(html.match(/loki-slack-brought/g)).toHaveLength(1);
-    expect(html.indexOf("loki-slack-brought")).toBeGreaterThan(html.indexOf("Same here"));
-    expect(html).toContain("loki-slack-hoverbar");
+    expect(html.match(/bg-loki-mention/g)).toHaveLength(1);
+    expect(html.indexOf("bg-loki-mention")).toBeGreaterThan(html.indexOf("Same here"));
+    expect(html).toContain('role="toolbar" aria-label="React"');
     expect(html).toContain("2 replies");
   });
 });

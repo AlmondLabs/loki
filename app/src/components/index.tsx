@@ -801,6 +801,19 @@ export interface ListRowProps {
   onKeyDown?: (e: KeyboardEvent<HTMLButtonElement>) => void;
 }
 
+export const LIST_CLS = "m-0 list-none p-0";
+export const LIST_ITEM_CLS = "loki-list-item group/item relative data-[dim]:opacity-60";
+export const LIST_ROW_CLS =
+  "loki-list-row box-border flex min-h-7 w-full cursor-pointer select-none items-center gap-2 rounded-md border-0 bg-transparent px-3 py-1 text-left font-sans text-sm leading-snug text-loki-fg transition-colors hover:bg-loki-hover hover:text-loki-fg";
+export const LIST_ROW_COPY = "flex min-w-0 flex-1 flex-col";
+export const LIST_ROW_TITLE = "flex min-w-0 items-center gap-1";
+export const LIST_ROW_NAME = "min-w-0 truncate";
+export const LIST_ROW_PREVIEW = "loki-list-row-preview truncate text-xs font-normal text-loki-muted";
+export const LIST_ROW_TIME = "loki-list-row-time ml-auto flex-none pl-1 text-xs font-normal text-loki-muted";
+export const LIST_BADGE_CLS = "loki-list-badge min-w-0 flex-none bg-transparent p-0 text-center text-xs font-normal leading-snug text-loki-muted tabular-nums";
+export const PANE_LINE_CLS = "flex min-h-13 items-center gap-2 py-1 pr-3 pl-5";
+export const PANE_TRAILING_CLS = "flex items-center gap-2 justify-self-end";
+
 export function ListRow({
   lead,
   title,
@@ -833,13 +846,16 @@ export function ListRow({
     setShown(count);
     if (count !== null && (shown === null || count > shown)) setPops((n) => n + 1);
   }
-  const liveDot = live && !liveAtEnd ? <span aria-hidden className="loki-list-row-live" /> : null;
+  const liveDot =
+    live && !liveAtEnd ? (
+      <span aria-hidden className={cx("loki-list-row-live", !!lead && "absolute -right-0.5 -bottom-0.5 outline-2 outline-loki-panel")} />
+    ) : null;
   const showTime = count === null && !(live && liveAtEnd) && !!time;
   return (
-    <li className="loki-list-item" data-dim={dim || undefined} data-current={current || undefined}>
+    <li className={LIST_ITEM_CLS} data-dim={dim || undefined} data-current={current || undefined}>
       <button
         type="button"
-        className={cx("loki-list-row", unread && "loki-list-row--unread")}
+        className={cx(LIST_ROW_CLS, unread && "font-bold")}
         aria-current={current ? "page" : undefined}
         aria-label={label}
         tabIndex={tabIndex}
@@ -859,31 +875,35 @@ export function ListRow({
         }
       >
         {lead ? (
-          <span className="loki-list-row-lead relative inline-flex flex-none">
+          <span className="relative inline-flex flex-none">
             {lead}
             {liveDot}
           </span>
         ) : (
           liveDot
         )}
-        <span className="loki-list-row-copy">
-          <span className="loki-list-row-title">
-            <span className="loki-list-row-name">{title}</span>
+        <span className={LIST_ROW_COPY}>
+          <span className={LIST_ROW_TITLE}>
+            <span className={LIST_ROW_NAME}>{title}</span>
             {flags}
-            {showTime && <span className="loki-list-row-time">{time}</span>}
+            {showTime && <span className={LIST_ROW_TIME}>{time}</span>}
           </span>
-          {preview && <span className="loki-list-row-preview">{preview}</span>}
+          {preview && <span className={LIST_ROW_PREVIEW}>{preview}</span>}
         </span>
         {status && <span className="sr-only">{status}</span>}
         {count !== null ? (
-          <span key={pops} className="loki-list-badge" data-pop={pops > 0 || undefined} aria-hidden title={`${countText(count)} ${badgeNoun ?? "waiting"}`}>
+          <span key={pops} className={LIST_BADGE_CLS} data-pop={pops > 0 || undefined} aria-hidden title={`${countText(count)} ${badgeNoun ?? "waiting"}`}>
             {countText(count)}
           </span>
         ) : live && liveAtEnd ? (
-          <span aria-hidden className="loki-list-row-live loki-list-row-live--end" title="Working" />
+          <span aria-hidden className="loki-list-row-live mx-1" title="Working" />
         ) : null}
       </button>
-      {actions && <span className="loki-list-row-actions">{actions}</span>}
+      {actions && (
+        <span className="loki-list-row-actions pointer-events-none absolute top-1/2 right-1 flex -translate-y-1/2 gap-0.5 rounded-md bg-loki-hover opacity-0 transition-opacity group-hover/item:pointer-events-auto group-hover/item:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100">
+          {actions}
+        </span>
+      )}
     </li>
   );
 }
@@ -933,7 +953,7 @@ export function ListSection({
         {aside && <span className="inline-flex flex-none items-center gap-1 text-xs text-loki-muted">{aside}</span>}
         {actions && <span className="flex flex-none gap-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover/sec:opacity-100">{actions}</span>}
       </div>
-      {open && children && <ul className="loki-list">{children}</ul>}
+      {open && children && <ul className={LIST_CLS}>{children}</ul>}
     </section>
   );
 }
@@ -1045,7 +1065,7 @@ export function PaneHeader<T extends string>({
 }: PaneHeaderProps<T>) {
   return (
     <header className="loki-pane-header">
-      <div className="loki-pane-header-line" data-drag-region="">
+      <div className={PANE_LINE_CLS} style={{ gridArea: "line" }} data-drag-region="">
         <LeadRoom />
         {line ?? (
           <>
@@ -1058,9 +1078,15 @@ export function PaneHeader<T extends string>({
           </>
         )}
       </div>
-      {subtitle && <div className="loki-pane-header-subtitle">{subtitle}</div>}
+      {subtitle && (
+        <div data-pane-sub="" className="truncate pr-3 pb-2 pl-5 text-xs text-loki-muted" style={{ gridArea: "sub" }}>
+          {subtitle}
+        </div>
+      )}
       {tabs && tab !== undefined && onTab && <TabRow label={tabsLabel} tabs={tabs} current={tab} onChange={onTab} panelId={panelId} />}
-      <div className="loki-pane-header-trailing">{trailing}</div>
+      <div className={PANE_TRAILING_CLS} style={{ gridArea: "tools" }}>
+        {trailing}
+      </div>
     </header>
   );
 }

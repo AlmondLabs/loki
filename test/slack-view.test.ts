@@ -336,7 +336,7 @@ describe("drawing a Slack card's body", () => {
     );
     expect(html).toMatch(/<span class="loki-mention[^"]*">@channel<\/span>/);
     expect(html).toContain("3 replies");
-    expect(html).toContain('class="loki-slack-reply"');
+    expect(html).toContain("ml-5 pl-3 border-l-2 border-loki-border");
     expect(html).toContain("More messages in the channel since");
   });
 
@@ -363,15 +363,15 @@ describe("drawing a Slack card's body", () => {
       more_before: false,
       more_after: false,
     });
-    expect(html.match(/loki-slack-brought/g)).toHaveLength(1);
-    expect(html.indexOf("loki-slack-brought")).toBeGreaterThan(html.indexOf(">a<"));
+    expect(html.match(/bg-loki-mention/g)).toHaveLength(1);
+    expect(html.indexOf("bg-loki-mention")).toBeGreaterThan(html.indexOf(">a<"));
   });
 
   test("covers AE4, AE5: with nothing more on a side there is no button; a channel or DM button carries no count", () => {
     const html = draw([m("a", "Ravi", 0, { unread: true })], { view: "channel", thread_ts: null, more_before: true, more_after: false });
     expect(html).toContain("load earlier");
     expect(html).not.toContain("load later");
-    expect(html).not.toContain("loki-slack-brought");
+    expect(html).not.toContain("bg-loki-mention");
     const none = draw([m("a", "Ravi", 0)], { view: "thread", thread_ts: "x", more_before: 0, more_after: 0 });
     expect(none).not.toContain("loki-slack-load");
   });
@@ -498,13 +498,13 @@ describe("reactions on a Slack card (plan 079)", () => {
     expect(html).toContain("<span>👀</span>2");
     expect(html).toContain('src="https://example.test/shipit.png"');
     expect(html).toContain("<span>:mystery:</span>");
-    expect(html).toContain('class="loki-slack-hoverbar"');
+    expect(html).toContain('role="toolbar" aria-label="React"');
   });
 
   test("where the card cannot react, the pills show but do nothing and there is no hover bar", () => {
     const html = draw([m("a", "Ravi", 0, { reactions })], { load: () => {}, openThread: () => {}, busy: null });
     expect(html.match(/\sdisabled=""/g)).toHaveLength(3);
-    expect(html).not.toContain('class="loki-slack-hoverbar"');
+    expect(html).not.toContain('role="toolbar" aria-label="React"');
   });
 
   test("a refused reaction says why under the message it was for, and nowhere else", () => {
@@ -533,7 +533,7 @@ describe("reactions on a Slack card (plan 079)", () => {
     const shipit = { name: "shipit", emoji: { kind: "emoji" as const, text: ":shipit:", image: "https://example.test/shipit.png" } };
     const quick = quickChoices([{ name: "100", emoji: { kind: "emoji", text: "💯" } }, shipit]);
     const html = draw([m("a", "Ravi", 0)], { load: () => {}, openThread: () => {}, busy: null, react: () => {}, quick });
-    const bar = html.slice(html.indexOf("loki-slack-hoverbar"));
+    const bar = html.slice(html.indexOf('role="toolbar" aria-label="React"'));
     expect([...bar.matchAll(/title="React with :([^:]+):"/g)].map((x) => x[1])).toEqual(["100", "shipit", "eyes"]);
     expect(bar).toContain('aria-label="Add a reaction"');
   });

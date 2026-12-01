@@ -10,7 +10,7 @@ import { clockLabel } from "../shared/thread";
 export function itemSlackRow(provider: AccountProvider) {
   return function ItemSlackRow(m: OutsideMessage, at: SlackRowAt) {
     return (
-      <div className="loki-slack-row py-1" data-row-item>
+      <div className="group/slack relative py-1" data-row-item>
         {at.reacting && <HoverBar reacting={at.reacting} />}
         <MessageEntry
           entry={outsideMessageEntry(m, provider)}
@@ -65,7 +65,7 @@ function ItemMail({ m, own, folded, now, reacting }: { m: OutsideMessage; own: r
     );
   const address = addressIn(m.sender);
   return (
-    <div className="loki-slack-row flex flex-col gap-1 px-2 py-1" data-row-item>
+    <div className="group/slack relative flex flex-col gap-1 px-2 py-1" data-row-item>
       {reacting && <HoverBar reacting={reacting} />}
       <MessageEntry
         entry={{ ...outsideMessageEntry(m, "gmail"), who: name }}

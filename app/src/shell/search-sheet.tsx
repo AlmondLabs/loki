@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { ListIcon, Sheet } from "../components";
+import { LIST_CLS, LIST_ITEM_CLS, LIST_ROW_COPY, LIST_ROW_NAME, LIST_ROW_PREVIEW, LIST_ROW_TITLE, ListIcon, Sheet } from "../components";
 import { AgentFace } from "../workspace/agent-chip";
 import { Icon } from "../shared/icons";
 import { cleanQuery } from "../shared/search";
@@ -294,7 +294,7 @@ export function SearchSheet({
           modes ? (
             <>
               <div id={LIST_ID} role="listbox" aria-label="Permission modes">
-                <ul className="loki-list" role="presentation">
+                <ul className={LIST_CLS} role="presentation">
                   {modeHits.map((m, i) => (
                     <ModeRow
                       key={m.id}
@@ -343,7 +343,7 @@ export function SearchSheet({
                   </Group>
                 ))
               ) : (
-                <ul className="loki-list" role="presentation">
+                <ul className={LIST_CLS} role="presentation">
                   {places.map((h, i) => hitRow(h, i))}
                 </ul>
               )}
@@ -431,13 +431,13 @@ function ModeRow({
   onPick: () => void;
 }) {
   return (
-    <li id={optionId(`mode:${mode.id}`)} role="option" aria-selected={selected} className="loki-list-item">
+    <li id={optionId(`mode:${mode.id}`)} role="option" aria-selected={selected} className={LIST_ITEM_CLS}>
       <div className={searchRowClass(selected)} onPointerDown={(e) => e.preventDefault()} onPointerMove={selected ? undefined : onPoint} onClick={onPick}>
-        <span className="loki-list-row-copy">
-          <span className="loki-list-row-title">
-            <span className="loki-list-row-name">{mode.label}</span>
+        <span className={LIST_ROW_COPY}>
+          <span className={LIST_ROW_TITLE}>
+            <span className={LIST_ROW_NAME}>{mode.label}</span>
           </span>
-          {mode.description && <span className="loki-list-row-preview">{mode.description}</span>}
+          {mode.description && <span className={LIST_ROW_PREVIEW}>{mode.description}</span>}
         </span>
         {current && <Icon name="check" size={16} className="flex-none text-loki-accent" />}
       </div>
@@ -447,14 +447,14 @@ function ModeRow({
 
 function CommandRow({ command, selected, onPoint, onRun }: { command: CommandHit; selected: boolean; onPoint: () => void; onRun: () => void }) {
   return (
-    <li id={optionId(`command:${command.id}`)} role="option" aria-selected={selected} className="loki-list-item">
+    <li id={optionId(`command:${command.id}`)} role="option" aria-selected={selected} className={LIST_ITEM_CLS}>
       <div className={searchRowClass(selected)} onPointerDown={(e) => e.preventDefault()} onPointerMove={selected ? undefined : onPoint} onClick={onRun}>
-        <span className="loki-list-row-lead">
+        <span className="relative inline-flex flex-none">
           <ListIcon name="menu" />
         </span>
-        <span className="loki-list-row-copy">
-          <span className="loki-list-row-title">
-            <span className="loki-list-row-name">{command.label}</span>
+        <span className={LIST_ROW_COPY}>
+          <span className={LIST_ROW_TITLE}>
+            <span className={LIST_ROW_NAME}>{command.label}</span>
           </span>
         </span>
         {command.keys && (
@@ -487,7 +487,7 @@ function Group({ title, note, children }: { title: string; note?: string | null;
         </span>
         {note && <span className="loki-meta">{note}</span>}
       </div>
-      <ul className="loki-list" role="presentation">
+      <ul className={LIST_CLS} role="presentation">
         {children}
       </ul>
     </div>
@@ -509,14 +509,14 @@ function HitRow({
 }) {
   const lead = "agent" in hit.lead ? <AgentFace name={hit.lead.agent.name} src={avatar(hit.lead.agent.id)} /> : <ListIcon name={hit.lead.icon} />;
   return (
-    <li id={optionId(hit.key)} role="option" aria-selected={selected} className="loki-list-item" data-dim={hit.dim || undefined} data-launch={hit.key}>
+    <li id={optionId(hit.key)} role="option" aria-selected={selected} className={LIST_ITEM_CLS} data-dim={hit.dim || undefined} data-launch={hit.key}>
       <div className={searchRowClass(selected)} onPointerDown={keepFocusInField} onPointerMove={selected ? undefined : onPoint} onClick={onOpen}>
-        <span className="loki-list-row-lead">{lead}</span>
-        <span className="loki-list-row-copy">
-          <span className="loki-list-row-title">
-            <span className="loki-list-row-name">{hit.title}</span>
+        <span className="relative inline-flex flex-none">{lead}</span>
+        <span className={LIST_ROW_COPY}>
+          <span className={LIST_ROW_TITLE}>
+            <span className={LIST_ROW_NAME}>{hit.title}</span>
           </span>
-          <span className="loki-list-row-preview">{hit.preview}</span>
+          <span className={LIST_ROW_PREVIEW}>{hit.preview}</span>
         </span>
         {selected && (
           <span className="loki-meta" aria-hidden>

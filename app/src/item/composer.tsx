@@ -253,7 +253,9 @@ function RoundAction({
   return (
     <button
       type="button"
-      className={touch ? "loki-composer-round size-9! relative flex-none" : "loki-composer-round"}
+      className={`loki-composer-round grid cursor-default place-items-center rounded-full border-0 bg-transparent p-0 text-loki-muted disabled:opacity-35 data-[kind=send]:bg-loki-affirm data-[kind=send]:text-loki-on-affirm data-[kind=stop]:bg-loki-fg data-[kind=stop]:text-loki-bg data-[kind=dictate]:aria-[pressed=true]:text-loki-accent [&_svg]:size-4 [&_svg]:stroke-2 ${
+        touch ? "relative size-9 flex-none" : "size-6"
+      }`}
       data-kind={kind}
       aria-label={label}
       aria-pressed={pressed}
@@ -330,7 +332,10 @@ function MessagesBox({
   const attachBtn = onImages ? (
     <button
       type="button"
-      className={touch ? "loki-composer-plus size-9! flex-none" : "loki-composer-plus"}
+      className={`glass-strong shadow-low grid flex-none cursor-default place-items-center rounded-full border-0 p-0 text-loki-muted [&:hover:not(:disabled)]:text-loki-fg [&_svg]:size-4 [&_svg]:stroke-2 ${
+        touch ? "size-9" : ""
+      }`}
+      style={touch ? undefined : { width: 30, height: 30 }}
       aria-label="Attach Files"
       title="Attach Files"
       disabled={disabled}

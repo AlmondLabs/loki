@@ -22,7 +22,7 @@ import { PlaceColumns } from "../shell/place-columns";
 import type { useDeckActions } from "./use-deck-actions";
 import { useDeckKeys } from "./use-deck-keys";
 import { useFlowDeck } from "./use-flow-deck";
-import { OutsideCard, threadSourceOf, useMailCompose, wentTo } from "./outside-card";
+import { CARD_PICKER_CLS, OutsideCard, threadSourceOf, useMailCompose, wentTo } from "./outside-card";
 import { addressingFor } from "./mail-address";
 import { HandoffPicker } from "./handoff-picker";
 import { ReturnPicker } from "./return-picker";
@@ -376,7 +376,7 @@ function Card({
           />
         </OpenWorker.Provider>
       </OpenChat.Provider>
-      {picker && <div className="loki-card-picker">{picker}</div>}
+      {picker && <div className={CARD_PICKER_CLS}>{picker}</div>}
     </div>
   );
 }

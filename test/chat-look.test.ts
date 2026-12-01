@@ -95,7 +95,7 @@ describe("Flow (U6)", () => {
     const moves = { read: noop, later: noop, archive: noop, label: noop };
     const out = html(createElement(OutsideItemActions, { facts, thread: { kind: "loading" }, typing: false, moves, picking: false, onHandoff: noop }));
     expect([...out.matchAll(/aria-label="([^"]+)"/g)].map((m) => m[1])).toEqual(["Card actions", "Hand Off", "Label", "Later", "Mark as Read", "Archive"]);
-    expect(out).toMatch(/class="loki-toolbar-item loki-toolbar-item--prominent" aria-label="Archive" title="[^"]*\(⌘E\)"/);
+    expect(out).toMatch(/<button[^>]*data-prominent="true"[^>]*bg-loki-affirm[^>]*aria-label="Archive" title="[^"]*\(⌘E\)"/);
     expect(out).not.toContain("<kbd");
   });
 

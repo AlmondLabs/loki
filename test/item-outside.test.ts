@@ -219,7 +219,7 @@ describe("reacting on a mail card (plan 2026-11-23-1800, U7)", () => {
 
   test("Covers AE3. a mail that takes reactions has the hover bar with 👀 ✅ 👍 and the picker", () => {
     const out = html(createElement(ItemMailThread, { messages: mails(), own: [], newest: "m2", reacting: controls() }));
-    expect(out).toContain("loki-slack-hoverbar");
+    expect(out).toContain('role="toolbar" aria-label="React"');
     expect(out.indexOf("👀")).toBeLessThan(out.indexOf("✅"));
     expect(out.indexOf("✅")).toBeLessThan(out.indexOf("👍"));
     expect(out).not.toContain("🙏");

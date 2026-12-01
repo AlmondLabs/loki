@@ -342,9 +342,11 @@ describe("the list's markup", () => {
     );
   test("rows stay <li><button aria-current>, the selected one the only tab stop", () => {
     const out = html();
-    expect(out).toMatch(/<li class="loki-list-item" data-current="true"><button type="button" class="loki-list-row" aria-current="page" tabindex="0"/);
+    expect(out).toMatch(
+      /<li class="loki-list-item[^"]*" data-current="true"><button type="button" class="loki-list-row[^"]*" aria-current="page" tabindex="0"/,
+    );
     expect(out.match(/tabindex="0"/g)?.length).toBe(1);
-    expect(out.match(/class="loki-list-row"[^>]*tabindex="-1"/g)?.length).toBe(1);
+    expect(out.match(/class="loki-list-row[^"]*"[^>]*tabindex="-1"/g)?.length).toBe(1);
   });
   test("with nothing selected the first row holds the tab stop", () => {
     expect(html({ selectedId: null })).toMatch(/data-row="a" tabindex="0"|tabindex="0" data-row="a"/);
@@ -367,7 +369,7 @@ describe("the list's markup", () => {
   });
   test("an empty list puts the place's New under its sentence, unless the place keeps it to the toolbar", () => {
     const newAction = { label: "New Agent", run: () => {} };
-    const under = (out: string) => out.split('class="loki-content-list-rows"')[1] ?? "";
+    const under = (out: string) => out.split(/class="loki-content-list-rows[^"]*"/)[1] ?? "";
     expect(under(html({ rows: [], newAction }))).toContain(">New Agent</button>");
     const kept = html({ rows: [], newAction, emptyAction: false });
     expect(under(kept)).not.toContain("New Agent");

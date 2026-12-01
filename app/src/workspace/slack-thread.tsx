@@ -273,15 +273,37 @@ function AddReactionMark() {
   return <Glyph icon={SmilePlusIcon} size={18} />;
 }
 
+const HOVER_BTN_CLS =
+  "inline-flex items-center justify-center p-0 border-0 rounded-md bg-transparent text-loki-muted font-sans text-base cursor-pointer hover:bg-loki-hover hover:text-loki-fg";
+
 export function HoverBar({ reacting }: { reacting: RowReacting }) {
   return (
-    <div className="loki-slack-hoverbar" role="toolbar" aria-label="React">
+    <div
+      className="pointer-events-none absolute right-3 flex gap-0.5 rounded-lg border border-loki-border bg-loki-panel p-0.5 opacity-0 shadow-sheet group-hover/slack:pointer-events-auto group-hover/slack:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100 [&_.loki-emoji]:size-5!"
+      style={{ top: -14, zIndex: 5 }}
+      role="toolbar"
+      aria-label="React"
+    >
       {reacting.quick.slice(0, BAR_QUICK).map((c) => (
-        <button key={c.name} type="button" title={`React with :${c.name}:`} onClick={() => reacting.pick(c)}>
+        <button
+          key={c.name}
+          type="button"
+          className={HOVER_BTN_CLS}
+          style={{ width: 30, height: 30 }}
+          title={`React with :${c.name}:`}
+          onClick={() => reacting.pick(c)}
+        >
           <Emoji emoji={c.emoji} name={c.name} />
         </button>
       ))}
-      <button type="button" title={`Add a reaction (${keyFor("flow.react")} on the main message)`} aria-label="Add a reaction" onClick={reacting.open}>
+      <button
+        type="button"
+        className={HOVER_BTN_CLS}
+        style={{ width: 30, height: 30 }}
+        title={`Add a reaction (${keyFor("flow.react")} on the main message)`}
+        aria-label="Add a reaction"
+        onClick={reacting.open}
+      >
         <AddReactionMark />
       </button>
     </div>
@@ -342,8 +364,13 @@ function RowMarks({ p }: { p: SlackRowPlan }) {
 
 const washed = (m: OutsideMessage, jira: boolean) => (jira ? m.mentions_me === true : m.brought === true);
 
-const rowClass = (m: OutsideMessage, jira: boolean) =>
-  [m.in_thread ? "loki-slack-reply" : "", washed(m, jira) ? "loki-slack-brought" : ""].filter(Boolean).join(" ") || undefined;
+const BROUGHT_CLS = "-mx-2 px-2 border-l-2 border-loki-mention-bar rounded-r-md bg-loki-mention";
+const REPLY_CLS = "ml-5 pl-3 border-l-2 border-loki-border";
+
+const rowClass = (m: OutsideMessage, jira: boolean) => [m.in_thread && REPLY_CLS, washed(m, jira) && BROUGHT_CLS].filter(Boolean).join(" ") || undefined;
+
+const rowStyle = (m: OutsideMessage, jira: boolean) =>
+  washed(m, jira) ? (m.in_thread ? { marginLeft: 20, paddingLeft: 12 } : { paddingLeft: "calc(8px - 2px)" }) : undefined;
 
 function useThreadScroll(opening: string, firstId: string, busy: ThreadControls["busy"] | null, load: (() => void) | null, stays: boolean) {
   const focus = useRef<HTMLDivElement>(null);
@@ -508,7 +535,7 @@ export function SlackThread({
         </button>
       )}
       {pinned && (
-        <div className={washed(pinned, jira) ? "loki-slack-brought" : undefined}>
+        <div className={washed(pinned, jira) ? BROUGHT_CLS : undefined} style={rowStyle(pinned, jira)}>
           {draw(pinned, { first: true, dayNote: null, reacting: reactingOn(pinned), jira })}
         </div>
       )}
@@ -516,7 +543,7 @@ export function SlackThread({
       {rows.map((m, i) => (
         <Fragment key={m.id}>
           <RowMarks p={plan[i]} />
-          <div ref={i === focusAt ? focus : undefined} className={rowClass(m, jira)}>
+          <div ref={i === focusAt ? focus : undefined} className={rowClass(m, jira)} style={rowStyle(m, jira)}>
             {draw(m, {
               first: plan[i].first,
               dayNote: plan[i].dayNote,

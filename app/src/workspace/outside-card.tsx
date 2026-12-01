@@ -11,6 +11,8 @@ import { useOutsideThread, type OutsideThreadSource } from "./use-outside-thread
 
 export { OutsideReply, replyBoxKey, type ReplyBoxControl } from "./outside-reply";
 export { OutsideLines, OutsideThread } from "./outside-thread";
+export const CARD_PICKER_CLS =
+  "border-t border-loki-border px-5 py-3 [&:has(>.loki-label-menu)]:relative [&:has(>.loki-label-menu)]:h-0 [&:has(>.loki-label-menu)]:border-t-0 [&:has(>.loki-label-menu)]:p-0";
 export {
   prefetchOutside,
   quoteOf,
@@ -109,7 +111,7 @@ export function OutsideCard({
           {mailBox && <div style={{ marginLeft: MAIL_INDENT, marginTop: 16 }}>{reply}</div>}
         </div>
       </div>
-      {picker && <div className="loki-card-picker">{picker}</div>}
+      {picker && <div className={CARD_PICKER_CLS}>{picker}</div>}
       {reply && !mailBox && (
         <div className="mx-auto w-full max-w-3xl" style={{ padding: "12px 20px 16px" }}>
           {reply}

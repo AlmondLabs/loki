@@ -12,7 +12,7 @@ import {
   type Goal,
   type GoalDescendant,
 } from "../../../core/goals.ts";
-import { Button, Chip, Field, Meta } from "../components";
+import { Button, Chip, Field, Meta, PANE_LINE_CLS, PANE_TRAILING_CLS } from "../components";
 import { useNow } from "../components/use-now";
 import { ToolbarGroup, ToolbarTitle, type ToolbarMove } from "../item/toolbar";
 import type { ItemProperty } from "../item/item-view";
@@ -119,10 +119,10 @@ export function GoalDetail({
   return (
     <div className="flex flex-1 flex-col min-h-0">
       <header className="loki-pane-header">
-        <div className="loki-pane-header-line" data-drag-region="">
+        <div className={PANE_LINE_CLS} style={{ gridArea: "line" }} data-drag-region="">
           <ToolbarTitle title={goal.title} facts={goalFacts(goal, health, owner)} titleAs="h1" />
         </div>
-        <div className="loki-pane-header-trailing">
+        <div className={PANE_TRAILING_CLS} style={{ gridArea: "tools" }}>
           <ToolbarGroup label="Goal actions" moves={goalMoves(goal, { onWork, onEdit, onToggleStatus, onAdopt, onDelete })} />
         </div>
       </header>

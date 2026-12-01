@@ -54,10 +54,10 @@ describe("the item's title", () => {
 });
 
 const items = (out: string) =>
-  [...out.matchAll(/<button[^>]*class="(loki-toolbar-item[^"]*)"[^>]*aria-label="([^"]+)"([^>]*)>/g)].map((m) => ({
+  [...out.matchAll(/<button\b([^>]*\baria-label="([^"]+)"[^>]*)>/g)].map((m) => ({
     label: m[2],
-    prominent: m[1].includes("--prominent"),
-    off: m[3].includes("disabled"),
+    prominent: m[1].includes('data-prominent="true"'),
+    off: /\sdisabled(?:=|\s|$)/.test(m[1]),
   }));
 
 describe("a chat card's moves as toolbar symbols (plan 2026-11-14-1330, R10)", () => {
@@ -128,7 +128,7 @@ describe("an outside card's toolbar and moves", () => {
     const out = head();
     expect(out).toMatch(/<h2[^>]*>Your invoice</);
     expect(out).toContain("bg-loki-attention");
-    expect(out).not.toContain("loki-toolbar-item");
+    expect(out).not.toContain('role="group"');
     expect(head({ actions: createElement("span", null, "the moves") })).toContain("the moves");
   });
 

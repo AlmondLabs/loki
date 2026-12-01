@@ -28,15 +28,16 @@ describe("the window shell on Liquid Glass", () => {
 describe("search, sheets, menus and floating chips on Liquid Glass (U7)", () => {
   test("every sheet, popover and type-ahead list is strong glass, and floating chips are glass, from the glass tokens", () => {
     const components = readFileSync(join(APP, "components", "index.tsx"), "utf8");
-    const suggest = must(/\.loki-mail-suggest \{([^}]*)\}/.exec(css), "the suggest rule")[1];
-    expect(suggest).toContain("var(--loki-glass-strong)");
-    expect(suggest).toContain("var(--loki-glass-blur)");
+    const mailAddress = readFileSync(join(APP, "workspace", "mail-address.tsx"), "utf8");
+    const mentions = readFileSync(join(APP, "workspace", "mentions.tsx"), "utf8");
+    expect(mailAddress).toContain("glass-strong");
+    expect(mentions).toContain("glass-strong");
     expect(components).toContain("loki-sheet-card glass-strong");
     expect(components).toContain("loki-popover glass-strong");
     expect(components).toContain('float && "glass shadow-low"');
     const utilGlass = must(/@utility glass \{([^}]*)\}/.exec(css), "glass utility")[1];
     const utilStrong = must(/@utility glass-strong \{([^}]*)\}/.exec(css), "glass-strong utility")[1];
-    expect(`${utilGlass}${utilStrong}${suggest}`).not.toMatch(/blur\(/);
+    expect(`${utilGlass}${utilStrong}`).not.toMatch(/blur\(/);
   });
 });
 
@@ -202,8 +203,12 @@ describe("the chat's toolbar and the sidebar's real material (U13)", () => {
     expect(sidebarToggleLeftShown(280, true, "macos") + 28 - 5).toBe(GLASS_INSET + 280 - 12 - PLACE_PADDING);
     expect(sidebar).toContain("px-2");
     expect(PLACE_PADDING).toBe(8);
-    expect(css).toMatch(new RegExp(`\\.loki-content-list-bar \\{[^}]*padding: 4px 8px 4px ${LIST_BAR.padding}px;[^}]*\\}`));
-    expect(css).toMatch(new RegExp(`\\.loki-content-list-bar \\{[^}]*gap: ${LIST_BAR.gap}px;`));
+    const contentList = readFileSync(join(APP, "shell", "content-list.tsx"), "utf8");
+    const listBar = /function ListBar[\s\S]*?className="([^"]+)"/.exec(contentList)?.[1] ?? "";
+    expect(listBar).toContain("pl-4");
+    expect(listBar).toContain("gap-2");
+    expect(LIST_BAR.padding).toBe(16);
+    expect(LIST_BAR.gap).toBe(8);
     expect(sidebarToggleLeftShown(SIDEBAR_MIN, true, "macos")).toBeGreaterThan(GLASS_LIGHTS.right);
     expect(sidebarToggleLeftShown(280, true, "windows")).toBe(sidebarToggleLeft(true, "windows"));
     expect(sidebarToggleLeftShown(280, false, "macos")).toBe(sidebarToggleLeft(false, "macos"));
@@ -219,7 +224,7 @@ describe("the chat's toolbar and the sidebar's real material (U13)", () => {
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { PaneHeader } = await import("../app/src/components/index.tsx");
     const out = renderToStaticMarkup(createElement(PaneHeader, { title: "t", trailing: createElement("span", null, "tools") }));
-    expect(out).toContain('<div class="loki-pane-header-trailing"><span>tools</span></div>');
+    expect(out).toContain('style="grid-area:tools"><span>tools</span></div>');
   });
 });
 
@@ -230,13 +235,13 @@ describe("the detail toolbar band (plan 2026-11-14-1330, U4)", () => {
   });
 
   test("every toolbar keeps a trailing side, and none keeps room for an Update button any more (plan 2026-11-15-1035, U7)", async () => {
-    const trailing = must(/\.loki-pane-header-trailing \{([^}]*)\}/.exec(css), "the trailing rule")[1];
-    expect(trailing).not.toContain("--loki-toolbar-room");
+    const components = readFileSync(join(APP, "components", "index.tsx"), "utf8");
+    expect(components).toContain("justify-self-end");
     const { createElement } = await import("react");
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { PaneHeader } = await import("../app/src/components/index.tsx");
     const out = renderToStaticMarkup(createElement(PaneHeader, { title: "t" }));
-    expect(out).toContain('<div class="loki-pane-header-trailing"></div>');
+    expect(out).toMatch(/<div class="[^"]*justify-self-end" style="grid-area:tools"><\/div>/);
     expect(css).not.toContain("--loki-toolbar-room");
   });
 
@@ -279,9 +284,10 @@ describe("blue for what waits on you, grey for counts and faces (U17)", () => {
   });
 
   test("a row's count is grey text with no fill", () => {
-    const badge = must(/\.loki-list-badge \{([^}]*)\}/.exec(css), "the glass badge")[1];
-    expect(badge).toContain("background: transparent");
-    expect(badge).toContain("color: var(--loki-muted)");
+    const components = readFileSync(join(APP, "components", "index.tsx"), "utf8");
+    const badge = /export const LIST_BADGE_CLS = "([^"]+)"/.exec(components)?.[1] ?? "";
+    expect(badge).toContain("bg-transparent");
+    expect(badge).toContain("text-loki-muted");
   });
 
   test("an agent with no picture is a grey monogram", async () => {

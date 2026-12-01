@@ -1,5 +1,5 @@
 import { ArchiveIcon, CheckIcon, ClockIcon, MailOpenIcon, XIcon } from "lucide-react";
-import { ToolbarGroup, ToolbarTitle, type ToolbarMove } from "../item/toolbar";
+import { CARD_TOOLBAR_CLS, ToolbarGroup, ToolbarTitle, type ToolbarMove } from "../item/toolbar";
 import { Fragment } from "react";
 import { type AttentionItem, type AttentionStatus } from "../../../core/attention/model.ts";
 import { catchUpQueue, idOf, type Decision } from "../../../core/attention/queue.ts";
@@ -169,7 +169,7 @@ export function ChatItemHeader({
         ]
       : [];
   return (
-    <div data-item-header className="loki-card-toolbar">
+    <div data-item-header className={CARD_TOOLBAR_CLS} style={{ zIndex: 2 }}>
       <LeadRoom />
       <ToolbarTitle
         title={view.title}

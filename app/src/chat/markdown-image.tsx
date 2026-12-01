@@ -14,7 +14,7 @@ export function isRemoteImage(src: string, base: string = location.href): boolea
 export function MarkdownImage({ src, alt }: ImgHTMLAttributes<HTMLImageElement>) {
   const [shown, setShown] = useState(false);
   if (typeof src !== "string" || !src) return null;
-  if (shown || !isRemoteImage(src)) return <img src={src} alt={alt ?? ""} referrerPolicy="no-referrer" className="loki-md-img" />;
+  if (shown || !isRemoteImage(src)) return <img src={src} alt={alt ?? ""} referrerPolicy="no-referrer" className="h-auto max-w-full rounded-md" />;
   let host = src;
   try {
     host = new URL(src).host;
