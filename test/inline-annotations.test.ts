@@ -106,8 +106,10 @@ describe("inline annotations UI markup", () => {
         onClear: () => {},
       }),
     );
+    expect(one).toContain("glass-strong");
+    expect(one).toContain("rounded-3xl");
     expect(one).toContain("1 inline comment");
-    expect(one).toContain("migrate all three tables in one release");
+    expect(one).toContain("“migrate all three tables in one release”");
     expect(one).toContain("Too risky");
     expect(one).not.toContain("Clear All");
 
