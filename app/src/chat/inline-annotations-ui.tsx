@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { MessageSquarePlusIcon, Trash2Icon, XIcon } from "lucide-react";
+import { MessageSquarePlusIcon, XIcon } from "lucide-react";
 import { Button } from "@/ui/button";
 import { LAYER } from "../kit/layers";
 import { prefersReducedMotion } from "../kit/motion";
@@ -37,8 +37,8 @@ interface HighlightRegistry {
 
 type HighlightCtor = new (...ranges: AbstractRange[]) => HighlightInstance;
 
-const PILL_SIZE = { width: 108, height: 32 };
-const POPOVER_SIZE = { width: 320, height: 152 };
+const PILL_SIZE = { width: 104, height: 30 };
+const POPOVER_SIZE = { width: 320, height: 156 };
 
 let nextLocalId = 0;
 function makeAnnotationId(): string {
@@ -379,18 +379,20 @@ export function AnnotationOverlay({
   if (!pill && !editor) return null;
 
   const viewport = { width: window.innerWidth, height: window.innerHeight };
+  const pillPos = pill && !editor ? popoverPosition(pill.rect, PILL_SIZE, viewport) : null;
 
   return createPortal(
     <>
-      {pill && !editor && (
+      {pillPos && (
         <div
           data-annotate-pill
-          className="loki-annotate-pill glass-strong"
+          data-grow=""
+          className="loki-popover loki-annotate-pill glass-strong shadow-float border border-transparent box-border overflow-hidden"
           style={{
-            position: "fixed",
-            left: popoverPosition(pill.rect, PILL_SIZE, viewport).left,
-            top: popoverPosition(pill.rect, PILL_SIZE, viewport).top,
+            left: pillPos.left,
+            top: pillPos.top,
             zIndex: LAYER.panel,
+            transformOrigin: pillPos.placement === "above" ? "bottom center" : "top center",
           }}
         >
           <button
@@ -486,16 +488,19 @@ function EditorPopover({
       role="dialog"
       aria-labelledby={titleId}
       data-annotate-popover
-      className="loki-annotate-popover glass-strong"
+      data-grow=""
+      className="loki-popover loki-annotate-popover glass-strong shadow-float border border-transparent box-border overflow-hidden"
       style={{
-        position: "fixed",
         left: pos.left,
         top: pos.top,
         zIndex: LAYER.panel,
+        transformOrigin: pos.placement === "above" ? "bottom center" : "top center",
       }}
     >
-      <div id={titleId} className="loki-annotate-quote loki-truncate text-xs text-muted-foreground" title={editor.quote}>
-        {quotePreview(editor.quote, 96)}
+      <div className="loki-annotate-header">
+        <div id={titleId} className="loki-annotate-quote loki-truncate text-xs text-muted-foreground" title={editor.quote}>
+          {`“${quotePreview(editor.quote, 96)}”`}
+        </div>
       </div>
       <textarea
         ref={fieldRef}
@@ -503,18 +508,17 @@ function EditorPopover({
         value={comment}
         onChange={(e) => setComment(e.target.value)}
         onKeyDown={onKeyDown}
-        placeholder="Add a comment on this selection"
+        placeholder="Add a comment…"
         aria-label="Inline comment"
         className="loki-annotate-field text-sm text-foreground"
       />
       <div className="flex items-center justify-between gap-2">
         {editor.mode === "edit" ? (
-          <Button type="button" variant="destructive" size="xs" onClick={onRemove} title="Remove comment">
-            <Trash2Icon data-icon="inline-start" />
+          <Button type="button" variant="ghost" size="sm" className="rounded-full text-loki-negative" onClick={onRemove} title="Remove comment">
             Remove
           </Button>
         ) : (
-          <Button type="button" variant="ghost" size="xs" onClick={onClose}>
+          <Button type="button" variant="ghost" size="sm" className="rounded-full text-muted-foreground" onClick={onClose}>
             Cancel
           </Button>
         )}
@@ -522,17 +526,19 @@ function EditorPopover({
           <Button
             type="button"
             variant="secondary"
-            size="xs"
+            size="sm"
+            className="rounded-full"
             disabled={!canSubmit}
             onClick={() => onSave(comment)}
             title={`Keep in reply batch (${formatKeys("enter")})`}
           >
-            {editor.mode === "edit" ? "Save" : "Add Comment"}
+            {editor.mode === "edit" ? "Done" : "Add"}
           </Button>
           <Button
             type="button"
             variant="default"
-            size="xs"
+            size="sm"
+            className="rounded-full"
             disabled={!canSubmit}
             onClick={() => onSend(comment)}
             title={`Send now (${formatKeys("cmd+enter")})`}
@@ -559,27 +565,30 @@ export function AnnotationTray({
   if (annotations.length === 0) return null;
   const count = annotations.length;
   return (
-    <div data-annotate-tray className="flex flex-col gap-1 rounded-lg border bg-card px-3 py-2">
+    <div data-annotate-tray className="glass-strong flex flex-col gap-2 rounded-3xl px-4 py-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-muted-foreground">
-          {count} inline {count === 1 ? "comment" : "comments"}
-        </span>
+        <div className="flex items-center gap-2">
+          <span aria-hidden className="size-2 shrink-0 rounded-full bg-loki-attention" />
+          <span className="text-xs font-semibold text-muted-foreground">
+            {count} inline {count === 1 ? "comment" : "comments"}
+          </span>
+        </div>
         {count > 1 && (
-          <Button type="button" variant="ghost" size="xs" onClick={onClear} title="Remove all inline comments">
+          <Button type="button" variant="plain" size="xs" className="rounded-full" onClick={onClear} title="Remove all inline comments">
             Clear All
           </Button>
         )}
       </div>
-      <div className="flex max-h-36 flex-col gap-1 overflow-y-auto">
+      <div className="flex max-h-36 flex-col gap-2 overflow-y-auto">
         {annotations.map((ann) => (
-          <div key={ann.id} className="group/ann flex items-center gap-2 rounded-md px-1 py-0.5 hover:bg-muted">
+          <div key={ann.id} className="loki-annotate-row group/ann flex items-center gap-2">
             <button
               type="button"
               onClick={() => onEdit(ann)}
               title="Edit inline comment"
-              className="loki-annotate-quote flex min-w-0 flex-1 cursor-pointer flex-col text-left"
+              className="loki-annotate-quote loki-annotate-row-btn flex min-w-0 flex-1 flex-col text-left"
             >
-              <span className="loki-truncate text-xs text-muted-foreground">{quotePreview(ann.quote)}</span>
+              <span className="loki-truncate text-xs text-muted-foreground">{`“${quotePreview(ann.quote)}”`}</span>
               <span className="loki-truncate text-sm text-foreground">{ann.comment}</span>
             </button>
             <Button
@@ -589,7 +598,7 @@ export function AnnotationTray({
               aria-label={`Remove comment on "${quotePreview(ann.quote, 32)}"`}
               title="Remove"
               onClick={() => onRemove(ann.id)}
-              className="shrink-0 opacity-60 group-hover/ann:opacity-100 focus-visible:opacity-100"
+              className="shrink-0 rounded-full opacity-0 group-hover/ann:opacity-100 focus-visible:opacity-100"
             >
               <XIcon />
             </Button>
