@@ -34,6 +34,8 @@ import { ChatInput } from "./chat-input";
 import { FindBar } from "./find-bar";
 import { SlashPalette } from "./slash-palette";
 import { Transcript, useArrivedFrom, type MessageLayout, type TranscriptRow } from "./transcript";
+import { threadId } from "./transcript-window";
+import { AnnotationOverlay, AnnotationTray, useInlineAnnotations } from "./inline-annotations-ui";
 import type { WholeRow } from "../../../core/attention/transcript.ts";
 import { ModelPicker, ModelPill, effortEntriesFor, modelName, type ModelEntry } from "./model-picker";
 import type { UsualChoice } from "./model-switcher";
@@ -173,10 +175,11 @@ export function Conversation({
   const folding = useFold(fold, suggestionsTick);
   const describedBy = useId();
   const threadRef = useRef<ThreadHandle>(null);
+  const [threadEl, setThreadEl] = useState<HTMLDivElement | null>(null);
   const [dockEl, setDockEl] = useState<HTMLDivElement | null>(null);
   const dock = useCallback(() => dockEl, [dockEl]);
   useHeightVar(dock, "--loki-dock-height");
-  const { draft, setDraft, images, setImages, submit } = useDraft({
+  const { draft, setDraft, images, setImages, annotations, setAnnotations, submit, submitWith } = useDraft({
     question,
     onAnswer: actions.onAnswer,
     onSend: actions.onSend,
@@ -219,7 +222,23 @@ export function Conversation({
   const onApprove = approval ? actions.onApprove : undefined;
   const canApprove = !!onApprove;
   const hasFooter = canApprove && !proposals;
-  const hasContent = !!draft.trim() || images.length > 0;
+  const hasContent = !!draft.trim() || images.length > 0 || annotations.length > 0;
+  const inline = useInlineAnnotations({
+    viewport: threadEl,
+    threadKey: threadId(view.rows ?? EMPTY),
+    annotations,
+    onChange: setAnnotations,
+    onSendNow: submitWith,
+    enabled: composer && !touch,
+  });
+  const annotationTray = (
+    <AnnotationTray
+      annotations={annotations}
+      onEdit={inline.focusAnnotation}
+      onRemove={(id) => setAnnotations(annotations.filter((a) => a.id !== id))}
+      onClear={() => setAnnotations([])}
+    />
+  );
   const running = status !== "idle";
   const [stopping, setStopping] = useState(false);
   if (stopping && !running) setStopping(false);
@@ -315,6 +334,7 @@ export function Conversation({
           home={view.home ?? null}
           blank={view.blank}
           layout={layout}
+          onViewport={setThreadEl}
           tail={
             composer &&
             replies &&
@@ -377,6 +397,7 @@ export function Conversation({
                 );
                 return proposals ? <div className="relative mx-auto w-full max-w-3xl">{list}</div> : list;
               })()}
+            {!proposals && annotations.length > 0 && annotationTray}
             {(() => {
               const Box = proposals ? Composer : ChatInput;
               return (
@@ -422,12 +443,23 @@ export function Conversation({
                   sendLabel={status === "idle" ? "Send" : "Queue: sends when this turn ends"}
                   sendTitle={status === "idle" ? undefined : "the agent is mid-turn; this is kept and sent when the turn ends"}
                   {...palette.aria}
-                  {...(proposals ? { queued: queuedRows, onCancelQueued: actions.onCancelQueued } : {})}
+                  {...(proposals ? { queued: queuedRows, onCancelQueued: actions.onCancelQueued, annotations: annotationTray } : {})}
                   {...(proposals ? { extras: suggestions && <SuggestionChip {...suggestions} touch={touch} tick={suggestionsTick} /> } : {})}
                 />
               );
             })()}
           </div>
+          {!touch && (
+            <AnnotationOverlay
+              pill={inline.selectionPill}
+              editor={inline.editor}
+              onOpenPill={inline.openFromPill}
+              onSave={inline.saveEditor}
+              onSend={inline.sendEditor}
+              onRemove={inline.removeFromEditor}
+              onClose={inline.closeEditor}
+            />
+          )}
           {picker}
           {modesInCommand && <OpenScope scope="permissions" open={controls.modeOpen} onOpened={controls.closeMode} />}
 
@@ -542,6 +574,7 @@ export interface ThreadProps {
   tail?: ReactNode;
   style?: CSSProperties;
   phone?: boolean;
+  onViewport?: (el: HTMLDivElement | null) => void;
 }
 
 export const Thread = forwardRef<ThreadHandle, ThreadProps>(function Thread({ phone = false, ...props }, ref) {

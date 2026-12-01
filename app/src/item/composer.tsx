@@ -13,6 +13,7 @@ import { sentence } from "../components";
 export interface ComposerProps extends MessageBoxProps {
   queued?: readonly TranscriptRow[];
   onCancelQueued?: (text: string) => void;
+  annotations?: ReactNode;
   extras?: ReactNode;
 }
 
@@ -25,6 +26,7 @@ function MessagesBox({
   box,
   queued = [],
   onCancelQueued,
+  annotations,
   onFocus,
   onBlur,
   onImages,
@@ -42,6 +44,7 @@ function MessagesBox({
   return (
     <div data-composer="messages" className="mx-auto flex w-full max-w-3xl flex-col gap-2 pb-3">
       {extras && <div className="flex justify-end">{extras}</div>}
+      {annotations}
       <QueuedList queued={queued} onCancelQueued={onCancelQueued} />
       <div className="flex items-end gap-2">
         {onImages && (

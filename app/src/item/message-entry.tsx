@@ -141,12 +141,14 @@ export const ChatMessage = memo(function ChatMessage({
   streaming,
   arrived,
   onCancelQueued,
+  messageKey,
 }: {
   row: TranscriptRow;
   last: boolean;
   streaming: boolean;
   arrived: boolean;
   onCancelQueued?: (row: TranscriptRow) => void;
+  messageKey?: string;
 }) {
   const time = clockLabel(m.at);
   const text = shownText(m);
@@ -176,7 +178,7 @@ export const ChatMessage = memo(function ChatMessage({
     );
   return (
     <Message from="assistant" data-row={m.role} data-arrived={arrived || undefined} className="group/row relative max-w-full">
-      <MessageContent className="text-sm">
+      <MessageContent className="text-sm" data-annotate-key={!writing && text && messageKey ? messageKey : undefined}>
         <MessageResponse className="loki-md" isAnimating={writing} animated components={MARKDOWN_COMPONENTS}>
           {text}
         </MessageResponse>
