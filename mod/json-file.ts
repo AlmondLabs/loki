@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, mkdirSync, openSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, sep } from "node:path";
 
 export interface AtomicWriteOptions {
@@ -23,6 +23,43 @@ export const list = (v: unknown): unknown[] => (Array.isArray(v) ? (v as unknown
 export const strArray = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 export const strMap = (v: unknown): Record<string, string> =>
   isObj(v) ? Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => typeof e[1] === "string")) : {};
+
+export function trimOrNull(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const trimmed = v.trim();
+  return trimmed.length ? trimmed : null;
+}
+
+export function clipText(text: string, max: number): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length > max ? `${flat.slice(0, max)}…` : flat;
+}
+
+export function clampInt(v: unknown, min: number, max: number, fallback: number): number {
+  return typeof v === "number" && Number.isFinite(v) ? Math.max(min, Math.min(max, Math.floor(v))) : fallback;
+}
+
+export function readTailText(file: string, maxBytes: number): string {
+  try {
+    const size = statSync(file).size;
+    if (size <= 0) return "";
+    const start = Math.max(0, size - maxBytes);
+    const length = size - start;
+    const fd = openSync(file, "r");
+    try {
+      const buf = Buffer.allocUnsafe(length);
+      const read = readSync(fd, buf, 0, length, start);
+      const text = buf.subarray(0, read).toString("utf8");
+      if (start === 0) return text;
+      const nl = text.indexOf("\n");
+      return nl >= 0 ? text.slice(nl + 1) : "";
+    } finally {
+      closeSync(fd);
+    }
+  } catch {
+    return "";
+  }
+}
 
 export function readJson(file: string): unknown {
   try {
@@ -90,6 +127,18 @@ export class CachedJsonFile<T> {
       this.cached = null;
     }
   }
+}
+
+export function cachedStore<T>(opts: CachedJsonOptions<T>): (file: string) => CachedJsonFile<T> {
+  const stores = new Map<string, CachedJsonFile<T>>();
+  return (file) => {
+    let store = stores.get(file);
+    if (!store) {
+      store = new CachedJsonFile(file, opts);
+      stores.set(file, store);
+    }
+    return store;
+  };
 }
 
 export class StatJsonCache {

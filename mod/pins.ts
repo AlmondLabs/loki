@@ -1,6 +1,6 @@
 import { lokiDir } from "./paths.ts";
 import { join } from "node:path";
-import { CachedJsonFile, isObj, strArray } from "./json-file.ts";
+import { cachedStore, isObj, strArray } from "./json-file.ts";
 
 export const pinsFile = (): string => process.env.LOKI_PINS_FILE ?? join(lokiDir(), "state", "pins.json");
 
@@ -16,7 +16,6 @@ export interface PinChange {
 }
 
 const LONG_AGO = "1970-01-01T00:00:00.000Z";
-const stores = new Map<string, CachedJsonFile<PinsDoc>>();
 
 function cloneDoc(doc: PinsDoc): PinsDoc {
   const agents: Record<string, string[]> = {};
@@ -26,28 +25,21 @@ function cloneDoc(doc: PinsDoc): PinsDoc {
   return { version: doc.version, agents, changed };
 }
 
-function storeFor(file: string): CachedJsonFile<PinsDoc> {
-  let store = stores.get(file);
-  if (!store) {
-    store = new CachedJsonFile<PinsDoc>(file, {
-      clone: cloneDoc,
-      fallback: () => ({ version: 1, agents: {}, changed: {} }),
-      writeOpts: { pretty: true, newline: true, pidTemp: true },
-      parse: (raw) => {
-        const r = isObj(raw) ? raw : {};
-        const agents: Record<string, string[]> = {};
-        if (isObj(r.agents)) for (const [a, list] of Object.entries(r.agents)) if (Array.isArray(list)) agents[a] = strArray(list);
-        const changed: Record<string, PinChange> = {};
-        if (isObj(r.changed))
-          for (const [k, c] of Object.entries(r.changed))
-            if (isObj(c) && typeof c.pinned === "boolean" && typeof c.at === "string") changed[k] = { pinned: c.pinned, at: c.at };
-        return { version: typeof r.version === "number" ? r.version : 1, agents, changed };
-      },
-    });
-    stores.set(file, store);
-  }
-  return store;
-}
+const storeFor = cachedStore<PinsDoc>({
+  clone: cloneDoc,
+  fallback: () => ({ version: 1, agents: {}, changed: {} }),
+  writeOpts: { pretty: true, newline: true, pidTemp: true },
+  parse: (raw) => {
+    const r = isObj(raw) ? raw : {};
+    const agents: Record<string, string[]> = {};
+    if (isObj(r.agents)) for (const [a, list] of Object.entries(r.agents)) if (Array.isArray(list)) agents[a] = strArray(list);
+    const changed: Record<string, PinChange> = {};
+    if (isObj(r.changed))
+      for (const [k, c] of Object.entries(r.changed))
+        if (isObj(c) && typeof c.pinned === "boolean" && typeof c.at === "string") changed[k] = { pinned: c.pinned, at: c.at };
+    return { version: typeof r.version === "number" ? r.version : 1, agents, changed };
+  },
+});
 
 function place(doc: PinsDoc, agentId: string, conversationId: string, pinned: boolean): void {
   const list = doc.agents[agentId] ?? [];

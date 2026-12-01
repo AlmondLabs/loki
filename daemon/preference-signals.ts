@@ -1,6 +1,5 @@
-import { closeSync, existsSync, openSync, readSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { readJson } from "../mod/json-file.ts";
+import { clipText, readJson, readTailText } from "../mod/json-file.ts";
 
 export const MIN_FLOW_MOVES = 10;
 const MAX_LEDGER_READ_BYTES = 2 * 1024 * 1024;
@@ -32,14 +31,7 @@ interface SenderStat {
   dwells: number[];
 }
 
-function clip(text: string, max: number): string {
-  const flat = text.replace(/\s+/g, " ").trim();
-  return flat.length > max ? `${flat.slice(0, max)}…` : flat;
-}
-
-function str(v: unknown): string | null {
-  return typeof v === "string" ? v : null;
-}
+const str = (v: unknown): string | null => (typeof v === "string" ? v : null);
 
 function collectReplySignals(stateDir: string, agentId: string, since: string | null): string | null {
   const raw = readJson(join(stateDir, "reply-proposals.json"));
@@ -61,7 +53,7 @@ function collectReplySignals(stateDir: string, agentId: string, since: string | 
       const provider = str(r.provider) ?? "unknown";
       const subject = str(r.subject) ?? "";
       const place = str(r.place) ?? "";
-      const target = subject ? `"${clip(subject, 80)}"` : place ? clip(place, 80) : "thread";
+      const target = subject ? `"${clipText(subject, 80)}"` : place ? clipText(place, 80) : "thread";
       const text = str(r.text) ?? "";
       const proposedText = str(r.proposed_text);
       const proposedSubject = str(r.proposed_subject);
@@ -72,18 +64,18 @@ function collectReplySignals(stateDir: string, agentId: string, since: string | 
         if (!textChanged && !subjectChanged) continue;
         const parts = [`- [edited-send] ${provider} (${target}) @ ${decidedAt}`];
         if (subjectChanged) {
-          parts.push(`  drafted-title: ${clip(proposedSubject, 120)}`);
-          parts.push(`  sent-title: ${clip(subject, 120)}`);
+          parts.push(`  drafted-title: ${clipText(proposedSubject, 120)}`);
+          parts.push(`  sent-title: ${clipText(subject, 120)}`);
         }
         if (textChanged) {
-          parts.push(`  drafted: ${clip(proposedText, 400)}`);
-          parts.push(`  sent: ${clip(text, 400)}`);
+          parts.push(`  drafted: ${clipText(proposedText, 400)}`);
+          parts.push(`  sent: ${clipText(text, 400)}`);
         }
         items.push({ decided_at: decidedAt, line: parts.join("\n") });
       } else if (status === "rejected") {
         items.push({
           decided_at: decidedAt,
-          line: `- [rejected] ${provider} (${target}) @ ${decidedAt}\n  drafted: ${clip(text, 300)}`,
+          line: `- [rejected] ${provider} (${target}) @ ${decidedAt}\n  drafted: ${clipText(text, 300)}`,
         });
       }
     }
@@ -103,24 +95,6 @@ function collectReplySignals(stateDir: string, agentId: string, since: string | 
   return lines.length ? `<reply-edits>\n${lines.join("\n")}\n</reply-edits>` : null;
 }
 
-function readLedgerTail(path: string): string {
-  const size = statSync(path).size;
-  if (size <= 0) return "";
-  const start = Math.max(0, size - MAX_LEDGER_READ_BYTES);
-  const length = size - start;
-  const fd = openSync(path, "r");
-  try {
-    const buf = Buffer.allocUnsafe(length);
-    const read = readSync(fd, buf, 0, length, start);
-    const text = buf.subarray(0, read).toString("utf8");
-    if (start === 0) return text;
-    const nl = text.indexOf("\n");
-    return nl >= 0 ? text.slice(nl + 1) : "";
-  } finally {
-    closeSync(fd);
-  }
-}
-
 function medianMs(values: readonly number[]): string | null {
   if (!values.length) return null;
   const sorted = [...values].sort((a, b) => a - b);
@@ -129,15 +103,7 @@ function medianMs(values: readonly number[]): string | null {
 }
 
 function collectFlowSignals(stateDir: string, agentId: string, since: string | null): string | null {
-  const path = join(stateDir, "flow-ledger.jsonl");
-  if (!existsSync(path)) return null;
-
-  let raw = "";
-  try {
-    raw = readLedgerTail(path);
-  } catch {
-    return null;
-  }
+  const raw = readTailText(join(stateDir, "flow-ledger.jsonl"), MAX_LEDGER_READ_BYTES);
   if (!raw) return null;
 
   const entries: ParsedFlowEntry[] = [];
@@ -188,7 +154,7 @@ function collectFlowSignals(stateDir: string, agentId: string, since: string | n
       const label = e.sender_address ? (e.sender ? `${e.sender} <${e.sender_address}>` : e.sender_address) : e.sender;
       let stat = senders.get(key);
       if (!stat) {
-        stat = { label: clip(label, 80), archive: 0, read: 0, later: 0, engaged: 0, dwells: [] };
+        stat = { label: clipText(label, 80), archive: 0, read: 0, later: 0, engaged: 0, dwells: [] };
         senders.set(key, stat);
       }
       if (e.action === "archive") stat.archive++;

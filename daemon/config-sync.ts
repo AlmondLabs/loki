@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { writeJsonAtomic } from "../mod/json-file.ts";
+import { isObj, readJson, writeJsonAtomic } from "../mod/json-file.ts";
 
 /** One server entry as it travels, and when it last changed (ISO). */
 export interface McpEntry {
@@ -25,24 +25,19 @@ interface Manifest {
 const hash = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
 
 function readRaw(path: string): Record<string, unknown> & { mcpServers: Record<string, unknown> } {
-  try {
-    const raw = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
-    const servers = raw.mcpServers && typeof raw.mcpServers === "object" ? (raw.mcpServers as Record<string, unknown>) : {};
-    return { ...raw, mcpServers: servers };
-  } catch {
-    return { mcpServers: {} };
-  }
+  const raw = readJson(path);
+  if (!isObj(raw) || Array.isArray(raw)) return { mcpServers: {} };
+  const servers = isObj(raw.mcpServers) ? raw.mcpServers : {};
+  return { ...raw, mcpServers: servers };
 }
 
 const writeJson = (path: string, value: unknown) => writeJsonAtomic(path, value, { pretty: true, newline: true });
 
 function readManifest(path: string): Manifest {
-  try {
-    const m = JSON.parse(readFileSync(path, "utf8")) as Partial<Manifest>;
-    return { seen: m.seen ?? {}, changed: m.changed ?? {}, removed: m.removed ?? {} };
-  } catch {
-    return { seen: {}, changed: {}, removed: {} };
-  }
+  const raw = readJson(path);
+  if (!isObj(raw)) return { seen: {}, changed: {}, removed: {} };
+  const m = raw as Partial<Manifest>;
+  return { seen: m.seen ?? {}, changed: m.changed ?? {}, removed: m.removed ?? {} };
 }
 
 function refresh(configPath: string, manifestPath: string, now: string) {

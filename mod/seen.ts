@@ -1,10 +1,9 @@
-import { readFileSync } from "node:fs";
 import { addFocus, combineFocus, pruneFocus, type FocusAction, type FocusEntry } from "../core/attention/focus.ts";
 import { parseLanes, type Lane } from "../core/attention/lanes.ts";
 import { isRest, isReturnTimes, type Rest, type ReturnTimes } from "../core/attention/rest.ts";
 import type { Pushes } from "../core/frames.ts";
 import { coalesce, type Burst } from "../core/timers.ts";
-import { writeJsonAtomic } from "./json-file.ts";
+import { isObj, readJson, writeJsonAtomic } from "./json-file.ts";
 
 export interface MarksSnapshot {
   seen: Record<string, string>;
@@ -57,24 +56,20 @@ export class SeenStore {
     this.path = path;
     this.writing = coalesce(() => this.write(), opts.debounceMs ?? PERSIST_DEBOUNCE_MS);
     this.now = opts.now ?? (() => new Date().toISOString());
-    try {
-      const parsed = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown> | null;
-      if (parsed && typeof parsed.seen === "object" && parsed.seen) {
+    const parsed = readJson(path);
+    if (isObj(parsed)) {
+      if (isObj(parsed.seen)) {
         this.seen = parsed.seen as Record<string, string>;
-        if (parsed.viewed && typeof parsed.viewed === "object") this.viewed = parsed.viewed as Record<string, string>;
-        if (parsed.focus && typeof parsed.focus === "object") this.focus = parsed.focus as Record<string, FocusEntry>;
-        if (parsed.unseen && typeof parsed.unseen === "object") this.unseen = parsed.unseen as Record<string, string>;
-        if (parsed.remote_focus && typeof parsed.remote_focus === "object")
-          this.remoteFocus = parsed.remote_focus as Record<string, Record<string, FocusEntry>>;
-        if (parsed.rests && typeof parsed.rests === "object")
-          this.rests = Object.fromEntries(Object.entries(parsed.rests as Record<string, unknown>).filter((e): e is [string, Rest] => isRest(e[1])));
+        if (isObj(parsed.viewed)) this.viewed = parsed.viewed as Record<string, string>;
+        if (isObj(parsed.focus)) this.focus = parsed.focus as Record<string, FocusEntry>;
+        if (isObj(parsed.unseen)) this.unseen = parsed.unseen as Record<string, string>;
+        if (isObj(parsed.remote_focus)) this.remoteFocus = parsed.remote_focus as Record<string, Record<string, FocusEntry>>;
+        if (isObj(parsed.rests)) this.rests = Object.fromEntries(Object.entries(parsed.rests).filter((e): e is [string, Rest] => isRest(e[1])));
         if (isReturnTimesMark(parsed.return_times)) this.returns = parsed.return_times;
         this.laneMark = parseLanesMark(parsed.lanes);
       } else {
         this.seen = parsed as Record<string, string>;
       }
-    } catch {
-      this.seen = {};
     }
   }
 
