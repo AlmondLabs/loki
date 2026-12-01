@@ -28,6 +28,8 @@ import { SuggestionChip, type SuggestionsProps } from "./suggestion-card";
 import { FindBar } from "./find-bar";
 import { SlashPalette } from "./slash-palette";
 import type { MessageLayout, TranscriptRow } from "./transcript";
+import { threadId } from "./transcript-window";
+import { AnnotationOverlay, AnnotationTray, useInlineAnnotations } from "./inline-annotations-ui";
 import type { WholeRow } from "../../../core/attention/transcript.ts";
 import { ModelPicker, ModelPill, effortEntriesFor, modelName, type ModelEntry } from "./model-picker";
 import type { UsualChoice } from "./model-switcher";
@@ -162,10 +164,11 @@ export function Conversation({
   const folding = useFold(fold, suggestionsTick);
   const describedBy = useId();
   const threadRef = useRef<ThreadHandle>(null);
+  const [threadEl, setThreadEl] = useState<HTMLDivElement | null>(null);
   const [dockEl, setDockEl] = useState<HTMLDivElement | null>(null);
   const dock = useCallback(() => dockEl, [dockEl]);
   useHeightVar(dock, "--loki-dock-height");
-  const { draft, setDraft, images, setImages, submit } = useDraft({
+  const { draft, setDraft, images, setImages, annotations, setAnnotations, submit, submitWith } = useDraft({
     question,
     onAnswer: actions.onAnswer,
     onSend: actions.onSend,
@@ -206,7 +209,23 @@ export function Conversation({
   const effort = effortEntriesFor(models ?? [], model).length > 1 ? reasoningEffort : null;
   const hasModeMenu = !!actions.onPickMode && (!modes || modes.length > 0);
   const onApprove = approval ? actions.onApprove : undefined;
-  const hasContent = !!draft.trim() || images.length > 0;
+  const hasContent = !!draft.trim() || images.length > 0 || annotations.length > 0;
+  const inline = useInlineAnnotations({
+    viewport: threadEl,
+    threadKey: threadId(view.rows ?? EMPTY),
+    annotations,
+    onChange: setAnnotations,
+    onSendNow: submitWith,
+    enabled: composer && !touch,
+  });
+  const annotationTray = (
+    <AnnotationTray
+      annotations={annotations}
+      onEdit={inline.focusAnnotation}
+      onRemove={(id) => setAnnotations(annotations.filter((a) => a.id !== id))}
+      onClear={() => setAnnotations([])}
+    />
+  );
   const running = status !== "idle";
   const [stopping, setStopping] = useState(false);
   if (stopping && !running) setStopping(false);
@@ -299,6 +318,7 @@ export function Conversation({
         home={view.home ?? null}
         blank={view.blank}
         layout={layout}
+        onViewport={setThreadEl}
         tail={composer && replies && <QuickReplyChips options={replies} onPick={sendReply} touch={touch} />}
         style={{ padding: `16px calc(20px + ${g.right}) 16px calc(20px + ${g.left})` }}
       />
@@ -379,10 +399,22 @@ export function Conversation({
               sendTitle={status === "idle" ? undefined : "the agent is mid-turn; this is kept and sent when the turn ends"}
               queued={queuedRows}
               onCancelQueued={actions.onCancelQueued}
+              annotations={annotationTray}
               extras={!touch && suggestions ? <SuggestionChip {...suggestions} touch={touch} tick={suggestionsTick} /> : undefined}
               {...palette.aria}
             />
           </div>
+          {!touch && (
+            <AnnotationOverlay
+              pill={inline.selectionPill}
+              editor={inline.editor}
+              onOpenPill={inline.openFromPill}
+              onSave={inline.saveEditor}
+              onSend={inline.sendEditor}
+              onRemove={inline.removeFromEditor}
+              onClose={inline.closeEditor}
+            />
+          )}
           {picker}
           {modesInCommand && <OpenScope scope="permissions" open={controls.modeOpen} onOpened={controls.closeMode} />}
         </div>
@@ -466,6 +498,7 @@ export interface ThreadProps {
   tail?: ReactNode;
   style?: CSSProperties;
   phone?: boolean;
+  onViewport?: (el: HTMLDivElement | null) => void;
 }
 
 export const Thread = forwardRef<ThreadHandle, ThreadProps>(function Thread({ phone: _phone, ...props }, ref) {

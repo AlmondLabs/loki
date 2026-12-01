@@ -202,4 +202,40 @@ describe("GoalsStore", () => {
       await agentStore.close(ctx);
     }
   });
+
+  test("updates lead_habit via GoalsStore and goal_update tool while preserving checkins and clearing on null", async () => {
+    const dir = tempDir();
+    const store = new GoalsStore(join(dir, "goals.json"));
+    const goal = store.create({
+      title: "Protect deep work",
+      horizon: "short",
+      lead_habit: { label: "3 hours/week", per_week: 3 },
+    });
+    store.toggleHabitCheckin(goal.id, "2026-11-30", true);
+
+    const labelOnly = store.update(goal.id, { lead_habit: { label: "Deep focus block" } });
+    expect(labelOnly.lead_habit).toEqual({ label: "Deep focus block", per_week: 3, checkins: ["2026-11-30"] });
+
+    const ctx = BACKGROUND_CONTEXT;
+    const faux = fauxProvider();
+    const models = createModels();
+    models.setProvider(faux.provider);
+    const registry = createRegistry();
+    registry.install(goalsExtension(store));
+    const agentStore = await AgentStore.open({ storage: new MemoryStorage() }, { models, registry }, ctx);
+    try {
+      faux.setResponses([
+        () => fauxAssistantMessage(fauxToolCall("goal_update", { id: goal.id, lead_habit: { label: "2 hours/week", per_week: 2 } }), { stopReason: "toolUse" }),
+        () => fauxAssistantMessage(fauxToolCall("goal_update", { id: goal.id, lead_habit: null }), { stopReason: "toolUse" }),
+        fauxAssistantMessage("Updated."),
+      ]);
+
+      const chat = await agentStore.createChat("c-habit", { agent: { model: { provider: faux.provider.id, modelId: faux.getModel().id } } }, ctx);
+      await (await chat.submit({ type: "input", content: "Reduce habit to 2 hours then clear" }, ctx)).wait(ctx);
+
+      expect(store.get(goal.id)?.lead_habit).toBeNull();
+    } finally {
+      await agentStore.close(ctx);
+    }
+  });
 });

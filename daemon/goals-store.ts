@@ -374,7 +374,7 @@ export class GoalsStore {
       else {
         const normalized = normalizeLeadHabit({
           label: patch.lead_habit.label,
-          per_week: patch.lead_habit.per_week,
+          per_week: patch.lead_habit.per_week ?? current.lead_habit?.per_week,
           checkins: current.lead_habit?.checkins ?? [],
         });
         nextHabit = normalized;

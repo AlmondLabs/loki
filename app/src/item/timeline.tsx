@@ -72,6 +72,7 @@ function ThreadBody({
   tail,
   style,
   handle,
+  onViewport,
 }: Omit<ThreadProps, "phone"> & { handle: Ref<ThreadHandle> }) {
   const list = rows ?? EMPTY;
   const drawn = drawnRows(list);
@@ -146,6 +147,7 @@ function ThreadBody({
       streaming={status === "streaming" && e.last}
       arrived={e.arrived}
       onCancelQueued={e.row.queued && onCancelQueued ? cancelQueued : undefined}
+      messageKey={e.key}
     />
   );
   const paused = (stretch: TranscriptRow[]) => {
@@ -198,10 +200,17 @@ function ThreadBody({
         return <AgentTurn agentName={who} state={e.state} failed={e.failed} took={e.took} parts={e.parts} draw={part} />;
     }
   };
+  const bindViewport = useCallback(
+    (el: HTMLDivElement | null) => {
+      viewportRef.current = el;
+      onViewport?.(el);
+    },
+    [viewportRef, onViewport],
+  );
   return (
     <MS.Root data-new-thread data-slot="message-scroller" className="group/message-scroller relative flex size-full min-h-0 flex-1 flex-col overflow-hidden">
       <MS.Viewport
-        ref={viewportRef}
+        ref={bindViewport}
         data-slot="message-scroller-viewport"
         preserveScrollOnPrepend
         onScroll={(ev: UIEvent<HTMLDivElement>) => {

@@ -1,10 +1,12 @@
 import { useCallback, useSyncExternalStore } from "react";
 import type { Attachment } from "../../../core/attention/content.ts";
 import { savedDrafts } from "../../../core/attention/use-attention.ts";
+import type { InlineAnnotation } from "../chat/inline-annotations";
 
 export interface Draft {
   text: string;
   images: Attachment[];
+  annotations?: readonly InlineAnnotation[];
 }
 export const EMPTY_DRAFT: Draft = Object.freeze({ text: "", images: [] });
 
@@ -45,7 +47,7 @@ export function createDrafts(saved?: SavedLayer) {
     get: (key: string): Draft => store.get(key) ?? savedDraft(key) ?? EMPTY_DRAFT,
     set(key: string, d: Draft) {
       const typed = store.has(key);
-      if (!d.text && d.images.length === 0) {
+      if (!d.text && d.images.length === 0 && !d.annotations?.length) {
         if (typed) {
           store.delete(key);
           if (taken.delete(key) && saved?.text(key)) saved.emptied(key);

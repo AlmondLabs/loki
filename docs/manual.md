@@ -724,6 +724,10 @@ Jira ticket (plans 096 and 097, in Apple's language since plan 2026-11-12-1505).
   an outside thread.
 - **The box**: Messages' (see [The window](#the-window)). Messages sent while the agent works wait above it, each with
   **Take Back**.
+- **Inline comments**: on desktop, select text in a finished agent response and click **Comment** to attach an inline
+  note to that span without interrupting copy-paste. Add more comments across the reply if needed (click a highlighted
+  span or a row in the tray above the box to edit or remove it), then press **Send**—or `⌘↵` inside the comment
+  popover—to send them compiled as quoted blocks with your message.
 - **Outside items**: a Slack thread or a Jira ticket draws its messages in the same rows (reactions on Slack and
   mail, not Jira); an email folds every mail but the newest to a line. The reply box says where a reply goes and keeps everything the
   card's box does: its keys, a mail's recipients, signature and quoted mail.

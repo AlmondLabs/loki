@@ -187,12 +187,14 @@ export const ChatMessage = memo(function ChatMessage({
   streaming,
   arrived,
   onCancelQueued,
+  messageKey,
 }: {
   row: TranscriptRow;
   last: boolean;
   streaming: boolean;
   arrived: boolean;
   onCancelQueued?: (row: TranscriptRow) => void;
+  messageKey?: string;
 }) {
   const time = clockLabel(m.at);
   const text = shownText(m);
@@ -240,7 +242,10 @@ export const ChatMessage = memo(function ChatMessage({
       className="group/row is-assistant group relative flex w-full max-w-full flex-col gap-2"
       {...hold}
     >
-      <div className="flex w-fit max-w-full min-w-0 flex-col gap-2 overflow-hidden text-sm text-foreground">
+      <div
+        className="flex w-fit max-w-full min-w-0 flex-col gap-2 overflow-hidden text-sm text-foreground"
+        data-annotate-key={!writing && text && messageKey ? messageKey : undefined}
+      >
         <AssistantMarkdown text={text} animating={writing} />
       </div>
       {copyable && (

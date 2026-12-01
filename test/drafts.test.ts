@@ -6,6 +6,8 @@ import { buildItems, keyOf } from "../core/attention/model.ts";
 import { flowQueue } from "../core/attention/queue.ts";
 import { restAfterNext } from "../core/attention/rest.ts";
 import { createDrafts, draftKey, drafts, type SavedLayer } from "../app/src/shared/drafts.ts";
+import { submitDraft } from "../app/src/chat/use-draft.ts";
+import type { InlineAnnotation } from "../app/src/chat/inline-annotations.ts";
 import { Card, CardConversation } from "../app/src/phone/flow.tsx";
 import { ConversationHeader } from "../app/src/chat/conversation.tsx";
 import { attentionItem } from "./fixtures/attention.ts";
@@ -84,6 +86,47 @@ describe("a saved draft in the message box", () => {
   test("a store without a saved layer reads as before", () => {
     const store = createDrafts();
     expect(store.get(draftKey("a1", "c1")).text).toBe("");
+  });
+
+  test("preserves inline annotations when text and images are empty and compiles them on submitDraft", () => {
+    const store = createDrafts();
+    const key = draftKey("a1", "c1");
+    const annotation: InlineAnnotation = {
+      id: "ann-1",
+      messageKey: "r-2",
+      quote: "run three passes",
+      prefix: "We can ",
+      suffix: " tomorrow.",
+      comment: "Make that two passes instead.",
+    };
+
+    store.set(key, { text: "", images: [], annotations: [annotation] });
+    expect(store.get(key).annotations).toEqual([annotation]);
+
+    store.set(key, { text: "", images: [] });
+    expect(store.get(key).text).toBe("");
+    expect(store.get(key).annotations).toBeUndefined();
+
+    const sent: string[] = [];
+    const commandsRun: string[] = [];
+    let cleared = 0;
+    const submitted = submitDraft(
+      { text: "/help should stay literal here", images: [], annotations: [annotation] },
+      {
+        question: null,
+        onSend: (text) => sent.push(text),
+        commands: [{ id: "help", description: "Help", where: "loki" }],
+        onCommand: (id) => commandsRun.push(id),
+      },
+      () => {
+        cleared += 1;
+      },
+    );
+
+    expect(submitted).toBe(true);
+    expect(cleared).toBe(1);
+    expect(commandsRun).toEqual([]);
+    expect(sent).toEqual(["> run three passes\n\nMake that two passes instead.\n\n---\n\n/help should stay literal here"]);
   });
 });
 

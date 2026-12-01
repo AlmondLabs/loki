@@ -908,6 +908,64 @@ html[data-nav="fade"]:has(.loki-phone-shell)::view-transition-old(root),
 html[data-nav="fade"]:has(.loki-phone-shell)::view-transition-new(root) {
   animation-duration: 160ms;
 }
+::highlight(loki-annotation) {
+  background-color: var(--loki-mention);
+  color: inherit;
+}
+::highlight(loki-annotation-active) {
+  background-color: var(--loki-accent-soft);
+  color: inherit;
+}
+.loki-annotate-pill {
+  border-radius: var(--loki-radius-pill);
+  padding: 2px;
+}
+.loki-annotate-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: var(--loki-radius-pill);
+  background: transparent;
+  color: var(--loki-fg);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  .loki-annotate-pill-btn:hover {
+    background: var(--loki-hover);
+  }
+}
+.loki-annotate-popover {
+  width: 320px;
+  max-width: calc(100vw - 24px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-xl);
+}
+.loki-annotate-quote {
+  border-left: 2px solid var(--loki-mention-bar);
+  padding-left: 8px;
+}
+.loki-annotate-field {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  padding: 8px;
+  border: 1px solid var(--loki-border);
+  border-radius: var(--radius-md);
+  background: var(--loki-well);
+  font: inherit;
+  line-height: 1.4;
+}
+.loki-annotate-field:focus-visible {
+  border-color: var(--loki-accent);
+}
 @keyframes loki-pop {
   from {
     scale: 0.8;

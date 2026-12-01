@@ -88,6 +88,15 @@ export function goalsSection(store: GoalsStore, agentId: string, now = new Date(
   return lines.join("\n");
 }
 
+function parseLeadHabitArg(raw: unknown): { label: string; per_week?: number } | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as { label?: unknown; per_week?: unknown };
+  return {
+    label: typeof r.label === "string" ? r.label : "",
+    per_week: typeof r.per_week === "number" ? r.per_week : undefined,
+  };
+}
+
 export function goalTools(store: GoalsStore): ChatTool[] {
   const caller = async (
     read: Parameters<ChatTool["run"]>[1]["read"],
@@ -212,14 +221,7 @@ export function goalTools(store: GoalsStore): ChatTool[] {
             target_date: typeof args.target_date === "string" ? args.target_date : null,
             next_step: typeof args.next_step === "string" ? args.next_step : null,
             cadence: isGoalCadence(args.cadence) ? args.cadence : undefined,
-            lead_habit:
-              args.lead_habit && typeof args.lead_habit === "object"
-                ? {
-                    label: typeof (args.lead_habit as { label?: unknown }).label === "string" ? (args.lead_habit as { label: string }).label : "",
-                    per_week:
-                      typeof (args.lead_habit as { per_week?: unknown }).per_week === "number" ? (args.lead_habit as { per_week: number }).per_week : undefined,
-                  }
-                : null,
+            lead_habit: parseLeadHabitArg(args.lead_habit),
           },
           { source, chat_id: chatId || null, agent_id: agentId || null },
         );
@@ -231,7 +233,7 @@ export function goalTools(store: GoalsStore): ChatTool[] {
     {
       kind: "read",
       name: "goal_update",
-      description: "Update a goal's status, next step, WOOP plan, progress note, or weekly lead habit check-in.",
+      description: "Update a goal's status, next step, WOOP plan, progress note, or weekly lead habit and check-ins.",
       parameters: {
         type: "object",
         properties: {
@@ -249,6 +251,16 @@ export function goalTools(store: GoalsStore): ChatTool[] {
           next_step: { type: ["string", "null"] },
           progress_note: { type: "string", description: "Dated progress or blocker note to append to the goal's evidence log." },
           habit_day: { type: "string", description: "YYYY-MM-DD day to check off on the goal's weekly lead habit." },
+          lead_habit: {
+            type: ["object", "null"],
+            description: "Weekly lead habit ({ label, per_week }) or null to clear. Preserves existing check-ins when updated.",
+            properties: {
+              label: { type: "string" },
+              per_week: { type: "integer", minimum: 1, maximum: 7 },
+            },
+            required: ["label"],
+            additionalProperties: false,
+          },
           cadence: { type: "string", enum: ["daily", "weekly", "monthly", "off"] },
         },
         required: ["id"],
@@ -274,6 +286,7 @@ export function goalTools(store: GoalsStore): ChatTool[] {
             ...(args.next_step !== undefined ? { next_step: typeof args.next_step === "string" ? args.next_step : null } : {}),
             ...(typeof args.progress_note === "string" ? { progress_note: args.progress_note } : {}),
             ...(typeof args.habit_day === "string" ? { habit_day: args.habit_day } : {}),
+            ...(args.lead_habit !== undefined ? { lead_habit: args.lead_habit === null ? null : parseLeadHabitArg(args.lead_habit) } : {}),
             ...(isGoalCadence(args.cadence) ? { cadence: args.cadence } : {}),
           },
           { source, chat_id: chatId || null, agent_id: agentId || null },
