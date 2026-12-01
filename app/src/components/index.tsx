@@ -566,7 +566,7 @@ export function Kbd({ children, className, ...rest }: HTMLAttributes<HTMLSpanEle
 }
 
 export function Meta({ brass, negative, wrap, className, ...rest }: HTMLAttributes<HTMLSpanElement> & { brass?: boolean; negative?: boolean; wrap?: boolean }) {
-  return <span className={cx("loki-meta", brass && "loki-meta--brass", negative && "loki-meta--negative", wrap && "loki-meta--wrap", className)} {...rest} />;
+  return <span className={cx("loki-meta", brass && "text-loki-accent!", negative && "loki-meta--negative", wrap && "loki-meta--wrap", className)} {...rest} />;
 }
 
 export function Title({ page, className, ...rest }: HTMLAttributes<HTMLDivElement> & { page?: boolean }) {

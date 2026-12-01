@@ -78,11 +78,15 @@ export class FrameChatClient {
     this.listeners.emit(rt, events);
   }
 
-  private async call<N extends RequestName>(type: N, payload: InputOf<N>, timeoutMs = 15_000): Promise<ReplyOf<N>> {
-    const r = await this.request(type, payload, timeoutMs);
-    if (!r.ok) throw new Error(r.error);
-    return r.reply;
+  private call<N extends RequestName>(type: N, payload: InputOf<N>, timeoutMs = 15_000): Promise<ReplyOf<N>> {
+    return this.request(type, payload, timeoutMs).then((r) => {
+      if (!r.ok) throw new Error(r.error);
+      return r.reply;
+    });
   }
+
+  private run = <N extends RequestName>(type: N, payload: InputOf<N>, timeoutMs?: number): Promise<void> =>
+    this.call(type, payload, timeoutMs).then(() => undefined);
 
   private remember(rt: Runtime): Runtime {
     this.agents.set(rt.conversation_id, rt.agent_id);
@@ -181,103 +185,102 @@ export class FrameChatClient {
     ).accepted;
   }
 
-  keepMoveHere = (rt: Runtime): Promise<void> => this.call("chat_move_keep", this.rt(rt)).then(() => undefined);
+  keepMoveHere = (rt: Runtime): Promise<void> => this.run("chat_move_keep", this.rt(rt));
   abortTurn = (rt: Runtime): Promise<boolean> => this.call("chat_abort", this.rt(rt)).then(() => true);
-  changeFolder = (rt: Runtime, cwd: string): Promise<void> => this.call("chat_folder", { ...this.rt(rt), cwd }).then(() => undefined);
+  changeFolder = (rt: Runtime, cwd: string): Promise<void> => this.run("chat_folder", { ...this.rt(rt), cwd });
 
-  private outsideChange = async (
+  private outsideChange = (
     type: "account_thread_archive" | "account_thread_mark_read" | "account_thread_mark_unread",
     accountId: string,
     threadId: string,
     home: string | null,
-  ): Promise<OutsideChange | null> => (await this.call(type, this.thread(accountId, threadId, home))).change;
+  ): Promise<OutsideChange | null> => this.call(type, this.thread(accountId, threadId, home)).then((r) => r.change);
 
   archiveOutside = (accountId: string, threadId: string, home: string | null) => this.outsideChange("account_thread_archive", accountId, threadId, home);
   markReadOutside = (accountId: string, threadId: string, home: string | null) => this.outsideChange("account_thread_mark_read", accountId, threadId, home);
   markUnreadOutside = (accountId: string, threadId: string, home: string | null) => this.outsideChange("account_thread_mark_unread", accountId, threadId, home);
 
-  labelOutside = async (accountId: string, threadId: string, labels: string[], home: string | null): Promise<OutsideChange | null> =>
-    (await this.call("account_thread_label", { ...this.thread(accountId, threadId, home), labels })).change;
+  labelOutside = (accountId: string, threadId: string, labels: string[], home: string | null): Promise<OutsideChange | null> =>
+    this.call("account_thread_label", { ...this.thread(accountId, threadId, home), labels }).then((r) => r.change);
 
   restoreOutside = (accountId: string, threadId: string, change: OutsideChange, home: string | null): Promise<void> =>
-    this.call("account_thread_restore", { ...this.thread(accountId, threadId, home), change }).then(() => undefined);
+    this.run("account_thread_restore", { ...this.thread(accountId, threadId, home), change });
 
-  labelsOutside = async (accountId: string, home: string | null): Promise<AccountLabel[]> =>
-    (await this.call("account_labels_list", { account_id: accountId, home })).labels;
+  labelsOutside = (accountId: string, home: string | null): Promise<AccountLabel[]> =>
+    this.call("account_labels_list", { account_id: accountId, home }).then((r) => r.labels);
 
-  async readOutside(accountId: string, threadId: string, home: string | null, ask: OutsideWindowAsk = {}): Promise<OutsideRead> {
-    const r = await this.call("account_thread_read", { ...this.thread(accountId, threadId, home), ...ask }, 30_000);
-    return { messages: r.messages, window: r.window ?? null, ...(r.link ? { link: r.link } : {}), ...(r.ticket ? { ticket: r.ticket } : {}) };
-  }
+  readOutside = (accountId: string, threadId: string, home: string | null, ask: OutsideWindowAsk = {}): Promise<OutsideRead> =>
+    this.call("account_thread_read", { ...this.thread(accountId, threadId, home), ...ask }, 30_000).then((r) => ({
+      messages: r.messages,
+      window: r.window ?? null,
+      ...(r.link ? { link: r.link } : {}),
+      ...(r.ticket ? { ticket: r.ticket } : {}),
+    }));
 
-  async replyOutside(
+  replyOutside = (
     accountId: string,
     threadId: string,
     text: string,
     then: ReplyThen,
     home: string | null,
     extra: { mail?: MailAddressing | null; outbox_id?: string | null; thread_ts?: string | null; mentions?: readonly ReplyMention[] } = {},
-  ): Promise<OutsideReplied> {
-    return this.replied(
-      await this.call(
-        "account_thread_reply",
-        {
-          ...this.thread(accountId, threadId, home),
-          text,
-          then,
-          ...(extra.mail ? { mail: extra.mail } : {}),
-          ...(extra.outbox_id ? { outbox_id: extra.outbox_id } : {}),
-          ...(extra.thread_ts ? { thread_ts: extra.thread_ts } : {}),
-          mentions: [...(extra.mentions ?? [])],
-        },
-        REPLY_WAIT_MS,
-      ),
-    );
-  }
+  ): Promise<OutsideReplied> =>
+    this.call(
+      "account_thread_reply",
+      {
+        ...this.thread(accountId, threadId, home),
+        text,
+        then,
+        ...(extra.mail ? { mail: extra.mail } : {}),
+        ...(extra.outbox_id ? { outbox_id: extra.outbox_id } : {}),
+        ...(extra.thread_ts ? { thread_ts: extra.thread_ts } : {}),
+        mentions: [...(extra.mentions ?? [])],
+      },
+      REPLY_WAIT_MS,
+    ).then((r) => this.replied(r));
 
-  async composeOutside(accountId: string, threadId: string, home: string | null): Promise<MailCompose> {
-    const r = await this.call("account_thread_compose", this.thread(accountId, threadId, home), 30_000);
-    return { modes: r.modes, from: r.from, default_from: r.default_from, subject: r.subject, people: r.people };
-  }
+  composeOutside = (accountId: string, threadId: string, home: string | null): Promise<MailCompose> =>
+    this.call("account_thread_compose", this.thread(accountId, threadId, home), 30_000).then(({ modes, from, default_from: defaultFrom, subject, people }) => ({
+      modes,
+      from,
+      default_from: defaultFrom,
+      subject,
+      people,
+    }));
 
   reactOutside = (accountId: string, threadId: string, messageId: string, name: string, on: boolean, home: string | null): Promise<void> =>
-    this.call("account_thread_react", { ...this.thread(accountId, threadId, home), message_id: messageId, name, on }, 30_000).then(() => undefined);
+    this.run("account_thread_react", { ...this.thread(accountId, threadId, home), message_id: messageId, name, on }, 30_000);
 
-  searchEmoji = async (accountId: string, query: string, home: string | null): Promise<EmojiChoice[]> =>
-    (await this.call("account_emoji_search", { account_id: accountId, query, home })).emoji;
+  searchEmoji = (accountId: string, query: string, home: string | null): Promise<EmojiChoice[]> =>
+    this.call("account_emoji_search", { account_id: accountId, query, home }).then((r) => r.emoji);
 
-  searchPeople = async (accountId: string, query: string, home: string | null): Promise<SlackPerson[]> =>
-    (await this.call("account_people_search", { account_id: accountId, query, home })).people;
+  searchPeople = (accountId: string, query: string, home: string | null): Promise<SlackPerson[]> =>
+    this.call("account_people_search", { account_id: accountId, query, home }).then((r) => r.people);
 
-  unsendOutside = async (accountId: string, outboxId: string, home: string | null): Promise<boolean> =>
-    (await this.call("account_thread_unsend", { account_id: accountId, outbox_id: outboxId, home })).undone;
+  unsendOutside = (accountId: string, outboxId: string, home: string | null): Promise<boolean> =>
+    this.call("account_thread_unsend", { account_id: accountId, outbox_id: outboxId, home }).then((r) => r.undone);
 
-  resendOutside = async (accountId: string, threadId: string, outboxId: string, home: string | null): Promise<OutsideReplied> =>
-    this.replied(await this.call("account_thread_resend", { ...this.thread(accountId, threadId, home), outbox_id: outboxId }, REPLY_WAIT_MS));
+  resendOutside = (accountId: string, threadId: string, outboxId: string, home: string | null): Promise<OutsideReplied> =>
+    this.call("account_thread_resend", { ...this.thread(accountId, threadId, home), outbox_id: outboxId }, REPLY_WAIT_MS).then((r) => this.replied(r));
 
-  discardOutside = async (accountId: string, outboxId: string, home: string | null): Promise<boolean> =>
-    (await this.call("account_thread_discard", { account_id: accountId, outbox_id: outboxId, home })).discarded;
+  discardOutside = (accountId: string, outboxId: string, home: string | null): Promise<boolean> =>
+    this.call("account_thread_discard", { account_id: accountId, outbox_id: outboxId, home }).then((r) => r.discarded);
 
   moveOutside = (accountId: string, threadId: string, move: OutsideMove, home: string | null): Promise<void> =>
-    this.call("account_thread_move", { ...this.thread(accountId, threadId, home), ...move, picked: move.picked ?? false }).then(() => undefined);
+    this.run("account_thread_move", { ...this.thread(accountId, threadId, home), ...move, picked: move.picked ?? false });
 
-  async handoffPropose(accountId: string, threadId: string, home: string | null): Promise<HandoffProposal> {
-    const r = await this.call("account_thread_handoff_propose", this.thread(accountId, threadId, home));
-    return { account_id: r.account_id, thread_id: r.thread_id, owner_agent_id: r.owner_agent_id, proposed: r.proposed, choices: r.choices, note: r.note };
-  }
+  handoffPropose = (accountId: string, threadId: string, home: string | null): Promise<HandoffProposal> =>
+    this.call("account_thread_handoff_propose", this.thread(accountId, threadId, home)).then(
+      ({ account_id, thread_id, owner_agent_id, proposed, choices, note }) => ({ account_id, thread_id, owner_agent_id, proposed, choices, note }),
+    );
 
-  async handoff(
-    accountId: string,
-    threadId: string,
-    conversationId: string | null,
-    home: string | null,
-  ): Promise<{ agent_id: string; conversation_id: string }> {
-    const r = await this.call("account_thread_handoff", { ...this.thread(accountId, threadId, home), conversation_id: conversationId }, HANDOFF_WAIT_MS);
-    return { agent_id: r.agent_id, conversation_id: r.conversation_id };
-  }
+  handoff = (accountId: string, threadId: string, conversationId: string | null, home: string | null): Promise<{ agent_id: string; conversation_id: string }> =>
+    this.call("account_thread_handoff", { ...this.thread(accountId, threadId, home), conversation_id: conversationId }, HANDOFF_WAIT_MS).then(
+      ({ agent_id, conversation_id }) => ({ agent_id, conversation_id }),
+    );
 
-  async updateConversation(conversationId: string, body: Record<string, unknown>, agentId?: string): Promise<void> {
-    await this.call("chat_update", {
+  updateConversation = async (conversationId: string, body: Record<string, unknown>, agentId?: string): Promise<void> =>
+    this.run("chat_update", {
       agent_id: agentId ?? this.agentFor(conversationId),
       conversation_id: conversationId,
       ...(typeof body.summary === "string" || body.summary === null ? { title: body.summary } : {}),
@@ -286,7 +289,6 @@ export class FrameChatClient {
       ...(typeof body.purpose === "string" || body.purpose === null ? { purpose: body.purpose } : {}),
       ...(body.draft === null ? { draft: null } : {}),
     });
-  }
 
   renameConversation = (conversationId: string, name: string): Promise<void> => this.updateConversation(conversationId, { summary: name });
 
@@ -297,44 +299,36 @@ export class FrameChatClient {
     return { handle, reasoning_effort: reasoningEffort };
   }
 
-  listModels = async (): Promise<ModelEntry[]> => (await this.call("chat_models", {})).entries;
-  listAgents = async (): Promise<Array<{ id: string; name?: string; hidden?: boolean; home_mac?: string | null }>> =>
-    (await this.call("chat_agents", {})).agents;
+  listModels = (): Promise<ModelEntry[]> => this.call("chat_models", {}).then((r) => r.entries);
+  listAgents = (): Promise<Array<{ id: string; name?: string; hidden?: boolean; home_mac?: string | null }>> =>
+    this.call("chat_agents", {}).then((r) => r.agents);
 
-  async createAgent(opts: NewAgentOptions): Promise<{ id: string; name: string; model: string | null }> {
-    const created = await this.call(
+  createAgent = (opts: NewAgentOptions): Promise<{ id: string; name: string; model: string | null }> =>
+    this.call(
       "chat_agent_create",
       { name: opts.name, description: opts.description ?? null, persona: opts.persona ?? null, model: opts.model ?? null },
       30_000,
-    );
-    return { id: created.id, name: created.name, model: opts.model ?? null };
-  }
+    ).then((created) => ({ id: created.id, name: created.name, model: opts.model ?? null }));
 
   updateAgent = (agentId: string, body: Record<string, unknown>): Promise<void> =>
-    this.call("chat_agent_update", {
+    this.run("chat_agent_update", {
       agent_id: agentId,
       ...(typeof body.name === "string" ? { name: body.name } : {}),
       ...(typeof body.description === "string" ? { description: body.description } : {}),
       ...(typeof body.model === "string" ? { model: body.model } : {}),
-    }).then(() => undefined);
+    });
 
-  deleteAgent = (agentId: string): Promise<void> => this.call("chat_agent_delete", { agent_id: agentId }, 30_000).then(() => undefined);
+  deleteAgent = (agentId: string): Promise<void> => this.run("chat_agent_delete", { agent_id: agentId }, 30_000);
 
-  respondApproval = async (rt: Runtime, requestId: string, behavior: "allow" | "deny" | "always"): Promise<boolean> =>
-    (
-      await this.call("chat_approve", {
-        ...this.rt(rt),
-        approval_id: requestId,
-        allow: behavior !== "deny",
-        always: behavior === "always",
-        message: null,
-      })
-    ).accepted;
+  respondApproval = (rt: Runtime, requestId: string, behavior: "allow" | "deny" | "always"): Promise<boolean> =>
+    this.call("chat_approve", { ...this.rt(rt), approval_id: requestId, allow: behavior !== "deny", always: behavior === "always", message: null }).then(
+      (r) => r.accepted,
+    );
 
-  answerQuestion = async (rt: Runtime, requestId: string, updatedInput: Record<string, unknown>): Promise<boolean> =>
-    (await this.call("chat_answer", { ...this.rt(rt), question_id: requestId, input: updatedInput })).accepted;
+  answerQuestion = (rt: Runtime, requestId: string, updatedInput: Record<string, unknown>): Promise<boolean> =>
+    this.call("chat_answer", { ...this.rt(rt), question_id: requestId, input: updatedInput }).then((r) => r.accepted);
 
-  listConnectProviders = async (): Promise<ConnectProvider[]> => (await this.call("chat_providers", {})).providers;
+  listConnectProviders = (): Promise<ConnectProvider[]> => this.call("chat_providers", {}).then((r) => r.providers);
 
   async connectProvider(providerId: string, fields: Partial<Record<string, string>>, authMethodId?: string): Promise<ConnectProvider[]> {
     if (authMethodId === "oauth_code") {
@@ -342,7 +336,7 @@ export class FrameChatClient {
       return this.listConnectProviders();
     }
     if (authMethodId !== "oauth")
-      return (await this.call("chat_provider_connect", { provider_id: providerId, api_key: fields.api_key ?? "" }, 30_000)).providers;
+      return this.call("chat_provider_connect", { provider_id: providerId, api_key: fields.api_key ?? "" }, 30_000).then((r) => r.providers);
     const page = await this.call("chat_provider_signin", { provider_id: providerId, code: null }, 30_000);
     this.openUrl(page.url);
     const until = Date.now() + 5 * 60_000;
@@ -354,15 +348,15 @@ export class FrameChatClient {
     throw new Error(page.instructions ? `sign-in did not finish: ${page.instructions}` : "sign-in did not finish");
   }
 
-  disconnectProvider = async (providerId: string): Promise<ConnectProvider[]> =>
-    (await this.call("chat_provider_disconnect", { provider_id: providerId })).providers;
+  disconnectProvider = (providerId: string): Promise<ConnectProvider[]> =>
+    this.call("chat_provider_disconnect", { provider_id: providerId }).then((r) => r.providers);
 
   getPassSettings = (): Promise<PassSettings | null> => this.call("chat_passes_get", {});
   setPassSettings = (s: PassSettingsChange): Promise<PassSettings | null> => this.call("chat_passes_set", s);
 
   readonly labels = {
     get: () => this.call("chat_labels_get", {}),
-    set: (rt: Runtime, labels: string[]): Promise<void> => this.call("chat_update", { ...this.rt(rt), labels }).then(() => undefined),
+    set: (rt: Runtime, labels: string[]): Promise<void> => this.run("chat_update", { ...this.rt(rt), labels }),
     edit: (change: InputOf<"chat_label_set">) => this.call("chat_label_set", change),
   };
 

@@ -378,8 +378,16 @@ function MessagesBox({
               aria-expanded={props["aria-expanded"]}
               className="loki-composer-field flex field-sizing-content max-h-36 min-h-8 w-full min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-2 text-sm shadow-none ring-0 placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
             />
-            {!barMode && <span className="loki-composer-act">{stopBtn ?? (canSend ? sendBtn : dictateBtn)}</span>}
-            {folded && stopBtn && <span className="loki-composer-act">{stopBtn}</span>}
+            {!barMode && (
+              <span data-composer-end="" className="flex flex-none p-1">
+                {stopBtn ?? (canSend ? sendBtn : dictateBtn)}
+              </span>
+            )}
+            {folded && stopBtn && (
+              <span data-composer-end="" className="flex flex-none p-1">
+                {stopBtn}
+              </span>
+            )}
           </div>
           {barMode && !folded && (
             <div data-composer-bar="" className="flex min-w-0 items-center gap-2 px-1 pt-1">

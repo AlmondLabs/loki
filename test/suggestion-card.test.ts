@@ -126,7 +126,7 @@ describe("where suggestions show", () => {
       expect(cards(html)).toEqual([]);
       const chip = html.indexOf("loki-suggestion-chip");
       expect(chip).toBeGreaterThan(html.indexOf(touch ? "loki-composer" : 'data-composer="messages"'));
-      expect(chip).toBeLessThan(html.indexOf(touch ? "data-composer-end" : "loki-composer-act"));
+      expect(chip).toBeLessThan(html.indexOf("data-composer-end"));
       expect(html).toContain(`aria-label="2 suggestions"`);
     });
     test(`${touch ? "phone" : "desktop"}: the host's tick opens them, newest first, in a ${touch ? "bottom sheet" : "modal"} with a header (plan 056)`, () => {

@@ -106,25 +106,25 @@ export function seenChatFrame(seen: SeenStore, agentId: string | null, conversat
 
 export function seenFrames(deps: SeenDeps): FrameHandlers {
   const { seen } = deps;
+  const syncChat = (
+    ctx: { broadcast(f: { type: "seen_chat" } & Pushes["seen_chat"]): void },
+    agentId: string | null,
+    cid: string,
+    changed: boolean | undefined,
+  ) => {
+    if (seen && changed) ctx.broadcast(seenChatFrame(seen, agentId, cid));
+  };
   return {
     seen_list: (_, ctx) => ctx.push(seenFrame(deps)),
-    seen_mark: ({ agent_id: agentId, conversation_id: conversationId }, ctx) => {
-      if (seen?.mark(agentId, conversationId)) ctx.broadcast(seenChatFrame(seen, agentId, conversationId));
+    seen_mark: ({ agent_id: agentId, conversation_id: cid }, ctx) => syncChat(ctx, agentId, cid, seen?.mark(agentId, cid)),
+    seen_unmark: ({ agent_id: agentId, conversation_id: cid }, ctx) => syncChat(ctx, agentId, cid, seen?.unmark(agentId, cid)),
+    viewed_mark: ({ agent_id: agentId, conversation_id: cid }, ctx) => {
+      const looked = seen?.view(agentId, cid);
+      const engaged = seen?.engage(agentId, cid, "open");
+      syncChat(ctx, agentId, cid, Boolean(looked || engaged));
     },
-    seen_unmark: ({ agent_id: agentId, conversation_id: conversationId }, ctx) => {
-      if (seen?.unmark(agentId, conversationId)) ctx.broadcast(seenChatFrame(seen, agentId, conversationId));
-    },
-    viewed_mark: ({ agent_id: agentId, conversation_id: conversationId }, ctx) => {
-      const looked = seen?.view(agentId, conversationId);
-      const engaged = seen?.engage(agentId, conversationId, "open");
-      if (seen && (looked || engaged)) ctx.broadcast(seenChatFrame(seen, agentId, conversationId));
-    },
-    focus_add: ({ agent_id: agentId, conversation_id: conversationId, action }, ctx) => {
-      if (seen?.engage(agentId, conversationId, action)) ctx.broadcast(seenChatFrame(seen, agentId, conversationId));
-    },
-    card_rest: ({ agent_id: agentId, conversation_id: conversationId, rest }, ctx) => {
-      if (seen?.rest(agentId, conversationId, rest)) ctx.broadcast(seenChatFrame(seen, agentId, conversationId));
-    },
+    focus_add: ({ agent_id: agentId, conversation_id: cid, action }, ctx) => syncChat(ctx, agentId, cid, seen?.engage(agentId, cid, action)),
+    card_rest: ({ agent_id: agentId, conversation_id: cid, rest }, ctx) => syncChat(ctx, agentId, cid, seen?.rest(agentId, cid, rest)),
     return_times_set: ({ return_times: times }, ctx) => {
       if (seen?.setReturnTimes(times)) ctx.broadcast(seenFrame(deps));
     },

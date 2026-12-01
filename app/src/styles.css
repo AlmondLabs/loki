@@ -173,9 +173,6 @@ body,
 }
 
 /* Merged desktop + shared primitives (formerly components.css). */
-.loki-meta--brass {
-  color: var(--loki-accent);
-}
 .loki-list-row-copy {
   display: flex;
   flex-direction: column;
@@ -572,38 +569,6 @@ textarea.loki-field {
   display: flex;
   align-items: stretch;
 }
-.loki-title-btn {
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--loki-muted);
-  cursor: default;
-}
-.loki-title-btn[aria-expanded="true"] {
-  background: var(--loki-hover);
-  color: var(--loki-fg);
-}
-.loki-title-btn:focus-visible {
-  outline: 2px solid var(--loki-accent);
-  outline-offset: -2px;
-}
-.loki-title-btn--menu {
-  width: 48px;
-}
-.loki-title-menu-anchor {
-  position: relative;
-  display: flex;
-}
-.loki-browser-menu .loki-title-btn--menu {
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-lg);
-}
 
 .loki-pane-header {
   flex: none;
@@ -783,13 +748,6 @@ textarea.loki-field {
   font-weight: 600;
   color: var(--loki-accent);
 }
-.loki-toolbar-item--menu {
-  width: 24px;
-}
-.loki-toolbar-item--menu svg {
-  width: 14px;
-  height: 14px;
-}
 
 .loki-new-chat > .loki-pane-header {
   position: relative;
@@ -802,40 +760,6 @@ textarea.loki-field {
   padding: 0;
   white-space: normal;
   overflow: visible;
-}
-.loki-new-chat-token {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 24px;
-  padding: 0 8px 0 4px;
-  border: 0;
-  border-radius: var(--loki-radius-pill);
-  background: var(--loki-accent-soft);
-  color: var(--loki-accent);
-  font: inherit;
-  cursor: default;
-}
-.loki-new-chat-folder {
-  max-width: 280px;
-  height: 24px;
-  padding: 0 8px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  border: 0;
-  border-radius: var(--loki-radius-pill);
-  background: transparent;
-  color: var(--loki-muted);
-  font: inherit;
-  font-size: var(--text-xs);
-  cursor: default;
-}
-.loki-new-chat-folder:hover {
-  background: var(--loki-hover);
-}
-.loki-new-chat-folder[data-failed] {
-  color: var(--loki-negative);
 }
 
 .loki-pane-header:has(.loki-tabs),
@@ -920,11 +844,6 @@ textarea.loki-field {
   min-height: 30px;
   padding: 4px 4px 4px 12px;
   line-height: 18px;
-}
-.loki-composer-act {
-  display: flex;
-  flex: none;
-  padding: 4px;
 }
 .loki-composer-round {
   display: grid;
@@ -1219,13 +1138,11 @@ textarea.loki-field {
 @media (hover: hover) and (pointer: fine) {
   .loki-nav:hover:not([aria-selected="true"]),
   .loki-list-row:hover,
-  .loki-title-btn:hover,
   .loki-place-action:hover,
   .loki-place-fold:hover {
     background: var(--loki-hover);
   }
   .loki-list-row:hover,
-  .loki-title-btn:hover,
   .loki-place-action:hover,
   .loki-place-fold:hover,
   .loki-segmented > button:hover:not([aria-pressed="true"]) {
@@ -1244,10 +1161,6 @@ textarea.loki-field {
   .loki-list-item:hover .loki-list-row-actions {
     opacity: 1;
     pointer-events: auto;
-  }
-  .loki-title-btn--close:hover {
-    background: var(--loki-negative);
-    color: var(--loki-bg);
   }
   .loki-content-list-rows[data-divided] .loki-list-item:hover::before,
   .loki-content-list-rows[data-divided] .loki-list-item:hover + .loki-list-item::before {
@@ -1513,8 +1426,6 @@ img.loki-emoji,
   border-top: 1px solid var(--loki-border);
 }
 .loki-mention,
-.loki-model-pill-name,
-.loki-model-pill-effort,
 .loki-mode-pill,
 .loki-slack-reaction,
 .loki-suggestions,
@@ -1763,18 +1674,6 @@ html:has(.loki-phone-shell) body {
 .loki-phone [data-banner] {
   animation: loki-banner-in var(--spring-smooth-ms) var(--spring-smooth);
 }
-.loki-phone-learn-card[data-rise] {
-  animation: loki-card-rise var(--spring-smooth-ms) var(--spring-smooth) 60ms both;
-}
-@keyframes loki-live-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.45;
-  }
-}
 html[data-nav="push"]:has(.loki-phone-shell)::view-transition-old(root) {
   animation: loki-nav-under-out var(--spring-smooth-ms) var(--spring-smooth) both;
 }
@@ -1906,11 +1805,5 @@ html[data-nav="fade"]:has(.loki-phone-shell)::view-transition-new(root) {
   from {
     opacity: 0;
     transform: translateY(-100%);
-  }
-}
-@keyframes loki-card-rise {
-  from {
-    opacity: 0;
-    transform: translateY(16px) scale(0.97);
   }
 }

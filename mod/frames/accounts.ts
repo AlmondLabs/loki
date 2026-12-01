@@ -9,7 +9,7 @@ import type { OutsideThreads } from "../outside-threads.ts";
 import type { GoogleSignIn } from "../google-signin.ts";
 import type { SlackSessions } from "../slack-session.ts";
 import { SlackClient } from "../slack.ts";
-import { errorMessage, fail, guard, reply, trying, type FrameHandlers } from "./context.ts";
+import { guard, reply, trying, type FrameHandlers } from "./context.ts";
 
 export interface AccountConnectDeps {
   agentExists: (agentId: string) => boolean;
@@ -56,37 +56,34 @@ export function accountFrames(deps: AccountsDeps): FrameHandlers {
   const changed = (accountId: string, threadId: string, write: (threads: ThreadWrites) => Promise<OutsideChange | null>) =>
     guard(deps.threads, NO_THREADS, async (threads) => ({ account_id: accountId, thread_id: threadId, change: await write(threads) }));
   const withOutside = <R>(whyOff: string, work: (outside: NonNullable<AccountsDeps["outside"]>) => Promise<R> | R) => guard(deps.outside, whyOff, work);
+  const connectFor = <R>(provider: string, ownerAgentId: string, work: (connect: AccountConnectDeps) => R | Promise<R>) =>
+    guard(deps.connect, `connecting ${provider} is not available in this mod`, (c) => {
+      if (!c.agentExists(ownerAgentId)) throw new Error(NO_OWNER);
+      return work(c);
+    });
   return {
     account_list: () => reply({ accounts: need().list().map(accountView), other_macs: deps.otherMacs?.() ?? [] }),
     peer_accounts_get: listed,
-    account_connect_gmail: ({ owner_agent_id: ownerAgentId, own_app: ownApp, account_id: accountId }) => {
-      if (!deps.connect) return fail("connecting Gmail is not available in this mod");
-      if (!deps.connect.agentExists(ownerAgentId)) return fail(NO_OWNER);
-      if (accountId && need().get(accountId)?.provider !== "gmail") return fail("that Google account is not connected on this Mac");
-      try {
-        return reply({
-          url: deps.connect.googleSignIn.start({
+    account_connect_gmail: ({ owner_agent_id: ownerAgentId, own_app: ownApp, account_id: accountId }) =>
+      connectFor("Gmail", ownerAgentId, (c) => {
+        if (accountId && need().get(accountId)?.provider !== "gmail") throw new Error("that Google account is not connected on this Mac");
+        return {
+          url: c.googleSignIn.start({
             owner_agent_id: ownerAgentId,
             ...(ownApp ? { own_app: ownApp } : {}),
             ...(accountId ? { account_id: accountId } : {}),
           }),
-        });
-      } catch (err) {
-        return fail(errorMessage(err));
-      }
-    },
-    account_connect_slack: async ({ owner_agent_id: ownerAgentId, team_id: teamId }) => {
-      const connect = deps.connect;
-      if (!connect) return fail("connecting Slack is not available in this mod");
-      if (!connect.agentExists(ownerAgentId)) return fail(NO_OWNER);
-      const available = connect.slackSessions.available();
-      if (!available.supported) return fail(available.reason);
-      try {
-        if (!teamId) return reply({ workspaces: await connect.slackSessions.workspaces(), account: null });
+        };
+      }),
+    account_connect_slack: ({ owner_agent_id: ownerAgentId, team_id: teamId }) =>
+      connectFor("Slack", ownerAgentId, async (c) => {
+        const available = c.slackSessions.available();
+        if (!available.supported) throw new Error(available.reason);
+        if (!teamId) return { workspaces: await c.slackSessions.workspaces(), account: null };
         const client = new SlackClient({
-          session: (fresh) => connect.slackSessions.get(teamId, fresh),
+          session: (fresh) => c.slackSessions.get(teamId, fresh),
           setStatus: () => {},
-          ...(connect.slackFetch ? { fetch: connect.slackFetch } : {}),
+          ...(c.slackFetch ? { fetch: c.slackFetch } : {}),
         });
         const me = await client.authTest();
         const accounts = need();
@@ -96,20 +93,14 @@ export function accountFrames(deps: AccountsDeps): FrameHandlers {
           existing && existing.status !== "connected"
             ? accounts.setStatus(accountId, "connected")
             : await accounts.add({ account_id: accountId, provider: "slack", address: me.team || teamId, owner_agent_id: ownerAgentId });
-        return reply({ workspaces: [], account: accountView(account) });
-      } catch (err) {
-        return fail(errorMessage(err));
-      }
-    },
-    account_connect_jira: async ({ owner_agent_id: ownerAgentId, site, email, token, account_id: reconnecting }) => {
-      const connect = deps.connect;
-      if (!connect) return fail("connecting Jira is not available in this mod");
-      if (!connect.agentExists(ownerAgentId)) return fail(NO_OWNER);
-      const typed = hostOf(site);
-      if (!typed) return fail("that is not a site address: enter it as in acme.atlassian.net");
-      const asking = (secret: JiraSecret) =>
-        new JiraClient({ secret: () => Promise.resolve(secret), setStatus: () => {}, ...(connect.jiraFetch ? { fetch: connect.jiraFetch } : {}) });
-      try {
+        return { workspaces: [], account: accountView(account) };
+      }),
+    account_connect_jira: ({ owner_agent_id: ownerAgentId, site, email, token, account_id: reconnecting }) =>
+      connectFor("Jira", ownerAgentId, async (c) => {
+        const typed = hostOf(site);
+        if (!typed) throw new Error("that is not a site address: enter it as in acme.atlassian.net");
+        const asking = (secret: JiraSecret) =>
+          new JiraClient({ secret: () => Promise.resolve(secret), setStatus: () => {}, ...(c.jiraFetch ? { fetch: c.jiraFetch } : {}) });
         const accounts = need();
         const info = await asking({ site: typed, email: "", token: "" })
           .serverInfo()
@@ -117,31 +108,31 @@ export function accountFrames(deps: AccountsDeps): FrameHandlers {
         const host = info ? hostOf(info.base_url) : null;
         // Outside (Jira): Jira Cloud's API lives under atlassian.net even for a site with its own domain, so an answer naming any other
         // host is not a Cloud site, and the token must not go there.
-        if (!info || !host || !JIRA_CLOUD_HOST.test(host)) return fail(`${typed} did not answer as a Jira Cloud site: check the site address`);
+        if (!info || !host || !JIRA_CLOUD_HOST.test(host)) throw new Error(`${typed} did not answer as a Jira Cloud site: check the site address`);
         const linkHost = hostOf(info.display_url);
         const secret: JiraSecret = { site: host, email, token, ...(linkHost && linkHost !== host ? { link_host: linkHost } : {}) };
-        const me = await asking(secret).myself();
+        let me: Awaited<ReturnType<JiraClient["myself"]>>;
+        try {
+          me = await asking(secret).myself();
+        } catch (err) {
+          if (err instanceof JiraError && err.code === "rejected") throw new Error("Jira did not accept that email and API token");
+          throw err;
+        }
         const accountId = accountIdOf({ provider: "jira", host, account_id: me.account_id });
         if (reconnecting && reconnecting !== accountId)
-          return fail("that site and API token belong to another Jira account than the one being reconnected: nothing was changed");
+          throw new Error("that site and API token belong to another Jira account than the one being reconnected: nothing was changed");
         const existing = accounts.get(accountId);
         if (existing && existing.status !== "connected") {
           await accounts.setSecret(accountId, JSON.stringify(secret));
           accounts.setStatus(accountId, "connected");
         } else await accounts.add({ account_id: accountId, provider: "jira", address: host, owner_agent_id: ownerAgentId }, JSON.stringify(secret));
-        return listed();
-      } catch (err) {
-        return fail(err instanceof JiraError && err.code === "rejected" ? "Jira did not accept that email and API token" : errorMessage(err));
-      }
-    },
-    account_move: ({ account_id: accountId, owner_agent_id: ownerAgentId }) => {
-      try {
+        return { accounts: accounts.list().map(accountView) };
+      }),
+    account_move: ({ account_id: accountId, owner_agent_id: ownerAgentId }) =>
+      trying(() => {
         need().moveOwner(accountId, ownerAgentId);
-      } catch (err) {
-        return fail(errorMessage(err));
-      }
-      return listed();
-    },
+        return { accounts: need().list().map(accountView) };
+      }),
     account_thread_archive: ({ account_id: accountId, thread_id: threadId }) => changed(accountId, threadId, (threads) => threads.archive(accountId, threadId)),
     account_thread_mark_read: ({ account_id: accountId, thread_id: threadId }) =>
       changed(accountId, threadId, (threads) => threads.markRead(accountId, threadId)),
@@ -154,10 +145,8 @@ export function accountFrames(deps: AccountsDeps): FrameHandlers {
         await threads.restore(accountId, threadId, change);
         return null;
       }),
-    account_labels_list: ({ account_id: accountId }) => {
-      const threads = deps.threads;
-      return threads ? trying(async () => ({ account_id: accountId, labels: await threads.labels(accountId) })) : fail(NO_THREADS);
-    },
+    account_labels_list: ({ account_id: accountId }) =>
+      guard(deps.threads, NO_THREADS, async (threads) => ({ account_id: accountId, labels: await threads.labels(accountId) })),
     account_thread_read: ({ account_id: accountId, thread_id: threadId, view, thread_ts: threadTs, direction, from, shown_from: shownFrom, ticket }) =>
       withOutside("reading threads is not available in this mod", async (outside) => {
         const ask = {
@@ -202,20 +191,24 @@ export function accountFrames(deps: AccountsDeps): FrameHandlers {
         account_id: accountId,
         people: await outside.searchPeople(accountId, query),
       })),
-    account_thread_unsend: ({ account_id: accountId, outbox_id: outboxId }) => {
-      if (!deps.outside) return fail("replying is not available in this mod");
-      return reply({ account_id: accountId, outbox_id: outboxId, undone: deps.outside.unsend(accountId, outboxId) });
-    },
+    account_thread_unsend: ({ account_id: accountId, outbox_id: outboxId }) =>
+      withOutside("replying is not available in this mod", (outside) => ({
+        account_id: accountId,
+        outbox_id: outboxId,
+        undone: outside.unsend(accountId, outboxId),
+      })),
     account_thread_resend: ({ account_id: accountId, thread_id: threadId, outbox_id: outboxId }) =>
       withOutside("replying is not available in this mod", async (outside) => ({
         account_id: accountId,
         thread_id: threadId,
         ...(await outside.resend(accountId, outboxId)),
       })),
-    account_thread_discard: ({ account_id: accountId, outbox_id: outboxId }) => {
-      if (!deps.outside) return fail("replying is not available in this mod");
-      return reply({ account_id: accountId, outbox_id: outboxId, discarded: deps.outside.discardUnsent(accountId, outboxId) });
-    },
+    account_thread_discard: ({ account_id: accountId, outbox_id: outboxId }) =>
+      withOutside("replying is not available in this mod", (outside) => ({
+        account_id: accountId,
+        outbox_id: outboxId,
+        discarded: outside.discardUnsent(accountId, outboxId),
+      })),
     account_thread_move: ({
       account_id: accountId,
       thread_id: threadId,
@@ -231,30 +224,18 @@ export function accountFrames(deps: AccountsDeps): FrameHandlers {
       const kept = deps.ledger?.record(accountId, threadId, move) ?? null;
       return reply({ account_id: accountId, thread_id: threadId, kept: kept !== null });
     },
-    account_thread_handoff_propose: ({ account_id: accountId, thread_id: threadId }) => {
-      if (!deps.handoff) return fail("handing off is not available in this mod");
-      try {
-        return reply(deps.handoff.propose(accountId, threadId));
-      } catch (err) {
-        return fail(errorMessage(err));
-      }
-    },
-    account_thread_handoff: ({ account_id: accountId, thread_id: threadId, conversation_id: conversationId }) => {
-      const handoff = deps.handoff;
-      if (!handoff) return fail("handing off is not available in this mod");
-      return trying(async () => ({
+    account_thread_handoff_propose: ({ account_id: accountId, thread_id: threadId }) =>
+      guard(deps.handoff, "handing off is not available in this mod", (handoff) => handoff.propose(accountId, threadId)),
+    account_thread_handoff: ({ account_id: accountId, thread_id: threadId, conversation_id: conversationId }) =>
+      guard(deps.handoff, "handing off is not available in this mod", async (handoff) => ({
         account_id: accountId,
         thread_id: threadId,
         ...(await handoff.handOff(accountId, threadId, { conversation_id: conversationId })),
-      }));
-    },
-    account_disconnect: async ({ account_id: accountId }) => {
-      try {
-        if (!(await need().disconnect(accountId))) return fail("that account is not connected on this Mac");
-      } catch (err) {
-        return fail(errorMessage(err));
-      }
-      return listed();
-    },
+      })),
+    account_disconnect: ({ account_id: accountId }) =>
+      trying(async () => {
+        if (!(await need().disconnect(accountId))) throw new Error("that account is not connected on this Mac");
+        return { accounts: need().list().map(accountView) };
+      }),
   };
 }

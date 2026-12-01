@@ -110,21 +110,31 @@ function useMaximized(): boolean {
 
 const glyph = { width: 10, height: 10, viewBox: "0 0 10 10", fill: "none", stroke: "currentColor", strokeWidth: 1 } as const;
 
+const TITLE_BTN_CLS =
+  "grid h-full cursor-default place-items-center rounded-none border-0 bg-transparent p-0 text-loki-muted aria-expanded:bg-loki-hover aria-expanded:text-loki-fg hover:bg-loki-hover hover:text-loki-fg focus-visible:outline-2 focus-visible:outline-loki-accent focus-visible:-outline-offset-2";
+
 export function WindowControls({ maximized, onAction }: { maximized: boolean; onAction: (action: WindowAction) => void }) {
   const max = maximized ? "Restore" : "Maximise";
   return (
     <div className="ml-auto flex">
-      <button type="button" className="loki-title-btn" aria-label="Minimise" title="Minimise" onClick={() => onAction("minimize")}>
+      <button type="button" className={TITLE_BTN_CLS} style={{ width: 46 }} aria-label="Minimise" title="Minimise" onClick={() => onAction("minimize")}>
         <svg {...glyph} aria-hidden>
           <path d="M0 5.5h10" />
         </svg>
       </button>
-      <button type="button" className="loki-title-btn" aria-label={max} title={max} onClick={() => onAction("toggleMaximize")}>
+      <button type="button" className={TITLE_BTN_CLS} style={{ width: 46 }} aria-label={max} title={max} onClick={() => onAction("toggleMaximize")}>
         <svg {...glyph} aria-hidden>
           {maximized ? <path d="M2.5 2.5V.5h7v7h-2M.5 2.5h7v7h-7z" /> : <rect x="0.5" y="0.5" width="9" height="9" />}
         </svg>
       </button>
-      <button type="button" className="loki-title-btn loki-title-btn--close" aria-label="Close" title="Close" onClick={() => onAction("close")}>
+      <button
+        type="button"
+        className={`${TITLE_BTN_CLS} hover:bg-loki-negative hover:text-loki-bg`}
+        style={{ width: 46 }}
+        aria-label="Close"
+        title="Close"
+        onClick={() => onAction("close")}
+      >
         <svg {...glyph} aria-hidden>
           <path d="M.5.5l9 9M9.5.5l-9 9" />
         </svg>

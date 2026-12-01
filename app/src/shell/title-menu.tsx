@@ -91,12 +91,17 @@ export function TitleMenu({ os = keyboard, labels = {}, className }: { os?: Plat
   const trigger = useRef<HTMLButtonElement>(null);
   const grows = open && lastInput() === "pointer";
   return (
-    <span className={className ? `loki-title-menu-anchor ${className}` : "loki-title-menu-anchor"}>
+    <span className={cx("relative flex", className)}>
       <MenuPrimitive.Root open={open} onOpenChange={setOpen}>
         <MenuPrimitive.Trigger
           ref={trigger}
           render={
-            <button type="button" className="loki-title-btn loki-title-btn--menu" aria-label="Menu" title="Menu">
+            <button
+              type="button"
+              className="grid h-full w-12 cursor-default place-items-center rounded-none border-0 bg-transparent p-0 text-loki-muted aria-expanded:bg-loki-hover aria-expanded:text-loki-fg hover:bg-loki-hover hover:text-loki-fg focus-visible:outline-2 focus-visible:outline-loki-accent focus-visible:-outline-offset-2 [.loki-browser-menu_&]:size-7 [.loki-browser-menu_&]:rounded-lg"
+              aria-label="Menu"
+              title="Menu"
+            >
               <Glyph icon={MenuIcon} size={16} />
             </button>
           }

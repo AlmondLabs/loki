@@ -161,7 +161,7 @@ function ToLine({
   const token = (
     <button
       type="button"
-      className="loki-new-chat-token"
+      className="inline-flex h-6 cursor-default items-center gap-2 rounded-full border-0 bg-loki-accent-soft pr-2 pl-1 font-inherit text-loki-accent"
       aria-haspopup="menu"
       aria-describedby="loki-new-chat-to"
       title="Choose Agent"
@@ -200,7 +200,7 @@ function ToLine({
           trigger={
             <button
               type="button"
-              className="loki-new-chat-folder"
+              className="h-6 max-w-70 cursor-default truncate rounded-full border-0 bg-transparent px-2 font-inherit text-xs text-loki-muted hover:bg-loki-hover data-[failed]:text-loki-negative"
               data-failed={folderFailed || undefined}
               title={folder ? `Folder: ${folder}${lives ? `, on ${lives}` : ""}` : "Choose Folder"}
             >
