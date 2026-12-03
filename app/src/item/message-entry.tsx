@@ -11,7 +11,8 @@ import { chatImageUrl, inDesktop } from "../workspace/env";
 import { revealItemInDir } from "../shell/desktop";
 import { clockLabel } from "../shared/thread";
 import { fileSize } from "../chat/attachments";
-import { MARKDOWN_COMPONENTS } from "../chat/markdown-image";
+import { OpenDocument } from "../chat/document-context";
+import { lokiUrlTransform, MARKDOWN_COMPONENTS, STREAMDOWN_REHYPE_PLUGINS } from "../chat/markdown-image";
 import { MessageHold, shownText } from "../chat/transcript";
 import { ContentParts } from "./content-parts";
 import type { ItemEntry, ItemSource } from "./item-view";
@@ -174,7 +175,13 @@ function Face({ who, src }: { who: string; src: string | null }) {
 
 const AssistantMarkdown = memo(
   ({ text, animating }: { text: string; animating: boolean }) => (
-    <Streamdown className="loki-md size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0" isAnimating={animating} animated components={MARKDOWN_COMPONENTS}>
+    <Streamdown
+      className="loki-md size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0"
+      isAnimating={animating}
+      animated
+      rehypePlugins={STREAMDOWN_REHYPE_PLUGINS}
+      components={MARKDOWN_COMPONENTS}
+    >
       {text}
     </Streamdown>
   ),
@@ -288,7 +295,7 @@ function CopyAsMarkdown({ text }: { text: string }) {
 const UserMarkdown = memo(function UserMarkdown({ text }: { text: string }) {
   return (
     <div className="loki-md">
-      <Markdown remarkPlugins={REMARK_PLUGINS} components={MARKDOWN_COMPONENTS}>
+      <Markdown remarkPlugins={REMARK_PLUGINS} urlTransform={lokiUrlTransform} components={MARKDOWN_COMPONENTS}>
         {text}
       </Markdown>
     </div>
@@ -321,7 +328,11 @@ function UserContent({ row: m }: { row: TranscriptRow }) {
 }
 
 function FileAttachment({ file }: { file: FileRef }) {
-  const reveal = () => void revealItemInDir(file.path).catch((err: unknown) => console.warn("loki: reveal file", err));
+  const openDocument = useContext(OpenDocument);
+  const openOrReveal = () => {
+    if (openDocument) openDocument({ path: file.path, label: file.name });
+    else void revealItemInDir(file.path).catch((err: unknown) => console.warn("loki: reveal file", err));
+  };
   return (
     <div
       data-slot="attachment"
@@ -346,7 +357,14 @@ function FileAttachment({ file }: { file: FileRef }) {
           </span>
         )}
       </div>
-      {inDesktop && <button type="button" className="absolute inset-0 z-10" aria-label={`Show ${file.name} in its folder`} onClick={reveal} />}
+      {(openDocument !== null || inDesktop) && (
+        <button
+          type="button"
+          className="absolute inset-0 z-10 cursor-pointer"
+          aria-label={openDocument ? `Open ${file.name}` : `Show ${file.name} in its folder`}
+          onClick={openOrReveal}
+        />
+      )}
     </div>
   );
 }

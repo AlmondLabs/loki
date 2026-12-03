@@ -568,6 +568,39 @@ body,
   color: var(--loki-accent);
   text-decoration: none;
 }
+.loki-doc-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.loki-doc-link-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.loki-doc-source {
+  line-height: 1.55;
+}
+.loki-doc-line {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  gap: 12px;
+  padding: 0 12px;
+}
+.loki-doc-line[data-highlighted="true"] {
+  background: var(--loki-brass-soft);
+}
+.loki-doc-line-num {
+  user-select: none;
+  text-align: right;
+  color: var(--loki-muted);
+  font-variant-numeric: tabular-nums;
+}
+.loki-doc-line-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--loki-fg);
+}
 .loki-md hr {
   border: 0;
   border-top: 1px solid var(--loki-border);

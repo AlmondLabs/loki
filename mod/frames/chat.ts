@@ -26,6 +26,7 @@ export interface ChatBackend {
   /** Its reply names the saved draft's suggestion when it saved one. */
   update(p: PayloadOf<"chat_update">): Promise<Replies["chat_done"]>;
   folder(agentId: string, conversationId: string, cwd: string): Promise<ChatState>;
+  readFile(p: PayloadOf<"chat_file_read">): Promise<Replies["chat_file"]>;
   model(p: PayloadOf<"chat_model">): Promise<void>;
   models(): Promise<Replies["chat_models"]["entries"]>;
   agents(): Maybe<Replies["chat_agents"]["agents"]>;
@@ -141,6 +142,7 @@ export function chatFrames(deps: ChatDeps): FrameHandlers {
         ctx,
       ),
     chat_folder: ({ agent_id: agentId, conversation_id: conversationId, cwd }) => served(b, (x) => x.folder(agentId, conversationId, cwd)),
+    chat_file_read: (p) => served(b, (x) => x.readFile(p)),
     chat_model: (p, ctx) =>
       served(b, async (x) => {
         await x.model(p);

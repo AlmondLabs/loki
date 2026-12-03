@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type KeyboardEvent } from "react";
+import { useContext, useEffect, useMemo, useRef, type KeyboardEvent } from "react";
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, CircleAlertIcon, LoaderCircleIcon, LockIcon, SquareIcon } from "lucide-react";
 import type { ChatEvent } from "../../../core/attention/model.ts";
 import type { TranscriptRow } from "../../../core/attention/transcript.ts";
@@ -7,6 +7,7 @@ import { scopeFor } from "../../../core/chat-scope.ts";
 import type { ModelSelection, ReasoningEffort } from "../../../core/models.ts";
 import { subagentDisplayName, type SubagentStatus, type SubagentView } from "../../../core/subagents.ts";
 import { Conversation, type ConversationActions, type ConversationView } from "../chat/conversation";
+import { OpenDocument, OpenChatDocument, type DocumentTarget } from "../chat/document-context";
 import type { ModelEntry } from "../chat/model-picker";
 import { draftKey, useDraft } from "../shared/drafts";
 import { keyFor } from "../shell/keymap";
@@ -247,18 +248,25 @@ function WorkerThread({
   );
   const workerModels = useMemo(() => lokiModels(models.entries), [models.entries]);
   const { view, actions } = workerConversation(catchUp, chat, worker, models, rows);
+  const openChatDocument = useContext(OpenChatDocument);
+  const openDocument = useMemo(
+    () => (openChatDocument ? (target: DocumentTarget) => openChatDocument(agentId, worker.chat_id, target) : null),
+    [openChatDocument, agentId, worker.chat_id],
+  );
   return (
-    <Conversation
-      view={view}
-      actions={actions}
-      models={workerModels}
-      agentName={workerName}
-      layout={{ people }}
-      draft={{ value: draftValue, onChange: setDraft }}
-      focusTick={focusTick}
-      findTick={findTick}
-      modelPickerTick={modelPickerTick}
-    />
+    <OpenDocument.Provider value={openDocument}>
+      <Conversation
+        view={view}
+        actions={actions}
+        models={workerModels}
+        agentName={workerName}
+        layout={{ people }}
+        draft={{ value: draftValue, onChange: setDraft }}
+        focusTick={focusTick}
+        findTick={findTick}
+        modelPickerTick={modelPickerTick}
+      />
+    </OpenDocument.Provider>
   );
 }
 

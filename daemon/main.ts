@@ -288,6 +288,7 @@ const chat: DaemonChats = new DaemonChats({
   labelsFile: join(paths.state, "labels.json"),
   nameImage,
   backendDir: backend,
+  lokiDir: args.dir,
   context,
   report,
   macId: installId(),

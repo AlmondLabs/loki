@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useContext, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { LabelView } from "../../../core/labels.ts";
 import type { AccountProvider } from "../../../core/frame-types.ts";
 import { LabelChips } from "../chat/labels";
@@ -8,6 +8,7 @@ import { useConversation, type ChatViews, type HandoffSource, type OutsideSource
 import { OpenWorker, OpenChat } from "../chat/transcript";
 import { openConversation } from "./router";
 import { Conversation, Thread } from "../chat/conversation";
+import { OpenDocument, OpenChatDocument, type DocumentTarget } from "../chat/document-context";
 import { bumpTick, chipText, tickOf, waitingCount, type ChatTick } from "../chat/suggestion-card";
 import { avatarUrl } from "../workspace/env";
 import { Button, sentence } from "../components";
@@ -652,27 +653,34 @@ export function CardConversation({
   const cfg = cardConversationConfig(item, view, banner, card, onHold);
   const message = useMessageActions({ user: "You", assistant: item.agent_name ?? "Agent" });
   const openWorker = useCallback((workerChat: string) => openConversation(item.agent_id, workerChat), [item.agent_id]);
+  const openChatDocument = useContext(OpenChatDocument);
+  const openDocument = useMemo(
+    () => (openChatDocument ? (target: DocumentTarget) => openChatDocument(item.agent_id, item.id, target) : null),
+    [openChatDocument, item.agent_id, item.id],
+  );
   return message.wrap(
     <OpenChat.Provider value={openConversation}>
       <OpenWorker.Provider value={openWorker}>
-        {message.sheet}
-        <Conversation
-          touch
-          dim={false}
-          view={cfg.conversationView}
-          models={cfg.models}
-          actions={cfg.conversationActions}
-          agentName={cfg.agentName}
-          layout={layout}
-          notice={cfg.notice}
-          placeholder={cfg.placeholder}
-          draft={{ value: draft, onChange: setDraft }}
-          onSent={onHold}
-          suggestions={cfg.suggestions}
-          suggestionsTick={suggestionsTick}
-          fold
-          describe={dragWords(item)}
-        />
+        <OpenDocument.Provider value={openDocument}>
+          {message.sheet}
+          <Conversation
+            touch
+            dim={false}
+            view={cfg.conversationView}
+            models={cfg.models}
+            actions={cfg.conversationActions}
+            agentName={cfg.agentName}
+            layout={layout}
+            notice={cfg.notice}
+            placeholder={cfg.placeholder}
+            draft={{ value: draft, onChange: setDraft }}
+            onSent={onHold}
+            suggestions={cfg.suggestions}
+            suggestionsTick={suggestionsTick}
+            fold
+            describe={dragWords(item)}
+          />
+        </OpenDocument.Provider>
       </OpenWorker.Provider>
     </OpenChat.Provider>,
   );

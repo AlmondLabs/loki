@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Scope } from "../../../core/chat-scope.ts";
 import { MAIN_CHAT_ID, mainChatAgent, scopeFor, SHARED_SCOPE } from "../../../core/chat-scope.ts";
+import type { ChatFileResult } from "../chat/document-context";
 import { openExternal } from "./env";
 import { useWorkspaceSocket } from "./use-workspace-socket";
 import { PHONE_DEMO, phoneDemo, withReasoningEffort } from "./workspace-pushes";
@@ -188,6 +189,17 @@ export function useWorkspace() {
   useEffect(() => {
     sendRef.current = send;
   });
+  const requestRef = useRef(request);
+  useEffect(() => {
+    requestRef.current = request;
+  });
+  const readChatFile = useCallback(
+    (agentId: string, conversationId: string, path: string): Promise<ChatFileResult> =>
+      requestRef
+        .current("chat_file_read", { agent_id: agentId, conversation_id: conversationId, path }, 10_000)
+        .then((r) => (r.ok ? { ok: true, file: r.reply } : { ok: false, error: r.timed_out ? "Reading that file timed out" : r.error })),
+    [],
+  );
   const deskListRef = useRef(deskList);
   useEffect(() => {
     deskListRef.current = deskList;
@@ -375,5 +387,6 @@ export function useWorkspace() {
     },
     agents,
     calls,
+    readChatFile,
   };
 }

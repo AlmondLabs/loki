@@ -243,6 +243,12 @@ export const chatFrames = {
     PHONE,
     BY_CHAT_RELISTED,
   ),
+  chat_file_read: request(
+    "chat_file",
+    withChat((m) => (str(m.path) && m.path.trim() ? { path: m.path } : "path required")),
+    PHONE,
+    BY_CHAT,
+  ),
   chat_model: request(
     "chat_done",
     withChat((m) =>

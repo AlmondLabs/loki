@@ -48,6 +48,9 @@ import { useEdgeSwipe } from "./edge-swipe";
 import { useModelList } from "../shell/use-model-list";
 import { conversationDirName, isMainChat, scopeFor } from "../../../core/chat-scope.ts";
 import { parentChatOfSubagent } from "../../../core/subagents.ts";
+import { OpenChatDocument } from "../chat/document-context";
+import { DocumentViewerSheet } from "../chat/document-viewer";
+import { useDocumentViewer } from "../chat/use-document-viewer";
 import type { Runtime } from "../../../core/attention/protocol.ts";
 import type { ModelSelection } from "../../../core/models.ts";
 import type { ModelEntry } from "../chat/model-picker";
@@ -269,127 +272,151 @@ function Paired({ me, onUnpaired }: { me: Me; onUnpaired: () => void }) {
   );
   const health = useHealthBuild();
   const update = <UpdateBar servedBuild={desk.servedBuild} health={health} />;
+  const docViewer = useDocumentViewer();
+  const docState = docViewer.state;
+  const openDocItem = docState
+    ? (catchUp.items.find((i) => i.runtime.agent_id === docState.agentId && i.runtime.conversation_id === docState.conversationId) ?? null)
+    : null;
+  const docRefreshSignal = openDocItem ? `${openDocItem.status}:${openDocItem.last_message_at ?? ""}` : "";
   return (
-    <div ref={shellRef} className="loki-phone loki-phone-shell" data-screen={route.kind}>
-      <main className="loki-phone-main">
-        {conv && (
-          <ConversationPage
-            conv={conv}
+    <OpenChatDocument.Provider value={docViewer.openDocument}>
+      <div ref={shellRef} className="loki-phone loki-phone-shell" data-screen={route.kind}>
+        <main className="loki-phone-main">
+          {conv && (
+            <ConversationPage
+              conv={conv}
+              desk={desk}
+              catchUp={catchUp}
+              onRename={onRename}
+              onArchive={onArchive}
+              models={models.list}
+              onLoadModels={models.load}
+              banner={banner}
+              backLabel={backLabel}
+              onBack={onBack}
+              prefill={prefill}
+            />
+          )}
+          {route.kind === "goals" && (
+            <PhoneGoals
+              goals={goals}
+              agents={catchUp.agents}
+              banner={recallNote ? <Banner>{recallNote}</Banner> : banner}
+              backLabel={backLabel}
+              onBack={onBack}
+              onOpenChat={(agentId, conversationId, brief) => {
+                openConversation(agentId, conversationId);
+                if (brief) catchUp.send({ agent_id: agentId, conversation_id: conversationId }, brief, [], { origin: "chats" });
+              }}
+            />
+          )}
+          {route.kind === "learn" && (
+            <Learn
+              view={route.view}
+              recall={recall}
+              pass={learnPass}
+              banner={recallNote ? <Banner>{recallNote}</Banner> : banner}
+              backLabel={backLabel}
+              onBack={onBack}
+              onBegin={beginLesson}
+              onOpen={openConversation}
+            />
+          )}
+          {route.kind === "search" && (
+            <Search
+              q={route.q ?? ""}
+              fresh={arrival !== "pop"}
+              sources={searchSources}
+              link={link}
+              loaded={catchUp.agentsLoaded}
+              backLabel={backLabel}
+              onBack={onBack}
+            />
+          )}
+          {route.kind === "archive" && (
+            <Archive
+              desks={desk.desks.list}
+              loaded={desk.desks.loaded}
+              banner={banner}
+              backLabel={backLabel}
+              onBack={onBack}
+              onArchive={onArchive}
+              onRename={onRename}
+            />
+          )}
+          {route.kind === "preferences" && <Preferences banner={banner} backLabel={backLabel} onBack={onBack} />}
+          {route.kind === "usage" && <UsageScreen usage={{ ...desk.usage, agents: catchUp.agents }} banner={banner} backLabel={backLabel} onBack={onBack} />}
+          {route.kind === "connection" && (
+            <ConnectionPage me={me} link={link} modLink={desk.connection} banner={banner} onUnpaired={onUnpaired} backLabel={backLabel} onBack={onBack} />
+          )}
+          {route.kind === "about" && <AboutPage servedBuild={desk.servedBuild} banner={banner} backLabel={backLabel} onBack={onBack} />}
+          {route.kind === "agent" && (
+            <AgentPage
+              agentId={route.agentId}
+              name={agentNameOf(catchUp.agents, desk.desks.list, route.agentId)}
+              desks={desk.desks.list}
+              items={catchUp.items}
+              api={desk.agents}
+              banner={banner}
+              backLabel={backLabel}
+              onBack={onBack}
+            />
+          )}
+          {route.kind === "file" && (
+            <FilePage
+              agentId={route.agentId}
+              path={route.path}
+              name={agentNameOf(catchUp.agents, desk.desks.list, route.agentId)}
+              api={desk.agents}
+              banner={banner}
+              onBack={onBack}
+            />
+          )}
+
+          <Screen
+            tab={tab}
+            me={me}
+            link={link}
             desk={desk}
             catchUp={catchUp}
-            onRename={onRename}
+            deck={deck}
+            goalsAttention={goals.attentionCount}
+            due={recall.due}
+            banner={banner}
+            recentFolders={recentFolders}
             onArchive={onArchive}
+            onRename={onRename}
+            inboxBack={labelOf(flowFrom)}
             models={models.list}
             onLoadModels={models.load}
-            banner={banner}
-            backLabel={backLabel}
-            onBack={onBack}
-            prefill={prefill}
           />
-        )}
-        {route.kind === "goals" && (
-          <PhoneGoals
-            goals={goals}
-            agents={catchUp.agents}
-            banner={recallNote ? <Banner>{recallNote}</Banner> : banner}
-            backLabel={backLabel}
-            onBack={onBack}
-            onOpenChat={(agentId, conversationId, brief) => {
-              openConversation(agentId, conversationId);
-              if (brief) catchUp.send({ agent_id: agentId, conversation_id: conversationId }, brief, [], { origin: "chats" });
-            }}
-          />
-        )}
-        {route.kind === "learn" && (
-          <Learn
-            view={route.view}
-            recall={recall}
-            pass={learnPass}
-            banner={recallNote ? <Banner>{recallNote}</Banner> : banner}
-            backLabel={backLabel}
-            onBack={onBack}
-            onBegin={beginLesson}
-            onOpen={openConversation}
-          />
-        )}
-        {route.kind === "search" && (
-          <Search
-            q={route.q ?? ""}
-            fresh={arrival !== "pop"}
-            sources={searchSources}
-            link={link}
-            loaded={catchUp.agentsLoaded}
-            backLabel={backLabel}
-            onBack={onBack}
-          />
-        )}
-        {route.kind === "archive" && (
-          <Archive
-            desks={desk.desks.list}
-            loaded={desk.desks.loaded}
-            banner={banner}
-            backLabel={backLabel}
-            onBack={onBack}
-            onArchive={onArchive}
-            onRename={onRename}
-          />
-        )}
-        {route.kind === "preferences" && <Preferences banner={banner} backLabel={backLabel} onBack={onBack} />}
-        {route.kind === "usage" && <UsageScreen usage={{ ...desk.usage, agents: catchUp.agents }} banner={banner} backLabel={backLabel} onBack={onBack} />}
-        {route.kind === "connection" && (
-          <ConnectionPage me={me} link={link} modLink={desk.connection} banner={banner} onUnpaired={onUnpaired} backLabel={backLabel} onBack={onBack} />
-        )}
-        {route.kind === "about" && <AboutPage servedBuild={desk.servedBuild} banner={banner} backLabel={backLabel} onBack={onBack} />}
-        {route.kind === "agent" && (
-          <AgentPage
-            agentId={route.agentId}
-            name={agentNameOf(catchUp.agents, desk.desks.list, route.agentId)}
-            desks={desk.desks.list}
-            items={catchUp.items}
-            api={desk.agents}
-            banner={banner}
-            backLabel={backLabel}
-            onBack={onBack}
-          />
-        )}
-        {route.kind === "file" && (
-          <FilePage
-            agentId={route.agentId}
-            path={route.path}
-            name={agentNameOf(catchUp.agents, desk.desks.list, route.agentId)}
-            api={desk.agents}
-            banner={banner}
-            onBack={onBack}
-          />
-        )}
+        </main>
 
-        <Screen
-          tab={tab}
-          me={me}
-          link={link}
-          desk={desk}
-          catchUp={catchUp}
-          deck={deck}
-          goalsAttention={goals.attentionCount}
-          due={recall.due}
-          banner={banner}
-          recentFolders={recentFolders}
-          onArchive={onArchive}
-          onRename={onRename}
-          inboxBack={labelOf(flowFrom)}
-          models={models.list}
-          onLoadModels={models.load}
-        />
-      </main>
-
-      {nav ? (
-        <TabBar active={tab} waiting={waiting}>
-          {update}
-        </TabBar>
-      ) : (
-        update
-      )}
-    </div>
+        {nav ? (
+          <TabBar active={tab} waiting={waiting}>
+            {update}
+          </TabBar>
+        ) : (
+          update
+        )}
+        {docViewer.state && docViewer.current && (
+          <DocumentViewerSheet
+            touch
+            agentId={docViewer.state.agentId}
+            conversationId={docViewer.state.conversationId}
+            target={docViewer.current}
+            canBack={docViewer.canBack}
+            canForward={docViewer.canForward}
+            onBack={docViewer.back}
+            onForward={docViewer.forward}
+            onNavigate={docViewer.navigate}
+            onClose={docViewer.close}
+            readFile={desk.readChatFile}
+            refreshSignal={docRefreshSignal}
+          />
+        )}
+      </div>
+    </OpenChatDocument.Provider>
   );
 }
 

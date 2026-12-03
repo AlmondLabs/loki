@@ -10,10 +10,12 @@ document.addEventListener(
   (e) => {
     if (e.defaultPrevented || e.button !== 0) return;
     const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a[href]") : null;
-    if (!a) return;
+    if (!a || a.hasAttribute("data-doc-link")) return;
+    const rawHref = a.getAttribute("href")?.trim() ?? "";
+    if (!rawHref || rawHref.startsWith("#")) return;
     const url = new URL(a.href, location.href);
     if (!/^https?:$/.test(url.protocol)) return;
-    if (url.origin === location.origin && url.pathname === location.pathname) return;
+    if (url.origin === location.origin) return;
     e.preventDefault();
     openExternal(url.href);
   },
