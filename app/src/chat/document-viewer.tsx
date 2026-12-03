@@ -61,7 +61,7 @@ function ViewerLink({ href, children, title, className }: AnchorHTMLAttributes<H
           href={href}
           data-doc-link="true"
           title={title ?? parsed?.path}
-          className={parsed ? (className ? `loki-doc-link ${className}` : "loki-doc-link") : className}
+          className={parsed ? (className ? `inline-flex items-center gap-1 ${className}` : "inline-flex items-center gap-1") : className}
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -69,7 +69,7 @@ function ViewerLink({ href, children, title, className }: AnchorHTMLAttributes<H
             openDocument(parsed ? { path: parsed.path, anchor: parsed.anchor, label } : { path: trimmed, anchor: trimmed.slice(1), label });
           }}
         >
-          {parsed && <FileTextIcon className="loki-doc-link-icon" aria-hidden="true" />}
+          {parsed && <FileTextIcon className="size-3.5 flex-none" aria-hidden="true" />}
           {children}
         </a>
       );
@@ -356,16 +356,24 @@ function DocumentViewerContent({
 function SourceLines({ content, highlight }: { content: string; highlight: Extract<DocumentAnchor, { kind: "lines" }> | null }) {
   const lines = useMemo(() => content.split(/\r\n|\n/), [content]);
   return (
-    <div className="loki-doc-source loki-mono mx-auto max-w-4xl overflow-x-auto rounded-lg border border-loki-border bg-loki-well py-2 text-xs">
+    <div
+      data-doc-source="true"
+      className="loki-mono mx-auto max-w-4xl overflow-x-auto rounded-lg border border-loki-border bg-loki-well py-2 text-xs leading-relaxed"
+    >
       {lines.map((line, idx) => {
         const lineNumber = idx + 1;
         const active = highlight !== null && lineNumber >= highlight.start && lineNumber <= highlight.end;
         return (
-          <div key={lineNumber} data-line={lineNumber} data-highlighted={active ? "true" : undefined} className="loki-doc-line">
-            <span aria-hidden="true" className="loki-doc-line-num">
+          <div
+            key={lineNumber}
+            data-line={lineNumber}
+            data-highlighted={active ? "true" : undefined}
+            className={active ? "grid grid-cols-[3.5rem_minmax(0,1fr)] gap-3 bg-loki-brass-soft px-3" : "grid grid-cols-[3.5rem_minmax(0,1fr)] gap-3 px-3"}
+          >
+            <span aria-hidden="true" className="select-none text-right text-loki-muted tabular-nums">
               {lineNumber}
             </span>
-            <span className="loki-doc-line-text">{line || " "}</span>
+            <span className="whitespace-pre-wrap wrap-anywhere text-loki-fg">{line || " "}</span>
           </div>
         );
       })}

@@ -46,7 +46,7 @@ export function MarkdownLink({ href, children, title, className }: AnchorHTMLAtt
         href={href}
         data-doc-link="true"
         title={title ?? parsed.path}
-        className={className ? `loki-doc-link ${className}` : "loki-doc-link"}
+        className={className ? `inline-flex items-center gap-1 ${className}` : "inline-flex items-center gap-1"}
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -57,7 +57,7 @@ export function MarkdownLink({ href, children, title, className }: AnchorHTMLAtt
           });
         }}
       >
-        <FileTextIcon className="loki-doc-link-icon" aria-hidden="true" />
+        <FileTextIcon className="size-3.5 flex-none" aria-hidden="true" />
         {children}
       </a>
     );

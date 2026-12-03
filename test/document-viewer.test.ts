@@ -17,7 +17,7 @@ describe("MarkdownLink", () => {
       createElement(OpenDocument.Provider, { value: noop }, createElement(MarkdownLink, { href: "docs/plan.md#L12" }, "plan")),
     );
     expect(local).toContain('data-doc-link="true"');
-    expect(local).toContain("loki-doc-link");
+    expect(local).toContain("inline-flex items-center gap-1");
 
     const external = renderToStaticMarkup(
       createElement(OpenDocument.Provider, { value: noop }, createElement(MarkdownLink, { href: "https://example.com" }, "example")),
@@ -94,7 +94,8 @@ describe("DocumentViewerSheet", () => {
         },
       }),
     );
-    expect(out).toContain("loki-doc-source");
+    expect(out).toContain('data-doc-source="true"');
+    expect(out).toContain("bg-loki-brass-soft");
     expect(out).toContain('data-line="2" data-highlighted="true"');
     expect(out).toContain('data-line="3" data-highlighted="true"');
     expect(out).not.toContain('data-line="1" data-highlighted="true"');
