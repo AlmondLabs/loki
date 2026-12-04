@@ -169,7 +169,7 @@ function ToLine({
   const token = (
     <button
       type="button"
-      className="inline-flex h-6 cursor-default items-center gap-2 rounded-md border border-loki-border bg-loki-panel pr-2 pl-1 font-inherit text-loki-fg hover:bg-loki-hover"
+      className="inline-flex h-6 cursor-default items-center gap-2 rounded-md border border-transparent bg-transparent pr-2 pl-1 font-inherit font-semibold text-loki-fg hover:bg-loki-hover"
       aria-haspopup="menu"
       aria-describedby="loki-new-chat-to"
       title="Choose Agent"
@@ -183,7 +183,7 @@ function ToLine({
   const folder = field.folder.trim();
   const folderFailed = !!folder && field.status?.ok === false;
   return (
-    <div className="flex min-h-9 items-center gap-2 border-b border-loki-border bg-loki-panel pr-3 pl-4 text-sm text-loki-fg">
+    <div className="flex min-h-9 items-center gap-2 border-b border-loki-border bg-loki-bg pr-3 pl-4 text-sm text-loki-fg">
       <span className="text-loki-muted" id="loki-new-chat-to">
         To:
       </span>
@@ -208,7 +208,7 @@ function ToLine({
           trigger={
             <button
               type="button"
-              className="h-6 max-w-70 cursor-default truncate rounded-md border border-loki-border bg-loki-bg px-2 font-inherit text-xs text-loki-muted hover:bg-loki-hover hover:text-loki-fg data-[failed]:text-loki-negative"
+              className="h-6 max-w-70 cursor-default truncate rounded-md border border-transparent bg-transparent px-2 font-inherit text-xs text-loki-muted hover:bg-loki-hover hover:text-loki-fg data-[failed]:text-loki-negative"
               data-failed={folderFailed || undefined}
               title={folder ? `Folder: ${folder}${lives ? `, on ${lives}` : ""}` : "Choose Folder"}
             >

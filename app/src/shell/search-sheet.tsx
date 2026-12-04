@@ -192,7 +192,7 @@ export function SearchSheet({
     <Sheet
       label={inModels ? "Switch model" : inModes ? "Change permission mode" : "Search"}
       onClose={onClose}
-      width={640}
+      width={680}
       top="10vh"
       clear
       className="overflow-hidden"
