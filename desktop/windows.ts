@@ -2,7 +2,7 @@ import type { BrowserWindowConstructorOptions } from "electron";
 import type { PageOs } from "./env.ts";
 import { TRAFFIC_LIGHTS_AT } from "./tray.ts";
 
-export const WINDOW_GROUND = "#1c1c1e";
+export const WINDOW_GROUND = "#191919";
 
 const LINK_SCHEMES = new Set(["http:", "https:", "mailto:"]);
 
@@ -11,10 +11,7 @@ function chrome(os: PageOs, icon: string | undefined): BrowserWindowConstructorO
     ? {
         titleBarStyle: "hidden",
         trafficLightPosition: TRAFFIC_LIGHTS_AT,
-        transparent: true,
-        backgroundColor: "#00000000",
-        vibrancy: "sidebar",
-        visualEffectState: "followWindow",
+        backgroundColor: WINDOW_GROUND,
       }
     : { frame: false, backgroundColor: WINDOW_GROUND, ...(icon ? { icon } : {}) };
 }

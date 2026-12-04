@@ -14,48 +14,39 @@ const blockOf = (css: string, selector: string) => {
   return css.slice(start, css.indexOf("\n}", start + 1));
 };
 const ruleOf = (css: string, selector: string) => must(new RegExp(`\\n${selector.replace(/[.[\]()]/g, "\\$&")} \\{([^}]*)\\}`).exec(css), selector)[1];
-const alpha = (rgba: string) => Number(must(/rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)/.exec(rgba), rgba)[1]);
 const token = (block: string, name: string) => must(new RegExp(`\\s--loki-${name}:\\s*([^;]+);`).exec(block), name)[1].trim();
 
-describe("the phone's glass (U1)", () => {
-  test("night and day each declare the phone's own translucent glass, strong glass and blur", () => {
+describe("the phone's Notion surfaces (U1)", () => {
+  test("night and day each declare solid surface and edge tokens with zero blur", () => {
     for (const selector of [".loki-phone", ':root[data-theme="light"] .loki-phone']) {
       const block = blockOf(tokens, selector);
-      for (const name of ["glass", "glass-strong"]) {
-        const value = token(block, name);
-        expect(value).toMatch(/^rgba\(/);
-        expect(alpha(value)).toBeLessThan(1);
-      }
-      expect(alpha(token(block, "glass"))).toBeLessThan(alpha(token(block, "glass-strong")));
-      expect(token(block, "glass-blur")).toMatch(/^blur\(/);
-      expect(token(block, "glass-hi")).toMatch(/^rgba\(/);
+      expect(token(block, "surface")).toMatch(/^#/);
+      expect(token(block, "surface-edge")).toMatch(/^#/);
+      expect(block).not.toMatch(/blur\(/);
     }
     expect(blockOf(tokens, ".loki-phone")).not.toMatch(/backdrop-filter/);
   });
 
-  test("under Increase Contrast the glass is the phone's panel, with no blur and the controls' stronger edge", () => {
+  test("under Increase Contrast the phone strengthens borders and surface edges to the controls' stronger border", () => {
     const idx = tokens.lastIndexOf("@media (prefers-contrast: more)");
     const media = must(/@media \(prefers-contrast: more\) \{([\s\S]*?\n\})/.exec(tokens.slice(idx)), "the contrast block")[1];
-    expect(media).toMatch(/--loki-glass:\s*var\(--loki-panel\);/);
-    expect(media).toMatch(/--loki-glass-strong:\s*var\(--loki-panel\);/);
-    expect(media).toMatch(/--loki-glass-blur:\s*none;/);
-    expect(media).toMatch(/--loki-glass-edge:\s*var\(--loki-control-border\);/);
-    expect(media).toMatch(/--loki-glass-hi:\s*transparent;/);
+    expect(media).toMatch(/--loki-border:\s*var\(--loki-control-border\);/);
+    expect(media).toMatch(/--loki-surface-edge:\s*var\(--loki-control-border\);/);
   });
 
-  test("the tab bar, Search and compose draw from the glass utility, never a blur of their own", () => {
-    expect(readPhone("tab-bar.tsx")).toContain("glass shadow-float");
+  test("the tab bar, Search and compose draw from the surface utility, never a blur of their own", () => {
+    expect(readPhone("tab-bar.tsx")).toContain("surface shadow-float");
     expect(readPhone("home.tsx")).toContain("loki-phone-compose");
-    expect(readPhone("home.tsx")).toContain("glass shadow-float");
+    expect(readPhone("home.tsx")).toContain("surface shadow-float");
     expect(styles).not.toMatch(/loki-phone[^\n]*backdrop-filter:\s*blur\(/);
   });
 
-  test("covers U2: bottom sheets and the phone's popover use glass-strong", () => {
-    expect(readPhone("ui.tsx")).toContain("loki-phone-sheet grid !border-0 glass-strong");
-    expect(ruleOf(styles, '.loki-phone .loki-dock [data-slot="input-group"],\n.loki-phone .loki-popover')).toContain("background: var(--loki-glass-strong);");
+  test("covers U2: bottom sheets and the phone's popover use solid surface cards", () => {
+    expect(readPhone("ui.tsx")).toContain("loki-phone-sheet grid border-t surface");
+    expect(ruleOf(styles, '.loki-phone .loki-dock [data-slot="input-group"],\n.loki-phone .loki-popover')).toContain("background: var(--loki-surface);");
   });
 
-  test("covers U2: the sheets that fill the screen stay solid, as iOS's large sheets are", () => {
+  test("covers U2: the sheets that fill the screen stay solid, as full sheets are", () => {
     const ui = readPhone("ui.tsx");
     expect(ui).toContain("PHONE_SOLID_SHEET");
     expect(ui).toContain("bg-loki-bg [backdrop-filter:none]");
@@ -68,8 +59,8 @@ describe("the phone's glass (U1)", () => {
     expect(ui).not.toContain("backdropFilter");
   });
 
-  test("covers U3: the bar's back and actions are glass capsules drawn from the utility", () => {
-    expect(readPhone("ui.tsx")).toContain('PHONE_CAPSULE = "flex-none flex items-center rounded-full glass"');
+  test("covers U3: the bar's back and actions are solid surface capsules drawn from the utility", () => {
+    expect(readPhone("ui.tsx")).toContain('PHONE_CAPSULE = "flex-none flex items-center rounded-xl border surface shadow-low"');
   });
 
   test("covers U3: each screen's scroller starts below its own bar, and every page starts with none", () => {
@@ -87,10 +78,10 @@ describe("the phone's glass (U1)", () => {
     for (const source of [home, search]) expect(source).toContain("const top = useTopClearance<HTMLElement>();");
   });
 
-  test("covers U3: Home's menu pill and the search field are glass", () => {
-    expect(readPhone("home.tsx")).toContain("flex items-center flex-none pr-1 rounded-full glass");
+  test("covers U3: Home's menu pill and the search field sit on Notion surfaces", () => {
+    expect(readPhone("home.tsx")).toContain("flex items-center flex-none pr-1 rounded-xl border surface shadow-low");
     expect(readPhone("search.tsx")).toContain("loki-phone-search-field");
-    expect(readPhone("search.tsx")).toContain("glass text-loki-muted");
+    expect(readPhone("search.tsx")).toContain("surface text-loki-muted");
   });
 
   test("covers U4: the conversation's header floats like a top bar, its links row riding inside it", () => {
@@ -101,9 +92,9 @@ describe("the phone's glass (U1)", () => {
     expect(screen).toMatch(/links=\{\s*view\.links\?\.length \|\| view\.subagents\?\.length \? \(\s*<div className="pt-2 loki-chat-strips">/);
   });
 
-  test("covers U4: back and actions are glass circles; the agent's name is bare between them", () => {
+  test("covers U4: back and actions are solid surface buttons; the agent's name is bare between them", () => {
     expect(readPhone("ui.tsx")).toContain("PHONE_CIRCLE");
-    expect(readPhone("ui.tsx")).toContain("rounded-full glass");
+    expect(readPhone("ui.tsx")).toContain("border surface shadow-low");
     const screen = readPhone("conversation-screen.tsx");
     expect(screen).toContain("border-0 rounded-full bg-transparent");
   });

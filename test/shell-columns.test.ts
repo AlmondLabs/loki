@@ -22,9 +22,9 @@ import {
   type ColumnsFrame,
 } from "../app/src/shell/columns.ts";
 import {
-  GLASS_HEAD,
-  GLASS_INSET,
-  GLASS_LIGHTS,
+  SIDEBAR_HEAD,
+  SIDEBAR_INSET,
+  TRAFFIC_LIGHTS,
   LIST_BAR,
   paneTop,
   railLeadRoom,
@@ -145,23 +145,23 @@ describe("columns: where they go", () => {
     });
     expect(sidebarFits(FULL, mac(715, { hasList: false }))).toBe(false);
   });
-  test("when no sidebar is shown on the Mac, the list starts near the window's edge and only its title clears the lights and toggle", () => {
+  test("when no sidebar is shown on the Mac, the list starts at the window edge and only its title clears the lights and toggle", () => {
     const clearance = sidebarClearance(true, "macos");
-    expect(clearance + 4).toBe(8);
-    expect(clearance + LIST_BAR.padding).toBe(20);
+    expect(clearance).toBe(0);
+    expect(clearance + LIST_BAR.padding).toBe(16);
     expect(columnsLayout(DEFAULTS, mac(1440, { clearance, hasSidebar: false })).listLeft).toBe(clearance);
     expect(columnsLayout(DEFAULTS, mac(700, { clearance })).listLeft).toBe(clearance);
     const title = clearance + LIST_BAR.padding + sidebarLeadRoom(true, "macos") + LIST_BAR.gap;
     expect(title).toBe(sidebarToggleLeft(true, "macos") + 28 + 8);
-    expect(paneTop(true, "macos") + 26).toBe(GLASS_LIGHTS.middle);
+    expect(paneTop(true, "macos") + 26).toBe(TRAFFIC_LIGHTS.middle);
     expect(sidebarLeadRoom(true, "windows")).toBe(0);
     expect(paneTop(true, "windows")).toBe(32);
     expect(paneTop(false, "macos")).toBe(0);
-    expect(railTop(true, "macos")).toBe(GLASS_INSET + GLASS_HEAD);
-    expect(railTop(true, "windows")).toBe(GLASS_INSET);
-    expect(64 + LIST_BAR.padding + railLeadRoom(64, true, "macos") + LIST_BAR.gap).toBe(GLASS_LIGHTS.right + 18);
-    expect(railLeadRoom(64, true, "windows")).toBe(0);
-    expect(railLeadRoom(64, false, "macos")).toBe(0);
+    expect(railTop(true, "macos")).toBe(SIDEBAR_INSET + SIDEBAR_HEAD);
+    expect(railTop(true, "windows")).toBe(SIDEBAR_INSET);
+    expect(48 + LIST_BAR.padding + railLeadRoom(48, true, "macos") + LIST_BAR.gap).toBe(TRAFFIC_LIGHTS.right + 18);
+    expect(railLeadRoom(48, true, "windows")).toBe(0);
+    expect(railLeadRoom(48, false, "macos")).toBe(0);
   });
   test("hasSidebar: false hides even the rail and leaves the list at the clearance", () => {
     expect(columnsLayout(DEFAULTS, mac(1440, { hasSidebar: false }))).toEqual({

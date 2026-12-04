@@ -99,9 +99,9 @@ describe("Flow (U6)", () => {
     expect(out).not.toContain("<kbd");
   });
 
-  test("an outside Flow card's reply box is the glass capsule", () => {
+  test("an outside Flow card's reply box is the Notion surface card", () => {
     const css = readFileSync(join(import.meta.dirname, "..", "app", "src", "styles.css"), "utf8");
-    expect(css).toMatch(/\.loki-flow-card \[data-reply-box\] \[data-slot="input-group"\] \{[^}]*var\(--loki-glass-strong\)/);
+    expect(css).toMatch(/\.loki-flow-card \[data-reply-box\] \[data-slot="input-group"\] \{[^}]*var\(--loki-surface\)/);
   });
 });
 

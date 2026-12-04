@@ -18,14 +18,14 @@ export function TabBar({ active, waiting, children }: { active: Tab | null; wait
     >
       {children}
       <div className="flex items-stretch gap-2">
-        <nav aria-label="Primary" className="flex-1 min-w-0 grid grid-cols-4 p-1 border border-loki-glass-edge rounded-full glass shadow-float">
+        <nav aria-label="Primary" className="flex-1 min-w-0 grid grid-cols-4 p-1 border rounded-xl surface shadow-float">
           {TABS.map((t) => {
             const n = t === "flow" ? waiting : 0;
             return (
               <button
                 key={t}
                 type="button"
-                className="relative grid justify-items-center content-center gap-0.5 min-w-11 min-h-13 py-1 px-0 border-0 rounded-full bg-transparent text-loki-muted cursor-pointer transition active:scale-95 active:bg-loki-hover aria-[current=page]:bg-phone-nav-active aria-[current=page]:text-loki-fg"
+                className="relative grid justify-items-center content-center gap-0.5 min-w-11 min-h-13 py-1 px-0 border-0 rounded-lg bg-transparent text-loki-muted cursor-pointer transition active:scale-95 active:bg-loki-hover aria-[current=page]:bg-phone-nav-active aria-[current=page]:text-loki-fg"
                 onClick={() => navigate({ kind: "tab", tab: t })}
                 aria-label={navLabel(t, n)}
                 aria-current={t === active ? "page" : undefined}
@@ -52,7 +52,7 @@ export function TabBar({ active, waiting, children }: { active: Tab | null; wait
         </nav>
         <button
           type="button"
-          className="flex-none grid place-items-center w-15 min-h-11 p-0 border border-loki-glass-edge rounded-full glass shadow-float text-loki-fg cursor-pointer transition active:scale-95 active:bg-loki-hover"
+          className="flex-none grid place-items-center w-15 min-h-11 p-0 border rounded-xl surface shadow-float text-loki-fg cursor-pointer transition active:scale-95 active:bg-loki-hover"
           aria-label="Search"
           onClick={() => navigate({ kind: "search" })}
         >

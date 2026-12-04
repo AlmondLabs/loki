@@ -97,7 +97,7 @@ export function Search({
         </h1>
         <form
           role="search"
-          className="loki-phone-search-field flex-1 min-w-0 flex items-center min-h-11 pl-3 border border-loki-glass-edge rounded-full glass text-loki-muted"
+          className="loki-phone-search-field flex-1 min-w-0 flex items-center min-h-11 pl-3 border rounded-lg surface text-loki-muted"
           onSubmit={(e) => {
             e.preventDefault();
             remember();

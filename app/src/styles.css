@@ -28,7 +28,8 @@
   --color-loki-affirm: var(--loki-affirm);
   --color-loki-on-affirm: var(--loki-on-affirm);
   --color-loki-segment: var(--loki-segment);
-  --color-loki-glass-edge: var(--loki-glass-edge);
+  --color-loki-surface: var(--loki-surface);
+  --color-loki-surface-edge: var(--loki-surface-edge);
   --color-loki-well: var(--loki-well);
   --color-loki-veil: var(--loki-veil);
   --color-loki-brass-soft: var(--loki-brass-soft);
@@ -102,23 +103,9 @@
 
 @custom-variant dark (&:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *));
 
-@utility glass {
-  background: var(--loki-glass);
-  -webkit-backdrop-filter: var(--loki-glass-blur);
-  backdrop-filter: var(--loki-glass-blur);
-  box-shadow:
-    inset 0 0.5px 0 var(--loki-glass-hi),
-    0 0 0 0.5px var(--loki-glass-edge),
-    var(--loki-shadow-low);
-}
-@utility glass-strong {
-  background: var(--loki-glass-strong);
-  -webkit-backdrop-filter: var(--loki-glass-blur);
-  backdrop-filter: var(--loki-glass-blur);
-  box-shadow:
-    inset 0 0.5px 0 var(--loki-glass-hi),
-    0 0 0 0.5px var(--loki-glass-edge),
-    var(--loki-shadow-float);
+@utility surface {
+  background: var(--loki-surface);
+  border-color: var(--loki-surface-edge);
 }
 
 @utility z-panel {
@@ -145,32 +132,6 @@ body,
   background: var(--loki-bg);
   color: var(--loki-fg);
   font-family: var(--loki-font);
-}
-/* The Mac app (plan 2026-11-12-1505, U13): the page is clear, so the window's sidebar material shows
-   where the shell lets it (components.css .loki-shell-glass). Reduce Transparency and Increase Contrast paint it again;
-   the clear rule stands on its own because WebKit does not know prefers-reduced-transparency, and a query asking for
-   its no-preference never matches there. */
-:root[data-vibrant]:not([data-glass="solid"]) {
-  &,
-  & body,
-  & #root,
-  & .loki-shell,
-  & .loki-settings-nav {
-    background: transparent;
-  }
-}
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  :root[data-vibrant]:not([data-glass="solid"]) {
-    &,
-    & body,
-    & #root,
-    & .loki-shell {
-      background: var(--loki-bg);
-    }
-    & .loki-settings-nav {
-      background: var(--loki-panel);
-    }
-  }
 }
 
 /* Merged desktop + shared primitives (formerly components.css). */
@@ -265,22 +226,19 @@ body,
 }
 .loki-pane-header .loki-tabs {
   grid-area: tabs;
-  background: var(--loki-glass);
-  -webkit-backdrop-filter: var(--loki-glass-blur);
-  backdrop-filter: var(--loki-glass-blur);
-  box-shadow:
-    inset 0 0.5px 0 var(--loki-glass-hi),
-    0 0 0 0.5px var(--loki-glass-edge),
-    var(--loki-shadow-low);
+  background: transparent;
+  border-radius: var(--radius-md);
 }
 .loki-pane-header .loki-tab {
   min-height: 28px;
   padding: 0 12px;
   border-bottom: 0;
-  border-radius: var(--loki-radius-pill);
+  border-radius: var(--radius-md);
 }
 .loki-pane-header .loki-tab[aria-selected="true"] {
   background: var(--loki-selection);
+  color: var(--loki-fg);
+  font-weight: 600;
 }
 .loki-pane-header:has(.loki-toolbar-title) .loki-tab {
   min-height: 22px;
@@ -321,10 +279,6 @@ body,
   z-index: 2;
   background: linear-gradient(var(--loki-bg) 75%, transparent);
 }
-.loki-pane-header:is(:has(.loki-tabs), :has(.loki-toolbar-title)) :is(.loki-tabs, .loki-toolbar-group) {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
 .loki-canvas-pane-messages {
   top: calc(-1 * var(--loki-header-height));
 }
@@ -352,15 +306,13 @@ body,
 .loki-dock [data-proposal],
 .loki-dock [data-slot="input-group"],
 .loki-flow-card [data-reply-box] [data-slot="input-group"] {
-  border-color: transparent;
-  border-radius: 24px;
-  background: var(--loki-glass-strong);
-  -webkit-backdrop-filter: var(--loki-glass-blur);
-  backdrop-filter: var(--loki-glass-blur);
-  box-shadow:
-    inset 0 0.5px 0 var(--loki-glass-hi),
-    0 0 0 0.5px var(--loki-glass-edge),
-    var(--loki-shadow-float);
+  border: 1px solid var(--loki-surface-edge);
+  border-radius: var(--radius-xl);
+  background: var(--loki-surface);
+  box-shadow: var(--loki-shadow-panel);
+}
+.loki-composer-capsule:focus-within {
+  border-color: var(--loki-control-border);
 }
 .loki-dock .loki-composer-capsule[data-slot="input-group"] {
   min-height: 30px;
@@ -397,9 +349,8 @@ body,
   width: var(--loki-lead);
   align-self: stretch;
 }
-:root[data-vibrant] .loki-content-list-head {
-  align-self: center;
-  margin-top: 0;
+.loki-content-list-head {
+  gap: 1px;
 }
 .loki-content-list-rows[data-divided] .loki-list-row {
   padding-block: 8px;
@@ -419,14 +370,14 @@ body,
 }
 .loki-content-list-rows:focus-within .loki-list-item[data-current] > .loki-list-row,
 .loki-content-list-rows:focus-within .loki-list-item[data-current] .loki-list-row-actions {
-  background: var(--loki-affirm);
-  color: var(--loki-on-affirm);
+  background: var(--loki-selection);
+  color: var(--loki-fg);
 }
 .loki-content-list-rows:focus-within
   .loki-list-item[data-current]
   :is(.loki-list-row-preview, .loki-flow-row-subject, .loki-flow-row-mark, .loki-list-row-time, .loki-list-badge) {
   background: transparent;
-  color: var(--loki-on-affirm);
+  color: var(--loki-muted);
 }
 .loki-content-list-rows .loki-list-item[data-current] > .loki-list-row:focus-visible {
   outline: 2px solid transparent;
@@ -440,11 +391,19 @@ body,
   flex-direction: column;
 }
 
-.loki-shell-glass {
+.loki-shell-sidebar {
   display: block;
+  pointer-events: none;
+  transition:
+    left var(--spring-smooth-ms) var(--spring-smooth),
+    top var(--spring-smooth-ms) var(--spring-smooth),
+    width var(--spring-smooth-ms) var(--spring-smooth);
 }
-.loki-shell-glass[data-empty] {
+.loki-shell-sidebar[data-empty] {
   display: none;
+}
+.loki-shell-sidebar[data-over] {
+  box-shadow: var(--loki-shadow-float);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -465,30 +424,12 @@ body,
     outline-offset: 1px;
     animation: none;
   }
-  &[data-vibrant]:not([data-glass="solid"]) .loki-shell-glass {
-    display: block;
-    background: transparent;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    box-shadow:
-      inset 0 0 0 0.5px var(--loki-glass-edge),
-      0 0 0 200vmax var(--loki-bg);
-  }
-  &[data-vibrant]:not([data-glass="solid"]) .loki-shell-glass[data-empty] {
-    box-shadow: 0 0 0 200vmax var(--loki-bg);
-  }
-  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-    &[data-vibrant]:not([data-glass="solid"]) .loki-shell-glass {
-      background: var(--loki-glass);
-      box-shadow: 0 0 0 0.5px var(--loki-glass-edge);
-    }
-    &[data-vibrant]:not([data-glass="solid"]) .loki-shell-glass[data-empty] {
-      display: none;
-    }
-  }
 }
 
 /* Chat markdown, animations, hover/focus interactions, and `:not(.loki-phone *)` message layout (formerly chat.css). */
+.loki-md {
+  line-height: 1.6;
+}
 .loki-md > :first-child {
   margin-top: 0;
 }
@@ -561,7 +502,7 @@ body,
 .loki-md blockquote {
   margin: 8px 0;
   padding: 2px 12px;
-  border-left: 2px solid var(--loki-border);
+  border-left: 3px solid var(--loki-border);
   color: var(--loki-muted);
 }
 .loki-md a {
@@ -768,14 +709,9 @@ html:has(.loki-phone-shell) body {
 }
 .loki-phone .loki-dock [data-slot="input-group"],
 .loki-phone .loki-popover {
-  border-color: transparent;
-  background: var(--loki-glass-strong);
-  -webkit-backdrop-filter: var(--loki-glass-blur);
-  backdrop-filter: var(--loki-glass-blur);
-  box-shadow:
-    inset 0 0.5px 0 var(--loki-glass-hi),
-    0 0 0 0.5px var(--loki-glass-edge),
-    var(--loki-shadow-float);
+  border: 1px solid var(--loki-surface-edge);
+  background: var(--loki-surface);
+  box-shadow: var(--loki-shadow-panel);
 }
 .loki-phone :is(.loki-chip.loki-suggestion-chip, .loki-model-close) {
   position: relative;
@@ -953,11 +889,11 @@ html[data-nav="fade"]:has(.loki-phone-shell)::view-transition-new(root) {
   flex-direction: column;
   gap: 8px;
   padding: 12px 16px;
-  border-radius: var(--radius-2xl);
+  border-radius: var(--radius-xl);
 }
 .loki-annotate-header {
   padding-bottom: 8px;
-  border-bottom: 1px solid var(--loki-glass-edge);
+  border-bottom: 1px solid var(--loki-border);
 }
 .loki-annotate-quote {
   border-left: 2px solid var(--loki-accent);
@@ -977,7 +913,7 @@ html[data-nav="fade"]:has(.loki-phone-shell)::view-transition-new(root) {
   line-height: 1.45;
 }
 .loki-annotate-row + .loki-annotate-row {
-  border-top: 1px solid var(--loki-glass-edge);
+  border-top: 1px solid var(--loki-border);
   padding-top: 8px;
 }
 .loki-annotate-row-btn {

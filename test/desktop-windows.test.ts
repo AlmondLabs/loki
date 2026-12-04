@@ -2,18 +2,19 @@ import { describe, expect, test } from "vitest";
 import { linkLeavesLoki, mainWindowOptions, sameOrigin, settingsWindowOptions, WINDOW_GROUND } from "../desktop/windows.ts";
 
 describe("the windows' look", () => {
-  test("on the Mac the window is transparent with the sidebar material and the lights inset; elsewhere it is frameless on loki's ground", () => {
-    expect(mainWindowOptions("macos", "/p.cjs")).toMatchObject({
+  test("on the Mac the window is solid on loki's ground with hidden titlebar and inset traffic lights; elsewhere it is frameless", () => {
+    const mac = mainWindowOptions("macos", "/p.cjs");
+    expect(mac).toMatchObject({
       width: 1440,
       height: 900,
       minWidth: 900,
       minHeight: 600,
       titleBarStyle: "hidden",
-      transparent: true,
-      vibrancy: "sidebar",
-      visualEffectState: "followWindow",
+      backgroundColor: WINDOW_GROUND,
       webPreferences: { preload: "/p.cjs", contextIsolation: true, sandbox: true, nodeIntegration: false },
     });
+    expect(mac.transparent).toBeUndefined();
+    expect(mac.vibrancy).toBeUndefined();
     expect(mainWindowOptions("windows", "/p.cjs")).toMatchObject({ frame: false, backgroundColor: WINDOW_GROUND });
     expect(mainWindowOptions("linux", "/p.cjs").vibrancy).toBeUndefined();
   });
@@ -25,7 +26,9 @@ describe("the windows' look", () => {
   });
 
   test("the settings window is smaller and has the same chrome", () => {
-    expect(settingsWindowOptions("macos", "/p.cjs")).toMatchObject({ width: 820, height: 600, minWidth: 680, minHeight: 460, vibrancy: "sidebar" });
+    const macSettings = settingsWindowOptions("macos", "/p.cjs");
+    expect(macSettings).toMatchObject({ width: 820, height: 600, minWidth: 680, minHeight: 460, backgroundColor: WINDOW_GROUND });
+    expect(macSettings.vibrancy).toBeUndefined();
   });
 });
 

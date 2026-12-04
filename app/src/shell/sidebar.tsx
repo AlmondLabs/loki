@@ -16,36 +16,36 @@ export function titlebarHeight(shell: boolean = inDesktop, os: Platform = platfo
 }
 export const TITLEBAR_HEIGHT = titlebarHeight();
 
-export const GLASS_INSET = 8;
-export const GLASS_HEAD = 44;
+export const SIDEBAR_INSET = 0;
+export const SIDEBAR_HEAD = 44;
 /**
  * The Mac window's traffic lights, in px from its top-left corner: the close button's left edge, the zoom button's
  * right edge and the buttons' centre line. AppKit lays them out itself in the window's title bar, the shell's
  * `traffic_lights` command says where, and the page puts its toolbar row on them, read at boot (`adoptTrafficLights`);
  * until then these are where a 52 pt unified title bar has them.
  */
-export const GLASS_LIGHTS = { left: 20, right: 74, middle: 26 };
+export const TRAFFIC_LIGHTS = { left: 20, right: 74, middle: 26 };
 export async function adoptTrafficLights(ask: () => Promise<unknown> = () => invoke("traffic_lights")): Promise<void> {
   const said = await ask().catch(() => null);
   if (typeof said !== "object" || said === null) return;
   const { left, right, middle } = said as Record<string, unknown>;
   if (typeof left === "number" && typeof right === "number" && typeof middle === "number" && right > left && middle > 0) {
-    Object.assign(GLASS_LIGHTS, { left: Math.round(left), right: Math.round(right), middle: Math.round(middle) });
+    Object.assign(TRAFFIC_LIGHTS, { left: Math.round(left), right: Math.round(right), middle: Math.round(middle) });
   }
 }
 const LIGHTS_GAP = 18;
 export function sidebarToggleLeft(shell: boolean = inDesktop, os: Platform = platform): number {
-  return shell && os === "macos" ? GLASS_LIGHTS.right + LIGHTS_GAP : 16;
+  return shell && os === "macos" ? TRAFFIC_LIGHTS.right + LIGHTS_GAP : 16;
 }
 export const PLACES_INSET = 12;
 export const PLACE_PADDING = 8;
 const TOGGLE = { box: 28, symbolInset: 5 };
 export function sidebarToggleLeftShown(sidebarWidth: number, shell: boolean = inDesktop, os: Platform = platform): number {
   if (!(shell && os === "macos")) return sidebarToggleLeft(shell, os);
-  return GLASS_INSET + sidebarWidth - (PLACES_INSET + PLACE_PADDING - TOGGLE.symbolInset) - TOGGLE.box;
+  return SIDEBAR_INSET + sidebarWidth - (PLACES_INSET + PLACE_PADDING - TOGGLE.symbolInset) - TOGGLE.box;
 }
 export function sidebarClearance(shell: boolean = inDesktop, os: Platform = platform): number {
-  if (shell && os === "macos") return GLASS_INSET - LIST_BOX_INSET;
+  if (shell && os === "macos") return Math.max(0, SIDEBAR_INSET - LIST_BOX_INSET);
   return sidebarToggleLeft(shell, os) + 36 + (shell ? 0 : 32);
 }
 const LIST_BOX_INSET = 4;
@@ -55,17 +55,17 @@ export function sidebarLeadRoom(shell: boolean = inDesktop, os: Platform = platf
   return sidebarToggleLeft(shell, os) + TOGGLE.box + 8 - sidebarClearance(shell, os) - LIST_BAR.padding - LIST_BAR.gap;
 }
 export function railTop(shell: boolean = inDesktop, os: Platform = platform): number {
-  return shell && os === "macos" ? GLASS_INSET + GLASS_HEAD : GLASS_INSET;
+  return shell && os === "macos" ? SIDEBAR_INSET + SIDEBAR_HEAD : SIDEBAR_INSET;
 }
 export function railLeadRoom(railLeft: number, shell: boolean = inDesktop, os: Platform = platform): number {
   if (!(shell && os === "macos")) return 0;
-  return Math.max(0, GLASS_LIGHTS.right + LIGHTS_GAP - railLeft - LIST_BAR.padding - LIST_BAR.gap);
+  return Math.max(0, TRAFFIC_LIGHTS.right + LIGHTS_GAP - railLeft - LIST_BAR.padding - LIST_BAR.gap);
 }
 export function paneTop(shell: boolean = inDesktop, os: Platform = platform): number {
-  return shell && os === "macos" ? Math.max(0, GLASS_LIGHTS.middle - 26) : titlebarHeight(shell, os);
+  return shell && os === "macos" ? Math.max(0, TRAFFIC_LIGHTS.middle - 26) : titlebarHeight(shell, os);
 }
 export function sidebarToggleTop(shell: boolean = inDesktop, os: Platform = platform): number {
-  return shell && os === "macos" ? GLASS_LIGHTS.middle - 14 : GLASS_INSET + 8;
+  return shell && os === "macos" ? TRAFFIC_LIGHTS.middle - 14 : SIDEBAR_INSET + 8;
 }
 
 export function TitleStrip({ os = platform, shell = inDesktop, menuLabels = {} }: { os?: Platform; shell?: boolean; menuLabels?: Record<string, string> }) {
@@ -175,7 +175,7 @@ function savedFolds(): SidebarPref {
 }
 
 const PLACE_CLS =
-  "flex h-7 cursor-default items-center gap-2 rounded-md border-0 bg-transparent px-2 text-left font-sans text-sm font-normal text-loki-fg aria-[current]:bg-loki-selection aria-[current]:text-loki-accent";
+  "flex h-7 cursor-default items-center gap-2 rounded-md border-0 bg-transparent px-2 text-left font-sans text-sm font-normal text-loki-muted hover:bg-loki-hover hover:text-loki-fg aria-[current]:bg-loki-selection aria-[current]:font-semibold aria-[current]:text-loki-fg";
 const PLACE_ICON_CLS = "relative grid w-5 place-items-center text-inherit [&_svg]:size-4";
 const PLACE_TOOL_CLS = "grid size-5 flex-none place-items-center rounded-md border-0 bg-transparent p-0 text-loki-muted hover:bg-loki-hover hover:text-loki-fg";
 
@@ -216,7 +216,7 @@ export function Places({
             <button
               key={s.id}
               type="button"
-              className="flex h-9 w-full cursor-default items-center justify-center rounded-lg border-0 bg-transparent p-0 font-sans text-xs font-normal text-loki-fg hover:bg-loki-hover aria-[current]:bg-loki-selection aria-[current]:text-loki-accent"
+              className="flex h-9 w-full cursor-default items-center justify-center rounded-lg border-0 bg-transparent p-0 font-sans text-xs font-normal text-loki-muted hover:bg-loki-hover hover:text-loki-fg aria-[current]:bg-loki-selection aria-[current]:font-semibold aria-[current]:text-loki-fg"
               aria-current={here ? "page" : undefined}
               aria-label={[s.label, live && "working", count > 0 && said].filter(Boolean).join(", ")}
               title={`${s.label} (${s.key})`}

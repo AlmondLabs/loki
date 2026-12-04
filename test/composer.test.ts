@@ -32,7 +32,7 @@ const barLabels = (html: string) => {
 };
 
 const boxLabels = (html: string) =>
-  [...html.matchAll(/<button[^>]*class="[^"]*(?:glass-strong|loki-composer-round)[^"]*"[^>]*aria-label="([^"]+)"/g)].map((m) => m[1]);
+  [...html.matchAll(/<button[^>]*class="[^"]*(?:surface|loki-composer-round)[^"]*"[^>]*aria-label="([^"]+)"/g)].map((m) => m[1]);
 
 const conversation = (touch: boolean, draft = "", over: { mode?: string; onStop?: () => Promise<string | null>; status?: "idle" | "streaming" } = {}) =>
   renderToStaticMarkup(

@@ -145,7 +145,7 @@ export function NavButton({ current, className, type = "button", ...rest }: Butt
       type={type}
       aria-current={current ? "page" : undefined}
       className={cx(
-        "flex w-full box-border cursor-default items-center gap-2 rounded-md border border-transparent bg-transparent px-2 py-1 text-left font-sans text-sm text-loki-fg transition-colors [&:hover:not([aria-selected=true])]:bg-loki-hover aria-[current]:bg-loki-affirm aria-[current]:text-loki-on-affirm aria-[selected=true]:bg-loki-affirm aria-[selected=true]:text-loki-on-affirm",
+        "flex w-full box-border cursor-default items-center gap-2 rounded-md border border-transparent bg-transparent px-2 py-1 text-left font-sans text-sm text-loki-fg transition-colors [&:hover:not([aria-selected=true])]:bg-loki-hover aria-[current]:bg-loki-selection aria-[current]:font-semibold aria-[current]:text-loki-fg aria-[selected=true]:bg-loki-selection aria-[selected=true]:text-loki-fg",
         className,
       )}
       {...rest}
@@ -182,7 +182,7 @@ export function Chip(props: ChipProps) {
             : "border-loki-control-border text-loki-muted",
       label ? "font-semibold" : "font-normal",
       isStatic || tone ? "cursor-default" : "cursor-pointer",
-      float && "glass shadow-low",
+      float && "surface border shadow-low",
       className?.includes("loki-suggestion-chip") && "loki-chip",
       className,
     );
@@ -390,10 +390,7 @@ function DialogSheet({
             aria-label={label}
             initialFocus={() => (cardRef.current && firstControl(cardRef.current)) ?? true}
             data-grow={grows || undefined}
-            className={cx(
-              "loki-sheet loki-sheet-card glass-strong shadow-sheet border border-transparent box-border flex flex-col rounded-xl overflow-hidden",
-              className,
-            )}
+            className={cx("loki-sheet loki-sheet-card surface shadow-sheet border box-border flex flex-col rounded-xl overflow-hidden", className)}
             style={{
               width,
               maxWidth: "calc(100% - 48px)",
@@ -486,7 +483,7 @@ function BottomSheet({ label, onClose, zIndex = LAYER.modal, escape = !!onClose,
         aria-label={label}
         data-grow
         className={cx(
-          "loki-sheet loki-sheet-card loki-sheet-card--bottom glass-strong shadow-sheet border border-b-0 border-x-0 border-transparent box-border w-full max-w-none flex flex-col rounded-t-xl rounded-b-none overflow-hidden",
+          "loki-sheet loki-sheet-card loki-sheet-card--bottom surface shadow-sheet border border-b-0 border-x-0 box-border w-full max-w-none flex flex-col rounded-t-xl rounded-b-none overflow-hidden",
           className,
         )}
         style={{ maxHeight: "92vh", ...style }}
@@ -575,7 +572,7 @@ export function Popover({
             panelRef={ref}
             onClose={() => onOpenChange(false)}
             initialFocus={initialFocus}
-            className={cx("loki-popover glass-strong shadow-float border border-transparent box-border absolute z-20 rounded-xl overflow-hidden", className)}
+            className={cx("loki-popover surface shadow-float border box-border absolute z-20 rounded-lg overflow-hidden", className)}
             data-grow={grows || undefined}
             style={{
               maxWidth: "calc(100% - 16px)",
@@ -605,7 +602,7 @@ export function Popover({
             data-slot="popover-content"
             initialFocus={initialFocus ? () => initialFocus() ?? true : true}
             className={cx(
-              "loki-popover static max-w-none glass-strong border border-transparent flex w-72 origin-(--transform-origin) flex-col gap-0 rounded-xl overflow-hidden p-0 text-sm text-popover-foreground shadow-float outline-hidden duration-100 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+              "loki-popover static max-w-none surface border flex w-72 origin-(--transform-origin) flex-col gap-0 rounded-lg overflow-hidden p-0 text-sm text-popover-foreground shadow-float outline-hidden duration-100 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
               !grows && "data-open:animate-none",
               className,
             )}
@@ -1000,7 +997,7 @@ export function TabRow<T extends string>({
         data-slot="tabs-list"
         aria-label={label}
         activateOnFocus
-        className="loki-tabs group/tabs-list inline-flex h-auto w-fit items-center justify-center gap-0.5 rounded-full bg-muted p-0.5 text-muted-foreground"
+        className="loki-tabs group/tabs-list inline-flex h-auto w-fit items-center justify-center gap-0.5 rounded-md bg-transparent p-0.5 text-muted-foreground"
       >
         {tabs.map((t) => (
           <TabsPrimitive.Tab
@@ -1010,7 +1007,7 @@ export function TabRow<T extends string>({
             aria-controls={panelId?.(t.id)}
             title={t.status?.words}
             aria-describedby={t.status ? `${described}-${t.id}` : undefined}
-            className="loki-tab relative inline-flex h-full flex-none items-center justify-center gap-2 rounded-full border border-transparent px-3 py-0.5 text-sm font-semibold whitespace-nowrap text-foreground/60 transition-all hover:text-foreground data-active:bg-background data-active:text-foreground data-active:shadow-low dark:text-muted-foreground dark:hover:text-foreground dark:data-active:bg-input/30 dark:data-active:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+            className="loki-tab relative inline-flex h-full flex-none items-center justify-center gap-2 rounded-md border border-transparent px-3 py-0.5 text-sm font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:bg-loki-hover hover:text-foreground data-active:bg-loki-selection data-active:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
           >
             {t.icon && <Icon name={t.icon} size={14} />}
             {t.label}

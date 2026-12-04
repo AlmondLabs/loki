@@ -12,7 +12,7 @@ import {
   toggleSidebar,
   type ColumnsPref,
 } from "./columns";
-import { GLASS_INSET, sidebarClearance } from "./sidebar";
+import { SIDEBAR_INSET, sidebarClearance } from "./sidebar";
 import type { Segment } from "./keymap";
 
 export function useColumn(segment: Segment, hasList: boolean) {
@@ -24,7 +24,7 @@ export function useColumn(segment: Segment, hasList: boolean) {
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
-  const fits = sidebarFits(pref, { windowWidth, inset: GLASS_INSET, hasList });
+  const fits = sidebarFits(pref, { windowWidth, inset: SIDEBAR_INSET, hasList });
   if (keptPeek(peek, fits) !== peek) setPeek(false);
   const dismiss = useCallback(() => setPeek(false), []);
   const toggle = useCallback(() => {
@@ -58,13 +58,13 @@ export function useColumn(segment: Segment, hasList: boolean) {
     [pref],
   );
   const has = segment !== "settings";
-  const frame = { windowWidth, inset: GLASS_INSET, clearance: sidebarClearance(), hasList, peek: has && peek, hasSidebar: has };
+  const frame = { windowWidth, inset: SIDEBAR_INSET, clearance: sidebarClearance(), hasList, peek: has && peek, hasSidebar: has };
   const layout = columnsLayout(pref, frame);
   const over = layout.sidebarOver;
   useEffect(() => {
     if (!over) return;
     const onPress = (e: PointerEvent) => {
-      if (e.target instanceof Element && e.target.closest(".loki-column, .loki-shell-glass, .loki-sidebar-toggle")) return;
+      if (e.target instanceof Element && e.target.closest(".loki-column, .loki-shell-sidebar, .loki-sidebar-toggle")) return;
       setPeek(false);
     };
     window.addEventListener("pointerdown", onPress, true);

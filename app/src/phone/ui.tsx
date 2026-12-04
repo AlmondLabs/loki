@@ -23,10 +23,10 @@ export const PHONE_TYPE = {
 export const PHONE_PAGE = "loki-phone-page relative flex-1 min-h-0 flex flex-col";
 export const PHONE_SCROLL = "loki-phone-scroll relative flex-1 min-h-0 overflow-y-auto overscroll-contain";
 export const PHONE_ICON_BTN =
-  "inline-grid place-items-center flex-none min-w-11 min-h-11 p-0 border-0 rounded-full bg-transparent text-loki-fg cursor-pointer transition active:scale-95 active:not-disabled:bg-loki-hover disabled:opacity-50 disabled:cursor-default";
-export const PHONE_CAPSULE = "flex-none flex items-center rounded-full glass";
+  "inline-grid place-items-center flex-none min-w-11 min-h-11 p-0 border-0 rounded-lg bg-transparent text-loki-fg cursor-pointer transition active:scale-95 active:not-disabled:bg-loki-hover disabled:opacity-50 disabled:cursor-default";
+export const PHONE_CAPSULE = "flex-none flex items-center rounded-xl border surface shadow-low";
 export const PHONE_CIRCLE =
-  "inline-grid place-items-center flex-none w-11 h-11 p-0 rounded-full glass text-loki-fg cursor-pointer transition active:scale-95 active:bg-loki-hover";
+  "inline-grid place-items-center flex-none w-11 h-11 p-0 rounded-xl border surface shadow-low text-loki-fg cursor-pointer transition active:scale-95 active:bg-loki-hover";
 export const PHONE_TITLE = "font-bold leading-tight text-loki-fg";
 export const PHONE_META = "text-loki-muted [overflow-wrap:anywhere]";
 export const PHONE_ERROR = "m-0 text-loki-negative [overflow-wrap:anywhere]";
@@ -36,8 +36,7 @@ export const PHONE_GROUP = "py-2 border-t border-loki-border";
 export const PHONE_GROUP_TITLE = "m-0 pt-3 pb-1 font-bold text-loki-muted";
 export const PHONE_GROUP_NOTE = "m-0 pb-4 text-loki-muted";
 export const PHONE_FACT = "flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 min-h-11 py-3";
-export const PHONE_SHEET =
-  "loki-phone-sheet grid !border-0 glass-strong shadow-sheet grid-cols-[minmax(0,1fr)] gap-3 rounded-t-xl rounded-b-none overflow-y-auto";
+export const PHONE_SHEET = "loki-phone-sheet grid border-t surface shadow-sheet grid-cols-[minmax(0,1fr)] gap-3 rounded-t-xl rounded-b-none overflow-y-auto";
 export const PHONE_SOLID_SHEET =
   "loki-phone-sheet grid !border-0 bg-loki-bg [backdrop-filter:none] shadow-sheet grid-cols-[minmax(0,1fr)] gap-0 rounded-t-xl rounded-b-none overflow-y-auto";
 export const PHONE_SHEET_STYLE: CSSProperties = {

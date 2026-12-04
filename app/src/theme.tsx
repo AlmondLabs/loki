@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { inLan, inDesktop, platform, type Platform } from "./workspace/env";
+import { inDesktop } from "./workspace/env";
 import { currentWindow } from "./shell/desktop";
 
 export const THEME_PREFERENCES = ["system", "light", "dark"] as const;
@@ -8,10 +8,6 @@ export type ResolvedTheme = Exclude<ThemePreference, "system">;
 
 export const THEME_STORAGE_KEY = "loki.theme";
 const DARK_QUERY = "(prefers-color-scheme: dark)";
-
-export const GLASS_ON: Record<Platform, "glass" | "solid"> = { macos: "glass", windows: "glass", linux: "solid" };
-
-export const VIBRANT = inDesktop && platform === "macos";
 
 export function isThemePreference(value: unknown): value is ThemePreference {
   return typeof value === "string" && (THEME_PREFERENCES as readonly string[]).includes(value);
@@ -47,8 +43,6 @@ function applyTheme(preference: ThemePreference): void {
   const root = document.documentElement;
   root.dataset.theme = theme;
   root.dataset.themePreference = preference;
-  if (GLASS_ON[platform] === "solid" && !inLan) root.dataset.glass = "solid";
-  if (VIBRANT) root.dataset.vibrant = "on";
   root.style.colorScheme = theme;
   requestAnimationFrame(() => {
     const background = getComputedStyle(document.querySelector(".loki-phone") ?? root)

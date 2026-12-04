@@ -143,7 +143,7 @@ export function Home({
       </Scroll>
       <button
         type="button"
-        className="loki-phone-compose absolute grid place-items-center w-14 h-14 p-0 border border-loki-glass-edge rounded-full glass shadow-float text-loki-fg cursor-pointer transition active:scale-95 active:bg-loki-hover"
+        className="loki-phone-compose absolute grid place-items-center w-14 h-14 p-0 border rounded-xl surface shadow-float text-loki-fg cursor-pointer transition active:scale-95 active:bg-loki-hover"
         style={{
           zIndex: "var(--phone-layer-bar)",
           right: "calc(var(--phone-space-4) + var(--phone-safe-right))",
@@ -365,7 +365,7 @@ function HomeHeader({ me, link, filtered, onMenu, banner }: { me: Me; link: Link
         <h1 className={`${PHONE_TITLE} m-0 flex-1 min-w-0 truncate`} style={PHONE_TYPE.large} data-phone-heading tabIndex={-1}>
           loki
         </h1>
-        <div className="flex items-center flex-none pr-1 rounded-full glass">
+        <div className="flex items-center flex-none pr-1 rounded-xl border surface shadow-low">
           <button
             type="button"
             className={`${PHONE_ICON_BTN} data-[on]:text-phone-link`}

@@ -23,8 +23,8 @@ import { useDaemonStatus, welcomeFor } from "./bootstrap";
 import { afterSegmentKey } from "../settings/preferences";
 import {
   ColumnToggle,
-  GLASS_HEAD,
-  GLASS_INSET,
+  SIDEBAR_HEAD,
+  SIDEBAR_INSET,
   Places,
   sidebarToggleLeft,
   sidebarToggleLeftShown,
@@ -623,20 +623,22 @@ export function Shell() {
 
   return (
     <OpenChatDocument.Provider value={docViewer.openDocument}>
-      <div className="loki-shell bg-loki-bg" style={{ position: "relative", height: "100%", overflow: "hidden" }}>
+      <div className="bg-loki-bg" style={{ position: "relative", height: "100%", overflow: "hidden" }}>
         <div style={{ position: "absolute", inset: 0 }}>
           <div
             aria-hidden
-            className="loki-shell-glass glass"
+            className="loki-shell-sidebar border-r border-loki-border bg-loki-panel"
             data-empty={!sidebarShown ? "" : undefined}
+            data-over={layout.sidebarOver ? "" : undefined}
             style={{
               position: "absolute",
               zIndex: sidebarLayer,
-              left: GLASS_INSET,
-              top: compactRail ? railTop() : GLASS_INSET,
-              bottom: GLASS_INSET,
+              left: SIDEBAR_INSET,
+              top: compactRail ? railTop() : SIDEBAR_INSET,
+              bottom: SIDEBAR_INSET,
               width: sidebarShown ? column.sidebar : 0,
-              borderRadius: "var(--radius-xl)",
+              borderRadius: compactRail && railTop() > 0 ? "0 var(--radius-lg) 0 0" : 0,
+              borderTop: compactRail && railTop() > 0 ? "1px solid var(--loki-border)" : undefined,
             }}
           />
           <TitleStrip menuLabels={{ "app.update": updateLabel }} />
@@ -647,7 +649,7 @@ export function Shell() {
                 top: sidebarToggleTop(),
                 left:
                   sidebarMode === "rail"
-                    ? GLASS_INSET + Math.round((SIDEBAR_RAIL - 28) / 2)
+                    ? SIDEBAR_INSET + Math.round((SIDEBAR_RAIL - 28) / 2)
                     : sidebarShown
                       ? sidebarToggleLeftShown(column.sidebar)
                       : sidebarToggleLeft(),
@@ -666,8 +668,8 @@ export function Shell() {
             onWidth={column.setSidebar}
             resizable={sidebarMode === "full"}
             layer={sidebarLayer}
-            left={GLASS_INSET}
-            top={GLASS_INSET + GLASS_HEAD}
+            left={SIDEBAR_INSET}
+            top={SIDEBAR_INSET + SIDEBAR_HEAD}
             head={
               <Places
                 segment={segment}

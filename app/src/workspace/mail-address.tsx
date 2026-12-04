@@ -182,7 +182,7 @@ function RecipientRow({
           {found.length > 0 && (
             <div
               id={listId}
-              className="glass-strong shadow-sheet border border-transparent absolute top-full left-0 z-20 flex max-w-full flex-col rounded-xl p-1"
+              className="surface shadow-float border absolute top-full left-0 z-20 flex max-w-full flex-col rounded-lg p-1"
               style={{ minWidth: 240 }}
               role="listbox"
               aria-label="Suggestions"

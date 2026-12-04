@@ -130,7 +130,7 @@ export function PopUp<T extends string>({
       <SelectPrimitive.Trigger
         aria-label={label}
         className={cn(
-          "flex h-7 w-fit max-w-full items-center justify-between gap-2 rounded-sm border border-transparent bg-loki-segment py-2 pr-2 pl-2 text-sm whitespace-nowrap shadow-low ring-1 ring-loki-glass-edge select-none disabled:cursor-not-allowed disabled:opacity-50 dark:bg-loki-segment [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+          "flex h-7 w-fit max-w-full items-center justify-between gap-2 rounded-md border border-loki-border bg-loki-well py-2 pr-2 pl-2 text-sm whitespace-nowrap hover:bg-loki-hover select-none disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
           fullWidth ? "w-full min-w-0" : "min-w-24",
         )}
       >
