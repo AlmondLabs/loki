@@ -42,10 +42,13 @@ describe("search, sheets, menus and floating chips on Notion surfaces", () => {
 });
 
 describe("Preferences and every tab row on Notion", () => {
-  test("settings sit under hairline section headings and a segmented control raises its chosen value", () => {
+  test("settings sit under hairline section headings and PopUp dropdowns open cleanly below on Notion surfaces", () => {
     const layout = readFileSync(join(APP, "settings", "layout.tsx"), "utf8");
+    const nativeMenu = readFileSync(join(APP, "shell", "native-menu.ts"), "utf8");
     expect(layout).toContain("border-b border-loki-border pb-2");
-    expect(layout).toContain("aria-[pressed=true]:bg-loki-segment");
+    expect(layout).toContain("surface border p-1");
+    expect(layout).toContain("alignItemWithTrigger={false}");
+    expect(nativeMenu).toContain("export const NATIVE_MENUS = false;");
   });
 
   test("a tab row is Base UI's Tabs hugging its tabs; the chosen tab takes Notion's active underline", () => {

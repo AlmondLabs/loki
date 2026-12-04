@@ -1,10 +1,10 @@
-import { cloneElement, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactElement } from "react";
+import { useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactElement } from "react";
 import { PaneHeader, Popover } from "../components";
 import { Conversation, type ConversationView } from "../chat/conversation";
 import type { Draft } from "../shared/drafts";
 import { ToolbarTitle } from "../item/toolbar";
 import { DrawnMenu } from "../shell/menu-items";
-import { popUpMenu, under, NATIVE_MENUS, type MenuEntry } from "../shell/native-menu";
+import { type MenuEntry } from "../shell/native-menu";
 import { osWords } from "../shell/os-words";
 import type { Attachment } from "../../../core/attention/content.ts";
 import { messageOf } from "../../../core/errors.ts";
@@ -146,7 +146,6 @@ function ToLine({
   lives: string | null;
   onDone: () => void;
 }) {
-  const native = NATIVE_MENUS;
   const [menuOpen, setMenuOpen] = useState(false);
   const [folderOpen, setFolderOpen] = useState(false);
   const typed = useRef({ text: "", at: 0 });
@@ -188,14 +187,7 @@ function ToLine({
         To:
       </span>
       <span className="relative inline-flex">
-        {native ? (
-          cloneElement(token, {
-            onClick: (e: MouseEvent<HTMLButtonElement>) =>
-              void popUpMenu(entries, under(e.currentTarget)).catch((err: unknown) => console.warn("loki: agent menu", err)),
-          })
-        ) : (
-          <DrawnMenu label="Agents" entries={entries} open={menuOpen} onOpenChange={setMenuOpen} trigger={token} anchor="left" width={220} />
-        )}
+        <DrawnMenu label="Agents" entries={entries} open={menuOpen} onOpenChange={setMenuOpen} trigger={token} anchor="left" width={220} />
       </span>
       <span className="flex-1" />
       <span className="relative inline-flex">

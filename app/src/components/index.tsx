@@ -376,7 +376,7 @@ function DialogSheet({
     >
       <DialogPortal>
         <DialogOverlay
-          className={cx("loki-sheet-veil fixed inset-0 [backdrop-filter:none]", clear ? "bg-transparent [animation:none]" : "bg-loki-veil")}
+          className={cx("loki-sheet-veil fixed inset-0", clear ? "bg-transparent [animation:none]" : "bg-loki-veil")}
           data-grow={grows || undefined}
           style={{ zIndex }}
         />

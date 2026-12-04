@@ -1,7 +1,7 @@
 import { DEFAULT_GOALS_SETTINGS, type GoalAutonomy } from "../../../core/goals.ts";
 import { Button, Meta, Switch } from "../components";
 import type { GoalsModel } from "../shell/use-goals";
-import { Block, PopUp, Segmented, Setting } from "./layout";
+import { Block, PopUp, Setting } from "./layout";
 
 const HOURS = Array.from({ length: 24 }, (_, i) => String(i));
 const HOUR_LABELS: Record<string, string> = Object.fromEntries(HOURS.map((h) => [h, `${h.padStart(2, "0")}:00`]));
@@ -43,7 +43,7 @@ export function GoalsSettings({ goals, agents }: { goals: GoalsModel; agents: Re
           />
         </Setting>
         <Setting label="Autonomy" help="Prep and nudge gathers context and drafts suggestions or replies before nudging; Nudge only asks for the next step.">
-          <Segmented<GoalAutonomy>
+          <PopUp<GoalAutonomy>
             label="Autonomy"
             options={["prep_and_nudge", "nudge_only"]}
             value={settings.autonomy}

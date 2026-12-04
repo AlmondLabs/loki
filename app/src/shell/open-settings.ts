@@ -1,7 +1,8 @@
-import { inDesktop, platform } from "../workspace/env";
 import { invoke } from "./desktop";
 
-export const SETTINGS_WINDOW = inDesktop && platform === "macos";
+const separateSettingsWindow = (): boolean => false;
+
+export const SETTINGS_WINDOW = separateSettingsWindow();
 
 export const MODELS_CHANGED_KEY = "loki.models-changed";
 

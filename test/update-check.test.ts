@@ -110,8 +110,8 @@ describe("About's update state", () => {
 
 describe("About's channel", () => {
   test("the picker shows the saved channel, and choosing Nightly asks the shell to switch", () => {
-    expect(html(status({ kind: "idle" }, { channel: "nightly" }))).toMatch(/aria-pressed="true"[^>]*>Nightly</);
-    expect(html(status({ kind: "idle" }))).toMatch(/aria-pressed="true"[^>]*>Stable</);
+    expect(html(status({ kind: "idle" }, { channel: "nightly" }))).toMatch(/aria-label="Update channel"[^>]*>(?:(?!(?:<\/button>)).)*Nightly/);
+    expect(html(status({ kind: "idle" }))).toMatch(/aria-label="Update channel"[^>]*>(?:(?!(?:<\/button>)).)*Stable/);
     const fake = fakeUpdate(status({ kind: "idle" }));
     const picker = elements(LokiVersionFact({ update: fake.update, working: false })).find((e) => typeof e.props.onPick === "function");
     (picker?.props.onPick as (c: string) => void)("nightly");

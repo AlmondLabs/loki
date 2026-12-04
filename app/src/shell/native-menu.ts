@@ -2,7 +2,6 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { LucideIcon } from "lucide-react";
-import { inDesktop, platform } from "../workspace/env";
 import { invoke } from "./desktop";
 
 export type MenuEntry =
@@ -21,7 +20,7 @@ export type MenuEntry =
   | { type: "separator" }
   | { type: "submenu"; id: string; label: string; items: MenuEntry[]; disabled?: boolean };
 
-export const NATIVE_MENUS = inDesktop && platform === "macos";
+export const NATIVE_MENUS = false;
 
 export function tidyEntries(entries: MenuEntry[]): MenuEntry[] {
   const out: MenuEntry[] = [];

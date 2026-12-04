@@ -43,7 +43,7 @@ import { ChangeFolder, type FolderApi } from "../workspace/new-workspace";
 import { conversationDirName } from "../../../core/chat-scope.ts";
 import { HomeMark } from "./home-mark";
 import { prefersReducedMotion } from "../kit/motion";
-import { popUpMenu, NATIVE_MENUS, type MenuEntry } from "./native-menu";
+import { type MenuEntry } from "./native-menu";
 import { FilterPills, type FilterPill } from "./filter-pills";
 import { ActivityIcon, BellIcon, CircleDotIcon, MessagesSquareIcon, type LucideIcon } from "lucide-react";
 import { DrawnMenu } from "./menu-items";
@@ -181,21 +181,6 @@ export function ChatList({
 
   const itemOf = (d: ChatSummary) => items.find((i) => i.agent_id === d.agent_id && i.id === d.conversation_id) ?? null;
   const deskOf = (scope: string) => desks.find((d) => d.scope === scope);
-  const menuEntries = (d: ChatSummary) =>
-    rowMenuEntries({
-      desk: d,
-      item: itemOf(d),
-      connected,
-      onOpen: onEnter,
-      onPin,
-      onArchive,
-      onRename: setRenaming,
-      onMove: onMove && folders ? setMoving : undefined,
-      onLabels: labels ? setLabeling : undefined,
-      onDone,
-      targets: macs ? moveTargets(d, macs.view) : [],
-      onMoveTo: macs?.move,
-    });
   const openMenu = (scope: string, e: MouseEvent<HTMLButtonElement>) => {
     const d = deskOf(scope);
     if (!d) return;
@@ -203,8 +188,7 @@ export function ChatList({
     // Outside (HTML): the context-menu key gives a pointer at 0,0, so the menu then hangs from the row.
     const x = e.clientX || box.left + 24;
     const y = e.clientY || box.bottom;
-    if (NATIVE_MENUS) void popUpMenu(menuEntries(d), { x, y }).catch((err: unknown) => console.warn("loki: row menu", err));
-    else setMenu({ desk: d, x, y });
+    setMenu({ desk: d, x, y });
   };
 
   const chatRow = (r: SourceRow): ContentRow => {
@@ -243,7 +227,7 @@ export function ChatList({
   ];
 
   const pillClass =
-    "absolute left-1/2 z-10 inline-flex -translate-x-1/2 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border-0 bg-loki-attention px-3 py-1 font-sans text-xs font-bold text-loki-on-attention shadow-float";
+    "absolute left-1/2 z-10 inline-flex -translate-x-1/2 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border-0 bg-loki-attention px-3 py-1 font-sans text-xs font-semibold text-loki-on-attention shadow-float";
 
   return (
     <>

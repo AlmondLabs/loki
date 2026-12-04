@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import { LINK_DURATIONS, timeLeft, type ChatLink, type LinkDuration } from "../../../core/chat-links.ts";
 import { Button } from "../components";
-import { Segmented, Setting } from "./layout";
+import { PopUp, Setting } from "./layout";
 
 export interface ChatLinksApi {
   list: () => Promise<{ links: ChatLink[]; default_duration: LinkDuration } | string>;
@@ -29,7 +29,7 @@ export function ChatLinks({ api }: { api: ChatLinksApi }) {
   return (
     <>
       <Setting label="Allow for" help="What the card starts on when an agent asks to message another chat.">
-        <Segmented
+        <PopUp
           label="Allow for"
           options={LINK_DURATIONS}
           value={view.default_duration}
