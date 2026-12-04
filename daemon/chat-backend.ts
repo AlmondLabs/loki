@@ -3,11 +3,11 @@ import { getSupportedThinkingLevels, type Models } from "@earendil-works/pi-ai/m
 import type { Conversation } from "@earendil-works/pi-durable";
 import { randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { globalSkillsDir } from "../mod/skills.ts";
 import type { ChatEvent } from "../core/attention/model.ts";
 import { daemonTimeReminder } from "../core/attention/content.ts";
-import { shownStep, type ImageNamer } from "../core/attention/pi-steps.ts";
+import { entrySteps, shownStep, type ImageNamer } from "../core/attention/pi-steps.ts";
 import { isSubagentChat, type SubagentView } from "../core/subagents.ts";
 import { backendName, isMainChat, MAIN_CHAT_ID } from "../core/chat-scope.ts";
 import { Listeners } from "../core/listeners.ts";
@@ -43,6 +43,8 @@ import type { StoreManager } from "./kernel/stores.ts";
 import type { ModRegistry } from "./mods/registry.ts";
 import { createAgent, listAgents, writeRecord } from "./store/agents.ts";
 import { SYNCED_FIELDS, addTombstone, stamp, type Stamp } from "./store/agent-sync.ts";
+import { extractReferencedPaths, readChatFile, toolInputPaths } from "./chat-files.ts";
+import { resultsDirOf } from "./tool-results.ts";
 
 interface Deps {
   stores: StoreManager;
@@ -56,6 +58,7 @@ interface Deps {
   labelsFile?: string;
   nameImage?: ImageNamer;
   backendDir: string;
+  lokiDir?: string;
   context: Context;
   report?: (message: string) => void;
   macId?: string;
@@ -391,6 +394,36 @@ export class DaemonChats implements ChatBackend {
   async folder(agentId: string, conversationId: string, cwd: string): Promise<ChatState> {
     const { c, engine } = await this.resolve(agentId, conversationId);
     return engine.folder(c, cwd);
+  }
+
+  async readFile(p: PayloadOf<"chat_file_read">): Promise<Replies["chat_file"]> {
+    const { c } = await this.resolve(p.agent_id, p.conversation_id);
+    const settingsRaw: unknown = await c.store.agentSettings(c.chat.id, this.deps.context);
+    const cwd = settingsRaw && typeof settingsRaw === "object" && "cwd" in settingsRaw && typeof settingsRaw.cwd === "string" ? settingsRaw.cwd : null;
+    const lokiDir = this.deps.lokiDir ?? dirname(this.deps.backendDir);
+    const allowedRoots = [
+      ...(cwd ? [cwd] : []),
+      join(this.deps.backendDir, "memfs", p.agent_id, "memory"),
+      join(this.deps.backendDir, "shared-memory"),
+      join(lokiDir, "uploads"),
+      resultsDirOf(lokiDir, p.conversation_id),
+    ];
+    const referencedPaths: string[] = [];
+    await c.store.eachEntry(c.chat, this.deps.context, (entry) => {
+      for (const step of entrySteps(entry)) {
+        if (step.kind === "user") referencedPaths.push(...extractReferencedPaths(step.raw));
+        else if (step.kind === "assistant") referencedPaths.push(...extractReferencedPaths(step.text));
+        else if (step.kind === "call") referencedPaths.push(...toolInputPaths(step.args));
+      }
+      for (const message of entry.model ?? []) {
+        if (!Array.isArray(message.content)) continue;
+        for (const part of message.content) {
+          const call = part as { type?: unknown; arguments?: unknown } | null;
+          if (call?.type === "toolCall") referencedPaths.push(...toolInputPaths(call.arguments));
+        }
+      }
+    });
+    return readChatFile({ requestedPath: p.path, cwd, allowedRoots, referencedPaths });
   }
 
   async model(p: PayloadOf<"chat_model">): Promise<void> {

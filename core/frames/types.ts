@@ -123,6 +123,17 @@ export interface Replies {
   flow: { conversations: FlowRow[] };
   history: { agent_id: string | null; conversation_id: string; messages: TranscriptRow[]; more: boolean; start: number };
   history_step: { step: ToolStep | null; detail?: string | null };
+  chat_file: {
+    resolved_path: string;
+    display_path: string;
+    name: string;
+    kind: "markdown" | "text" | "binary";
+    content: string | null;
+    size: number;
+    mtime_ms: number;
+    truncated: boolean;
+    reason?: string | null;
+  };
   chat_state: ChatState;
   chat_created: { agent_id: string; conversation_id: string };
   chat_accepted: { accepted: boolean };

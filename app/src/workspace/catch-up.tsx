@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { OUTSIDE_ENDS, type AttentionItem } from "../../../core/attention/model.ts";
 import { otherLanesCount, type ResolvedLane } from "../../../core/attention/lanes.ts";
 import type { LabelView } from "../../../core/labels.ts";
@@ -8,6 +8,7 @@ import type { SlashCommand } from "../../../core/attention/commands.ts";
 import { useConversation, type ChatViews, type HandoffSource, type OutsideSource } from "../../../core/attention/use-attention.ts";
 import type { ModelEntry } from "../chat/model-picker";
 import { Conversation } from "../chat/conversation";
+import { OpenDocument, OpenChatDocument, type DocumentTarget } from "../chat/document-context";
 import { OpenWorker, OpenChat } from "../chat/transcript";
 import { bumpTick, tickOf, waitingCount, type ChatTick, type SuggestionSource } from "../chat/suggestion-card";
 import { draftKey, useDraft } from "../shared/drafts";
@@ -322,58 +323,65 @@ function Card({
     () => (onOpenWorker ? (workerChat?: string) => (onOpenWorker(agentId, id, workerChat), onClose()) : null),
     [onOpenWorker, agentId, id, onClose],
   );
+  const openChatDocument = useContext(OpenChatDocument);
+  const openDocument = useMemo(
+    () => (openChatDocument ? (target: DocumentTarget) => openChatDocument(agentId, id, target) : null),
+    [openChatDocument, agentId, id],
+  );
   return (
     <div className="loki-flow-card">
       <OpenChat.Provider value={openChat}>
         <OpenWorker.Provider value={openWorker}>
-          <Conversation
-            view={{
-              rows: thread.rows,
-              status: thread.status,
-              error: current.status === "failed" ? current.error : null,
-              model: modelFor?.(agentId, id) ?? null,
-              reasoningEffort: reasoningEffortFor?.(agentId, id) ?? null,
-              mode: thread.mode ?? modeFor?.(agentId, id) ?? null,
-              engine: thread.engine,
-              approval: current.pendingApproval ?? null,
-              question: current.pendingQuestion ?? null,
-              older: thread.older,
-              loadFailed: thread.loadFailed,
-              loadStep: thread.loadStep,
-            }}
-            actions={{
-              onSend: (text, images) => deck.onReply(current, text, images),
-              onStop: onStop ? () => onStop(current) : undefined,
-              onAnswer: question ? (answers) => deck.onAnswer(current, question.requestId, answers) : undefined,
-              onApprove: current.pendingApproval ? actions.approve : undefined,
-              commands: deck.commands,
-              onCommand,
-              onLoadModels: deck.onLoadModels,
-              onPickModel: onPickModel && modelFor ? (selection) => onPickModel(current, selection) : undefined,
-              onPickMode: onPickMode && modeFor ? (mode) => onPickMode(current, mode) : undefined,
-            }}
-            models={deck.models ?? null}
-            agentName={current.agent_name}
-            header={
-              <ChatItemHeader
-                current={current}
-                cameBack={cameBack}
-                flash={flash}
-                suggestions={waitingCount(deck.chats, current.runtime)}
-                onSuggestions={onSuggestions}
-                moves={moves}
-              />
-            }
-            hints={{ approve: deckKey("flow.approve", typing), deny: deckKey("flow.deny", typing) }}
-            draft={{ value: draft, onChange: setDraft }}
-            inputRef={replyRef}
-            onTyping={setTyping}
-            onSent={actions.sent}
-            modelPickerTick={modelTick}
-            modeMenuTick={modeTick}
-            suggestionsTick={suggestionsTick}
-            suggestions={{ source: deck.chats, rt: current.runtime }}
-          />
+          <OpenDocument.Provider value={openDocument}>
+            <Conversation
+              view={{
+                rows: thread.rows,
+                status: thread.status,
+                error: current.status === "failed" ? current.error : null,
+                model: modelFor?.(agentId, id) ?? null,
+                reasoningEffort: reasoningEffortFor?.(agentId, id) ?? null,
+                mode: thread.mode ?? modeFor?.(agentId, id) ?? null,
+                engine: thread.engine,
+                approval: current.pendingApproval ?? null,
+                question: current.pendingQuestion ?? null,
+                older: thread.older,
+                loadFailed: thread.loadFailed,
+                loadStep: thread.loadStep,
+              }}
+              actions={{
+                onSend: (text, images) => deck.onReply(current, text, images),
+                onStop: onStop ? () => onStop(current) : undefined,
+                onAnswer: question ? (answers) => deck.onAnswer(current, question.requestId, answers) : undefined,
+                onApprove: current.pendingApproval ? actions.approve : undefined,
+                commands: deck.commands,
+                onCommand,
+                onLoadModels: deck.onLoadModels,
+                onPickModel: onPickModel && modelFor ? (selection) => onPickModel(current, selection) : undefined,
+                onPickMode: onPickMode && modeFor ? (mode) => onPickMode(current, mode) : undefined,
+              }}
+              models={deck.models ?? null}
+              agentName={current.agent_name}
+              header={
+                <ChatItemHeader
+                  current={current}
+                  cameBack={cameBack}
+                  flash={flash}
+                  suggestions={waitingCount(deck.chats, current.runtime)}
+                  onSuggestions={onSuggestions}
+                  moves={moves}
+                />
+              }
+              hints={{ approve: deckKey("flow.approve", typing), deny: deckKey("flow.deny", typing) }}
+              draft={{ value: draft, onChange: setDraft }}
+              inputRef={replyRef}
+              onTyping={setTyping}
+              onSent={actions.sent}
+              modelPickerTick={modelTick}
+              modeMenuTick={modeTick}
+              suggestionsTick={suggestionsTick}
+              suggestions={{ source: deck.chats, rt: current.runtime }}
+            />
+          </OpenDocument.Provider>
         </OpenWorker.Provider>
       </OpenChat.Provider>
       {picker && <div className={CARD_PICKER_CLS}>{picker}</div>}

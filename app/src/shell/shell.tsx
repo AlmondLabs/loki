@@ -77,6 +77,9 @@ import { useShellAttention } from "./use-shell-attention";
 import { useLaneFollower } from "../shared/lane-follower";
 import { MODELS_CHANGED_KEY, openSettingsWindow, SETTINGS_WINDOW } from "./open-settings";
 import { useStorageKey } from "../shared/use-storage-key";
+import { OpenChatDocument } from "../chat/document-context";
+import { DocumentViewerSheet } from "../chat/document-viewer";
+import { useDocumentViewer } from "../chat/use-document-viewer";
 
 const SEGMENT_KEY = "loki.segment";
 
@@ -206,6 +209,12 @@ export function Shell() {
   const update = useLokiUpdate();
   const shortcut = useGlobalShortcut();
   const [keysOpen, setKeysOpen] = useState(false);
+  const docViewer = useDocumentViewer();
+  const docState = docViewer.state;
+  const openDocItem = docState
+    ? (catchUp.items.find((i) => i.runtime.agent_id === docState.agentId && i.runtime.conversation_id === docState.conversationId) ?? null)
+    : null;
+  const docRefreshSignal = openDocItem ? `${openDocItem.status}:${openDocItem.last_message_at ?? ""}` : "";
 
   const startNewChat = (agentId: string | null) => {
     setNewChat((was) => ({ agentId, n: (was?.n ?? 0) + 1 }));
@@ -574,231 +583,248 @@ export function Shell() {
   const placeSlots = useMemo(() => ({ list: listSlot, detail: detailSlot }), [listSlot, detailSlot]);
 
   return (
-    <div className="loki-shell bg-loki-bg" style={{ position: "relative", height: "100%", overflow: "hidden" }}>
-      <div style={{ position: "absolute", inset: 0 }}>
-        <div
-          aria-hidden
-          className="loki-shell-glass glass"
-          data-empty={!sidebarShown ? "" : undefined}
-          style={{
-            position: "absolute",
-            zIndex: sidebarLayer,
-            left: GLASS_INSET,
-            top: GLASS_INSET,
-            bottom: GLASS_INSET,
-            width: sidebarShown ? column.sidebar : 0,
-            borderRadius: "var(--radius-xl)",
-          }}
-        />
-        <TitleStrip menuLabels={{ "app.update": updateLabel }} />
-        {column.has && (
-          <span
+    <OpenChatDocument.Provider value={docViewer.openDocument}>
+      <div className="loki-shell bg-loki-bg" style={{ position: "relative", height: "100%", overflow: "hidden" }}>
+        <div style={{ position: "absolute", inset: 0 }}>
+          <div
+            aria-hidden
+            className="loki-shell-glass glass"
+            data-empty={!sidebarShown ? "" : undefined}
             style={{
               position: "absolute",
-              top: sidebarToggleTop(),
-              left: sidebarShown ? sidebarToggleLeftShown(column.sidebar) : sidebarToggleLeft(),
-              zIndex: 2,
+              zIndex: sidebarLayer,
+              left: GLASS_INSET,
+              top: GLASS_INSET,
+              bottom: GLASS_INSET,
+              width: sidebarShown ? column.sidebar : 0,
+              borderRadius: "var(--radius-xl)",
             }}
-            className="flex gap-1"
-          >
-            <ColumnToggle open={column.open} onToggle={column.toggle} />
-            {!inDesktop && <TitleMenu className="loki-browser-menu" labels={{ "app.update": updateLabel }} />}
-          </span>
-        )}
-
-        <ListColumn
-          shown={sidebarShown}
-          width={column.sidebar}
-          onWidth={column.setSidebar}
-          layer={sidebarLayer}
-          left={GLASS_INSET}
-          top={GLASS_INSET + GLASS_HEAD}
-          head={
-            <Places
-              segment={segment}
-              onSelect={(s) => {
-                column.dismiss();
-                setSegment(s);
-              }}
-              waiting={waiting}
-              dueCards={recall.due}
-              goalsAttention={goals.attentionCount}
-              sources={{
-                chats: {
-                  items: [
-                    { id: ALL_CHATS, title: "All Chats", icon: "desk", count: allWaiting },
-                    ...sources
-                      .filter((x) => x.id === PINNED_CHATS || x.id === ARCHIVED_CHATS)
-                      .map((x) => ({ id: x.id, title: x.title, icon: x.id === PINNED_CHATS ? ("pin" as const) : ("archive" as const), count: x.waiting })),
-                  ],
-                  selected: source.id,
-                  onSelect: chooseSource,
-                },
-                flow: { ...lanes, onSelect: chooseLane },
-                goals: { ...goalPlaces, onSelect: chooseGoalView },
-                agents: { ...agentPlaces, onSelect: chooseAgent },
-                learn: { ...learnPlaces, onSelect: chooseView },
-              }}
-            />
-          }
-        />
-
-        <div
-          ref={listColumn}
-          className="loki-list-column"
-          aria-hidden={!layout.listShown}
-          data-lead={listLead["data-lead"]}
-          style={{
-            ...listLead.style,
-            position: "absolute",
-            top: paneTop(),
-            left: layout.listLeft,
-            width: Math.max(layout.list, LIST_MIN),
-            bottom: 0,
-            visibility: layout.listShown ? "visible" : "hidden",
-          }}
-        >
-          <div
-            ref={chatSlot}
-            className="flex min-h-0 flex-1 flex-col"
-            style={{ position: "absolute", inset: 0, visibility: segment === "chats" ? undefined : "hidden" }}
-          >
-            <ChatListView
-              ref={chatList}
-              desk={desk}
-              catchUp={catchUp}
-              notice={notice}
-              rows={chatRows}
-              stateFilter={filtering ? { state: chatState, onState: chooseChatState } : undefined}
-              source={source}
-              selected={listSelected}
-              shown={segment === "chats"}
-              onSelect={selectChat}
-              onPrefetch={prefetchScope}
-              onEnter={enterChat}
-              onNew={startNewChat}
-              query={sidebarQuery}
-              onQuery={setSidebarQuery}
-              drafting={drafting}
-            />
-          </div>
-          <div
-            ref={setListSlot}
-            className="flex min-h-0 flex-1 flex-col"
-            style={{ position: "absolute", inset: 0, pointerEvents: placeOwner ? undefined : "none" }}
           />
-          {layout.listShown && <ColumnEdge label="Resize list" min={LIST_MIN} max={LIST_MAX} width={layout.list} onWidth={column.setList} />}
-        </div>
-
-        <main
-          data-lead={detailLead["data-lead"]}
-          style={{ ...detailLead.style, position: "absolute", top: paneTop(), left: layout.detailLeft, right: 0, bottom: 0 }}
-        >
-          {(hasList || placeOwner !== undefined) && <div ref={setDetailSlot} style={{ position: "absolute", inset: 0 }} />}
-          <PlaceSlotsProvider slots={placeSlots}>{placeOwner}</PlaceSlotsProvider>
-          <div style={{ position: "absolute", inset: 0, visibility: onChat && !noChat ? "visible" : "hidden" }} aria-hidden={!onChat || noChat}>
-            <CanvasPane
-              desk={desk}
-              onOpenChat={openChat}
-              catchUp={catchUp}
-              active={onChat && !unselected}
-              tab={pane.tab}
-              onTab={pane.setTab}
-              selectedWorker={pane.selectedWorker}
-              onSelectWorker={pane.selectWorker}
-              focusChat={focusChat}
-              findChat={findChat}
-              decideChat={decideChat}
-              chatPrefill={chatPrefill}
-              models={modelList}
-              onLoadModels={loadModels}
-              onPickModel={pickModel}
-              modelPickerTick={modelPickerTick}
-              onPickMode={pickMode}
-              modeMenuTick={modeMenuTick}
-              suggestionsTick={suggestionsTick}
-              onShowLabel={showLabel}
-            />
-          </div>
-
-          {onChat && noChat && (
-            <EmptyPane icon="desk" title="No Chat Selected" style={{ position: "absolute", inset: 0 }}>
-              <p className="loki-meta">Choose a chat in the list, or start one.</p>
-              <div>
-                <Button tone="positive" onClick={() => startNewChat(null)}>
-                  New Chat
-                </Button>
-              </div>
-            </EmptyPane>
+          <TitleStrip menuLabels={{ "app.update": updateLabel }} />
+          {column.has && (
+            <span
+              style={{
+                position: "absolute",
+                top: sidebarToggleTop(),
+                left: sidebarShown ? sidebarToggleLeftShown(column.sidebar) : sidebarToggleLeft(),
+                zIndex: 2,
+              }}
+              className="flex gap-1"
+            >
+              <ColumnToggle open={column.open} onToggle={column.toggle} />
+              {!inDesktop && <TitleMenu className="loki-browser-menu" labels={{ "app.update": updateLabel }} />}
+            </span>
           )}
 
-          {drafting && (
-            <div style={{ position: "absolute", inset: 0 }}>
-              <NewChat
-                key={newChat.n}
-                agents={catchUp.agents}
-                avatar={avatarUrl}
-                defaultAgentId={newChat.agentId ?? desk.agentId}
-                currentAgentId={desk.agentId}
-                currentConversationKey={desk.conversationId ? conversationDirName(desk.conversationId, desk.agentId) : null}
-                folders={desk.attention.folders}
-                macs={desk.macs.view}
-                requirements={desk.attention.requirements}
-                onStart={startChat}
-                onClose={() => setNewChat(null)}
-                focusTick={newChat.n + focusChat}
+          <ListColumn
+            shown={sidebarShown}
+            width={column.sidebar}
+            onWidth={column.setSidebar}
+            layer={sidebarLayer}
+            left={GLASS_INSET}
+            top={GLASS_INSET + GLASS_HEAD}
+            head={
+              <Places
+                segment={segment}
+                onSelect={(s) => {
+                  column.dismiss();
+                  setSegment(s);
+                }}
+                waiting={waiting}
+                dueCards={recall.due}
+                goalsAttention={goals.attentionCount}
+                sources={{
+                  chats: {
+                    items: [
+                      { id: ALL_CHATS, title: "All Chats", icon: "desk", count: allWaiting },
+                      ...sources
+                        .filter((x) => x.id === PINNED_CHATS || x.id === ARCHIVED_CHATS)
+                        .map((x) => ({ id: x.id, title: x.title, icon: x.id === PINNED_CHATS ? ("pin" as const) : ("archive" as const), count: x.waiting })),
+                    ],
+                    selected: source.id,
+                    onSelect: chooseSource,
+                  },
+                  flow: { ...lanes, onSelect: chooseLane },
+                  goals: { ...goalPlaces, onSelect: chooseGoalView },
+                  agents: { ...agentPlaces, onSelect: chooseAgent },
+                  learn: { ...learnPlaces, onSelect: chooseView },
+                }}
+              />
+            }
+          />
+
+          <div
+            ref={listColumn}
+            className="loki-list-column"
+            aria-hidden={!layout.listShown}
+            data-lead={listLead["data-lead"]}
+            style={{
+              ...listLead.style,
+              position: "absolute",
+              top: paneTop(),
+              left: layout.listLeft,
+              width: Math.max(layout.list, LIST_MIN),
+              bottom: 0,
+              visibility: layout.listShown ? "visible" : "hidden",
+            }}
+          >
+            <div
+              ref={chatSlot}
+              className="flex min-h-0 flex-1 flex-col"
+              style={{ position: "absolute", inset: 0, visibility: segment === "chats" ? undefined : "hidden" }}
+            >
+              <ChatListView
+                ref={chatList}
+                desk={desk}
+                catchUp={catchUp}
+                notice={notice}
+                rows={chatRows}
+                stateFilter={filtering ? { state: chatState, onState: chooseChatState } : undefined}
+                source={source}
+                selected={listSelected}
+                shown={segment === "chats"}
+                onSelect={selectChat}
+                onPrefetch={prefetchScope}
+                onEnter={enterChat}
+                onNew={startNewChat}
+                query={sidebarQuery}
+                onQuery={setSidebarQuery}
+                drafting={drafting}
               />
             </div>
-          )}
-
-          {welcome && !prefsOpen && (
-            <WelcomeView
-              step={welcome}
-              catchUp={catchUp}
-              daemon={daemon.status}
-              onRetryDaemon={daemon.retry}
-              onInstallTools={daemon.installTools}
-              onInstallNode={daemon.installNode}
-              models={modelList}
-              onLoadModels={loadModels}
-              onModelsChanged={forgetModels}
-              onDone={(agentId) => openChat(agentId, MAIN_CHAT_ID, { chat: true })}
+            <div
+              ref={setListSlot}
+              className="flex min-h-0 flex-1 flex-col"
+              style={{ position: "absolute", inset: 0, pointerEvents: placeOwner ? undefined : "none" }}
             />
-          )}
-        </main>
-      </div>
+            {layout.listShown && <ColumnEdge label="Resize list" min={LIST_MIN} max={LIST_MAX} width={layout.list} onWidth={column.setList} />}
+          </div>
 
-      {searchOpen && (
-        <SearchSheet
-          sources={searchSources}
-          here={segment === "chats" ? chatPlace(desk.scope) : segment === "settings" ? null : sectionPlace(segment)}
-          avatar={avatarUrl}
-          onOpen={openHit}
-          onClose={() => setSearchOpen(false)}
-          scope={searchScope}
-          onScope={setSearchScope}
-          models={sharedModels}
-          commands={commandsFor(segment)}
-          onCommand={(id) => void runAction(id)}
-        />
-      )}
-      {keysOpen && <KeysSheet segment={segment} onClose={() => setKeysOpen(false)} onSettings={() => (setKeysOpen(false), showPreferences("keys"))} />}
-      {prefsOpen && (
-        <SettingsView
-          onClose={() => setPrefsOpen(false)}
-          update={update}
-          shortcut={shortcut}
-          goals={goals}
-          recall={recall}
-          desk={desk}
-          catchUp={catchUp}
-          daemon={daemon.status}
-          onModelsChanged={forgetModels}
-        />
-      )}
-      <Notices />
-      <RestartNotice due={desk.daemon.restartDue} restart={desk.daemon.restart} />
-      <UpdateNotice update={update} working={working} />
-    </div>
+          <main
+            data-lead={detailLead["data-lead"]}
+            style={{ ...detailLead.style, position: "absolute", top: paneTop(), left: layout.detailLeft, right: 0, bottom: 0 }}
+          >
+            {(hasList || placeOwner !== undefined) && <div ref={setDetailSlot} style={{ position: "absolute", inset: 0 }} />}
+            <PlaceSlotsProvider slots={placeSlots}>{placeOwner}</PlaceSlotsProvider>
+            <div style={{ position: "absolute", inset: 0, visibility: onChat && !noChat ? "visible" : "hidden" }} aria-hidden={!onChat || noChat}>
+              <CanvasPane
+                desk={desk}
+                onOpenChat={openChat}
+                catchUp={catchUp}
+                active={onChat && !unselected}
+                tab={pane.tab}
+                onTab={pane.setTab}
+                selectedWorker={pane.selectedWorker}
+                onSelectWorker={pane.selectWorker}
+                focusChat={focusChat}
+                findChat={findChat}
+                decideChat={decideChat}
+                chatPrefill={chatPrefill}
+                models={modelList}
+                onLoadModels={loadModels}
+                onPickModel={pickModel}
+                modelPickerTick={modelPickerTick}
+                onPickMode={pickMode}
+                modeMenuTick={modeMenuTick}
+                suggestionsTick={suggestionsTick}
+                onShowLabel={showLabel}
+              />
+            </div>
+
+            {onChat && noChat && (
+              <EmptyPane icon="desk" title="No Chat Selected" style={{ position: "absolute", inset: 0 }}>
+                <p className="loki-meta">Choose a chat in the list, or start one.</p>
+                <div>
+                  <Button tone="positive" onClick={() => startNewChat(null)}>
+                    New Chat
+                  </Button>
+                </div>
+              </EmptyPane>
+            )}
+
+            {drafting && (
+              <div style={{ position: "absolute", inset: 0 }}>
+                <NewChat
+                  key={newChat.n}
+                  agents={catchUp.agents}
+                  avatar={avatarUrl}
+                  defaultAgentId={newChat.agentId ?? desk.agentId}
+                  currentAgentId={desk.agentId}
+                  currentConversationKey={desk.conversationId ? conversationDirName(desk.conversationId, desk.agentId) : null}
+                  folders={desk.attention.folders}
+                  macs={desk.macs.view}
+                  requirements={desk.attention.requirements}
+                  onStart={startChat}
+                  onClose={() => setNewChat(null)}
+                  focusTick={newChat.n + focusChat}
+                />
+              </div>
+            )}
+
+            {welcome && !prefsOpen && (
+              <WelcomeView
+                step={welcome}
+                catchUp={catchUp}
+                daemon={daemon.status}
+                onRetryDaemon={daemon.retry}
+                onInstallTools={daemon.installTools}
+                onInstallNode={daemon.installNode}
+                models={modelList}
+                onLoadModels={loadModels}
+                onModelsChanged={forgetModels}
+                onDone={(agentId) => openChat(agentId, MAIN_CHAT_ID, { chat: true })}
+              />
+            )}
+          </main>
+        </div>
+
+        {searchOpen && (
+          <SearchSheet
+            sources={searchSources}
+            here={segment === "chats" ? chatPlace(desk.scope) : segment === "settings" ? null : sectionPlace(segment)}
+            avatar={avatarUrl}
+            onOpen={openHit}
+            onClose={() => setSearchOpen(false)}
+            scope={searchScope}
+            onScope={setSearchScope}
+            models={sharedModels}
+            commands={commandsFor(segment)}
+            onCommand={(id) => void runAction(id)}
+          />
+        )}
+        {keysOpen && <KeysSheet segment={segment} onClose={() => setKeysOpen(false)} onSettings={() => (setKeysOpen(false), showPreferences("keys"))} />}
+        {prefsOpen && (
+          <SettingsView
+            onClose={() => setPrefsOpen(false)}
+            update={update}
+            shortcut={shortcut}
+            goals={goals}
+            recall={recall}
+            desk={desk}
+            catchUp={catchUp}
+            daemon={daemon.status}
+            onModelsChanged={forgetModels}
+          />
+        )}
+        {docViewer.state && docViewer.current && (
+          <DocumentViewerSheet
+            agentId={docViewer.state.agentId}
+            conversationId={docViewer.state.conversationId}
+            target={docViewer.current}
+            canBack={docViewer.canBack}
+            canForward={docViewer.canForward}
+            onBack={docViewer.back}
+            onForward={docViewer.forward}
+            onNavigate={docViewer.navigate}
+            onClose={docViewer.close}
+            readFile={desk.readChatFile}
+            refreshSignal={docRefreshSignal}
+          />
+        )}
+        <Notices />
+        <RestartNotice due={desk.daemon.restartDue} restart={desk.daemon.restart} />
+        <UpdateNotice update={update} working={working} />
+      </div>
+    </OpenChatDocument.Provider>
   );
 }

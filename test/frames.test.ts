@@ -60,6 +60,7 @@ describe("the frame table", () => {
         "chat_abort",
         "chat_update",
         "chat_labels_get",
+        "chat_file_read",
         "chat_folder",
         "chat_model",
         "chat_models",
@@ -630,6 +631,7 @@ describe("how each frame crosses between Macs (plan 023, addendum C)", () => {
       "chat_abort",
       "chat_answer",
       "chat_approve",
+      "chat_file_read",
       "chat_folder",
       "chat_link_close",
       "chat_link_put",
@@ -695,5 +697,15 @@ describe("how each frame crosses between Macs (plan 023, addendum C)", () => {
     });
     expect(typeof FRAMES.chat_engine_set.parse({ type: "chat_engine_set", id: "x", name: "X", command: "x", env: { A: 1 } })).toBe("string");
     expect(typeof FRAMES.chat_engine_set.parse({ type: "chat_engine_set", id: "x", name: "X", command: "x", login: 123 })).toBe("string");
+  });
+
+  test("chat_file_read requires agent_id, conversation_id and non-empty path", () => {
+    expect(FRAMES.chat_file_read.parse({ type: "chat_file_read", agent_id: "agent-1", conversation_id: "conv-1", path: "docs/plan.md" })).toEqual({
+      agent_id: "agent-1",
+      conversation_id: "conv-1",
+      path: "docs/plan.md",
+    });
+    expect(typeof FRAMES.chat_file_read.parse({ type: "chat_file_read", agent_id: "agent-1", conversation_id: "conv-1", path: "   " })).toBe("string");
+    expect(typeof FRAMES.chat_file_read.parse({ type: "chat_file_read", agent_id: "agent-1", path: "docs/plan.md" })).toBe("string");
   });
 });

@@ -878,6 +878,13 @@ Attach with "+", paste (⌘V), or drop onto any message box, on the Mac or the p
   folder. 25 MB per file.
 - Text, code, CSV, JSON and Markdown the agent reads directly; a PDF, Word or Excel file needs a command-line tool on
   the Mac (`pdftotext` from `brew install poppler`, or Python), which the agent runs itself.
+- **Document viewer**: clicking a local Markdown, text or code link in a chat (a relative path in the chat's folder, an
+  absolute path, a `file://` link, or an attached text file) opens it in an overlay sheet inside loki instead of a
+  browser tab. Markdown opens in Preview with a switch to Source; `#L10` or `#L10-L20` links jump straight to Source and
+  highlight those lines, and `#heading` links jump to that section. Clicking a relative link inside a Markdown document
+  opens the linked file in the same sheet with Back and Forward buttons. The viewer refreshes automatically when the
+  chat updates, and includes Refresh, Copy and (on the desktop app) Show in Folder. Only files inside the chat's folder,
+  agent memory, uploads, tool results or paths referenced in the chat can be opened.
 - Uploads stay until you delete them; archiving or deleting a chat leaves them.
 
 ## Dictation
