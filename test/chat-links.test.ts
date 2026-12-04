@@ -76,6 +76,10 @@ describe("the link rules", () => {
     expect(lokiModeOf("ask", true)).toBe("strict");
     expect(lokiModeOf("agent", true)).toBe("standard");
     expect(lokiModeOf("default", true)).toBe("standard");
+    expect(lokiModeOf("allowAll", true)).toBe("unrestricted");
+    expect(lokiModeOf("promptUnmatched", true)).toBe("standard");
+    expect(lokiModeOf("onRequest", true)).toBe("standard");
+    expect(lokiModeOf("denyUnmatched", true)).toBe("strict");
     expect(lokiModeOf("something-new", true)).toBeNull();
     expect(looserThan("unrestricted", "standard")).toBe(true);
     expect(looserThan("standard", "standard")).toBe(false);

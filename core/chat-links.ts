@@ -174,6 +174,10 @@ const ACP_MODES: Record<string, PermissionMode> = {
   bypassPermissions: "unrestricted",
   dontAsk: "unrestricted",
   yolo: "unrestricted",
+  denyUnmatched: "strict",
+  onRequest: "standard",
+  promptUnmatched: "standard",
+  allowAll: "unrestricted",
 };
 
 export function lokiModeOf(mode: string | null | undefined, acp: boolean): PermissionMode | null {

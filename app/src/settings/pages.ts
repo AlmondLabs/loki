@@ -81,7 +81,7 @@ export const PAGE_WORDS: Partial<Record<SettingsPage, string[]>> = {
   flow: ["flow", "inbox", "order", "score", "focus", "archive", "lane", "lanes"],
   accounts: ["gmail", "email", "mail", "slack", "connect", "google", "jira", "atlassian", "token"],
   providers: ["models", "api key", "openai", "anthropic"],
-  engines: ["claude code", "acp", "agents"],
+  engines: ["claude code", "cursor", "antigravity", "muse", "acp", "agents"],
   mcp: ["tools"],
   phone: ["pairing", "wi-fi", "lan", "tailscale"],
   macs: ["pairing", "tailscale", "mesh"],
