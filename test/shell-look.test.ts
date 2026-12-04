@@ -8,88 +8,74 @@ const css = readFileSync(join(APP, "styles.css"), "utf8");
 const shell = readFileSync(join(APP, "shell", "shell.tsx"), "utf8");
 const sidebar = readFileSync(join(APP, "shell", "sidebar.tsx"), "utf8");
 
-describe("the window shell on Liquid Glass", () => {
-  test("one glass panel sits under the sidebar, hidden while the sidebar is", () => {
-    expect(shell).toMatch(/className="loki-shell-glass glass"/);
+describe("the window shell on Notion", () => {
+  test("one docked warm-grey panel sits under the sidebar, hidden while the sidebar is", () => {
+    expect(shell).toMatch(/className="loki-shell-sidebar border-r border-loki-border bg-loki-panel"/);
     expect(shell).toContain('data-empty={!sidebarShown ? "" : undefined}');
-    expect(css).toMatch(/\.loki-shell-glass \{\s*display: block;/);
-    expect(css).toMatch(/\.loki-shell-glass\[data-empty\] \{\s*display: none;/);
+    expect(css).toMatch(/\.loki-shell-sidebar \{\s*display: block;/);
+    expect(css).toMatch(/\.loki-shell-sidebar\[data-empty\] \{\s*display: none;/);
   });
 
-  test("the pane header's tabs are a glass capsule beside the title, drawn from the glass tokens", () => {
+  test("the pane header's tabs are flat Notion tabs beside the title, with zero blur", () => {
     const tabs = must(/\.loki-pane-header \.loki-tabs \{([^}]*)\}/.exec(css), "the tabs rule")[1];
     expect(tabs).toContain("grid-area: tabs");
-    expect(tabs).toContain("var(--loki-glass)");
-    expect(tabs).toContain("var(--loki-glass-blur)");
+    expect(tabs).toContain("border-radius: var(--radius-md)");
     expect(tabs).not.toMatch(/blur\(/);
+    expect(tabs).not.toContain("--loki-glass");
   });
 });
 
-describe("search, sheets, menus and floating chips on Liquid Glass (U7)", () => {
-  test("every sheet, popover and type-ahead list is strong glass, and floating chips are glass, from the glass tokens", () => {
+describe("search, sheets, menus and floating chips on Notion surfaces", () => {
+  test("every sheet, popover, type-ahead list and floating chip draws from solid surface tokens", () => {
     const components = readFileSync(join(APP, "components", "index.tsx"), "utf8");
     const mailAddress = readFileSync(join(APP, "workspace", "mail-address.tsx"), "utf8");
     const mentions = readFileSync(join(APP, "workspace", "mentions.tsx"), "utf8");
-    expect(mailAddress).toContain("glass-strong");
-    expect(mentions).toContain("glass-strong");
-    expect(components).toContain("loki-sheet-card glass-strong");
-    expect(components).toContain("loki-popover glass-strong");
-    expect(components).toContain('float && "glass shadow-low"');
-    const utilGlass = must(/@utility glass \{([^}]*)\}/.exec(css), "glass utility")[1];
-    const utilStrong = must(/@utility glass-strong \{([^}]*)\}/.exec(css), "glass-strong utility")[1];
-    expect(`${utilGlass}${utilStrong}`).not.toMatch(/blur\(/);
+    expect(mailAddress).toContain("surface");
+    expect(mentions).toContain("surface");
+    expect(components).toContain("loki-sheet-card surface");
+    expect(components).toContain("loki-popover surface");
+    expect(components).toContain('float && "surface border shadow-low"');
+    const utilSurface = must(/@utility surface \{([^}]*)\}/.exec(css), "surface utility")[1];
+    expect(utilSurface).toContain("var(--loki-surface)");
+    expect(utilSurface).toContain("var(--loki-surface-edge)");
   });
 });
 
-describe("Preferences and every tab row on Liquid Glass (U8)", () => {
+describe("Preferences and every tab row on Notion", () => {
   test("settings sit in a rounded group and a segmented control raises its chosen value", () => {
     const layout = readFileSync(join(APP, "settings", "layout.tsx"), "utf8");
     expect(layout).toContain("rounded-xl");
     expect(layout).toContain("aria-[pressed=true]:bg-loki-segment");
   });
 
-  test("a tab row is Base UI's Tabs in a capsule that hugs its tabs; the pane header's track is glass, the chosen tab lit", () => {
+  test("a tab row is Base UI's Tabs hugging its tabs; the chosen tab takes the quiet selection fill", () => {
     const components = readFileSync(join(APP, "components", "index.tsx"), "utf8");
-    expect(components).toMatch(/<TabsPrimitive\.List[\s\S]*aria-label=\{label\}[\s\S]*activateOnFocus[\s\S]*className="loki-tabs [^"]*w-fit[^"]*rounded-full/);
+    expect(components).toMatch(/<TabsPrimitive\.List[\s\S]*aria-label=\{label\}[\s\S]*activateOnFocus[\s\S]*className="loki-tabs [^"]*w-fit[^"]*rounded-md/);
     expect(must(/\.loki-pane-header \.loki-tab\[aria-selected="true"\] \{([^}]*)\}/.exec(css), "the chosen tab")[1]).toContain("var(--loki-selection)");
   });
 
-  test("Appearance's values are in Apple's words, and there is no palette to pick", () => {
+  test("Appearance's values are in plain words, and there is no palette to pick", () => {
     const settings = readFileSync(join(APP, "settings", "settings.tsx"), "utf8");
     expect(settings).toContain('{ system: "System", light: "Light", dark: "Dark" }');
     expect(settings).not.toMatch(/palette/i);
   });
 });
 
-describe("Windows and Linux on Liquid Glass (U10)", () => {
-  test("covers AE2: Linux starts on the solid look-alike, the Mac and Windows on glass, from one constant", async () => {
-    const { GLASS_ON } = await import("../app/src/theme.tsx");
-    expect(GLASS_ON).toEqual({ macos: "glass", windows: "glass", linux: "solid" });
+describe("Windows, Linux and menus on solid Notion chrome", () => {
+  test("all platforms render solid matte surfaces with no glass or vibrancy flags in theme or prepaint", () => {
     const theme = readFileSync(join(APP, "theme.tsx"), "utf8");
-    expect(theme).toMatch(/if \(GLASS_ON\[platform\] === "solid" && !inLan\) root\.dataset\.glass = "solid";/);
+    expect(theme).not.toContain("GLASS_ON");
+    expect(theme).not.toContain("VIBRANT");
     const html = readFileSync(join(APP, "..", "index.html"), "utf8");
-    expect(html).toMatch(/Linux\|X11\|CrOS[^\n]*dataset\.glass = "solid"/);
+    expect(html).not.toContain("dataset.glass");
+    expect(html).not.toContain("dataset.vibrant");
   });
 
-  test("the prepaint starts desktop Linux solid, and never a phone", () => {
-    const html = readFileSync(join(APP, "..", "index.html"), "utf8");
-    const line = must(/if \(([^\n]*Linux\|X11\|CrOS[^\n]*)\) document\.documentElement\.dataset\.glass = "solid";/.exec(html), "the prepaint's glass line")[1];
-    const [, match, except] = must(
-      /^\/([^/]+)\/\.test\(navigator\.userAgent\) && !\/([^/]+)\/\.test\(navigator\.userAgent\)$/.exec(line),
-      "the prepaint's test",
-    );
-    const solid = (userAgent: string) => new RegExp(match).test(userAgent) && !new RegExp(except).test(userAgent);
-    expect(solid("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko)")).toBe(true);
-    expect(solid("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)")).toBe(false);
-    expect(solid("Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148")).toBe(false);
-    expect(solid("Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36")).toBe(false);
-  });
-
-  test("the ☰ menu on Windows and Linux is the same strong glass as a Mac's menus, solid where glass is off", () => {
+  test("the ☰ menu on Windows and Linux uses the same solid surface popup as menus everywhere", () => {
     const menu = readFileSync(join(APP, "shell", "title-menu.tsx"), "utf8");
     const menuItems = readFileSync(join(APP, "shell", "menu-items.tsx"), "utf8");
     expect(menuItems).toContain("loki-popover");
-    expect(menuItems).toContain("glass-strong");
+    expect(menuItems).toContain("surface border");
     expect(menu).toContain("MENU_POPUP_CLS");
     expect(menu).toContain("<MenuContent");
   });
@@ -128,18 +114,18 @@ describe("one sidebar in place of the rail (U12)", () => {
     expect(out).toMatch(/aria-current="page"[^>]*aria-label="All Chats"/);
   });
 
-  test("only the row showing takes the accent; the others' symbols are in the label colour", () => {
+  test("the active sidebar row uses Notion's quiet selection and foreground ink", () => {
     const placeCls = /const PLACE_CLS =\s*"([^"]+)"/.exec(sidebar)?.[1] ?? "";
     const iconCls = /const PLACE_ICON_CLS = "([^"]+)"/.exec(sidebar)?.[1] ?? "";
-    expect(placeCls).toContain("aria-[current]:text-loki-accent");
+    expect(placeCls).toContain("aria-[current]:text-loki-fg");
     expect(iconCls).toContain("text-inherit");
     expect(iconCls).not.toContain("text-loki-accent");
   });
 
-  test("the place showing is filled, never bold", () => {
+  test("the place showing is filled and semibold", () => {
     const placeCls = /const PLACE_CLS =\s*"([^"]+)"/.exec(sidebar)?.[1] ?? "";
     expect(placeCls).toContain("aria-[current]:bg-loki-selection");
-    expect(placeCls).toContain("font-normal");
+    expect(placeCls).toContain("aria-[current]:font-semibold");
   });
 
   test("the window has no rail: the sections are the places, and Preferences is ⌘, and the menu bar's", async () => {
@@ -179,7 +165,7 @@ describe("one sidebar in place of the rail (U12)", () => {
     expect(out).toContain("loki-list-row-live");
     expect(out).toContain("font-normal");
     expect(out).toContain("aria-[current]:bg-loki-selection");
-    expect(out).toContain("aria-[current]:text-loki-accent");
+    expect(out).toContain("aria-[current]:text-loki-fg");
 
     const toggleCollapsed = renderToStaticMarkup(createElement(ColumnToggle, { open: false, onToggle: () => {} }));
     expect(toggleCollapsed).toContain('aria-label="Expand sidebar"');
@@ -241,27 +227,21 @@ describe("one sidebar in place of the rail (U12)", () => {
   });
 });
 
-describe("the chat's toolbar and the sidebar's real material (U13)", () => {
+describe("the chat's toolbar and solid Mac window", () => {
   const root = join(APP, "..", "..");
-  test("on the Mac the window is transparent with the system's sidebar material; elsewhere it keeps its ground", async () => {
+  test("every platform renders a solid window on loki's ground without vibrancy", async () => {
     const { mainWindowOptions, WINDOW_GROUND } = await import("../desktop/windows.ts");
-    expect(mainWindowOptions("macos", "/p.cjs")).toMatchObject({ vibrancy: "sidebar", transparent: true });
+    expect(mainWindowOptions("macos", "/p.cjs")).toMatchObject({ titleBarStyle: "hidden", backgroundColor: WINDOW_GROUND });
+    expect(mainWindowOptions("macos", "/p.cjs").vibrancy).toBeUndefined();
+    expect(mainWindowOptions("macos", "/p.cjs").transparent).toBeUndefined();
     expect(mainWindowOptions("windows", "/p.cjs")).toMatchObject({ frame: false, backgroundColor: WINDOW_GROUND });
     expect(mainWindowOptions("linux", "/p.cjs").vibrancy).toBeUndefined();
   });
 
-  test("the page is clear in the Mac app, painted again under Reduce Transparency or Increase Contrast", () => {
+  test("the shell keeps a solid ground everywhere with zero vibrant or glass rules", () => {
     const styles = readFileSync(join(APP, "styles.css"), "utf8");
-    // Outside (WebKit): WebKit does not know prefers-reduced-transparency, so the clear rule cannot hang on its
-    // no-preference.
-    expect(styles).not.toContain("prefers-reduced-transparency: no-preference");
-    expect(styles).toMatch(/\n:root\[data-vibrant\]:not\(\[data-glass="solid"\]\) \{[\s\S]*?background: transparent;/);
-    expect(styles).toMatch(
-      /@media \(prefers-reduced-transparency: reduce\), \(prefers-contrast: more\) \{\s*:root\[data-vibrant\][\s\S]*?background: var\(--loki-bg\);/,
-    );
-    const theme = readFileSync(join(APP, "theme.tsx"), "utf8");
-    expect(theme).toContain('export const VIBRANT = inDesktop && platform === "macos";');
-    expect(theme).toContain('if (VIBRANT) root.dataset.vibrant = "on";');
+    expect(styles).not.toContain("data-vibrant");
+    expect(styles).not.toContain("data-glass");
   });
 
   test("the shell places the traffic lights where the page expects them, and the page lines its row up on them", async () => {
@@ -270,28 +250,28 @@ describe("the chat's toolbar and the sidebar's real material (U13)", () => {
     const boot = readFileSync(join(APP, "boot.tsx"), "utf8");
     expect(boot.indexOf("adoptTrafficLights()")).toBeGreaterThan(-1);
     expect(boot.indexOf("adoptTrafficLights()")).toBeLessThan(boot.indexOf("createRoot("));
-    const { GLASS_LIGHTS, adoptTrafficLights, paneTop, sidebarToggleTop, sidebarToggleLeft } = await import("../app/src/shell/sidebar.tsx");
-    expect(sidebarToggleTop(true, "macos") + 14).toBe(GLASS_LIGHTS.middle);
-    expect(paneTop(true, "macos") + 26).toBe(GLASS_LIGHTS.middle);
-    expect(sidebarToggleLeft(true, "macos")).toBe(GLASS_LIGHTS.right + 18);
-    expect(trafficLights(TRAFFIC_LIGHTS_AT)).toEqual(GLASS_LIGHTS);
-    const before = { ...GLASS_LIGHTS };
+    const { TRAFFIC_LIGHTS, adoptTrafficLights, paneTop, sidebarToggleTop, sidebarToggleLeft } = await import("../app/src/shell/sidebar.tsx");
+    expect(sidebarToggleTop(true, "macos") + 14).toBe(TRAFFIC_LIGHTS.middle);
+    expect(paneTop(true, "macos") + 26).toBe(TRAFFIC_LIGHTS.middle);
+    expect(sidebarToggleLeft(true, "macos")).toBe(TRAFFIC_LIGHTS.right + 18);
+    expect(trafficLights(TRAFFIC_LIGHTS_AT)).toEqual(TRAFFIC_LIGHTS);
+    const before = { ...TRAFFIC_LIGHTS };
     await adoptTrafficLights(() => Promise.resolve({ left: "x", right: 70, middle: 26 }));
-    expect(GLASS_LIGHTS).toEqual(before);
+    expect(TRAFFIC_LIGHTS).toEqual(before);
     await adoptTrafficLights(() => Promise.reject(new Error("no shell")));
-    expect(GLASS_LIGHTS).toEqual(before);
+    expect(TRAFFIC_LIGHTS).toEqual(before);
     vi.resetModules();
     const fresh = await import("../app/src/shell/sidebar.tsx");
     await fresh.adoptTrafficLights(() => Promise.resolve({ left: 13.4, right: 66.6, middle: 25.5 }));
-    expect(fresh.GLASS_LIGHTS).toEqual({ left: 13, right: 67, middle: 26 });
+    expect(fresh.TRAFFIC_LIGHTS).toEqual({ left: 13, right: 67, middle: 26 });
     expect(fresh.sidebarToggleTop(true, "macos")).toBe(12);
     await fresh.adoptTrafficLights(() => Promise.resolve(before));
   });
 
   test("with the sidebar shown, the Mac's toggle sits at its trailing end, in line with the counts, clear of the lights", async () => {
-    const { GLASS_INSET, GLASS_LIGHTS, LIST_BAR, PLACE_PADDING, sidebarToggleLeft, sidebarToggleLeftShown } = await import("../app/src/shell/sidebar.tsx");
+    const { SIDEBAR_INSET, TRAFFIC_LIGHTS, LIST_BAR, PLACE_PADDING, sidebarToggleLeft, sidebarToggleLeftShown } = await import("../app/src/shell/sidebar.tsx");
     const { SIDEBAR_MIN } = await import("../app/src/shell/columns.ts");
-    expect(sidebarToggleLeftShown(280, true, "macos") + 28 - 5).toBe(GLASS_INSET + 280 - 12 - PLACE_PADDING);
+    expect(sidebarToggleLeftShown(280, true, "macos") + 28 - 5).toBe(SIDEBAR_INSET + 280 - 12 - PLACE_PADDING);
     expect(sidebar).toContain("px-2");
     expect(PLACE_PADDING).toBe(8);
     const contentList = readFileSync(join(APP, "shell", "content-list.tsx"), "utf8");
@@ -300,7 +280,7 @@ describe("the chat's toolbar and the sidebar's real material (U13)", () => {
     expect(listBar).toContain("gap-2");
     expect(LIST_BAR.padding).toBe(16);
     expect(LIST_BAR.gap).toBe(8);
-    expect(sidebarToggleLeftShown(SIDEBAR_MIN, true, "macos")).toBeGreaterThan(GLASS_LIGHTS.right);
+    expect(sidebarToggleLeftShown(SIDEBAR_MIN, true, "macos")).toBeGreaterThan(TRAFFIC_LIGHTS.right);
     expect(sidebarToggleLeftShown(280, true, "windows")).toBe(sidebarToggleLeft(true, "windows"));
     expect(sidebarToggleLeftShown(280, false, "macos")).toBe(sidebarToggleLeft(false, "macos"));
   });
@@ -367,11 +347,11 @@ describe("blue for what waits on you, grey for counts and faces (U17)", () => {
   test("attention is the blue of the accent, red only for failures", () => {
     const dark = block(":root");
     const light = block(':root[data-theme="light"]');
-    expect(dark).toContain("--loki-attention: #3d9bff;");
-    expect(dark).toContain("--loki-accent: #3d9bff;");
-    expect(light).toContain("--loki-attention: #0064d6;");
-    expect(light).toContain("--loki-accent: #0064d6;");
-    expect(dark).toContain("--loki-negative: #ff6961;");
+    expect(dark).toContain("--loki-attention: #529cca;");
+    expect(dark).toContain("--loki-accent: #529cca;");
+    expect(light).toContain("--loki-attention: #1a6fc4;");
+    expect(light).toContain("--loki-accent: #1a6fc4;");
+    expect(dark).toContain("--loki-negative: #ff7369;");
   });
 
   test("a row's count is grey text with no fill", () => {

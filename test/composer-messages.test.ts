@@ -28,7 +28,7 @@ describe("the message box", () => {
     expect(out).toContain("loki-composer-capsule");
     expect(out).not.toContain("data-pill");
     expect(out.indexOf('aria-label="Attach Files"')).toBeLessThan(out.indexOf("loki-composer-capsule"));
-    expect(out).toMatch(/<button[^>]*glass-strong[^>]*aria-label="Attach Files"/);
+    expect(out).toMatch(/<button[^>]*surface[^>]*aria-label="Attach Files"/);
     expect(out).not.toContain('aria-haspopup="menu"');
   });
 

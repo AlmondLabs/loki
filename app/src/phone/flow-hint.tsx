@@ -25,7 +25,7 @@ export function useFlowHint(item: AttentionItem | undefined): { shown: boolean; 
 export function FlowHint({ words, onDismiss }: { words: string; onDismiss: () => void }) {
   return (
     <div
-      className="absolute inset-x-3 flex items-center gap-2 py-2 pr-2 pl-3 border border-loki-glass-edge rounded-xl glass-strong text-loki-fg"
+      className="absolute inset-x-3 flex items-center gap-2 py-2 pr-2 pl-3 border rounded-xl surface shadow-float text-loki-fg"
       style={{ bottom: "calc(var(--phone-touch) * 2)", zIndex: 4, ...PHONE_TYPE.meta }}
       role="note"
     >

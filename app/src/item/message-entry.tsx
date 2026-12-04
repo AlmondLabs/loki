@@ -226,7 +226,7 @@ export const ChatMessage = memo(function ChatMessage({
           <div
             title={time ?? undefined}
             className={cn(
-              "ml-auto flex w-fit max-w-full min-w-0 flex-col gap-2 overflow-hidden rounded-3xl! bg-accent! px-4! py-2! text-sm text-foreground",
+              "ml-auto flex w-fit max-w-full min-w-0 flex-col gap-2 overflow-hidden rounded-xl! border border-loki-border bg-loki-panel! px-4! py-2! text-sm text-foreground",
               m.queued && "border border-dashed border-ring",
             )}
           >

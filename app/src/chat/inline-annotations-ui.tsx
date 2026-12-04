@@ -387,7 +387,7 @@ export function AnnotationOverlay({
         <div
           data-annotate-pill
           data-grow=""
-          className="loki-popover loki-annotate-pill glass-strong shadow-float border border-transparent box-border overflow-hidden"
+          className="loki-popover loki-annotate-pill surface shadow-float border box-border overflow-hidden"
           style={{
             left: pillPos.left,
             top: pillPos.top,
@@ -489,7 +489,7 @@ function EditorPopover({
       aria-labelledby={titleId}
       data-annotate-popover
       data-grow=""
-      className="loki-popover loki-annotate-popover glass-strong shadow-float border border-transparent box-border overflow-hidden"
+      className="loki-popover loki-annotate-popover surface shadow-float border box-border overflow-hidden"
       style={{
         left: pos.left,
         top: pos.top,
@@ -565,7 +565,7 @@ export function AnnotationTray({
   if (annotations.length === 0) return null;
   const count = annotations.length;
   return (
-    <div data-annotate-tray className="glass-strong flex flex-col gap-2 rounded-3xl px-4 py-3">
+    <div data-annotate-tray className="surface border shadow-panel flex flex-col gap-2 rounded-xl px-4 py-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span aria-hidden className="size-2 shrink-0 rounded-full bg-loki-attention" />

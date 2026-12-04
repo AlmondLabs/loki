@@ -6,11 +6,11 @@
          maximum-scale=1 stops iOS zooming into a focused text box (pinch zoom stays available). -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
     <title>loki</title>
-    <meta name="theme-color" content="#1c1c1e" />
+    <meta name="theme-color" content="#191919" />
     <meta name="color-scheme" content="light dark" />
     <script>
       (function () {
-        var grounds = { dark: "#1c1c1e", light: "#ffffff" };
+        var grounds = { dark: "#191919", light: "#ffffff" };
         var preference = "system";
         try {
           var saved = localStorage.getItem("loki.theme");
@@ -19,8 +19,6 @@
         var theme = preference === "system" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : preference;
         document.documentElement.dataset.theme = theme;
         document.documentElement.dataset.themePreference = preference;
-        if (/Linux|X11|CrOS/.test(navigator.userAgent) && !/like Mac OS X|Android/.test(navigator.userAgent)) document.documentElement.dataset.glass = "solid";
-        if (window.lokiDesktop && /Mac/.test(navigator.userAgent) && !/like Mac OS X/.test(navigator.userAgent)) document.documentElement.dataset.vibrant = "on";
         document.documentElement.style.colorScheme = theme;
         document.querySelector('meta[name="theme-color"]').content = grounds[theme];
       })();
@@ -39,17 +37,16 @@
     <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png" />
     <link rel="apple-touch-icon" sizes="512x512" href="/icon-512.png" />
     <style>
-      html { background: #1c1c1e; color: #f5f5f7; font: 100%/1.5 -apple-system, system-ui, sans-serif; }
-      html[data-theme="light"] { background: #ffffff; color: #1d1d1f; }
-      html[data-vibrant] { background: transparent; }
+      html { background: #191919; color: #d9d9d8; font: 100%/1.5 ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", Helvetica, Arial, sans-serif; }
+      html[data-theme="light"] { background: #ffffff; color: #37352f; }
       body { margin: 0; }
       #loki-fallback { position: fixed; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; }
       #loki-fallback[hidden] { display: none; }
       #loki-fallback p { margin: 0 0 8px; max-width: 30em; }
-      #loki-fallback .muted { color: #aeaeb2; }
-      html[data-theme="light"] #loki-fallback .muted { color: #636366; }
-      #loki-fallback button { margin-top: 14px; padding: 12px 22px; font: inherit; color: #3d9bff; background: transparent; border: 1px solid #3d9bff; border-radius: 999px; }
-      html[data-theme="light"] #loki-fallback button { color: #0064d6; border-color: #0064d6; }
+      #loki-fallback .muted { color: #9b9b9b; }
+      html[data-theme="light"] #loki-fallback .muted { color: #5c5a55; }
+      #loki-fallback button { margin-top: 14px; padding: 12px 22px; font: inherit; color: #529cca; background: transparent; border: 1px solid #529cca; border-radius: 6px; }
+      html[data-theme="light"] #loki-fallback button { color: #1a6fc4; border-color: #1a6fc4; }
     </style>
   </head>
   <body>

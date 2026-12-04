@@ -3,41 +3,18 @@
 **Subject.** A memory palace your agent furnishes. One person's chats, seen at a
 glance: what the agent built here, who built it, what is waiting on you.
 
-**Direction: Apple's Human Interface Guidelines with Liquid Glass, day or night (plan 2026-11-12-1505).** loki looks,
-reads and is driven like a native Apple app, so on a Mac it sits beside Mail, Notes and Messages as one of them, and on
-the phone as an iOS app. Glass goes only on what floats over content and steers: the sidebar, toolbar control groups,
-menus and popovers, sheets, decisions and the message box. Messages, turns, cards and pages are solid. Where glass
-would cost too much, or the person asked for less transparency or more contrast, the same shapes are drawn solid. The
-colours are Apple's semantic roles in one palette; blue is the accent and also marks what waits on you, as Mail's
-unread dot does; red is for failures and the Dock. Controls speak in Apple's title case and words, decisions are
-questions, and keys live in the menu bar and in tooltips rather than on buttons. One icon set, Lucide, everywhere,
-the Mac's native pop-up menus included.
+**Direction: Notion (`notion.so`), light and dark.** loki looks, reads and is driven like a focused Notion workspace: pure `#ffffff` / matte `#191919` reading canvas, a docked warm alabaster (`#f8f8f7`) / `#202020` sidebar with `1px` hairlines (`#e9e9e7` / `#2f2f2f`), quiet neutral selections, flat borderless toolbar actions, and a bordered `12px` Notion AI composer card. Every surface is solid matte paper with whisper-soft shadows and zero translucent blur or macOS vibrancy. Where the person turns on Increase Contrast, hairlines and surface edges step up to the controls' stronger border (`--loki-control-border`). All colours stay WCAG AA on every working surface; blue (`#1a6fc4` light / `#529cca` dark) marks interaction, focus, affirmative buttons and active badges, while Lucide provides one icon set everywhere.
 
-It was built one screen at a time from 2026-11-12, each screen approved rendered before the next, behind a switch in
-Preferences › Appearance beside the Slack look; on 2026-11-14 (U11) the Slack look, Tokyo Night and the switch were
-removed. What it reversed is under [Tried and dropped](#tried-and-dropped).
+On 2026-12-04, Notion's visual language cleanly replaced Apple HIG / Liquid Glass and macOS sidebar vibrancy across desktop, phone and Electron window chrome. What it reversed is under [Tried and dropped](#tried-and-dropped).
 
 ## Tokens (`app/src/kit/tokens.css`)
 
-The structural stack is the ground `--loki-bg`, panel `--loki-panel`, raised header `--loki-panel-header`,
-then `--loki-hover` and neutral `--loki-selection`. `--loki-border` is a quiet divider; `--loki-control-border`
-is deliberately stronger and stays at least 3:1 against control surfaces. `--loki-fg` and `--loki-muted` stay
-AA on every working surface. The roles:
+The structural stack is the ground `--loki-bg` (`#ffffff` light, `#191919` dark), docked panel `--loki-panel` (`#f8f8f7` light, `#202020` dark), raised header `--loki-panel-header`, then `--loki-hover` and neutral `--loki-selection`. `--loki-border` is a quiet hairline divider; `--loki-control-border` is deliberately stronger and stays at least 3:1 against control surfaces. `--loki-fg` and `--loki-muted` stay AA on every working surface. The roles:
 
-- `--loki-accent` — the system blue, at a shade that passes AA (links, focus, toggles, a chosen pick, chart series),
-  with `--loki-accent-soft` (a pressed or chosen fill) and two tints whose names are kept from the drafting table
-  to avoid churn: `--loki-brass-soft` (the quiet blue wash behind accent ink) and `--loki-brass-glow` (the
-  highlight halo).
-- `--loki-attention` / `--loki-on-attention` — what waits on you: the same blue as the accent, as Mail's unread dot,
-  and its ink. Only a dot or a count, never a panel.
-- `--loki-affirm` / `--loki-on-affirm` — the default button's fill and its ink: the accent, as a Mac's default button
-  is (Allow, Send).
-- `--loki-glass`, `--loki-glass-strong`, `--loki-glass-hi`, `--loki-glass-edge`, `--loki-glass-blur` — the material:
-  a translucent fill (strong for menus and sheets), its highlight and edge, and the blur behind. The glass utilities
-  in `styles.css` read only these, so one media block turns every surface solid under Reduce Transparency or
-  Increase Contrast, and `data-glass="solid"` does the same where the platform's budget says so (Linux, `GLASS_ON` in
-  `theme.tsx`). In the Mac app the window is transparent over the system's sidebar material (`data-vibrant`), which
-  the sidebar lets through and everything right of it paints over.
+- `--loki-accent` — Notion blue, tuned so ink passes AA >= 4.5:1 on every working surface (links, focus, toggles, a chosen pick, chart series), with `--loki-accent-soft` (a pressed or chosen wash) and two tints whose names are kept to avoid churn: `--loki-brass-soft` and `--loki-brass-glow`.
+- `--loki-attention` / `--loki-on-attention` — what waits on you: Notion blue and its contrasting ink.
+- `--loki-affirm` / `--loki-on-affirm` — the primary button's fill and white ink (`Allow`, `Send`).
+- `--loki-surface`, `--loki-surface-edge` — the floating matte surface fill (`#ffffff` light / `#252525` dark) and its `1px` edge, read by `@utility surface` in `styles.css`. Under `prefers-contrast: more`, `--loki-surface-edge` and `--loki-border` both step up to `var(--loki-control-border)`. Electron windows on macOS render solid (`backgroundColor: WINDOW_GROUND`, `titleBarStyle: "hidden"`) with no vibrancy or transparency.
 - `--loki-monogram-top`, `--loki-monogram-bottom`, `--loki-on-monogram` — an agent with no picture: Messages' grey
   monogram. `--loki-segment` — the chosen segment of a segmented control, raised off its grey track.
 - `--loki-positive` / `--loki-negative` — status inks (a pass, a failure, a destructive action).
@@ -430,17 +407,13 @@ box is one for both, its sizes set by `touch`.
   the tab bar's labels and badge (`--phone-text-tab`) stay fixed, as iOS keeps its tab bar. The shared parts the phone
   draws (chat items, rows, shadcn's controls) use Tailwind's sizes and spacing in rem, so they follow Text Size
   without a cap.
-- **What floats is glass; content is solid.** The desktop's glass tokens (`--loki-glass*`) are restated on the phone
-  root with iOS's thinner bar material (plan 2026-11-16-0959, KTD1), so the solid fallback is the phone's own panel.
-  Glass: the tab bar, Search and compose buttons; every top bar's back and action capsules, Home's menu pill and the
-  search field (`--loki-glass`); bottom sheets, the links popover and the message box (`--loki-glass-strong`). The
-  sheets that fill the screen (Select Model, the steps, a suggestion) stay solid, as iOS's large sheets are. Rows,
-  cards and messages are solid. The badge's ring is solid panel, so it never shows the list. A paired phone never
-  takes `data-glass` from the computer's OS: its only solid state is Increase Contrast, because Safari does not
-  report Reduce Transparency. The accent is the system blue, the unread badge is red as iOS's are, affirmative is
-  the accent; the faces are the system sans, mono only for code. System, Light and Dark are the phone's only choices.
-  `test/tokens.test.ts` fences the file (literal colours only in custom properties, sizes and radii on the
-  scales, every selector under `.loki-phone`, no serif or mono presentation).
+- **What floats is an elevated matte card (`surface`); content sits flat on the page.** The phone mirrors Notion's
+  matte dark (`#191919` / `#202020` / `#252525`) and light (`#ffffff` / `#f8f8f7`) surfaces with crisp `1px` hairlines
+  (`--loki-surface-edge`), replacing translucent blur pills cleanly. Under Increase Contrast, every `--loki-border` and
+  `--loki-surface-edge` steps up to `--loki-control-border`. The accent is Notion blue (`#529cca` dark / `#1a6fc4`
+  light), the unread badge is Notion red, affirmative is `--loki-affirm`; the faces are system sans, mono only for code.
+  System, Light and Dark are the phone's only choices. `test/tokens.test.ts` fences the file (literal colours only in
+  custom properties, sizes and radii on the scales, every selector under `.loki-phone`, no serif or mono presentation).
 - **Safe areas.** Each bottom inset has one owner. On a tab the floating dock (tab-bar.tsx) sits on the home
   indicator and publishes `--phone-nav-clearance`; the one scroll owner adds it once at its end
   (`.loki-phone-scroll::after`) and a fixed bottom stops above it (`.loki-phone-above-nav`). With the navigation
@@ -498,6 +471,11 @@ box is one for both, its sizes set by `touch`.
 
 ## Tried and dropped
 
+- **Apple HIG / Liquid Glass and macOS vibrancy (2026-11-12 to 2026-12-04).** Native translucent `glass` / `glass-strong`
+  materials, `vibrancy: "sidebar"`, floating inset sidebar (`GLASS_INSET = 8`), solid-blue active list rows, and glossy
+  pill capsules/toolbars were cleanly retired in favor of Notion's solid matte paper (`#ffffff` / `#191919`), docked
+  warm-grey sidebar (`#f8f8f7` / `#202020`, `SIDEBAR_INSET = 0`), quiet neutral selections, flat borderless toolbar
+  actions, and a Notion AI-style `12px` bordered composer card (`docs/plans/2026-12-04-feat-notion-visual-language-plan.md`).
 - **Preferences as groups with tabs, and the Update button (2026-11-12 to 2026-11-15).** Preferences listed six groups,
   each page a tab across its group, a paragraph of help above each block and durations as rows of segments; a newer
   loki was an Update… button over the detail's top right. Retired for System Settings' one row per page and the loki

@@ -151,45 +151,40 @@ const MOVES = { read: noop, later: noop, archive: noop, label: noop };
 const LOREM = Array.from(
   { length: 14 },
   (_, i) =>
-    `Week ${i + 1}: signups held between 300 and 360 until the pricing page went live; the content scrolls under the toolbar and the composer, which is where the glass shows what it is made of.`,
+    `Week ${i + 1}: signups held between 300 and 360 until the pricing page went live; the content scrolls under the toolbar and the composer on Notion's matte paper surface.`,
 );
 
 export function Workbench() {
   const [night, setNight] = useState(() => typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches);
-  const [solid, setSolid] = useState(false);
 
   useEffect(() => {
     const root = document.documentElement;
-    const before = { theme: root.getAttribute("data-theme"), glass: root.getAttribute("data-glass") };
+    const before = { theme: root.getAttribute("data-theme") };
     root.setAttribute("data-theme", night ? "dark" : "light");
     root.style.colorScheme = night ? "dark" : "light";
-    if (solid) root.setAttribute("data-glass", "solid");
-    else root.removeAttribute("data-glass");
     return () => {
-      for (const [key, value] of Object.entries(before)) {
-        if (value === null) root.removeAttribute(`data-${key}`);
-        else root.setAttribute(`data-${key}`, value);
-      }
+      if (before.theme === null) root.removeAttribute("data-theme");
+      else root.setAttribute("data-theme", before.theme);
     };
-  }, [night, solid]);
+  }, [night]);
 
   return (
     <div className="min-h-full bg-background text-foreground">
-      <header className="sticky top-0 z-panel flex items-center gap-3 px-6 py-3 glass">
-        <h1 className="m-0 text-sm font-semibold">Liquid Glass workbench</h1>
-        <span className="text-xs text-muted-foreground">made-up data · plan 2026-11-12-1505</span>
+      <header className="sticky top-0 z-panel flex items-center gap-3 border-b border-loki-border bg-loki-panel px-6 py-3">
+        <h1 className="m-0 text-sm font-semibold">Notion surface workbench</h1>
+        <span className="text-xs text-muted-foreground">made-up data · notion visual language</span>
         <div className="ml-auto flex items-center gap-2">
           <Toggle on={night} onClick={() => setNight((n) => !n)}>
             {night ? "Night" : "Day"}
-          </Toggle>
-          <Toggle on={solid} onClick={() => setSolid((s) => !s)}>
-            {solid ? "Solid" : "Glass"}
           </Toggle>
         </div>
       </header>
 
       <main className="mx-auto flex max-w-5xl flex-col gap-6 px-6 py-8">
-        <Section title="Glass over content" note="The bar, the view switch, the approval and the composer are glass; the page under them is solid.">
+        <Section
+          title="Elevated surfaces over content"
+          note="Floating cards, dialogs and the composer sit on solid Notion surfaces with crisp 1px borders; the page under them stays matte."
+        >
           <div className="relative h-120 overflow-hidden rounded-lg border bg-background">
             <div className="absolute inset-0 overflow-auto px-10 pt-20 pb-56">
               <div className="mx-auto flex max-w-2xl flex-col gap-4 text-sm">
@@ -201,36 +196,36 @@ export function Workbench() {
               </div>
             </div>
             <div className="absolute inset-x-4 top-4 flex items-center justify-between">
-              <div className="flex h-10 items-center gap-2 rounded-full px-4 glass">
+              <div className="flex h-10 items-center gap-2 rounded-md border px-3 surface">
                 <span className="text-sm font-semibold">Signups by week</span>
                 <span className="text-xs text-muted-foreground">friday</span>
               </div>
-              <div className="flex h-10 items-center gap-1 rounded-full px-1 glass">
-                <Button size="sm" variant="secondary" className="rounded-full">
+              <div className="flex h-10 items-center gap-1 rounded-md border px-1 surface">
+                <Button size="sm" variant="secondary" className="rounded-md">
                   Messages
                 </Button>
-                <Button size="sm" variant="ghost" className="rounded-full">
+                <Button size="sm" variant="ghost" className="rounded-md">
                   Canvas
                 </Button>
-                <Button size="icon-sm" variant="ghost" className="rounded-full" aria-label="Find in chat">
+                <Button size="icon-sm" variant="ghost" className="rounded-md" aria-label="Find in chat">
                   <SearchIcon />
                 </Button>
               </div>
             </div>
             <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 px-8 pb-4">
-              <div className="w-full max-w-xl rounded-lg glass-strong">
+              <div className="w-full max-w-xl rounded-xl border surface shadow-panel">
                 <ApprovalProposal
                   approval={{ requestId: "r1", toolName: "Edit notes.txt", input: { path: "notes.txt" }, at: "2026-11-12T09:00:00Z" }}
                   onApprove={noop}
                 />
               </div>
-              <div className="flex h-12 w-full max-w-xl items-center gap-2 rounded-full pr-2 pl-2 glass-strong">
-                <Button size="icon-sm" variant="ghost" className="rounded-full" aria-label="Attach">
+              <div className="flex h-12 w-full max-w-xl items-center gap-2 rounded-xl border pr-2 pl-2 surface shadow-panel">
+                <Button size="icon-sm" variant="ghost" className="rounded-md" aria-label="Attach">
                   <PlusIcon />
                 </Button>
                 <span className="flex-1 text-sm text-muted-foreground">Message friday</span>
                 <span className="text-xs text-muted-foreground">Medium</span>
-                <Button size="icon-sm" className="rounded-full" aria-label="Send">
+                <Button size="icon-sm" className="rounded-md" aria-label="Send">
                   <ArrowUpIcon />
                 </Button>
               </div>
@@ -238,7 +233,7 @@ export function Workbench() {
           </div>
         </Section>
 
-        <Section title="Roles" note="Apple's semantic colours on loki's roles; the tokens test holds each to AA in day and night.">
+        <Section title="Roles" note="Notion semantic colours on loki's roles; the tokens test holds each to AA in day and night.">
           <div className="grid grid-cols-3 gap-3">
             {ROLES.map(([cls, name]) => (
               <div key={name} className="flex items-center gap-3 rounded-lg border bg-card p-3">

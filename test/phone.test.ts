@@ -673,11 +673,11 @@ describe("the phone's top bar floats over its screen (plan 2026-11-16-0959, U3)"
     return renderToStaticMarkup(createElement(TopBar, { title: "Agents", ...props }));
   };
 
-  test("back and actions sit in glass groups; the title is bare text between them", async () => {
+  test("back and actions sit in surface groups; the title is bare text between them", async () => {
     const html = await bar({ left: createElement("button", { id: "back" }), right: createElement("button", { id: "act" }) });
-    expect(html).toMatch(/<div class="[^"]*\bglass\b[^"]*">\s*<button id="back">/);
-    expect(html).toMatch(/<div class="[^"]*\bglass\b[^"]*gap-1">\s*<button id="act">/);
-    expect(must(/<h1[^>]*>Agents<\/h1>/.exec(html), "the title")[0]).not.toContain("glass");
+    expect(html).toMatch(/<div class="[^"]*\bsurface\b[^"]*">\s*<button id="back">/);
+    expect(html).toMatch(/<div class="[^"]*\bsurface\b[^"]*gap-1">\s*<button id="act">/);
+    expect(must(/<h1[^>]*>Agents<\/h1>/.exec(html), "the title")[0]).not.toContain("surface");
   });
 
   test("a screen's banner and a pass's progress ride in the floating layer, so the clearance counts them", async () => {
@@ -689,6 +689,6 @@ describe("the phone's top bar floats over its screen (plan 2026-11-16-0959, U3)"
   });
 
   test("a bar with nothing beside the title draws no empty groups", async () => {
-    expect(await bar({})).not.toContain("glass");
+    expect(await bar({})).not.toContain("surface");
   });
 });

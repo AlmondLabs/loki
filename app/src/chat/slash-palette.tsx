@@ -23,7 +23,7 @@ export function SlashPalette({
   return (
     <div
       role="presentation"
-      className="loki-popover glass-strong shadow-float border border-transparent box-border absolute z-20 rounded-xl overflow-hidden"
+      className="loki-popover surface shadow-float border box-border absolute z-20 rounded-lg overflow-hidden"
       style={{ top: "auto", bottom: "calc(100% + 6px)", left: 12, width: 420, maxWidth: "calc(100% - 24px)" }}
       onPointerDown={(e) => e.stopPropagation()}
     >

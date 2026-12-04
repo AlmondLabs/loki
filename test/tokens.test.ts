@@ -428,7 +428,7 @@ describe("design tokens: Liquid Glass stays readable on both sides", () => {
       });
 
       test(`${theme}: text and semantic colors meet AA on working surfaces`, () => {
-        const surfaces = ["bg", "panel", "panel-header", "well"];
+        const surfaces = ["bg", "panel", "panel-header", "well", "surface"];
         const inks = ["fg", "muted", "accent", "positive", "negative"];
         const failures = inks
           .flatMap((ink) => surfaces.map((surface) => ({ pair: `${ink}/${surface}`, ratio: contrast(color(ink), color(surface)) })))
@@ -462,13 +462,16 @@ describe("design tokens: Liquid Glass stays readable on both sides", () => {
     }
   });
 
-  test("a focused list's selection is the affirmative blue under its white ink, the pair held to AA above", () => {
+  test("a focused list's selection is the quiet neutral selection fill under its foreground and muted inks, held to AA", () => {
     const css = flat(readFileSync(join(APP, "styles.css"), "utf8"));
     const focused = String.raw`\.loki-content-list-rows:focus-within \.loki-list-item\[data-current\]`;
-    expect(css).toMatch(new RegExp(`${focused} > \\.loki-list-row,[^{]*\\{ background: var\\(--loki-affirm\\); color: var\\(--loki-on-affirm\\); \\}`));
+    expect(css).toMatch(new RegExp(`${focused} > \\.loki-list-row,[^{]*\\{ background: var\\(--loki-selection\\); color: var\\(--loki-fg\\); \\}`));
     for (const part of ["preview", "time", "badge"]) {
       const cls = part === "badge" ? "loki-list-badge" : `loki-list-row-${part}`;
-      expect(css).toMatch(new RegExp(`${focused}[^{]*\\.${cls}[^{]*\\{[^}]*color: var\\(--loki-on-affirm\\)`));
+      expect(css).toMatch(new RegExp(`${focused}[^{]*\\.${cls}[^{]*\\{[^}]*color: var\\(--loki-muted\\)`));
+    }
+    for (const theme of THEMES) {
+      expect(contrast(themeColor(theme, "muted"), themeColor(theme, "selection"))).toBeGreaterThanOrEqual(4.5);
     }
   });
 });
@@ -523,7 +526,7 @@ describe("phone tokens: one system under the phone root", () => {
     });
 
     test(`${theme}: text, links and states meet AA on every working surface`, () => {
-      const surfaces = ["bg", "panel", "panel-header", "well"];
+      const surfaces = ["bg", "panel", "panel-header", "well", "surface"];
       const inks = ["fg", "muted", "accent", "link", "positive", "negative"];
       const failures = inks
         .flatMap((ink) => surfaces.map((surface) => ({ pair: `${ink}/${surface}`, ratio: contrast(color(theme, ink), color(theme, surface)) })))
@@ -768,31 +771,24 @@ describe("shadcn reads loki's tokens, and loki's class strings stay on its scale
   });
 });
 
-describe("Liquid Glass: the material and its solid fallback (plan 2026-11-12-1505, U1)", () => {
+describe("Notion solid surfaces: matte paper, zero blur, crisp edge", () => {
   const styles = readFileSync(join(APP, "styles.css"), "utf8");
-  const solid = (block: string) => /--loki-glass:\s*var\(--loki-panel\)/.test(block) && /--loki-glass-blur:\s*none/.test(block);
 
-  test("the glass utilities read only the glass tokens, so one switch turns every surface solid", () => {
-    for (const name of ["glass", "glass-strong"]) {
-      const body = must(new RegExp(`@utility ${name} \\{([^}]*)\\}`).exec(styles), `@utility ${name}`)[1];
-      expect(body).toContain("var(--loki-glass-blur)");
-      expect(body).not.toMatch(/blur\(/);
-    }
+  test("the surface utility reads the solid surface and edge tokens with zero blur", () => {
+    const body = must(/@utility surface \{([^}]*)\}/.exec(styles), "@utility surface")[1];
+    expect(body).toContain("var(--loki-surface)");
+    expect(body).toContain("var(--loki-surface-edge)");
+    expect(`${tokens}\n${styles}`).not.toMatch(/backdrop-filter:\s*var\(|blur\(|--loki-glass/);
   });
 
-  test("night and day draw glass: a translucent material with its blur", () => {
-    for (const theme of THEMES) {
-      const block = themeBlock(theme);
-      expect(block).toMatch(/--loki-glass:\s*rgba\(/);
-      expect(block).toMatch(/--loki-glass-blur:\s*blur\(/);
-    }
-  });
-
-  test("Reduce Transparency, Increase Contrast and data-glass=solid each turn the glass solid", () => {
-    const media = must(/@media \(prefers-reduced-transparency: reduce\), \(prefers-contrast: more\) \{([\s\S]*?)\n\}/.exec(tokens), "the media block")[1];
-    expect(media).toContain(':root[data-theme="light"]');
-    expect(solid(media)).toBe(true);
-    const forced = must(/:root\[data-glass="solid"\],[^{]*\{([^}]*)\}/.exec(tokens), "the data-glass block")[1];
-    expect(solid(forced)).toBe(true);
+  test("Increase Contrast strengthens surface edges and hairlines to the controls' stronger border", () => {
+    const idx = tokens.indexOf("@media (prefers-contrast: more)");
+    const desktop = must(/@media \(prefers-contrast: more\) \{([\s\S]*?\n\})/.exec(tokens.slice(idx)), "desktop contrast block")[1];
+    expect(desktop).toMatch(/--loki-border:\s*var\(--loki-control-border\);/);
+    expect(desktop).toMatch(/--loki-surface-edge:\s*var\(--loki-control-border\);/);
+    const phoneIdx = tokens.lastIndexOf("@media (prefers-contrast: more)");
+    const phone = must(/@media \(prefers-contrast: more\) \{([\s\S]*?\n\})/.exec(tokens.slice(phoneIdx)), "phone contrast block")[1];
+    expect(phone).toMatch(/--loki-border:\s*var\(--loki-control-border\);/);
+    expect(phone).toMatch(/--loki-surface-edge:\s*var\(--loki-control-border\);/);
   });
 });

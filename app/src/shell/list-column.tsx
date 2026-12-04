@@ -26,7 +26,7 @@ export function ListColumn({
 }) {
   return (
     <nav
-      className="loki-column absolute bottom-2 box-border flex flex-col border-r-0 bg-transparent"
+      className="loki-column absolute bottom-0 box-border flex flex-col border-r-0 bg-transparent"
       aria-label="Sidebar"
       aria-hidden={!shown}
       onPointerDown={(e) => e.stopPropagation()}

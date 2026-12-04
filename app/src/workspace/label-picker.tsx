@@ -63,7 +63,7 @@ export function LabelPicker({
       role="dialog"
       tabIndex={-1}
       aria-label="Add a Label"
-      className="loki-popover loki-label-menu glass-strong shadow-float border border-transparent box-border absolute z-20 rounded-xl overflow-hidden p-0 flex flex-col gap-0 [&_[role=listbox]]:p-1 [&_[role=listbox]]:rounded-[inherit] [&_.loki-meta]:px-2 [&_.loki-meta]:py-1"
+      className="loki-popover loki-label-menu surface shadow-float border box-border absolute z-20 rounded-lg overflow-hidden p-0 flex flex-col gap-0 [&_[role=listbox]]:p-1 [&_[role=listbox]]:rounded-[inherit] [&_.loki-meta]:px-2 [&_.loki-meta]:py-1"
       style={{ top: "auto", bottom: 6, right: 18, width: 220, maxWidth: "calc(100% - 16px)" }}
       onKeyDown={handleKey}
     >

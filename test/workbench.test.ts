@@ -6,11 +6,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Workbench } from "../app/src/dev/workbench.tsx";
 
 describe("the workbench", () => {
-  test("draws every section, with glass only on the floating layer", () => {
+  test("draws every section, with Notion surface cards on the floating layer", () => {
     const out = renderToStaticMarkup(createElement(Workbench));
-    for (const section of ["Glass over content", "Roles", "Type", "Controls", "A turn", "Plan", "A list", "Flow&#x27;s cards"])
+    for (const section of ["Elevated surfaces over content", "Roles", "Type", "Controls", "A turn", "Plan", "A list", "Flow&#x27;s cards"])
       expect(out).toContain(`>${section}</h2>`);
-    expect(out).toMatch(/class="[^"]*\bglass-strong\b/);
+    expect(out).toMatch(/class="[^"]*\bsurface\b/);
     expect(out).toContain('data-proposal="approval"');
     expect(out).toContain('aria-label="Mark as Read"');
     expect(out).toContain("Allow the agent to run “Edit notes.txt”?");

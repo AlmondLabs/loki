@@ -1,46 +1,43 @@
 :root {
   color-scheme: dark;
-  --loki-bg: #1c1c1e;
-  --loki-panel: #232325;
-  --loki-panel-header: #1c1c1e;
-  --loki-hover: #2c2c2e;
-  --loki-selection: #3a3a3c;
-  --loki-border: #38383a;
-  --loki-control-border: #8e8e93;
-  --loki-fg: #f5f5f7;
-  --loki-muted: #aeaeb2;
-  --loki-accent: #3d9bff;
-  --loki-accent-soft: oklch(33% 0.09 255);
-  --loki-brass-soft: oklch(25% 0.05 255);
-  --loki-positive: #30d158;
-  --loki-negative: #ff6961;
-  --loki-attention: #3d9bff;
-  --loki-on-attention: #001d3d;
-  --loki-monogram-top: #737378;
-  --loki-monogram-bottom: #545458;
+  --loki-bg: #191919;
+  --loki-panel: #202020;
+  --loki-panel-header: #202020;
+  --loki-surface: #252525;
+  --loki-surface-edge: #333333;
+  --loki-hover: #2c2c2c;
+  --loki-selection: #323232;
+  --loki-border: #2f2f2f;
+  --loki-control-border: #6e6e6e;
+  --loki-fg: #d9d9d8;
+  --loki-muted: #9b9b9b;
+  --loki-accent: #529cca;
+  --loki-accent-soft: #1e3242;
+  --loki-brass-soft: #1b2a36;
+  --loki-positive: #4dab9a;
+  --loki-negative: #ff7369;
+  --loki-attention: #529cca;
+  --loki-on-attention: #111920;
+  --loki-monogram-top: #555553;
+  --loki-monogram-bottom: #444442;
   --loki-on-monogram: #ffffff;
-  --loki-affirm: #0a6cff;
+  --loki-affirm: #1d6fc2;
   --loki-on-affirm: #ffffff;
   --loki-mark-slack: #d4a0e0;
   --loki-mark-mail: #ff8a80;
   --loki-mark-jira: #8ab4f8;
-  --loki-mention: oklch(27% 0.03 85);
-  --loki-mention-bar: #ffd60a;
-  --loki-well: #161618;
-  --loki-code: #2c2c2e;
-  --loki-veil: rgba(0, 0, 0, 0.5);
-  --loki-shadow-sheet: 0 12px 32px rgba(0, 0, 0, 0.45);
-  --loki-shadow-float: 0 8px 24px rgba(0, 0, 0, 0.35);
-  --loki-shadow-panel: 0 4px 12px rgba(0, 0, 0, 0.28);
-  --loki-shadow-low: 0 2px 6px rgba(0, 0, 0, 0.24);
-  --loki-glass: rgba(44, 44, 48, 0.6);
-  --loki-glass-strong: rgba(44, 44, 48, 0.76);
-  --loki-glass-hi: rgba(255, 255, 255, 0.14);
-  --loki-glass-edge: rgba(255, 255, 255, 0.12);
-  --loki-glass-blur: blur(28px) saturate(180%);
-  --loki-segment: #636366;
+  --loki-mention: #2b271c;
+  --loki-mention-bar: #d9b44a;
+  --loki-well: #1f1f1f;
+  --loki-code: #272727;
+  --loki-veil: rgba(15, 15, 15, 0.65);
+  --loki-shadow-sheet: 0 16px 48px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.07);
+  --loki-shadow-float: 0 8px 24px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --loki-shadow-panel: 0 2px 8px rgba(0, 0, 0, 0.32), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  --loki-shadow-low: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --loki-segment: #2c2c2c;
   --loki-radius-pill: 999px;
-  --loki-font: -apple-system, "SF Pro Text", Inter, "Segoe UI", Roboto, sans-serif;
+  --loki-font: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", Helvetica, Arial, sans-serif;
   --loki-display: var(--loki-font);
   --loki-label: var(--loki-font);
   --loki-mono: "SF Mono", ui-monospace, Menlo, monospace;
@@ -55,14 +52,14 @@
   --spring-bouncy: linear(0, 0.0159, 0.0579, 0.1182, 0.1906, 0.2699, 0.352, 0.4338, 0.5127, 0.5872, 0.656, 0.7184, 0.7741, 0.8231, 0.8655, 0.9016, 0.9318, 0.9568, 0.9769, 0.9928, 1.0051, 1.0142, 1.0206, 1.0248, 1.0273, 1.0283, 1.0282, 1.0273, 1.0257, 1.0238, 1.0216, 1.0193, 1.017, 1.0147, 1.0125, 1.0105, 1.0087, 1.007, 1.0055, 1.0043, 1.0032, 1.0023, 1.0015, 1);
   --spring-bouncy-ms: 512ms;
   /* end springs */
-  --loki-label-0: oklch(72% 0.14 25);
-  --loki-label-1: oklch(72% 0.14 65);
-  --loki-label-2: oklch(72% 0.14 95);
-  --loki-label-3: oklch(72% 0.14 150);
-  --loki-label-4: oklch(72% 0.14 195);
-  --loki-label-5: oklch(72% 0.14 250);
-  --loki-label-6: oklch(72% 0.14 300);
-  --loki-label-7: oklch(72% 0.14 350);
+  --loki-label-0: #df785a;
+  --loki-label-1: #d99242;
+  --loki-label-2: #c8a93f;
+  --loki-label-3: #55a87a;
+  --loki-label-4: #4dab9a;
+  --loki-label-5: #529cca;
+  --loki-label-6: #9d7cd8;
+  --loki-label-7: #d96b96;
 }
 /* Where linear() is missing (older WebKitGTK), the springs fall back to the eased curves they replaced. */
 @supports not (transition-timing-function: linear(0, 1)) {
@@ -76,67 +73,49 @@
 :root[data-theme="light"] {
   color-scheme: light;
   --loki-bg: #ffffff;
-  --loki-panel: #f5f5f7;
-  --loki-panel-header: #f5f5f7;
-  --loki-hover: #ebebed;
-  --loki-selection: #e3e3e8;
-  --loki-border: #e0e0e3;
-  --loki-control-border: #86868b;
-  --loki-fg: #1d1d1f;
-  --loki-muted: #636366;
-  --loki-accent: #0064d6;
-  --loki-accent-soft: #dbe9fb;
-  --loki-brass-soft: #eaf2fd;
-  --loki-positive: #18733a;
-  --loki-negative: #c4170f;
-  --loki-attention: #0064d6;
+  --loki-panel: #f8f8f7;
+  --loki-panel-header: #f8f8f7;
+  --loki-surface: #ffffff;
+  --loki-surface-edge: #e9e9e7;
+  --loki-hover: #efefed;
+  --loki-selection: #e6e5e2;
+  --loki-border: #e9e9e7;
+  --loki-control-border: #878681;
+  --loki-fg: #37352f;
+  --loki-muted: #5c5a55;
+  --loki-accent: #1a6fc4;
+  --loki-accent-soft: #e3effb;
+  --loki-brass-soft: #eef5fc;
+  --loki-positive: #0f7b6c;
+  --loki-negative: #c43b33;
+  --loki-attention: #1a6fc4;
   --loki-on-attention: #ffffff;
-  --loki-monogram-top: #6c717e;
-  --loki-monogram-bottom: #565a64;
+  --loki-monogram-top: #706e69;
+  --loki-monogram-bottom: #5c5a55;
   --loki-on-monogram: #ffffff;
-  --loki-affirm: #0064d6;
+  --loki-affirm: #1a6fc4;
   --loki-on-affirm: #ffffff;
   --loki-mark-slack: #611f69;
   --loki-mark-mail: #c5221f;
   --loki-mark-jira: #1558bc;
-  --loki-mention: #fff8e0;
-  --loki-mention-bar: #e8a33a;
+  --loki-mention: #fbf3db;
+  --loki-mention-bar: #dfab01;
   --loki-well: #ffffff;
-  --loki-code: #f2f2f4;
-  --loki-veil: rgba(0, 0, 0, 0.25);
-  --loki-shadow-sheet: 0 12px 32px rgba(0, 0, 0, 0.16);
-  --loki-shadow-float: 0 8px 24px rgba(0, 0, 0, 0.12);
-  --loki-shadow-panel: 0 4px 12px rgba(0, 0, 0, 0.09);
-  --loki-shadow-low: 0 2px 6px rgba(0, 0, 0, 0.08);
-  --loki-glass: rgba(236, 236, 241, 0.7);
-  --loki-glass-strong: rgba(246, 246, 249, 0.82);
-  --loki-glass-hi: rgba(255, 255, 255, 0.95);
-  --loki-glass-edge: rgba(0, 0, 0, 0.1);
-  --loki-glass-blur: blur(28px) saturate(180%);
+  --loki-code: #f1f1ef;
+  --loki-veil: rgba(15, 15, 15, 0.45);
+  --loki-shadow-sheet: 0 16px 48px rgba(15, 15, 15, 0.18), 0 0 0 1px rgba(15, 15, 15, 0.08);
+  --loki-shadow-float: 0 8px 24px rgba(15, 15, 15, 0.12), 0 0 0 1px rgba(15, 15, 15, 0.06);
+  --loki-shadow-panel: 0 2px 6px rgba(15, 15, 15, 0.06), 0 0 0 1px rgba(15, 15, 15, 0.04);
+  --loki-shadow-low: 0 1px 2px rgba(15, 15, 15, 0.06);
   --loki-segment: #ffffff;
-  --loki-label-0: oklch(54% 0.15 25);
-  --loki-label-1: oklch(54% 0.15 65);
-  --loki-label-2: oklch(54% 0.15 95);
-  --loki-label-3: oklch(54% 0.15 150);
-  --loki-label-4: oklch(54% 0.15 195);
-  --loki-label-5: oklch(54% 0.15 250);
-  --loki-label-6: oklch(54% 0.15 300);
-  --loki-label-7: oklch(54% 0.15 350);
-}
-
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  :root,
-  :root[data-theme="light"] {
-    --loki-glass: var(--loki-panel);
-    --loki-glass-strong: var(--loki-panel);
-    --loki-glass-blur: none;
-  }
-}
-:root[data-glass="solid"],
-:root[data-glass="solid"][data-theme="light"] {
-  --loki-glass: var(--loki-panel);
-  --loki-glass-strong: var(--loki-panel);
-  --loki-glass-blur: none;
+  --loki-label-0: #b84d2c;
+  --loki-label-1: #9c621c;
+  --loki-label-2: #866b13;
+  --loki-label-3: #2b7a53;
+  --loki-label-4: #0f7b6c;
+  --loki-label-5: #1a6fc4;
+  --loki-label-6: #7048b8;
+  --loki-label-7: #b33a6b;
 }
 
 /* shadcn's names for loki's roles (plan 096). shadcn's components read these; each one is a loki token, so day,
@@ -150,7 +129,7 @@
   --foreground: var(--loki-fg);
   --card: var(--loki-panel);
   --card-foreground: var(--loki-fg);
-  --popover: var(--loki-panel);
+  --popover: var(--loki-surface);
   --popover-foreground: var(--loki-fg);
   --primary: var(--loki-affirm);
   --primary-foreground: var(--loki-on-affirm);
@@ -195,6 +174,7 @@
   :root,
   :root[data-theme] {
     --loki-border: var(--loki-control-border);
+    --loki-surface-edge: var(--loki-control-border);
   }
 }
 
@@ -421,27 +401,25 @@ html:has(.loki-phone-shell) {
 }
 .loki-phone {
   --phone-top-clearance: 0px;
-  --loki-bg: #000000;
-  --loki-panel: #1c1c1e;
-  --loki-panel-header: #1c1c1e;
-  --loki-fg: #ffffff;
-  --loki-attention: #e0262e;
+  --loki-bg: #191919;
+  --loki-panel: #202020;
+  --loki-panel-header: #202020;
+  --loki-surface: #252525;
+  --loki-surface-edge: #333333;
+  --loki-fg: #d9d9d8;
+  --loki-attention: #c93b33;
   --loki-on-attention: #ffffff;
-  --loki-well: #1c1c1e;
-  --loki-shadow-sheet: 0 -4px 24px rgba(0, 0, 0, 0.45);
-  --loki-shadow-float: 0 10px 28px rgba(0, 0, 0, 0.35);
-  --loki-glass: rgba(30, 30, 32, 0.66);
-  --loki-glass-strong: rgba(30, 30, 32, 0.8);
-  --loki-glass-hi: rgba(255, 255, 255, 0.1);
-  --loki-glass-blur: blur(20px) saturate(180%);
-  --phone-link: var(--loki-accent);
+  --loki-well: #1f1f1f;
+  --loki-shadow-sheet: 0 -4px 24px rgba(0, 0, 0, 0.52);
+  --loki-shadow-float: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --phone-link: #529cca;
   --phone-unread: var(--loki-attention);
   --phone-on-unread: var(--loki-on-attention);
   --phone-presence: var(--loki-positive);
   --phone-affirm: var(--loki-affirm);
   --phone-on-affirm: var(--loki-on-affirm);
   --phone-focus: var(--loki-accent);
-  --phone-nav-active: rgba(255, 255, 255, 0.16);
+  --phone-nav-active: #323232;
   --phone-text-micro: 11px;
   --phone-text-tab: 11px;
   --phone-text-meta: 13px;
@@ -480,20 +458,20 @@ html:has(.loki-phone-shell) {
   text-size-adjust: 100%;
 }
 :root[data-theme="light"] .loki-phone {
-  --loki-bg: #f2f2f7;
-  --loki-panel: #ffffff;
-  --loki-panel-header: #f2f2f7;
-  --loki-hover: #e5e5ea;
-  --loki-border: #d1d1d6;
-  --loki-fg: #000000;
-  --loki-attention: #e0262e;
+  --loki-bg: #ffffff;
+  --loki-panel: #f8f8f7;
+  --loki-panel-header: #f8f8f7;
+  --loki-surface: #ffffff;
+  --loki-surface-edge: #e9e9e7;
+  --loki-hover: #efefed;
+  --loki-border: #e9e9e7;
+  --loki-fg: #37352f;
+  --loki-attention: #c43b33;
   --loki-on-attention: #ffffff;
-  --loki-shadow-sheet: 0 -4px 24px rgba(0, 0, 0, 0.14);
-  --loki-glass: rgba(250, 250, 252, 0.72);
-  --loki-glass-strong: rgba(250, 250, 252, 0.86);
-  --loki-glass-hi: rgba(255, 255, 255, 0.9);
-  --loki-glass-blur: blur(20px) saturate(180%);
-  --phone-nav-active: rgba(0, 0, 0, 0.08);
+  --loki-shadow-sheet: 0 -4px 24px rgba(15, 15, 15, 0.14);
+  --loki-shadow-float: 0 8px 24px rgba(15, 15, 15, 0.12), 0 0 0 1px rgba(15, 15, 15, 0.06);
+  --phone-link: #1a6fc4;
+  --phone-nav-active: #e6e5e2;
 }
 @supports (font: -apple-system-body) {
   @media (hover: none) and (pointer: coarse) {
@@ -510,23 +488,11 @@ html:has(.loki-phone-shell) {
     }
   }
 }
-@media (prefers-reduced-transparency: reduce) {
-  .loki-phone,
-  :root[data-theme] .loki-phone {
-    --loki-glass: var(--loki-panel);
-    --loki-glass-strong: var(--loki-panel);
-    --loki-glass-blur: none;
-  }
-}
 @media (prefers-contrast: more) {
   .loki-phone,
   :root[data-theme] .loki-phone {
     --loki-border: var(--loki-control-border);
-    --loki-glass: var(--loki-panel);
-    --loki-glass-strong: var(--loki-panel);
-    --loki-glass-hi: transparent;
-    --loki-glass-edge: var(--loki-control-border);
-    --loki-glass-blur: none;
+    --loki-surface-edge: var(--loki-control-border);
   }
 }
 @media (prefers-reduced-motion: reduce) {
