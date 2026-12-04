@@ -211,7 +211,7 @@ an optional breadcrumb path `Chats / Agent /` before the document name and subtl
 in their tooltips; the one that finishes the item, Archive, is the group's primary action, tinted in the accent, or
 Mark as Read on a Jira card, which has no archive; an outside card's sender face leads its toolbar and its flags sit in
 the grey line only while they hold; a card whose account needs mending has **Sign In…** in words before its symbols),
-**Timeline** (time told at gaps of a quarter of an hour), **MessageEntry** (yours a full-width Notion prompt callout on `--loki-panel` with a hairline border, "You" label, timestamp, and hover copy; the agent's prose below, copy beside it on hover), **AgentTurn** (no name on screen: the
+**Timeline** (time told at gaps of a quarter of an hour), **MessageEntry** (yours a compact right-aligned `bg-loki-hover` bubble with no `"You"` label, its time in its tooltip, and hover copy; the agent's prose below, copy beside it on hover), **AgentTurn** (no name on screen: the
 header says only how long it worked and, while it is not simply done, where it stands, with the Loader while working;
 a New line or a day that falls inside a turn is drawn inside it), **Work** (AI Elements' ChainOfThought as a Notion toggle block: rotating triangle disclosure, one summary line marked with a checklist once done or a wrench while it works,
 opened to steps indented behind a subtle left hairline; a failure named under the closed line is red only when the turn stopped on it and grey when the agent
@@ -222,7 +222,7 @@ a Checkpoint), **ContentParts**, **Reactions** (Slack only), **Proposal** (above
 approval is a question, "Allow friday to run “edit”?", with Deny, Always Allow… and Allow, and ⌘Return allows; no key typed alone into the box acts, so a bare Return only sends and a digit is a digit) and **Composer** (a unified two-tier Notion AI card: textarea on top, inline bottom bar inside the same bordered card with attach, Model and permission Mode pickers, Suggestion chip, mic, and Send/Stop button; the Queue above it). **Brief** is designed and not
 built.
 
-**Layout.** One centred column, `max-w-3xl`, for the document header (an editorial page title + 2-column Notion properties grid over a hairline divider), the thread, the proposals and the Composer. The header and composer dock sit solid on `--loki-bg` above and below the scroll area rather than floating glass over it.
+**Layout.** One centred column, `max-w-3xl`, for the thread (with an optional metadata strip when labels/about/links exist), the proposals and the Composer. The borderless 44px header and composer dock sit solid on `--loki-bg` above and below the scroll area rather than floating glass over it.
 
 ## Signature
 
@@ -267,7 +267,7 @@ List and detail, styled as Notion's workspace: one docked **sidebar** (`240px` d
 
 Vocabulary (2026-09-27): a conversation in the list is a chat.
 
-- **Places.** The sidebar begins with a workspace header (`loki` monogram and compose button) and a Search trigger (`⌘K`), then lists Chats, Flow, Agents and Learn. Each place heading uses a rotating Notion triangle disclosure chevron to fold its sources; the folds are kept in `loki.desktop.sidebar`. A footer at the bottom of the sidebar holds Settings (`⌘,`) and the sidebar collapse toggle. Each **source** is a symbol or an agent's face, its name, and a grey count of what waits in it; the active source fills subtly with `--loki-select`. Chats' sources are All Chats, Pinned and Archived; the list keeps a heading per agent, and horizontal database underline tabs (`FilterPills`) under its 44px bar narrow it to **All**, **Waiting**, **Unread** or **Working**; Archived has none. Flow's are Everything and the person's lanes; an agent's
+- **Places.** The sidebar begins with a recessed `Search` trigger (`⌘K`) and a `New Chat` row, then lists Chats, Flow, Agents and Learn. Each place heading uses a rotating Notion triangle disclosure chevron to fold its sources; the folds are kept in `loki.desktop.sidebar`. A footer at the bottom of the sidebar holds Settings (`⌘,`) above the workspace row (`loki` monogram and name). Each **source** is a symbol or an agent's face, its name, and a grey count of what waits in it; the active source fills subtly with `--loki-select`. Chats' sources are All Chats, Pinned and Archived; the list keeps a heading per agent, and horizontal database underline tabs (`FilterPills`) under its 44px bar narrow it to **All**, **Waiting**, **Unread** or **Working**; Archived has none. Flow's are Everything and the person's lanes; an agent's
   lane is the phone's, and on the desktop a saved one reads as Everything. Flow's list carries the same underline tabs
   (`FilterPills`, plan 2026-11-15-1740) by kind: **All**, then **Chats**, **Mail**, **Slack** and **Jira**, each only
   while Flow holds a card of it (the chosen one kept), none with fewer than two; a kind narrows the deck as a lane does,
@@ -341,7 +341,7 @@ Vocabulary (2026-09-27): a conversation in the list is a chat.
 - **Preferences.** In the Mac app Preferences is a window of its own (U18), which a browser tab opens with
   `?window=settings` (and `&page=<id>`) so it can be checked as the Mac draws it; elsewhere a large modal sheet over the whole
   window, styled as Notion's Settings modal: down the left (`bg-loki-panel`), monochrome category icons in clean rows, the active page tinted with `--loki-select` (an ARIA tab list; focus follows the page, ↑↓ stop at the ends); on the right the page, its
-  settings in flat hairline-divided sections (`--loki-border`) and a grey note of one sentence under each section (a setting's own
+  settings grouped under hairline-underlined section headings (`--loki-border`) and a grey note of one sentence under each section (a setting's own
   help is one sentence too; the manual holds the rest, plan 2026-11-15-2358), a duration as a pop-up menu,
   sentence case, confirmations as sheets, a list of things you make (Flow's lanes) as a row each with what it holds
   and Edit…, Add… under the rows and the editor in a sheet (plan 2026-11-15-2359). ⌘, (or ⌘6) toggles it, ⌘1, ⌘2, ⌘4 and ⌘5 close it

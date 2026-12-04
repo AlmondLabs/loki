@@ -232,25 +232,22 @@ export function Places({
             <button
               key={s.id}
               type="button"
-              className="flex h-9 w-full cursor-default items-center justify-center rounded-md border-0 bg-transparent p-0 font-sans text-xs font-normal text-loki-muted hover:bg-loki-hover hover:text-loki-fg aria-[current]:bg-loki-selection aria-[current]:font-semibold aria-[current]:text-loki-fg"
+              className="flex min-h-9 w-full cursor-default flex-col items-center justify-center gap-0.5 rounded-md border-0 bg-transparent px-1 py-1 font-sans text-xs font-normal text-loki-muted hover:bg-loki-hover hover:text-loki-fg aria-[current]:bg-loki-selection aria-[current]:font-semibold aria-[current]:text-loki-fg"
               aria-current={here ? "page" : undefined}
               aria-label={[s.label, live && "working", count > 0 && said].filter(Boolean).join(", ")}
               title={`${s.label} (${s.key})`}
               aria-keyshortcuts={ariaShortcut(s.key)}
               onClick={() => onSelect(s.id)}
             >
-              <span className="relative grid size-6 place-items-center text-inherit [&_svg]:size-4">
-                <Icon name={PLACE_ICON[s.id]} size={18} />
+              <span className="relative grid size-5 flex-none place-items-center text-inherit [&_svg]:size-4">
+                <Icon name={PLACE_ICON[s.id]} size={16} />
                 {live && <span aria-hidden className="loki-list-row-live absolute right-0 bottom-0" />}
-                {count > 0 && (
-                  <span
-                    aria-hidden
-                    className="absolute -top-1 -right-1 rounded-full bg-loki-panel px-1 text-xs leading-none text-loki-fg tabular-nums shadow-low"
-                  >
-                    {countText(count)}
-                  </span>
-                )}
               </span>
+              {count > 0 && (
+                <span aria-hidden className="text-xs leading-none text-loki-muted tabular-nums">
+                  {countText(count)}
+                </span>
+              )}
             </button>
           );
         })}
@@ -260,29 +257,11 @@ export function Places({
   return (
     <div className="flex min-h-0 flex-1 shrink flex-col gap-px overflow-y-auto px-2 pb-3">
       {(onNewChat ?? onSearch) && (
-        <div className="mb-2 flex flex-col gap-1 border-b border-loki-border pb-2">
-          <div className="flex h-8 items-center gap-2 px-2">
-            <span aria-hidden className="grid size-5 flex-none place-items-center rounded-sm bg-loki-fg font-sans text-xs font-bold text-loki-bg">
-              L
-            </span>
-            <span className="flex-1 truncate font-sans text-sm font-semibold text-loki-fg">loki</span>
-            {onNewChat && (
-              <button
-                type="button"
-                className={PLACE_TOOL_CLS}
-                aria-label="New Chat"
-                title={`New Chat (${keyFor("chat.new")})`}
-                aria-keyshortcuts={ariaShortcut(keyFor("chat.new"))}
-                onClick={onNewChat}
-              >
-                <Icon name="compose" size={14} />
-              </button>
-            )}
-          </div>
+        <div className="mb-2 flex flex-col gap-1">
           {onSearch && (
             <button
               type="button"
-              className="flex h-7 w-full cursor-default items-center gap-2 rounded-md border-0 bg-transparent px-2 text-left font-sans text-sm font-normal text-loki-muted hover:bg-loki-hover hover:text-loki-fg"
+              className="flex h-8 w-full cursor-default items-center gap-2 rounded-md border border-loki-border bg-loki-well px-2 text-left font-sans text-sm font-normal text-loki-muted hover:bg-loki-hover hover:text-loki-fg"
               title={`Search (${keyFor("search.open")})`}
               aria-keyshortcuts={ariaShortcut(keyFor("search.open"))}
               onClick={onSearch}
@@ -291,7 +270,22 @@ export function Places({
                 <Icon name="search" size={16} />
               </span>
               <span className="flex-1 truncate">Search</span>
-              <span className="font-mono text-xs text-loki-muted">{keyFor("search.open")}</span>
+              <span className="rounded-sm bg-loki-hover px-1 font-mono text-xs text-loki-muted">{keyFor("search.open")}</span>
+            </button>
+          )}
+          {onNewChat && (
+            <button
+              type="button"
+              className={PLACE_CLS}
+              aria-label="New Chat"
+              title={`New Chat (${keyFor("chat.new")})`}
+              aria-keyshortcuts={ariaShortcut(keyFor("chat.new"))}
+              onClick={onNewChat}
+            >
+              <span className={PLACE_ICON_CLS}>
+                <Icon name="compose" size={16} />
+              </span>
+              <span className="min-w-0 flex-1 truncate">New Chat</span>
             </button>
           )}
         </div>
@@ -391,23 +385,23 @@ export function Places({
 export function SidebarFooter({ compact, onSettings, columnToggle }: { compact: boolean; onSettings: () => void; columnToggle?: ReactNode }) {
   if (compact) {
     return (
-      <div className="flex flex-col items-center gap-1 px-1 py-2">
+      <div className="flex flex-col items-center gap-1 border-t border-loki-border px-1 py-2">
         <button
           type="button"
-          className="flex h-9 w-full cursor-default items-center justify-center rounded-md border-0 bg-transparent p-0 text-loki-muted hover:bg-loki-hover hover:text-loki-fg"
+          className="flex h-8 w-full cursor-default items-center justify-center rounded-md border-0 bg-transparent p-0 text-loki-muted hover:bg-loki-hover hover:text-loki-fg"
           aria-label="Settings"
           title={`Settings (${keyFor("segment.settings")})`}
           aria-keyshortcuts={ariaShortcut(keyFor("segment.settings"))}
           onClick={onSettings}
         >
-          <Icon name="settings" size={18} />
+          <Icon name="settings" size={16} />
         </button>
         {columnToggle}
       </div>
     );
   }
   return (
-    <div className="border-t border-loki-border px-2 py-2">
+    <div className="flex flex-col gap-1 border-t border-loki-border px-2 py-2">
       <button
         type="button"
         className="flex h-7 w-full cursor-default items-center gap-2 rounded-md border-0 bg-transparent px-2 text-left font-sans text-sm font-normal text-loki-muted hover:bg-loki-hover hover:text-loki-fg"
@@ -421,6 +415,12 @@ export function SidebarFooter({ compact, onSettings, columnToggle }: { compact: 
         <span className="flex-1 truncate">Settings</span>
         <span className="font-mono text-xs text-loki-muted">{keyFor("segment.settings")}</span>
       </button>
+      <div className="mt-1 flex h-7 items-center gap-2 border-t border-loki-border px-2 pt-2">
+        <span aria-hidden className="grid size-5 flex-none place-items-center rounded-sm bg-loki-fg font-sans text-xs font-bold text-loki-bg">
+          L
+        </span>
+        <span className="min-w-0 flex-1 truncate font-sans text-xs font-semibold text-loki-fg">loki</span>
+      </div>
     </div>
   );
 }
@@ -439,7 +439,7 @@ export function ColumnToggle({ open, onToggle }: { open: boolean; onToggle: () =
         width: 28,
         height: 28,
         border: "1px solid transparent",
-        borderRadius: "var(--radius-lg)",
+        borderRadius: "var(--radius-md)",
         background: "transparent",
         color: "var(--loki-muted)",
         cursor: "pointer",

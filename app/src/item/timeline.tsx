@@ -284,15 +284,14 @@ function ThreadBody({
         onClick={() => {
           foldAtEnd.current = true;
         }}
-        render={<Button variant="secondary" size="sm" />}
+        render={<Button variant="secondary" size="icon-sm" />}
         className={cn(
-          "absolute inset-s-1/2 -translate-x-1/2 gap-2 rounded-full border-border bg-background px-3 text-foreground shadow-float transition-[translate,scale,opacity] duration-(--spring-smooth-ms) ease-(--spring-smooth) hover:bg-muted hover:text-foreground",
+          "absolute inset-s-1/2 size-7 -translate-x-1/2 rounded-full border border-loki-border bg-loki-fg p-0 text-loki-bg shadow-float transition-[translate,scale,opacity] duration-(--spring-smooth-ms) ease-(--spring-smooth) hover:brightness-95",
           "data-[active=false]:pointer-events-none data-[active=false]:scale-95 data-[active=false]:opacity-0 data-[active=true]:translate-y-0 data-[active=true]:scale-100 data-[active=true]:opacity-100 data-[direction=end]:bottom-4 data-[direction=end]:data-[active=false]:translate-y-full",
         )}
         aria-label={fresh > 0 ? `Jump to ${fresh} new ${fresh === 1 ? "message" : "messages"}` : "Jump to latest"}
       >
-        <ArrowDownIcon data-icon="inline-start" />
-        {fresh > 0 ? `${fresh} New` : "Latest"}
+        <ArrowDownIcon className="size-3.5" aria-hidden />
       </MS.Button>
     </MS.Root>
   );

@@ -168,7 +168,7 @@ export function ModelPill({
     <Chip
       ref={ref}
       data-model-pill=""
-      className="relative min-h-7 min-w-0 flex-initial px-2 font-semibold text-loki-fg in-[.loki-phone]:min-h-9 in-[.loki-phone]:pr-3 in-[.loki-phone]:pl-4 in-[.loki-phone]:after:content-[''] in-[.loki-phone]:after:absolute in-[.loki-phone]:after:-inset-1"
+      className="relative min-h-7 min-w-0 flex-initial border-0 bg-transparent px-2 font-normal text-loki-muted hover:bg-loki-hover hover:text-loki-fg in-[.loki-phone]:min-h-9 in-[.loki-phone]:pr-3 in-[.loki-phone]:pl-4 in-[.loki-phone]:after:content-[''] in-[.loki-phone]:after:absolute in-[.loki-phone]:after:-inset-1"
       onClick={onClick}
       aria-haspopup="dialog"
       aria-expanded={open}

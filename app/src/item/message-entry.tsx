@@ -214,29 +214,20 @@ export const ChatMessage = memo(function ChatMessage({
         data-row="user"
         data-queued={m.queued ? "true" : undefined}
         data-arrived={arrived || undefined}
-        className="group/row is-user group flex w-full flex-col gap-1"
+        className="group/row is-user group flex w-full flex-col items-end gap-1"
         {...hold}
       >
-        <div
-          title={time ?? undefined}
-          className={cn(
-            "flex w-full min-w-0 flex-col gap-2 overflow-hidden rounded-lg border border-loki-border bg-loki-panel px-4 py-3 text-sm text-foreground",
-            m.queued && "border-dashed border-loki-accent",
-          )}
-        >
-          <div className="flex items-center justify-between gap-2 text-xs text-loki-muted">
-            <span className="inline-flex items-center gap-2">
-              <span aria-hidden className="grid size-4 flex-none place-items-center rounded-sm bg-loki-fg text-xs leading-none font-bold text-loki-bg">
-                Y
-              </span>
-              <span className="font-semibold text-loki-fg">You</span>
-            </span>
-            <span className="inline-flex items-center gap-2">
-              {time && <span>{time}</span>}
-              {copyable && <CopyAsMarkdown text={text} />}
-            </span>
+        <div className="flex max-w-[75%] items-start gap-2">
+          {copyable && <CopyAsMarkdown text={text} />}
+          <div
+            title={time ?? undefined}
+            className={cn(
+              "flex min-w-0 flex-col gap-2 overflow-hidden rounded-2xl bg-loki-hover px-4 py-2 text-sm text-foreground",
+              m.queued && "border border-dashed border-loki-accent",
+            )}
+          >
+            <UserContent row={m} />
           </div>
-          <UserContent row={m} />
         </div>
         {m.queued && (
           <div className="flex items-center justify-end gap-1 text-xs text-muted-foreground">

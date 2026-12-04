@@ -638,7 +638,7 @@ export function Shell() {
               top: compactRail ? railTop() : SIDEBAR_INSET,
               bottom: SIDEBAR_INSET,
               width: sidebarShown ? column.sidebar : 0,
-              borderRadius: compactRail && railTop() > 0 ? "0 var(--radius-lg) 0 0" : 0,
+              borderRadius: 0,
               borderTop: compactRail && railTop() > 0 ? "1px solid var(--loki-border)" : undefined,
             }}
           />

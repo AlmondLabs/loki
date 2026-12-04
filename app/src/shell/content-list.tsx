@@ -144,7 +144,7 @@ export function ContentList({
       <ListBar title={title} count={count} line={line} newAction={newAction} hasScope={!!scope} />
       {scope && <div className="flex-none">{scope}</div>}
       {onQuery && <ListSearch label={label} query={query} onQuery={onQuery} />}
-      <div ref={rowsRef} className="loki-content-list-rows min-h-0 flex-1 overflow-y-auto px-1 pt-1 pb-2" data-divided={divided || undefined}>
+      <div ref={rowsRef} className="loki-content-list-rows min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-2" data-divided={divided || undefined}>
         {shown.length === 0 ? (
           <ListEmpty searching={searching} empty={empty} newAction={emptyAction ? newAction : undefined} />
         ) : (
@@ -239,7 +239,7 @@ export function sourceMenuEntries(sources: ListSources): MenuEntry[] {
 function ListSourceSwitch({ sources, heading }: { sources: ListSources; heading: string }) {
   const [open, setOpen] = useState(false);
   const cls =
-    "-ml-1 inline-flex min-w-0 max-w-full cursor-default items-center gap-1 rounded-md border-0 bg-transparent px-1 py-0.5 text-left font-sans text-sm font-bold text-loki-fg hover:bg-loki-hover";
+    "inline-flex min-w-0 max-w-full cursor-default items-center gap-1 rounded-md border-0 bg-transparent px-1 py-0.5 text-left font-sans text-sm font-bold text-loki-fg hover:bg-loki-hover";
   const label = (
     <>
       <span className="min-w-0 truncate">{heading}</span>
@@ -297,7 +297,7 @@ function ListBar({
       data-drag-region=""
     >
       <LeadRoom />
-      <div className="loki-content-list-head mt-0.5 flex min-w-0 flex-col self-start" style={{ gap: 1 }}>
+      <div className="loki-content-list-head mt-0.5 flex min-w-0 flex-1 flex-col self-center" style={{ gap: 1 }}>
         <div className="flex min-w-0 items-baseline gap-2">
           {hasMenu ? (
             <h2 className="m-0 flex min-w-0 text-sm font-bold text-loki-fg">
