@@ -148,6 +148,101 @@ describe("one sidebar in place of the rail (U12)", () => {
     const { SEGMENTS } = await import("../app/src/shell/shortcuts.ts");
     expect(SEGMENTS.map((s) => s.label)).toEqual(["Chats", "Flow", "Goals", "Agents", "Learn", "Preferences"]);
   });
+
+  test("the compact rail renders all five places as icon+label buttons with counts, live dot, and Expand sidebar toggle", async () => {
+    const { createElement } = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { ColumnToggle, Places } = await import("../app/src/shell/sidebar.tsx");
+    const out = renderToStaticMarkup(
+      createElement(Places, {
+        segment: "flow",
+        compact: true,
+        onSelect: () => {},
+        waiting: 4,
+        dueCards: 2,
+        goalsAttention: 1,
+        sources: {
+          agents: {
+            items: [{ id: "a1", title: "friday", count: 0, live: true }],
+            selected: "a1",
+            onSelect: () => {},
+          },
+        },
+      }),
+    );
+    expect([...out.matchAll(/<span class="max-w-full truncate text-xs leading-none">([^<]+)</g)].map((m) => m[1])).toEqual([
+      "Chats",
+      "Flow",
+      "Goals",
+      "Agents",
+      "Learn",
+    ]);
+    expect(out).toContain('aria-current="page"');
+    expect(out).toContain('aria-label="Flow, 4 waiting"');
+    expect(out).toContain('aria-label="Agents, working"');
+    expect(out).toContain("loki-list-row-live");
+    expect(out).toContain("font-normal");
+    expect(out).toContain("aria-[current]:bg-loki-selection");
+    expect(out).toContain("aria-[current]:text-loki-accent");
+
+    const toggleCollapsed = renderToStaticMarkup(createElement(ColumnToggle, { open: false, onToggle: () => {} }));
+    expect(toggleCollapsed).toContain('aria-label="Expand sidebar"');
+    const toggleExpanded = renderToStaticMarkup(createElement(ColumnToggle, { open: true, onToggle: () => {} }));
+    expect(toggleExpanded).toContain('aria-label="Collapse sidebar"');
+  });
+
+  test("the list bar renders a source switcher with menu entries when ListSourcesProvider gives multiple items or an action", async () => {
+    const { createElement } = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { ListSourcesProvider } = await import("../app/src/shell/list-sources.tsx");
+    const { ContentList, sourceMenuEntries } = await import("../app/src/shell/content-list.tsx");
+    let picked = "";
+    let acted = false;
+    const sources = {
+      label: "Chat views",
+      items: [
+        { id: "all", title: "All Chats", icon: "desk" as const, count: 3 },
+        { id: "pinned", title: "Pinned", icon: "pin" as const, count: 0 },
+      ],
+      selected: "all",
+      onSelect: (id: string) => {
+        picked = id;
+      },
+      action: {
+        label: "New Agent",
+        onRun: () => {
+          acted = true;
+        },
+      },
+    };
+    const entries = sourceMenuEntries(sources);
+    expect(entries.map((e) => e.type)).toEqual(["item", "item", "separator", "item"]);
+    expect(entries[0]).toMatchObject({ id: "all", label: "All Chats", checked: true, detail: "3" });
+    expect(entries[1]).toMatchObject({ id: "pinned", label: "Pinned", checked: false });
+    expect(entries[3]).toMatchObject({ id: "action", label: "New Agent" });
+    if (entries[1].type === "item") entries[1].run();
+    if (entries[3].type === "item") entries[3].run();
+    expect(picked).toBe("pinned");
+    expect(acted).toBe(true);
+
+    const html = renderToStaticMarkup(
+      createElement(ListSourcesProvider, {
+        sources,
+        children: createElement(ContentList, {
+          label: "All Chats",
+          title: "All Chats",
+          rows: [],
+          selectedId: null,
+          onSelect: () => {},
+          onEnter: () => {},
+          empty: "None",
+        }),
+      }),
+    );
+    expect(html).toContain('aria-label="Chat views"');
+    expect(html).toContain("All Chats");
+    expect(html).toContain("lucide-chevron-down");
+  });
 });
 
 describe("the chat's toolbar and the sidebar's real material (U13)", () => {

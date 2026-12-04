@@ -179,6 +179,7 @@ export function Places({
   dueCards = 0,
   goalsAttention = 0,
   sources = {},
+  compact = false,
 }: {
   segment: Segment;
   onSelect: (s: Segment) => void;
@@ -186,6 +187,7 @@ export function Places({
   dueCards?: number;
   goalsAttention?: number;
   sources?: Partial<Record<Segment, PlaceSources>>;
+  compact?: boolean;
 }) {
   const [folds, setFolds] = useState(savedFolds);
   const fold = (id: string) => {
@@ -194,6 +196,45 @@ export function Places({
     const store = columnsStore();
     if (store) saveSidebar(store, next);
   };
+  if (compact) {
+    const anyLive = sources.agents?.items.some((it) => it.live) ?? false;
+    return (
+      <div className="flex min-h-0 flex-1 shrink flex-col gap-1 overflow-y-auto px-1 pb-2">
+        {SEGMENTS.filter((s) => s.id !== "settings").map((s) => {
+          const count = s.id === "flow" ? waiting : s.id === "learn" ? dueCards : s.id === "goals" ? goalsAttention : 0;
+          const said = s.id === "flow" ? `${count} waiting` : s.id === "goals" ? `${count} needing focus` : `${count} due`;
+          const live = s.id === "agents" && anyLive;
+          const here = segment === s.id;
+          return (
+            <button
+              key={s.id}
+              type="button"
+              className="flex w-full cursor-default flex-col items-center justify-center gap-0.5 rounded-lg border-0 bg-transparent px-1 py-2 font-sans text-xs font-normal text-loki-fg hover:bg-loki-hover aria-[current]:bg-loki-selection aria-[current]:text-loki-accent"
+              aria-current={here ? "page" : undefined}
+              aria-label={[s.label, live && "working", count > 0 && said].filter(Boolean).join(", ")}
+              title={`${s.label} (${s.key})`}
+              aria-keyshortcuts={ariaShortcut(s.key)}
+              onClick={() => onSelect(s.id)}
+            >
+              <span className="relative grid size-6 place-items-center text-inherit [&_svg]:size-4">
+                <Icon name={PLACE_ICON[s.id]} size={18} />
+                {live && <span aria-hidden className="loki-list-row-live absolute right-0 bottom-0" />}
+                {count > 0 && (
+                  <span
+                    aria-hidden
+                    className="absolute -top-1 -right-1 rounded-full bg-loki-panel px-1 text-xs leading-none text-loki-fg tabular-nums shadow-low"
+                  >
+                    {countText(count)}
+                  </span>
+                )}
+              </span>
+              <span className="max-w-full truncate text-xs leading-none">{s.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
   return (
     <div className="flex min-h-0 flex-1 shrink flex-col gap-px overflow-y-auto px-3 pb-3">
       {SEGMENTS.filter((s) => s.id !== "settings").map((s, groupIndex) => {
@@ -292,9 +333,9 @@ export function ColumnToggle({ open, onToggle }: { open: boolean; onToggle: () =
   return (
     <button
       onClick={onToggle}
-      aria-label={open ? "Hide sidebar" : "Show sidebar"}
+      aria-label={open ? "Collapse sidebar" : "Expand sidebar"}
       aria-pressed={open}
-      title={`${open ? "Hide" : "Show"} sidebar (${keyFor("column.toggle")})`}
+      title={`${open ? "Collapse" : "Expand"} sidebar (${keyFor("column.toggle")})`}
       aria-keyshortcuts={ariaShortcut(keyFor("column.toggle"))}
       className="loki-rail loki-sidebar-toggle grid place-items-center aria-[pressed]:bg-transparent"
       style={{

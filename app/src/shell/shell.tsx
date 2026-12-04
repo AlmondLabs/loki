@@ -45,8 +45,9 @@ import { useShellKeys } from "./use-shell-keys";
 import { KeysSheet } from "./keys-sheet";
 import { useColumn } from "./use-column";
 import { ColumnEdge, ListColumn } from "./list-column";
-import { LIST_MAX, LIST_MIN } from "./columns";
+import { LIST_MAX, LIST_MIN, SIDEBAR_RAIL } from "./columns";
 import { PlaceSlotsProvider } from "./place-columns";
+import { ListSourcesProvider, type ListSources } from "./list-sources";
 import { ChatListView } from "./chat-sidebar";
 import { leaveList, listStop, type ContentListHandle } from "./content-list";
 import {
@@ -364,10 +365,13 @@ export function Shell() {
   const baseModel = useMemo(() => sidebarModel(deskList, catchUp.items, { agents: agentList }), [deskList, catchUp.items, agentList]);
   const sources = useMemo(() => chatSourcesFrom(baseModel, agentList), [baseModel, agentList]);
   const allWaiting = sources.reduce((n, x) => (x.agentId ? n + x.waiting : n), 0);
-  const source =
-    chatSource === ALL_CHATS
-      ? { id: ALL_CHATS, title: "All Chats", agentId: null, waiting: allWaiting }
-      : (sources.find((x) => x.id === chatSource) ?? { id: ALL_CHATS, title: "All Chats", agentId: null, waiting: allWaiting });
+  const source = useMemo(
+    () =>
+      chatSource === ALL_CHATS
+        ? { id: ALL_CHATS, title: "All Chats", agentId: null, waiting: allWaiting }
+        : (sources.find((x) => x.id === chatSource) ?? { id: ALL_CHATS, title: "All Chats", agentId: null, waiting: allWaiting }),
+    [chatSource, sources, allWaiting],
+  );
   const filtering = chatSource !== ARCHIVED_CHATS;
   const shownState: ChatState = filtering ? chatState : "all";
   const chatRows = useMemo(
@@ -451,11 +455,44 @@ export function Shell() {
   const noChat = desk.scope === SHARED_SCOPE || unselected;
   const listSelected = noChat ? null : desk.scope;
   const sidebarShown = layout.sidebarShown;
+  const sidebarMode = layout.sidebarMode;
+  const compactRail = sidebarMode === "rail";
   const leadRoom = sidebarShown && !layout.sidebarOver ? 0 : sidebarLeadRoom();
   const lead = (on: boolean) => (on && leadRoom ? { "data-lead": "", style: { "--loki-lead": `${leadRoom}px` } as CSSProperties } : { style: {} });
   const listLead = lead(layout.listShown);
   const detailLead = lead(!layout.listShown);
   const sidebarLayer = layout.sidebarOver ? 1 : undefined;
+  const placeSources = {
+    chats: {
+      items: [
+        { id: ALL_CHATS, title: "All Chats", icon: "desk" as const, count: allWaiting },
+        ...sources
+          .filter((x) => x.id === PINNED_CHATS || x.id === ARCHIVED_CHATS)
+          .map((x) => ({ id: x.id, title: x.title, icon: x.id === PINNED_CHATS ? ("pin" as const) : ("archive" as const), count: x.waiting })),
+      ],
+      selected: source.id,
+      onSelect: chooseSource,
+    },
+    flow: { ...lanes, onSelect: chooseLane },
+    goals: { ...goalPlaces, onSelect: chooseGoalView },
+    agents: { ...agentPlaces, onSelect: chooseAgent },
+    learn: { ...learnPlaces, onSelect: chooseView },
+  };
+  const chatListSources: ListSources = { label: "Chat views", ...placeSources.chats };
+  const activeListSources: ListSources | null =
+    segment === "flow"
+      ? { label: "Flow lanes", ...placeSources.flow }
+      : segment === "goals"
+        ? { label: "Goal views", ...placeSources.goals }
+        : segment === "agents"
+          ? {
+              label: "Agents",
+              currentTitle: agentPlaces.items.find((a) => a.id === agentPlaces.selected)?.title,
+              ...placeSources.agents,
+            }
+          : segment === "learn"
+            ? { label: "Learn views", ...placeSources.learn }
+            : null;
   const working = chatWorking(catchUp.items);
   const updateLabel = updateItemLabel(update.status);
   const chatKey = (id: string, run: () => void) => {
@@ -601,17 +638,22 @@ export function Shell() {
             }}
           />
           <TitleStrip menuLabels={{ "app.update": updateLabel }} />
-          {column.has && (
+          {column.has && (sidebarMode !== "rail" || !inDesktop) && (
             <span
               style={{
                 position: "absolute",
                 top: sidebarToggleTop(),
-                left: sidebarShown ? sidebarToggleLeftShown(column.sidebar) : sidebarToggleLeft(),
+                left:
+                  sidebarMode === "rail"
+                    ? GLASS_INSET + Math.round((SIDEBAR_RAIL - 28) / 2)
+                    : sidebarShown
+                      ? sidebarToggleLeftShown(column.sidebar)
+                      : sidebarToggleLeft(),
                 zIndex: 2,
               }}
               className="flex gap-1"
             >
-              <ColumnToggle open={column.open} onToggle={column.toggle} />
+              {sidebarMode !== "rail" && <ColumnToggle open={column.expanded} onToggle={column.toggle} />}
               {!inDesktop && <TitleMenu className="loki-browser-menu" labels={{ "app.update": updateLabel }} />}
             </span>
           )}
@@ -620,12 +662,14 @@ export function Shell() {
             shown={sidebarShown}
             width={column.sidebar}
             onWidth={column.setSidebar}
+            resizable={sidebarMode === "full"}
             layer={sidebarLayer}
             left={GLASS_INSET}
             top={GLASS_INSET + GLASS_HEAD}
             head={
               <Places
                 segment={segment}
+                compact={compactRail}
                 onSelect={(s) => {
                   column.dismiss();
                   setSegment(s);
@@ -633,24 +677,10 @@ export function Shell() {
                 waiting={waiting}
                 dueCards={recall.due}
                 goalsAttention={goals.attentionCount}
-                sources={{
-                  chats: {
-                    items: [
-                      { id: ALL_CHATS, title: "All Chats", icon: "desk", count: allWaiting },
-                      ...sources
-                        .filter((x) => x.id === PINNED_CHATS || x.id === ARCHIVED_CHATS)
-                        .map((x) => ({ id: x.id, title: x.title, icon: x.id === PINNED_CHATS ? ("pin" as const) : ("archive" as const), count: x.waiting })),
-                    ],
-                    selected: source.id,
-                    onSelect: chooseSource,
-                  },
-                  flow: { ...lanes, onSelect: chooseLane },
-                  goals: { ...goalPlaces, onSelect: chooseGoalView },
-                  agents: { ...agentPlaces, onSelect: chooseAgent },
-                  learn: { ...learnPlaces, onSelect: chooseView },
-                }}
+                sources={placeSources}
               />
             }
+            foot={compactRail && column.has ? <ColumnToggle open={false} onToggle={column.toggle} /> : undefined}
           />
 
           <div
@@ -673,24 +703,26 @@ export function Shell() {
               className="flex min-h-0 flex-1 flex-col"
               style={{ position: "absolute", inset: 0, visibility: segment === "chats" ? undefined : "hidden" }}
             >
-              <ChatListView
-                ref={chatList}
-                desk={desk}
-                catchUp={catchUp}
-                notice={notice}
-                rows={chatRows}
-                stateFilter={filtering ? { state: chatState, onState: chooseChatState } : undefined}
-                source={source}
-                selected={listSelected}
-                shown={segment === "chats"}
-                onSelect={selectChat}
-                onPrefetch={prefetchScope}
-                onEnter={enterChat}
-                onNew={startNewChat}
-                query={sidebarQuery}
-                onQuery={setSidebarQuery}
-                drafting={drafting}
-              />
+              <ListSourcesProvider sources={chatListSources}>
+                <ChatListView
+                  ref={chatList}
+                  desk={desk}
+                  catchUp={catchUp}
+                  notice={notice}
+                  rows={chatRows}
+                  stateFilter={filtering ? { state: chatState, onState: chooseChatState } : undefined}
+                  source={source}
+                  selected={listSelected}
+                  shown={segment === "chats"}
+                  onSelect={selectChat}
+                  onPrefetch={prefetchScope}
+                  onEnter={enterChat}
+                  onNew={startNewChat}
+                  query={sidebarQuery}
+                  onQuery={setSidebarQuery}
+                  drafting={drafting}
+                />
+              </ListSourcesProvider>
             </div>
             <div
               ref={setListSlot}
@@ -705,7 +737,9 @@ export function Shell() {
             style={{ ...detailLead.style, position: "absolute", top: paneTop(), left: layout.detailLeft, right: 0, bottom: 0 }}
           >
             {(hasList || placeOwner !== undefined) && <div ref={setDetailSlot} style={{ position: "absolute", inset: 0 }} />}
-            <PlaceSlotsProvider slots={placeSlots}>{placeOwner}</PlaceSlotsProvider>
+            <ListSourcesProvider sources={activeListSources}>
+              <PlaceSlotsProvider slots={placeSlots}>{placeOwner}</PlaceSlotsProvider>
+            </ListSourcesProvider>
             <div style={{ position: "absolute", inset: 0, visibility: onChat && !noChat ? "visible" : "hidden" }} aria-hidden={!onChat || noChat}>
               <CanvasPane
                 desk={desk}

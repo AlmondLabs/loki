@@ -10,6 +10,8 @@ export function ListColumn({
   left,
   top,
   head,
+  foot,
+  resizable = true,
   layer,
 }: {
   shown: boolean;
@@ -18,6 +20,8 @@ export function ListColumn({
   left: number;
   top: number;
   head: ReactNode;
+  foot?: ReactNode;
+  resizable?: boolean;
   layer?: number;
 }) {
   return (
@@ -29,7 +33,8 @@ export function ListColumn({
       style={{ top, left, width, zIndex: layer, visibility: shown ? "visible" : "hidden" }}
     >
       {head}
-      <ColumnEdge label="Resize sidebar" min={SIDEBAR_MIN} max={SIDEBAR_MAX} width={width} onWidth={onWidth} shown={shown} />
+      {foot && <div className="flex flex-none flex-col items-center py-2">{foot}</div>}
+      {resizable && <ColumnEdge label="Resize sidebar" min={SIDEBAR_MIN} max={SIDEBAR_MAX} width={width} onWidth={onWidth} shown={shown} />}
     </nav>
   );
 }

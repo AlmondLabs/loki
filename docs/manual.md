@@ -192,17 +192,18 @@ Contrast, and on Linux, the glass is drawn solid with the same shapes. The nativ
 along the top drags the window (double-click zooms). The window title still names what shows — the chat's name,
 "Flow · n waiting", "Agents", "Preferences" — for the Window menu and Mission Control. A window with no chat to reopen opens on Flow when something waits on you, else on your latest chat, else on "No
 Chat Selected" with **New Chat**. On the left, one **sidebar**
-on the Mac's own material, the traffic lights in its top row: its first rows are the places, **Chats**, **Flow**,
-**Agents** and **Learn**, each with a grey count (what waits on you in Flow, the cards due in Learn), the one showing
-filled. Chats lists its sources one level under its row; the other places keep their own list under the places. In
-Chats, the source's chats fill a list beside the sidebar, as Mail's messages do, and the chosen chat fills the rest. ⌃⌘S, as in Mail and Finder (Ctrl B on
-Windows and Linux), or the sidebar button, shows or hides it. On the Mac the button sits at the sidebar's right end, on
-the traffic lights' row, and beside the lights while the sidebar is hidden; elsewhere it stays at the left; drag its edge (or
-focus it and use the arrows) for a width between 200 and 300. The sidebar folds on its own when the window cannot keep
-the detail at least 480 wide beside it and the list; ⌃⌘S then shows it over the window until you choose something in
-it, and widening the window brings back what you chose. Below that the list narrows, to 260 at the least, before
-anything else gives way. With the sidebar folded on the Mac the list starts at the window's left edge, and only its title
-moves aside for the traffic lights and the sidebar button; elsewhere the list starts past the button. A chat's messages
+on the Mac's own material, the traffic lights in its top row: by default it sits as a compact 80 px **rail** showing
+**Chats**, **Flow**, **Goals**, **Agents** and **Learn** as icons with labels, waiting counts, and a green dot when
+an agent is working. In the rail, the list header above the middle column becomes a pop-up switcher (**All Chats ⌄**,
+the active lane, the chosen agent, or the Goals/Learn view) so you can switch sources without expanding the sidebar.
+⌃⌘S, as in Mail and Finder (Ctrl B on Windows and Linux), or the sidebar button at the foot of the rail, expands the
+sidebar to its full width (drag its edge, or focus it and use the arrows, for a width between 200 and 300) where
+each place's sources list directly under it; pressing ⌃⌘S again returns to the compact rail. On the Mac, when expanded,
+the button sits at the sidebar's right end on the traffic lights' row; elsewhere it stays at the left. The full sidebar
+folds back to the rail on its own when the window cannot keep the detail at least 480 wide beside it and the list;
+⌃⌘S then peeks the full sidebar over the window until you choose something in it, and widening the window brings back
+what you chose. Below that the list narrows, to 260 at the least, before anything else gives way, and on very narrow
+browser windows the rail itself hides and the list's title moves aside for the traffic lights and sidebar button. A chat's messages
 and its message box keep a readable width, centred in the space beside the list, as do an email's or a Slack thread's.
 **View › Show / Hide List** (⌃⌘L; Ctrl Shift L on Windows and Linux, where Ctrl L is Focus Message Box) hides the list
 in every place, so the detail takes its room; showing it again brings it back at the width it

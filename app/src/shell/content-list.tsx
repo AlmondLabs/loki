@@ -1,8 +1,11 @@
 import { useEffect, useImperativeHandle, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
-import { Button, EmptyPane, Field, IconButton, LIST_CLS, LeadRoom, ListRow, ListSection, type ListRowProps } from "../components";
-import { Icon, type IconName } from "../shared/icons";
+import { Button, EmptyPane, Field, IconButton, LIST_CLS, LeadRoom, ListRow, ListSection, countText, type ListRowProps } from "../components";
+import { Icon, glyphOf, type IconName } from "../shared/icons";
 import { registerActions } from "./keymap";
 import { createListSelection, heldRows, listKeyOf, type KeyPress, type ListSelection } from "./list-keys";
+import { DrawnMenu } from "./menu-items";
+import { NATIVE_MENUS, popUpMenu, type MenuEntry } from "./native-menu";
+import { useListSources, type ListSources } from "./list-sources";
 
 export interface ContentRow extends Omit<ListRowProps, "onOpen" | "current" | "onMenu" | "rowId" | "tabIndex" | "onKeyDown"> {
   id: string;
@@ -209,16 +212,93 @@ function useHeldRows(rows: readonly ContentRow[], current: string | null, search
   return shown;
 }
 
+export function sourceMenuEntries(sources: ListSources): MenuEntry[] {
+  const entries: MenuEntry[] = sources.items.map((it) => ({
+    type: "item",
+    id: it.id,
+    label: it.title,
+    checked: it.id === sources.selected,
+    detail: it.count > 0 ? countText(it.count) : undefined,
+    icon: it.icon ? glyphOf(it.icon) : undefined,
+    run: () => sources.onSelect(it.id),
+  }));
+  if (sources.action) {
+    const { action } = sources;
+    entries.push({ type: "separator" });
+    entries.push({
+      type: "item",
+      id: "action",
+      label: action.label,
+      icon: glyphOf(action.icon ?? "plus"),
+      run: action.onRun,
+    });
+  }
+  return entries;
+}
+
+function ListSourceSwitch({ sources, heading }: { sources: ListSources; heading: string }) {
+  const [open, setOpen] = useState(false);
+  const cls =
+    "-ml-1 inline-flex min-w-0 max-w-full cursor-default items-center gap-1 rounded-md border-0 bg-transparent px-1 py-0.5 text-left font-sans text-sm font-bold text-loki-fg hover:bg-loki-hover";
+  const label = (
+    <>
+      <span className="min-w-0 truncate">{heading}</span>
+      <Icon name="chevron-down" size={12} className="flex-none text-loki-muted" />
+    </>
+  );
+  if (NATIVE_MENUS) {
+    return (
+      <button
+        type="button"
+        className={cls}
+        aria-label={sources.label}
+        aria-haspopup="menu"
+        onClick={(e) => {
+          const box = e.currentTarget.getBoundingClientRect();
+          void popUpMenu(sourceMenuEntries(sources), { x: box.left, y: box.bottom + 4 }).catch((err: unknown) => console.warn("loki: source menu", err));
+        }}
+      >
+        {label}
+      </button>
+    );
+  }
+  return (
+    <DrawnMenu
+      label={sources.label}
+      entries={sourceMenuEntries(sources)}
+      open={open}
+      onOpenChange={setOpen}
+      anchor="left"
+      width={220}
+      trigger={
+        <button type="button" className={cls} aria-label={sources.label}>
+          {label}
+        </button>
+      }
+    />
+  );
+}
+
 function ListBar({ title, count, line, newAction }: Pick<ContentListProps, "title" | "line" | "newAction"> & { count: number | null }) {
+  const sources = useListSources();
+  const hasMenu = sources !== null && (sources.items.length > 1 || sources.action !== undefined);
+  const heading = sources?.currentTitle ?? title;
+  const subline = sources?.currentTitle ? (line ?? title) : line;
   return (
     <div className="flex min-h-13 flex-none items-center gap-2 py-1 pr-2 pl-4" data-drag-region="">
       <LeadRoom />
       <div className="loki-content-list-head mt-0.5 flex min-w-0 flex-col self-start" style={{ gap: 1 }}>
         <div className="flex min-w-0 items-baseline gap-2">
-          <h2 className="m-0 min-w-0 truncate text-sm font-bold text-loki-fg">{title}</h2>
+          {hasMenu ? (
+            <h2 className="m-0 flex min-w-0 text-sm font-bold text-loki-fg">
+              <ListSourceSwitch sources={sources} heading={heading} />
+            </h2>
+          ) : (
+            <h2 className="m-0 min-w-0 truncate text-sm font-bold text-loki-fg">{title}</h2>
+          )}
           {count !== null && <span className="flex-none text-xs text-loki-muted tabular-nums">{count}</span>}
         </div>
-        {line && <p className="m-0 truncate text-xs text-loki-muted">{line}</p>}
+        {subline && <p className="m-0 truncate text-xs text-loki-muted">{subline}</p>}
       </div>
       <div className="ml-auto flex items-center gap-1">
         {newAction && (
