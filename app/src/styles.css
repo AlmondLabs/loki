@@ -177,15 +177,16 @@ body,
 }
 
 .loki-list-row[aria-current] {
-  background: color-mix(in srgb, var(--loki-selection), var(--loki-fg) 8%);
+  background: var(--loki-selection);
   color: var(--loki-fg);
+  font-weight: 600;
 }
 .loki-list-row[aria-current] .loki-list-row-preview,
 .loki-list-row[aria-current] .loki-list-row-time {
   color: var(--loki-fg);
 }
 .loki-list-item[data-current] .loki-list-row-actions {
-  background: color-mix(in srgb, var(--loki-selection), var(--loki-fg) 8%);
+  background: var(--loki-selection);
 }
 @keyframes loki-live-pulse {
   50% {
@@ -321,7 +322,7 @@ body,
   background: var(--loki-bg);
 }
 .loki-column-edge:is(:hover, :active, :focus-visible) {
-  background: linear-gradient(to right, transparent 2px, var(--loki-accent) 2px, var(--loki-accent) 4px, transparent 4px);
+  background: linear-gradient(to right, transparent 2px, var(--loki-control-border) 2px, var(--loki-control-border) 4px, transparent 4px);
 }
 
 .loki-lead-room {

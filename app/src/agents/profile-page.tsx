@@ -87,27 +87,35 @@ export function ProfilePage({
 
   return (
     <div className="min-w-0" style={{ minHeight: 0, overflowY: "auto", overflowX: "hidden", padding: "24px 20px 48px" }}>
-      <div className="grid gap-6" style={{ maxWidth: 760 }}>
-        <section className="grid grid-cols-[64px_1fr] items-center gap-4">
-          <AgentFace name={d.agent.name} src={avatar} size={64} />
-          <div className="grid min-w-0 gap-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="loki-title loki-title--page loki-truncate" style={{ margin: 0 }}>
-                {d.agent.name}
-              </h2>
-              {d.agent.favourite && (
-                <Meta brass className="inline-flex items-center gap-1">
-                  <Glyph icon={StarIcon} size={12} inline />
-                  Favourite
-                </Meta>
+      <div className="mx-auto grid w-full max-w-3xl gap-6">
+        <section className="border-b border-loki-border pb-5">
+          <div className="flex items-center gap-3">
+            <AgentFace name={d.agent.name} src={avatar} size={48} />
+            <div className="grid min-w-0 gap-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="m-0 min-w-0 truncate text-2xl font-bold text-loki-fg">{d.agent.name}</h2>
+                {d.agent.favourite && (
+                  <Meta brass className="inline-flex items-center gap-1">
+                    <Glyph icon={StarIcon} size={12} inline />
+                    Favourite
+                  </Meta>
+                )}
+              </div>
+              {d.agent.description && (
+                <div style={{ fontSize: "var(--text-sm)", color: "var(--loki-muted)", overflowWrap: "anywhere" }}>{d.agent.description}</div>
               )}
             </div>
-            {d.agent.description && (
-              <div style={{ fontSize: "var(--text-sm)", color: "var(--loki-muted)", overflowWrap: "anywhere" }}>{d.agent.description}</div>
-            )}
-            <Meta wrap>
-              {[running ? "Working now" : "Idle", `${myDesks.length} live chat${myDesks.length === 1 ? "" : "s"}`, modelDisplay, ...bits].join(" · ")}
-            </Meta>
+          </div>
+          <div className="mt-4 grid grid-cols-[112px_minmax(0,1fr)] items-center gap-x-3 gap-y-1 text-xs">
+            <span className="py-0.5 text-loki-muted">Status</span>
+            <span className="inline-flex items-center gap-2 rounded-sm px-1 py-0.5 text-loki-fg">
+              {running && <span aria-hidden className="size-1.5 flex-none rounded-full bg-loki-positive" />}
+              <span>{running ? "Working now" : "Idle"}</span>
+            </span>
+            <span className="py-0.5 text-loki-muted">Chats</span>
+            <span className="rounded-sm px-1 py-0.5 text-loki-fg">{`${myDesks.length} live chat${myDesks.length === 1 ? "" : "s"}`}</span>
+            <span className="py-0.5 text-loki-muted">Model</span>
+            <span className="truncate rounded-sm px-1 py-0.5 text-loki-fg">{[modelDisplay, ...bits].join(" · ")}</span>
           </div>
         </section>
 

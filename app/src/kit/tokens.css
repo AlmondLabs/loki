@@ -18,8 +18,8 @@
   --loki-negative: #ff7369;
   --loki-attention: #529cca;
   --loki-on-attention: #111920;
-  --loki-monogram-top: #555553;
-  --loki-monogram-bottom: #444442;
+  --loki-monogram-top: #4b4b49;
+  --loki-monogram-bottom: #4b4b49;
   --loki-on-monogram: #ffffff;
   --loki-affirm: #1d6fc2;
   --loki-on-affirm: #ffffff;
@@ -73,13 +73,13 @@
 :root[data-theme="light"] {
   color-scheme: light;
   --loki-bg: #ffffff;
-  --loki-panel: #f8f8f7;
-  --loki-panel-header: #f8f8f7;
+  --loki-panel: #f7f7f5;
+  --loki-panel-header: #f7f7f5;
   --loki-surface: #ffffff;
-  --loki-surface-edge: #e9e9e7;
+  --loki-surface-edge: #e3e2df;
   --loki-hover: #efefed;
-  --loki-selection: #e6e5e2;
-  --loki-border: #e9e9e7;
+  --loki-selection: #e8e7e4;
+  --loki-border: #ececeb;
   --loki-control-border: #878681;
   --loki-fg: #37352f;
   --loki-muted: #5c5a55;
@@ -90,8 +90,8 @@
   --loki-negative: #c43b33;
   --loki-attention: #1a6fc4;
   --loki-on-attention: #ffffff;
-  --loki-monogram-top: #706e69;
-  --loki-monogram-bottom: #5c5a55;
+  --loki-monogram-top: #5e5c57;
+  --loki-monogram-bottom: #5e5c57;
   --loki-on-monogram: #ffffff;
   --loki-affirm: #1a6fc4;
   --loki-on-affirm: #ffffff;

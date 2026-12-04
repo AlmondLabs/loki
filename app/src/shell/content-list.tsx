@@ -141,8 +141,8 @@ export function ContentList({
 
   return (
     <section className="flex min-h-0 flex-1 flex-col" aria-label={label}>
-      <ListBar title={title} count={count} line={line} newAction={newAction} />
-      {scope && <div className="flex-none px-1 pb-2">{scope}</div>}
+      <ListBar title={title} count={count} line={line} newAction={newAction} hasScope={!!scope} />
+      {scope && <div className="flex-none">{scope}</div>}
       {onQuery && <ListSearch label={label} query={query} onQuery={onQuery} />}
       <div ref={rowsRef} className="loki-content-list-rows min-h-0 flex-1 overflow-y-auto px-1 pt-1 pb-2" data-divided={divided || undefined}>
         {shown.length === 0 ? (
@@ -279,13 +279,23 @@ function ListSourceSwitch({ sources, heading }: { sources: ListSources; heading:
   );
 }
 
-function ListBar({ title, count, line, newAction }: Pick<ContentListProps, "title" | "line" | "newAction"> & { count: number | null }) {
+function ListBar({
+  title,
+  count,
+  line,
+  newAction,
+  hasScope = false,
+}: Pick<ContentListProps, "title" | "line" | "newAction"> & { count: number | null; hasScope?: boolean }) {
   const sources = useListSources();
   const hasMenu = sources !== null && (sources.items.length > 1 || sources.action !== undefined);
   const heading = sources?.currentTitle ?? title;
   const subline = sources?.currentTitle ? (line ?? title) : line;
   return (
-    <div className="flex min-h-11 flex-none items-center gap-2 border-b border-loki-border py-1 pr-2 pl-4" data-drag-region="">
+    <div
+      className="flex min-h-11 flex-none items-center gap-2 border-b border-loki-border py-1 pr-2 pl-4 data-[scoped]:border-b-0"
+      data-scoped={hasScope || undefined}
+      data-drag-region=""
+    >
       <LeadRoom />
       <div className="loki-content-list-head mt-0.5 flex min-w-0 flex-col self-start" style={{ gap: 1 }}>
         <div className="flex min-w-0 items-baseline gap-2">

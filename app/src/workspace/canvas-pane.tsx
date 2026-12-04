@@ -155,17 +155,17 @@ export function CanvasPane(props: DeskPaneProps) {
   );
   const itemLine = <ToolbarTitle title={pageTitle} breadcrumb={breadcrumb} facts={[]} titleAs="h1" />;
   const pageHeader = (
-    <header className="mb-2 border-b border-loki-border pb-4">
+    <header className="mb-2 border-b border-loki-border pt-4 pb-5">
       <div className="flex items-center gap-3">
-        <AgentFace name={agentName} src={agentId ? avatarUrl(agentId) : null} size={24} />
+        <AgentFace name={agentName} src={agentId ? avatarUrl(agentId) : null} size={32} />
         <h2 className="m-0 min-w-0 truncate text-2xl font-bold text-loki-fg">{pageTitle}</h2>
       </div>
-      <div className="mt-3 grid grid-cols-[96px_minmax(0,1fr)] items-center gap-x-3 gap-y-1 text-xs">
-        <span className="inline-flex items-center gap-1 text-loki-muted">
+      <div className="mt-4 grid grid-cols-[112px_minmax(0,1fr)] items-center gap-x-3 gap-y-1 text-xs">
+        <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
           <BotIcon className="size-3.5" aria-hidden />
           <span>Agent</span>
         </span>
-        <span className="inline-flex min-w-0 items-center gap-2 text-loki-fg">
+        <span className="inline-flex min-w-0 items-center gap-2 rounded-sm px-1 py-0.5 text-loki-fg hover:bg-loki-hover">
           <AgentFace name={agentName} src={agentId ? avatarUrl(agentId) : null} size={16} />
           <span className="truncate font-semibold">{agentName ?? "No agent"}</span>
           {live && (
@@ -177,11 +177,11 @@ export function CanvasPane(props: DeskPaneProps) {
         </span>
         {runtime && (
           <>
-            <span className="inline-flex items-center gap-1 text-loki-muted">
+            <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
               <TagIcon className="size-3.5" aria-hidden />
               <span>Labels</span>
             </span>
-            <span className="inline-flex min-w-0 flex-wrap items-center gap-2">
+            <span className="inline-flex min-w-0 flex-wrap items-center gap-2 rounded-sm px-1 py-0.5 hover:bg-loki-hover">
               <LabelChips labels={chatLabels} list={catchUp.labels.list} onPick={props.onShowLabel} />
               <button
                 type="button"
@@ -196,22 +196,22 @@ export function CanvasPane(props: DeskPaneProps) {
         )}
         {purpose && (
           <>
-            <span className="inline-flex items-center gap-1 text-loki-muted">
+            <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
               <FileTextIcon className="size-3.5" aria-hidden />
               <span>About</span>
             </span>
-            <span className="min-w-0 truncate text-loki-fg" title={purpose}>
+            <span className="min-w-0 truncate rounded-sm px-1 py-0.5 text-loki-fg hover:bg-loki-hover" title={purpose}>
               {purpose}
             </span>
           </>
         )}
         {links && (
           <>
-            <span className="inline-flex items-center gap-1 text-loki-muted">
+            <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
               <LinkIcon className="size-3.5" aria-hidden />
               <span>Linked</span>
             </span>
-            <span className="min-w-0">{links}</span>
+            <span className="min-w-0 rounded-sm px-1 py-0.5">{links}</span>
           </>
         )}
       </div>
