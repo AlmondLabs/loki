@@ -92,8 +92,7 @@ export function LearnColumn({ view, children }: { view: LearnView; children: Rea
 const DETAIL: CSSProperties = {
   background: "var(--loki-panel)",
   border: "1px solid var(--loki-border)",
-  borderRadius: "var(--radius-xl)",
-  boxShadow: "var(--loki-shadow-sheet)",
+  borderRadius: "var(--radius-lg)",
   padding: "16px 24px",
 };
 const DETAIL_LAYOUT = "grid gap-4";

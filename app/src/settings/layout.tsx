@@ -26,19 +26,15 @@ export function Fact({ label, value, mono = false }: { label: string; value: Rea
   );
 }
 
-export const SETTINGS_BLOCK_CLS = "rounded-xl border border-loki-border bg-loki-bg px-3 divide-y divide-loki-border";
+export const SETTINGS_BLOCK_CLS = "border-t border-loki-border divide-y divide-loki-border";
 
 export function Block({ title, help, children }: { title?: string; help?: string; children: React.ReactNode }) {
   return (
     <section className="grid">
-      {title && (
-        <h4 className="loki-title" style={{ margin: "0 0 8px", fontSize: "var(--text-sm)" }}>
-          {title}
-        </h4>
-      )}
+      {title && <h4 className="m-0 mb-2 text-sm font-semibold text-loki-fg">{title}</h4>}
       <div className={SETTINGS_BLOCK_CLS}>{children}</div>
       {help && (
-        <div className="loki-meta loki-meta--wrap" style={{ marginTop: 8, paddingInline: 12, lineHeight: 1.45 }}>
+        <div className="loki-meta loki-meta--wrap" style={{ marginTop: 8, lineHeight: 1.45 }}>
           {sentence(help)}
         </div>
       )}

@@ -1,4 +1,16 @@
-import { CheckIcon, MessageSquareIcon, PauseIcon, PencilIcon, PlayIcon, Trash2Icon } from "lucide-react";
+import {
+  BotIcon,
+  CalendarIcon,
+  CheckIcon,
+  ClockIcon,
+  LayersIcon,
+  MessageSquareIcon,
+  PauseIcon,
+  PencilIcon,
+  PlayIcon,
+  TargetIcon,
+  Trash2Icon,
+} from "lucide-react";
 import { useState } from "react";
 import {
   CADENCE_LABEL,
@@ -15,7 +27,6 @@ import {
 import { Button, Chip, Field, Meta, PANE_LINE_CLS, PANE_TRAILING_CLS } from "../components";
 import { useNow } from "../components/use-now";
 import { ToolbarGroup, ToolbarTitle, type ToolbarMove } from "../item/toolbar";
-import type { ItemProperty } from "../item/item-view";
 import { ago } from "../shared/ago";
 import { Glyph } from "../shared/icons";
 import { goalHealthTone } from "./views";
@@ -26,21 +37,6 @@ const TONE_COLOR = {
   brass: "var(--loki-accent)",
   muted: "var(--loki-muted)",
 } as const;
-
-function goalFacts(goal: Goal, health: ReturnType<typeof goalHealth>, owner: string | null): ItemProperty[] {
-  return [
-    { key: "status", label: HORIZON_LABEL[goal.horizon], editable: false },
-    {
-      key: "status",
-      label: health.label,
-      editable: false,
-      ...(health.state === "quiet" || health.state === "at_risk" ? { tone: "attention" as const } : {}),
-    },
-    { key: "status", label: `Cadence ${CADENCE_LABEL[goal.cadence].toLowerCase()}`, editable: false },
-    ...(owner ? [{ key: "status" as const, label: owner, editable: false }] : []),
-    ...(goal.target_date ? [{ key: "status" as const, label: `Target ${goal.target_date}`, editable: false }] : []),
-  ];
-}
 
 function goalMoves(
   goal: Goal,
@@ -116,30 +112,111 @@ export function GoalDetail({
   const habitWeek = goal.lead_habit ? weeklyHabitProgress(goal.lead_habit, new Date(now), timezone) : null;
   const chatAgentId = goal.agent_id ?? (agents.length > 0 ? agents[0].id : null);
 
+  const breadcrumb = (
+    <>
+      <span>Goals</span>
+      <span>/</span>
+    </>
+  );
+
   return (
-    <div className="flex flex-1 flex-col min-h-0">
+    <div className="flex min-h-0 flex-1 flex-col bg-loki-bg">
       <header className="loki-pane-header">
         <div className={PANE_LINE_CLS} style={{ gridArea: "line" }} data-drag-region="">
-          <ToolbarTitle title={goal.title} facts={goalFacts(goal, health, owner)} titleAs="h1" />
+          <ToolbarTitle title={goal.title} breadcrumb={breadcrumb} facts={[]} titleAs="h1" />
         </div>
         <div className={PANE_TRAILING_CLS} style={{ gridArea: "tools" }}>
           <ToolbarGroup label="Goal actions" moves={goalMoves(goal, { onWork, onEdit, onToggleStatus, onAdopt, onDelete })} />
         </div>
       </header>
 
-      <div className="flex-1 min-h-0 overflow-y-auto px-5 pt-5 pb-8">
-        <div className="grid gap-4" style={{ maxWidth: 760 }}>
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-6 pb-12">
+        <div className="mx-auto grid w-full max-w-3xl gap-6">
+          <header className="border-b border-loki-border pb-5">
+            <div className="flex items-center gap-3">
+              <span className="grid size-8 flex-none place-items-center rounded-md border border-loki-border bg-loki-panel text-loki-fg">
+                <TargetIcon className="size-4" aria-hidden />
+              </span>
+              <h2 className="m-0 min-w-0 truncate text-2xl font-bold text-loki-fg">{goal.title}</h2>
+            </div>
+            <div className="mt-4 grid grid-cols-[112px_minmax(0,1fr)] items-center gap-x-3 gap-y-1 text-xs">
+              <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
+                <CheckIcon className="size-3.5" aria-hidden />
+                <span>Status</span>
+              </span>
+              <span className="inline-flex min-w-0 flex-wrap items-center gap-2 rounded-sm px-1 py-0.5">
+                <Chip static tone={TONE_COLOR[tone]}>
+                  {health.label}
+                </Chip>
+                <Meta>{STATUS_LABEL[goal.status]}</Meta>
+                {goal.last_touched_at && <Meta>{`Moved ${ago(goal.last_touched_at, now)}`}</Meta>}
+              </span>
+              <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
+                <LayersIcon className="size-3.5" aria-hidden />
+                <span>Horizon</span>
+              </span>
+              <span className="rounded-sm px-1 py-0.5 text-loki-fg">{HORIZON_LABEL[goal.horizon]}</span>
+              <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
+                <ClockIcon className="size-3.5" aria-hidden />
+                <span>Cadence</span>
+              </span>
+              <span className="rounded-sm px-1 py-0.5 text-loki-fg">{CADENCE_LABEL[goal.cadence]}</span>
+              {owner && (
+                <>
+                  <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
+                    <BotIcon className="size-3.5" aria-hidden />
+                    <span>Owner</span>
+                  </span>
+                  <span className="truncate rounded-sm px-1 py-0.5 font-semibold text-loki-fg">{owner}</span>
+                </>
+              )}
+              {goal.target_date && (
+                <>
+                  <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
+                    <CalendarIcon className="size-3.5" aria-hidden />
+                    <span>Target</span>
+                  </span>
+                  <span className="rounded-sm px-1 py-0.5 text-loki-fg">{goal.target_date}</span>
+                </>
+              )}
+              {ancestors.length > 0 && (
+                <>
+                  <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
+                    <TargetIcon className="size-3.5" aria-hidden />
+                    <span>Supports</span>
+                  </span>
+                  <span className="flex flex-wrap items-center gap-1 rounded-sm px-1 py-0.5">
+                    {ancestors.map((ancestor, idx) => (
+                      <span key={ancestor.id} className="inline-flex items-center gap-1">
+                        {idx > 0 && <Meta>›</Meta>}
+                        <Button size="sm" bare tone="brass" onClick={() => onSelectGoal(ancestor.id)}>
+                          {ancestor.title}
+                        </Button>
+                      </span>
+                    ))}
+                  </span>
+                </>
+              )}
+              {goal.chat_id && chatAgentId && (
+                <>
+                  <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
+                    <MessageSquareIcon className="size-3.5" aria-hidden />
+                    <span>Chat</span>
+                  </span>
+                  <span className="rounded-sm px-1 py-0.5">
+                    <Button size="sm" bare tone="brass" onClick={() => onOpenChat(chatAgentId, goal.chat_id ?? "")}>
+                      Open Chat
+                    </Button>
+                  </span>
+                </>
+              )}
+            </div>
+          </header>
+
           {goal.status === "suggested" && <GoalSuggestedBanner onDelete={onDelete} onAdopt={onAdopt} />}
-          <GoalSummaryCard
-            goal={goal}
-            healthLabel={health.label}
-            toneColor={TONE_COLOR[tone]}
-            now={now}
-            ancestors={ancestors}
-            chatAgentId={chatAgentId}
-            onOpenChat={onOpenChat}
-            onSelectGoal={onSelectGoal}
-          />
+          <div className="grid gap-4">
+            <GoalNotes goal={goal} showEmpty />
+          </div>
           {goal.lead_habit && habitWeek && <GoalHabitCard label={goal.lead_habit.label} week={habitWeek} onToggleHabit={onToggleHabit} />}
           {showChildrenCard && (
             <GoalChildrenCard
@@ -158,7 +235,8 @@ export function GoalDetail({
   );
 }
 
-const GOAL_CARD = "rounded-xl border border-loki-border bg-loki-panel p-4";
+const GOAL_CARD = "rounded-lg border border-loki-border bg-loki-panel p-4";
+const GOAL_SECTION = "border-t border-loki-border pt-5";
 const GOAL_BODY = "m-0 text-sm leading-normal text-loki-fg whitespace-pre-wrap wrap-anywhere";
 export const GOAL_SUBROW =
   "flex cursor-pointer items-center justify-between gap-2 rounded-md border border-loki-border bg-loki-well px-3 py-2 text-left text-sm text-loki-fg transition-colors hover:bg-loki-hover";
@@ -211,61 +289,6 @@ export function GoalNotes({ goal, showEmpty = false }: { goal: Goal; showEmpty?:
         <Meta wrap>Add an outcome, next step, or obstacle so loki can prep concrete moves for you.</Meta>
       )}
     </>
-  );
-}
-
-function GoalSummaryCard({
-  goal,
-  healthLabel,
-  toneColor,
-  now,
-  ancestors,
-  chatAgentId,
-  onOpenChat,
-  onSelectGoal,
-}: {
-  goal: Goal;
-  healthLabel: string;
-  toneColor: string;
-  now: number;
-  ancestors: readonly Goal[];
-  chatAgentId: string | null;
-  onOpenChat: (agentId: string, conversationId: string) => void;
-  onSelectGoal: (id: string) => void;
-}) {
-  return (
-    <div className={`${GOAL_CARD} grid gap-3`}>
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Chip static tone={toneColor}>
-            {healthLabel}
-          </Chip>
-          <Meta>{STATUS_LABEL[goal.status]}</Meta>
-          {goal.last_touched_at && <Meta>{`Last moved ${ago(goal.last_touched_at, now)}`}</Meta>}
-        </div>
-        {goal.chat_id && chatAgentId && (
-          <Button size="sm" bare tone="brass" onClick={() => onOpenChat(chatAgentId, goal.chat_id ?? "")}>
-            Open Chat
-          </Button>
-        )}
-      </div>
-
-      {ancestors.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1">
-          <Meta>Supports</Meta>
-          {ancestors.map((ancestor, idx) => (
-            <span key={ancestor.id} className="inline-flex items-center gap-1">
-              {idx > 0 && <Meta>›</Meta>}
-              <Button size="sm" bare tone="brass" onClick={() => onSelectGoal(ancestor.id)}>
-                {ancestor.title}
-              </Button>
-            </span>
-          ))}
-        </div>
-      )}
-
-      <GoalNotes goal={goal} showEmpty />
-    </div>
   );
 }
 
@@ -336,7 +359,7 @@ export function GoalChildrenCard({
 }) {
   const indent = (depth: number) => (touch ? (depth >= 3 ? "pl-8" : depth === 2 ? "pl-4" : "") : depth >= 3 ? "ml-8" : depth === 2 ? "ml-4" : "");
   return (
-    <div className={`${GOAL_CARD} grid gap-2`}>
+    <div className={`${GOAL_SECTION} grid gap-2`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="grid gap-0.5">
           <span className="loki-label">Supporting goals</span>
@@ -398,7 +421,7 @@ export function GoalProgressCard({
   };
 
   return (
-    <div className={`${GOAL_CARD} grid gap-3`}>
+    <div className={`${GOAL_SECTION} grid gap-3`}>
       <span className="loki-label">Progress and evidence</span>
       <div className={touch ? "grid gap-2" : "flex items-center gap-2"}>
         <Field

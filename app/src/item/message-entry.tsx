@@ -225,7 +225,12 @@ export const ChatMessage = memo(function ChatMessage({
           )}
         >
           <div className="flex items-center justify-between gap-2 text-xs text-loki-muted">
-            <span className="font-semibold text-loki-fg">You</span>
+            <span className="inline-flex items-center gap-2">
+              <span aria-hidden className="grid size-4 flex-none place-items-center rounded-sm bg-loki-fg text-xs leading-none font-bold text-loki-bg">
+                Y
+              </span>
+              <span className="font-semibold text-loki-fg">You</span>
+            </span>
             <span className="inline-flex items-center gap-2">
               {time && <span>{time}</span>}
               {copyable && <CopyAsMarkdown text={text} />}

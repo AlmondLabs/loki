@@ -35,7 +35,7 @@ export const AgentTurn = memo(function AgentTurn({
         <header className="flex items-center gap-2 text-xs text-muted-foreground">
           {took && <span>Worked {took}</span>}
           {state !== "done" && (
-            <Badge variant="outline" data-state={state} className={look.className}>
+            <Badge variant="secondary" data-state={state} className={`border-0 bg-loki-panel font-normal ${look.className}`}>
               {state === "working" && <Loader2Icon className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />}
               {state === "needs you" && <span aria-hidden className="size-1.5 rounded-full bg-loki-attention" />}
               {said}

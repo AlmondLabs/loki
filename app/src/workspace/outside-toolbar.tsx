@@ -13,6 +13,7 @@ import type { ThreadState } from "./outside-card";
 import { ARCHIVE_TITLE, CAME_FROM, HANDOFF_TITLE, LATER_TITLE, MARK, READ_TITLE, disconnectedText, mendLabel, ticketAddress } from "./outside-words";
 
 const FLAG_WORDS: Record<ItemFlag, string> = { unread: "Unread", starred: "Starred", mentions_you: "Mentions you", changed: "Changed" };
+const PROVIDER_BREADCRUMB: Record<OutsideFacts["provider"], string> = { gmail: "Mail", slack: "Slack", jira: "Jira" };
 
 export function OutsideItemHeader({
   facts,
@@ -46,6 +47,14 @@ export function OutsideItemHeader({
       <CardFace name={who} src={facts.sender_avatar ?? null} mark={MARK[facts.provider]} />
       <ToolbarTitle
         title={view.header.title}
+        breadcrumb={
+          <>
+            <span>Flow</span>
+            <span>/</span>
+            <span>{PROVIDER_BREADCRUMB[facts.provider]}</span>
+            <span>/</span>
+          </>
+        }
         facts={line}
         extra={
           <OutsideHeadLine facts={facts} what={facts.provider === "slack" ? who : null} went={went} cameBack={cameBack} flash={flash} lead={line.length > 0} />

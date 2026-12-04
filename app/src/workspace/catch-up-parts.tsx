@@ -173,6 +173,12 @@ export function ChatItemHeader({
       <LeadRoom />
       <ToolbarTitle
         title={view.title}
+        breadcrumb={
+          <>
+            <span>Flow</span>
+            <span>/</span>
+          </>
+        }
         facts={view.properties}
         onOpen={open}
         openTitle={`Open Chat (${deckKey("flow.open", moves.typing)})`}

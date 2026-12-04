@@ -2,10 +2,11 @@ import { useState } from "react";
 
 export function AgentFace({ name, src, size = 20 }: { name: string | null | undefined; src: string | null; size?: number }) {
   const [broken, setBroken] = useState(false);
+  const radius = size >= 40 ? "var(--radius-lg)" : size >= 22 ? "var(--radius-md)" : "var(--radius-sm)";
   const style: React.CSSProperties = {
     width: size,
     height: size,
-    borderRadius: "50%",
+    borderRadius: radius,
     flex: "0 0 auto",
     objectFit: "cover",
     background: "var(--loki-well)",
@@ -65,10 +66,10 @@ export function AgentChip({ name, size = "var(--text-xs)" }: { name: string | nu
         fontSize: size,
         fontWeight: 600,
         padding: "1px 8px",
-        borderRadius: "var(--loki-radius-pill)",
+        borderRadius: "var(--radius-sm)",
         color: "var(--loki-fg)",
-        background: `color-mix(in oklab, ${label} 14%, transparent)`,
-        border: `1px solid color-mix(in oklab, ${label} 40%, transparent)`,
+        background: `color-mix(in oklab, ${label} 16%, transparent)`,
+        border: 0,
         whiteSpace: "nowrap",
       }}
     >

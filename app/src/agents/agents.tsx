@@ -334,7 +334,19 @@ export function useAgentsPlace({
   const header = (tabs: boolean) => (
     <PaneHeader
       title={name}
-      line={<ToolbarTitle title={name} facts={said(AGENT_PAGE_HINT[page])} titleAs="h1" />}
+      line={
+        <ToolbarTitle
+          title={name}
+          breadcrumb={
+            <>
+              <span>Agents</span>
+              <span>/</span>
+            </>
+          }
+          facts={said(AGENT_PAGE_HINT[page])}
+          titleAs="h1"
+        />
+      }
       tabs={tabs ? PAGE_TABS : undefined}
       tab={page}
       onTab={pick}

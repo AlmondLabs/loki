@@ -260,7 +260,7 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field({ s
         data-slot="input-group"
         role="group"
         className={cx(
-          "group/input-group relative flex h-7 w-full min-w-0 items-center rounded-md border border-loki-border bg-loki-well focus-within:border-loki-control-border",
+          "group/input-group relative flex h-7 w-full min-w-0 items-center rounded-md border border-loki-border bg-loki-panel focus-within:border-loki-control-border",
           className,
         )}
         style={style}
@@ -664,13 +664,13 @@ export function Empty({ title, children, card, className, ...rest }: HTMLAttribu
     <div
       className={cx(
         "mx-auto text-center text-loki-muted",
-        card ? "max-w-none rounded-xl border border-loki-border bg-loki-panel p-8" : "max-w-md",
+        card ? "max-w-none rounded-lg border border-loki-border bg-loki-panel p-6" : "max-w-md",
         "[&_button]:mt-3 [&_p]:mt-2 [&_p]:mb-0 [&_p]:text-sm [&_p]:leading-relaxed",
         className,
       )}
       {...rest}
     >
-      <Title className="text-2xl leading-tight">{title}</Title>
+      <Title className="text-base leading-tight font-semibold text-loki-fg">{title}</Title>
       {children}
     </div>
   );
@@ -931,13 +931,13 @@ export function ListSection({
 }) {
   const inner = (
     <>
-      {onToggle && <Icon name="chevron-down" size={12} className={cx("transition-transform duration-120", !open && "-rotate-90")} />}
+      {onToggle && <Icon name="chevron-right" size={12} className={cx("transition-transform duration-120", open ? "rotate-90" : "rotate-0")} />}
       {face ?? (icon && <Icon name={icon} size={14} />)}
       <span className="min-w-0 truncate">{title}</span>
       {count != null && count > 0 && <span className="text-xs font-normal text-loki-muted">{countText(count)}</span>}
     </>
   );
-  const toggleCls = "flex items-center gap-1 w-full box-border py-1 px-3 border-0 rounded-md bg-transparent text-loki-muted text-sm font-semibold text-left";
+  const toggleCls = "flex items-center gap-1 w-full box-border py-1 px-2 border-0 rounded-md bg-transparent text-loki-muted text-xs font-semibold text-left";
   return (
     <section className="m-0 mb-2" aria-label={title}>
       <div className="group/sec flex items-center gap-1 min-h-7 pr-1">
@@ -1095,8 +1095,12 @@ export function EmptyPane({ icon, title, children, className, ...rest }: HTMLAtt
   return (
     <div className={cx("grid min-h-0 flex-1 place-items-center box-border px-6 py-8", className)} {...rest}>
       <div className="mx-auto max-w-md text-center text-loki-muted [&_button]:mt-3 [&_p]:mt-2 [&_p]:mb-0 [&_p]:text-sm [&_p]:leading-relaxed">
-        {icon && <Icon name={icon} size={28} className="mx-auto mb-3 text-loki-muted" />}
-        <Title className="text-2xl leading-tight">{title}</Title>
+        {icon && (
+          <div className="mx-auto mb-3 grid size-10 place-items-center rounded-lg border border-loki-border bg-loki-panel text-loki-muted">
+            <Icon name={icon} size={20} />
+          </div>
+        )}
+        <Title className="text-base leading-tight font-semibold text-loki-fg">{title}</Title>
         {children}
       </div>
     </div>

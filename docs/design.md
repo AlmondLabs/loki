@@ -341,7 +341,7 @@ Vocabulary (2026-09-27): a conversation in the list is a chat.
 - **Preferences.** In the Mac app Preferences is a window of its own (U18), which a browser tab opens with
   `?window=settings` (and `&page=<id>`) so it can be checked as the Mac draws it; elsewhere a large modal sheet over the whole
   window, styled as Notion's Settings modal: down the left (`bg-loki-panel`), monochrome category icons in clean rows, the active page tinted with `--loki-select` (an ARIA tab list; focus follows the page, ↑↓ stop at the ends); on the right the page, its
-  settings in hairline-bordered groups (`bg-loki-bg` / `--loki-border`) and a grey note of one sentence under each group (a setting's own
+  settings in flat hairline-divided sections (`--loki-border`) and a grey note of one sentence under each section (a setting's own
   help is one sentence too; the manual holds the rest, plan 2026-11-15-2358), a duration as a pop-up menu,
   sentence case, confirmations as sheets, a list of things you make (Flow's lanes) as a row each with what it holds
   and Edit…, Add… under the rows and the editor in a sheet (plan 2026-11-15-2359). ⌘, (or ⌘6) toggles it, ⌘1, ⌘2, ⌘4 and ⌘5 close it

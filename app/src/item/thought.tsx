@@ -1,5 +1,5 @@
 import { Collapsible } from "@base-ui/react/collapsible";
-import { BrainIcon, ChevronDownIcon } from "lucide-react";
+import { BrainIcon, ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
 import { Streamdown } from "streamdown";
 import type { TranscriptRow } from "../../../core/attention/transcript.ts";
@@ -21,12 +21,12 @@ export function Thought({ rows }: { rows: readonly TranscriptRow[] }) {
   if (!t) return null;
   return (
     <Collapsible.Root data-thought open={open} onOpenChange={setOpen} className="not-prose mb-2">
-      <Collapsible.Trigger className="flex w-full items-center gap-2 text-xs text-muted-foreground hover:text-foreground">
-        <BrainIcon className="size-4" />
+      <Collapsible.Trigger className="flex w-fit items-center gap-2 rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-loki-hover hover:text-foreground">
+        <ChevronRightIcon className={`size-3.5 transition-transform ${open ? "rotate-90" : "rotate-0"}`} />
+        <BrainIcon className="size-3.5" />
         <span>{thoughtWords(t.seconds)}</span>
-        <ChevronDownIcon className={`size-4 transition-transform ${open ? "rotate-180" : "rotate-0"}`} />
       </Collapsible.Trigger>
-      <Collapsible.Panel className="mt-2 text-xs text-muted-foreground outline-hidden">
+      <Collapsible.Panel className="mt-1 ml-2 border-l border-loki-border pl-4 text-xs text-muted-foreground outline-hidden">
         <Streamdown className="size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">{t.text}</Streamdown>
       </Collapsible.Panel>
     </Collapsible.Root>

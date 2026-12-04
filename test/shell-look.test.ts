@@ -42,9 +42,9 @@ describe("search, sheets, menus and floating chips on Notion surfaces", () => {
 });
 
 describe("Preferences and every tab row on Notion", () => {
-  test("settings sit in a rounded group and a segmented control raises its chosen value", () => {
+  test("settings sit in a hairline-divided section and a segmented control raises its chosen value", () => {
     const layout = readFileSync(join(APP, "settings", "layout.tsx"), "utf8");
-    expect(layout).toContain("rounded-xl");
+    expect(layout).toContain("border-t border-loki-border divide-y divide-loki-border");
     expect(layout).toContain("aria-[pressed=true]:bg-loki-segment");
   });
 

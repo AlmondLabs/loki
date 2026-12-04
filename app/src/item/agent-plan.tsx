@@ -1,7 +1,7 @@
 import { Collapsible } from "@base-ui/react/collapsible";
-import { CheckCircle2Icon, ChevronsUpDownIcon, CircleDotIcon, CircleIcon } from "lucide-react";
+import { CheckCircle2Icon, ChevronRightIcon, CircleDotIcon, CircleIcon } from "lucide-react";
+import { useState } from "react";
 import type { PlanItem } from "../../../core/attention/transcript.ts";
-import { Button } from "@/ui/button";
 import { cn } from "@/lib/utils";
 
 const MARK: Record<PlanItem["status"], { Icon: typeof CircleIcon; className: string; word: string }> = {
@@ -13,28 +13,29 @@ const MARK: Record<PlanItem["status"], { Icon: typeof CircleIcon; className: str
 export const planProgress = (items: readonly PlanItem[]): string => `${items.filter((i) => i.status === "completed").length} of ${items.length} done`;
 
 export function AgentPlan({ items }: { items: readonly PlanItem[] }) {
+  const [open, setOpen] = useState(false);
   return (
     <Collapsible.Root
       data-plan
-      defaultOpen={false}
-      className="flex flex-col gap-2 overflow-hidden rounded-xl bg-card py-3 text-sm text-card-foreground ring-1 ring-foreground/10"
+      open={open}
+      onOpenChange={setOpen}
+      className="flex flex-col gap-2 overflow-hidden rounded-lg border border-loki-border bg-loki-panel py-3 text-sm text-loki-fg"
     >
-      <div className="flex items-start justify-between gap-1 px-4">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <div className="text-sm leading-snug font-semibold">Plan</div>
-          <div className="text-xs text-balance text-muted-foreground">{planProgress(items)}</div>
-        </div>
-        <Collapsible.Trigger className="size-7" render={<Button size="icon" variant="ghost" />}>
-          <ChevronsUpDownIcon className="size-4" />
-          <span className="sr-only">Toggle plan</span>
-        </Collapsible.Trigger>
-      </div>
+      <Collapsible.Trigger className="flex w-full cursor-pointer items-center gap-2 border-0 bg-transparent px-4 py-0 text-left">
+        <ChevronRightIcon className={`size-3.5 flex-none text-loki-muted transition-transform ${open ? "rotate-90" : "rotate-0"}`} />
+        <span className="text-sm leading-snug font-semibold">Plan</span>
+        <span className="ml-auto text-xs text-balance text-muted-foreground">{planProgress(items)}</span>
+      </Collapsible.Trigger>
       <Collapsible.Panel className="px-4">
-        <ol className="m-0 flex list-none flex-col gap-2 p-0">
+        <ol className="m-0 flex list-none flex-col gap-2 p-0 pl-4">
           {items.map((item, i) => {
             const mark = MARK[item.status];
             return (
-              <li key={i} data-status={item.status} className={cn("flex items-start gap-2 text-sm", item.status === "completed" && "text-muted-foreground")}>
+              <li
+                key={i}
+                data-status={item.status}
+                className={cn("flex items-start gap-2 text-sm", item.status === "completed" && "text-muted-foreground line-through")}
+              >
                 <mark.Icon aria-label={mark.word} className={cn("mt-0.5 size-4 shrink-0", mark.className)} />
                 <span className="min-w-0">{item.content}</span>
               </li>
