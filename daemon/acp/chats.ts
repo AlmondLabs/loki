@@ -253,14 +253,16 @@ export class AcpChats {
       this.live.delete(k);
     }
     const prefix = `${k}\u0000`;
+    const closing: Array<Promise<void>> = [];
     for (const [s, d] of [...this.deferred]) {
       if (!s.startsWith(prefix)) continue;
       this.deferred.delete(s);
       if (d.sessionId) {
         this.deferredSessions.delete(d.sessionId);
-        await this.closeRemoteSession(d.agent, d.sessionId, d.epoch);
+        closing.push(this.closeRemoteSession(d.agent, d.sessionId, d.epoch));
       }
     }
+    await Promise.all(closing);
     this.deps.forgetChat?.(agentId, conversationId);
   }
 
