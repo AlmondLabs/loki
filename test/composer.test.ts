@@ -58,9 +58,9 @@ describe("the phone's message box's bottom row", () => {
     expect(html).not.toContain("reasoning effort:");
   });
 
-  test("the permission mode sits beside the model pill, inside the box, not in the row under it", () => {
+  test("the permission mode sits on the left and the model pill sits beside send inside the box", () => {
     const html = conversation(true, "", { mode: "standard" });
-    expect(barLabels(html)).toEqual(["Attach Files", "Model: Opus 5.5, medium effort", "standard, permission mode", "Send"]);
+    expect(barLabels(html)).toEqual(["Attach Files", "standard, permission mode", "Model: Opus 5.5, medium effort", "Send"]);
     expect(html).not.toContain('data-approve-footer=""');
   });
 
@@ -113,9 +113,9 @@ describe("the desktop's message box", () => {
     expect(must(/<button[^>]*aria-label="Send"[^>]*>/.exec(typed), "the Send button")[0]).not.toContain('disabled=""');
   });
 
-  test("the permission mode sits in the unified bar beside the model pill", () => {
+  test("the permission mode sits on the left and the model pill sits beside send in the unified bar", () => {
     const html = conversation(false, "", { mode: "standard" });
-    expect(barLabels(html)).toEqual(["Attach Files", "Model: Opus 5.5, medium effort", "standard, permission mode", "Send"]);
+    expect(barLabels(html)).toEqual(["Attach Files", "standard, permission mode", "Model: Opus 5.5, medium effort", "Send"]);
     expect(html).not.toContain('data-approve-footer=""');
   });
 

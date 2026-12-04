@@ -37,7 +37,7 @@ import { doneAction } from "../shell/sidebar-model";
 import { useViewed } from "../shared/use-viewed";
 import { keyOf, type AttentionItem } from "../../../core/attention/model.ts";
 import { ToolbarGroup, ToolbarTitle } from "../item/toolbar";
-import { ArchiveIcon, BotIcon, FileTextIcon, LinkIcon, MailOpenIcon, TagIcon } from "lucide-react";
+import { ArchiveIcon, FileTextIcon, MailOpenIcon, TagIcon } from "lucide-react";
 import { chatItem } from "../item/item-view";
 import { EMPTY_ROUTE, agentState, paneView, routeTick, tickFor, type CanvasTab, type PaneView, type TickRoute } from "./pane";
 import { isMainChat } from "../../../core/chat-scope.ts";
@@ -154,69 +154,19 @@ export function CanvasPane(props: DeskPaneProps) {
     </>
   );
   const itemLine = <ToolbarTitle title={pageTitle} breadcrumb={breadcrumb} facts={[]} titleAs="h1" />;
-  const pageHeader = (
-    <header className="mb-2 border-b border-loki-border pt-4 pb-5">
-      <div className="flex items-center gap-3">
-        <AgentFace name={agentName} src={agentId ? avatarUrl(agentId) : null} size={32} />
-        <h2 className="m-0 min-w-0 truncate text-2xl font-bold text-loki-fg">{pageTitle}</h2>
-      </div>
-      <div className="mt-4 grid grid-cols-[112px_minmax(0,1fr)] items-center gap-x-3 gap-y-1 text-xs">
-        <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
-          <BotIcon className="size-3.5" aria-hidden />
-          <span>Agent</span>
+  const hasMeta = chatLabels.length > 0 || !!purpose || !!links;
+  const pageHeader = hasMeta ? (
+    <div className="mb-1 flex flex-wrap items-center gap-3 border-b border-loki-border pb-3 text-xs text-loki-muted">
+      {chatLabels.length > 0 && <LabelChips labels={chatLabels} list={catchUp.labels.list} onPick={props.onShowLabel} />}
+      {purpose && (
+        <span className="inline-flex min-w-0 items-center gap-1 truncate" title={purpose}>
+          <FileTextIcon className="size-3.5 flex-none" aria-hidden />
+          <span className="truncate">{purpose}</span>
         </span>
-        <span className="inline-flex min-w-0 items-center gap-2 rounded-sm px-1 py-0.5 text-loki-fg hover:bg-loki-hover">
-          <AgentFace name={agentName} src={agentId ? avatarUrl(agentId) : null} size={16} />
-          <span className="truncate font-semibold">{agentName ?? "No agent"}</span>
-          {live && (
-            <span className="inline-flex items-center gap-1 rounded-sm bg-loki-hover px-1 py-0.5 text-xs text-loki-positive">
-              <span className="size-1.5 flex-none rounded-full bg-loki-positive" aria-hidden />
-              <span>{live}</span>
-            </span>
-          )}
-        </span>
-        {runtime && (
-          <>
-            <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
-              <TagIcon className="size-3.5" aria-hidden />
-              <span>Labels</span>
-            </span>
-            <span className="inline-flex min-w-0 flex-wrap items-center gap-2 rounded-sm px-1 py-0.5 hover:bg-loki-hover">
-              <LabelChips labels={chatLabels} list={catchUp.labels.list} onPick={props.onShowLabel} />
-              <button
-                type="button"
-                className="cursor-pointer rounded-sm border-0 bg-transparent px-1 py-0.5 text-xs text-loki-muted hover:bg-loki-hover hover:text-loki-fg"
-                onClick={() => setLabeling(true)}
-                title="Label this chat (/label)"
-              >
-                {chatLabels.length ? "Edit Labels" : "+ Add label"}
-              </button>
-            </span>
-          </>
-        )}
-        {purpose && (
-          <>
-            <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
-              <FileTextIcon className="size-3.5" aria-hidden />
-              <span>About</span>
-            </span>
-            <span className="min-w-0 truncate rounded-sm px-1 py-0.5 text-loki-fg hover:bg-loki-hover" title={purpose}>
-              {purpose}
-            </span>
-          </>
-        )}
-        {links && (
-          <>
-            <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
-              <LinkIcon className="size-3.5" aria-hidden />
-              <span>Linked</span>
-            </span>
-            <span className="min-w-0 rounded-sm px-1 py-0.5">{links}</span>
-          </>
-        )}
-      </div>
-    </header>
-  );
+      )}
+      {links && <span className="min-w-0">{links}</span>}
+    </div>
+  ) : undefined;
   const toolbarItems = toolbar ? (
     <ToolbarGroup
       label="Chat actions"

@@ -221,6 +221,8 @@ body,
   column-gap: 8px;
   padding-right: 12px;
   background: var(--loki-bg);
+}
+.loki-pane-header:has(.loki-tabs) {
   border-bottom: 1px solid var(--loki-border);
 }
 .loki-pane-header:has(> [data-slot="tabs"] > .loki-tabs) {
@@ -300,7 +302,7 @@ body,
   box-shadow: var(--loki-shadow-panel);
 }
 .loki-composer-capsule:focus-within {
-  border-color: var(--loki-control-border);
+  border-color: var(--loki-accent);
 }
 .loki-composer-capsule .loki-composer-field {
   min-height: 36px;
@@ -471,6 +473,9 @@ body,
 .loki-md code {
   font-family: var(--loki-mono);
   font-size: var(--text-xs);
+}
+.loki-md :not(pre) > code {
+  color: var(--loki-negative);
   background: var(--loki-code);
   padding: 1px 4px;
   border-radius: 4px;

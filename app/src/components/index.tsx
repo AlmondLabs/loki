@@ -260,7 +260,7 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field({ s
         data-slot="input-group"
         role="group"
         className={cx(
-          "group/input-group relative flex h-7 w-full min-w-0 items-center rounded-md border border-loki-border bg-loki-panel focus-within:border-loki-control-border",
+          "group/input-group relative flex h-7 w-full min-w-0 items-center rounded-md border border-loki-border bg-loki-panel focus-within:border-loki-accent",
           className,
         )}
         style={style}

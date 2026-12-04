@@ -42,6 +42,7 @@ export interface MessageBoxProps {
   disabled?: boolean;
   touch?: boolean;
   tools?: ReactNode;
+  endTools?: ReactNode;
   canSend: boolean;
   sendLabel: string;
   sendTitle?: string;
@@ -255,7 +256,7 @@ function RoundAction({
     <button
       type="button"
       className={`loki-composer-round grid cursor-default place-items-center border-0 bg-transparent p-0 text-loki-muted [&:hover:not(:disabled)]:bg-loki-hover [&:hover:not(:disabled)]:text-loki-fg disabled:opacity-35 data-[kind=send]:bg-loki-affirm data-[kind=send]:text-loki-on-affirm data-[kind=stop]:bg-loki-fg data-[kind=stop]:text-loki-bg data-[kind=dictate]:aria-[pressed=true]:text-loki-accent [&_svg]:size-4 [&_svg]:stroke-2 ${
-        touch ? "relative size-9 flex-none rounded-full" : "relative size-7 flex-none rounded-md"
+        touch ? "relative size-9 flex-none rounded-full" : "relative size-7 flex-none rounded-full"
       }`}
       data-kind={kind}
       aria-label={label}
@@ -280,6 +281,7 @@ function MessagesBox({
   disabled,
   touch = false,
   tools,
+  endTools,
   canSend,
   sendLabel,
   sendTitle,
@@ -393,6 +395,7 @@ function MessagesBox({
             {attachBtn}
             {tools}
             <span data-composer-end="" className="ml-auto flex flex-none items-center gap-1">
+              {endTools}
               {dictateBtn}
               {stopBtn ?? sendBtn}
             </span>

@@ -378,21 +378,23 @@ export function Conversation({
               folded={folding.folded}
               aria-describedby={describe ? describedBy : undefined}
               tools={
-                hasModelPicker || hasModeMenu || suggestions ? (
+                hasModeMenu || suggestions ? (
                   <>
-                    {hasModelPicker && (
-                      <ModelPill
-                        ref={pillRef}
-                        name={modelName(models, model)}
-                        effort={effort}
-                        busy={controls.switching}
-                        open={controls.pickerOpen}
-                        onClick={controls.togglePicker}
-                      />
-                    )}
                     {hasModeMenu && <ModeSwitch mode={currentMode} modes={modes} controls={controls} />}
                     {suggestions && <SuggestionChip {...suggestions} touch={touch} tick={suggestionsTick} />}
                   </>
+                ) : undefined
+              }
+              endTools={
+                hasModelPicker ? (
+                  <ModelPill
+                    ref={pillRef}
+                    name={modelName(models, model)}
+                    effort={effort}
+                    busy={controls.switching}
+                    open={controls.pickerOpen}
+                    onClick={controls.togglePicker}
+                  />
                 ) : undefined
               }
               canSend={hasContent}
