@@ -207,7 +207,7 @@ export function Settings({
         />
       </nav>
       <div className="flex flex-col min-w-0" style={{ minHeight: 0, background: "var(--loki-bg)" }}>
-        <div data-drag-region={windowed ? "" : undefined} className={`${PANE_LINE_CLS} flex-none`} style={{ borderBottom: "1px solid var(--loki-border)" }}>
+        <div data-drag-region={windowed ? "" : undefined} className={`${PANE_LINE_CLS} flex-none`}>
           <h3 className="loki-title flex-1 min-w-0" style={{ margin: 0 }}>
             {pageTitle(page)}
           </h3>
@@ -218,7 +218,7 @@ export function Settings({
           )}
         </div>
         <div key={page} className="grid content-start gap-6 flex-1" style={{ minHeight: 0, overflowY: "auto", padding: `24px ${PANE_INSET}px 48px` }}>
-          {pageBody[page]()}
+          <div className="grid w-full max-w-2xl gap-6">{pageBody[page]()}</div>
         </div>
       </div>
     </div>

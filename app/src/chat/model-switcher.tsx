@@ -180,11 +180,11 @@ export type ModelSwitch = ReturnType<typeof useModelSwitch>;
 
 export const modelOptionId = optionId;
 
-export const SEARCH_EMPTY = "flex flex-col items-start gap-1 px-3 py-4";
-export const SEARCH_MISS = "m-0 text-sm font-bold text-loki-fg";
+export const SEARCH_EMPTY = "flex flex-col items-start gap-1 px-4 py-8";
+export const SEARCH_MISS = "m-0 text-sm font-semibold text-loki-fg";
 export const SEARCH_GROUP = "py-1";
 export const SEARCH_GROUP_HEAD = "flex min-h-6 items-baseline gap-2 px-3 pt-1 pb-0.5";
-export const SEARCH_GROUP_TITLE = "text-xs font-bold text-loki-muted";
+export const SEARCH_GROUP_TITLE = "text-xs font-semibold text-loki-muted";
 export const searchRowClass = (selected: boolean) => `${LIST_ROW_CLS} min-h-9${selected ? " bg-loki-selection text-loki-fg" : ""}`;
 
 export function ModelSwitchList({ sw, query }: { sw: ModelSwitch; query: string }) {
