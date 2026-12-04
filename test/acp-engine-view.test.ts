@@ -57,6 +57,27 @@ describe("a chat's engine in the app (plan 020)", () => {
     expect(modes[1].description).toBe("Claude Code's plan mode");
   });
 
+  test("Muse Code's allowAll mode is marked as the open door while its guarded modes stay muted", () => {
+    const modes = agentModes({
+      agent: "muse",
+      name: "Muse Code",
+      model: "default",
+      modes: [
+        { id: "allowAll", name: "Allow all", description: null },
+        { id: "promptUnmatched", name: "Ask before unmatched actions", description: null },
+        { id: "onRequest", name: "Ask on request", description: null },
+        { id: "denyUnmatched", name: "Deny unmatched actions", description: null },
+      ],
+      commands: [],
+    });
+    expect(modes.map((m) => [m.id, m.fill])).toEqual([
+      ["allowAll", 0],
+      ["promptUnmatched", 0.5],
+      ["onRequest", 0.5],
+      ["denyUnmatched", 0.5],
+    ]);
+  });
+
   test("the engine arrives with the chat's state and leaves when the chat goes back to loki", () => {
     const l = emptyLive();
     expect(applyChatEvent(l, { kind: "device", engine: CLAUDE }).changed).toBe(true);

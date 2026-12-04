@@ -46,7 +46,15 @@ export const AGY: AcpAgentConfig = {
   login: "agy acp --login",
 };
 
-export const BUILT_IN_AGENTS: readonly AcpAgentConfig[] = [CLAUDE_CODE, CURSOR, AGY];
+export const MUSE: AcpAgentConfig = {
+  id: "muse",
+  name: "Muse Code",
+  command: "muse",
+  args: ["acp"],
+  login: "muse login",
+};
+
+export const BUILT_IN_AGENTS: readonly AcpAgentConfig[] = [CLAUDE_CODE, CURSOR, AGY, MUSE];
 
 export function builtInAgent(id: string): AcpAgentConfig | undefined {
   return BUILT_IN_AGENTS.find((a) => a.id === id);

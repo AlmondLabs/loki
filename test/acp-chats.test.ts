@@ -14,7 +14,7 @@ import { AgentStore } from "../daemon/kernel/index.ts";
 import { StoreManager } from "../daemon/kernel/stores.ts";
 import { ModRegistry } from "../daemon/mods/registry.ts";
 import { AcpChats, type AcpChatsDeps } from "../daemon/acp/chats.ts";
-import { acpHandle, AGY, CLAUDE_CODE, commandFound, CURSOR, readAcpAgents, writeAcpAgents, type AcpAgentConfig } from "../daemon/acp/agents.ts";
+import { acpHandle, AGY, CLAUDE_CODE, commandFound, CURSOR, MUSE, readAcpAgents, writeAcpAgents, type AcpAgentConfig } from "../daemon/acp/agents.ts";
 import { entrySteps } from "../core/attention/pi-steps.ts";
 import { foldSteps } from "../core/attention/thread.ts";
 import type { ChatEvent } from "../core/attention/model.ts";
@@ -148,14 +148,17 @@ function setup(
 }
 
 describe("ACP agents (plan 020)", () => {
-  test("the agents: Claude Code, Cursor and Antigravity built in, others from the file, a bad one skipped; ACP handles named", () => {
+  test("the agents: Claude Code, Cursor, Antigravity and Muse Code built in, others from the file, a bad one skipped; ACP handles named", () => {
     const dir = mkdtempSync(join(tmpdir(), "loki-acp-agents-"));
     try {
-      expect(readAcpAgents(join(dir, "none.json"))).toEqual([CLAUDE_CODE, CURSOR, AGY]);
+      expect(readAcpAgents(join(dir, "none.json"))).toEqual([CLAUDE_CODE, CURSOR, AGY, MUSE]);
       expect(CURSOR).toMatchObject({ command: "cursor-agent", args: ["acp"], auth_method: "cursor_login" });
       expect(AGY).toMatchObject({ id: "agy", name: "Antigravity", command: "agy", args: ["acp"], login: "agy acp --login" });
+      expect(MUSE).toEqual({ id: "muse", name: "Muse Code", command: "muse", args: ["acp"], login: "muse login" });
       expect(acpHandle("acp:claude-code/sonnet")).toEqual({ agent: "claude-code", model: "sonnet" });
       expect(acpHandle("acp:agy/default")).toEqual({ agent: "agy", model: "default" });
+      expect(acpHandle("acp:muse/default")).toEqual({ agent: "muse", model: "default" });
+      expect(acpHandle("acp:muse/muse-wonder-1.0")).toEqual({ agent: "muse", model: "muse-wonder-1.0" });
       expect(acpHandle("anthropic/claude-sonnet")).toBeNull();
       expect(commandFound(process.execPath)).toBe(true);
       expect(commandFound(join(dir, "nothing-here"))).toBe(false);
@@ -525,7 +528,7 @@ describe("ACP agents (plan 020)", () => {
 
     await acp.setEngine({ id: "gone", name: "Gone", command: join(dir, "no-such-agent"), args: [] });
     expect(one("gone")).toMatchObject({ builtin: false, status: "not_found" });
-    expect(readAcpAgents(file).map((a) => a.id)).toEqual(["claude-code", "cursor", "agy", "gone"]);
+    expect(readAcpAgents(file).map((a) => a.id)).toEqual(["claude-code", "cursor", "agy", "muse", "gone"]);
     await acp.setEngine({ id: "gone", name: "Gone", command: process.execPath, args: [join(dir, "no-such-script.mjs")] });
     expect((await acp.checkEngine("gone")).engines.find((e) => e.id === "gone")).toMatchObject({ status: "failed" });
 
@@ -545,7 +548,7 @@ describe("ACP agents (plan 020)", () => {
 
     await acp.removeEngine("gone");
     await acp.removeEngine("claude-code");
-    expect(readAcpAgents(file)).toEqual([CLAUDE_CODE, CURSOR, AGY]);
+    expect(readAcpAgents(file)).toEqual([CLAUDE_CODE, CURSOR, AGY, MUSE]);
     expect(one("claude-code")).toMatchObject({ builtin: true, changed: false });
   });
 

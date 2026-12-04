@@ -827,6 +827,12 @@ account offers. Install the CLI and run `agy acp --login` once in a terminal if 
 **Antigravity** tab appears in the model picker whenever `agy` is on your `PATH`. It works as Claude Code does above
 (cards, Stop, queued messages, loki's persona, memory and tools).
 
+**Chat through Muse Code.** A chat can also run through Muse Code's CLI (`muse`), using the models your Meta
+account offers. Install the CLI and run `muse login` once in a terminal (or configure `META_API_KEY`); the
+**Muse Code** tab appears in the model picker whenever `muse` is on your `PATH`. Its mode chip shows Muse's modes
+(`allowAll`, `promptUnmatched`, `onRequest`, `denyUnmatched`), and turns run with loki's persona, memory, approvals,
+and MCP tools as with Claude Code.
+
 Any other agent that speaks ACP can be added in Settings › Engines (including custom environment variables, a
 `login` sign-in hint, and an ACP `auth_method` id when an agent asks for one on start), or directly in
 `~/.loki/state/acp.json`. A `login` field is the sign-in command loki shows when the agent says you are signed out;
@@ -1847,7 +1853,7 @@ that registration later only once the sign-in has finished, so a sign-in left un
 the server may since have forgotten. It keeps the tokens in the system keychain, never in `mcp.json`, renews them
 proactively before they expire without double-spending single-use refresh tokens across concurrent requests, and retries
 transient network or server errors without signing you out. Signed-in remote servers are also shared with ACP chats
-(Claude Code, Cursor, Antigravity) through a local loopback proxy so they share loki's sign-in and token refresh.
+(Claude Code, Cursor, Antigravity, Muse Code) through a local loopback proxy so they share loki's sign-in and token refresh.
 **sign out** forgets the tokens and loki's registration; the server then asks again, and the next sign-in registers
 anew. If the server's sign-in page says it does not know loki ("the OAuth client could not be found"), restart loki
 for a fresh sign-in page, or, when signed in, sign out and sign in again. Removing a

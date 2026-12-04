@@ -323,7 +323,7 @@ every chat gets, the chats, then the mods.
     ACP chats share loki's sign-in and serialized token refresh; an unsigned remote server that wants a sign-in
     asks for its page (a URL elicitation), shown as a card and opened in this computer's default browser (`open-url.ts`:
     `open`, `rundll32` or `xdg-open`). The built-in agents are Claude Code (through npx, pinned), Cursor (`cursor-agent acp`),
-    and Antigravity (`agy acp`), plus the person's own in `state/acp.json` (`agents.ts`); what each last offered (models,
+    Antigravity (`agy acp`), and Muse Code (`muse acp`), plus the person's own in `state/acp.json` (`agents.ts`); what each last offered (models,
     modes, commands) is kept in `state/acp-offered.json` for the picker. Settings › Engines shows how each stands and
     lets people configure custom `env`, `login`, and `auth_method`. Which agents there are, how each stands and what each
     offered is `AcpCatalog` (`catalog.ts`, plan 060), apart from running them: `AcpChats` tells it what a session
