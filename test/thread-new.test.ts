@@ -145,12 +145,13 @@ describe("the new thread's pieces", () => {
     expect(html).not.toContain("failed</button>");
   });
 
-  test("your message is a bubble with no label, its time in its tooltip, and copy; the agent's words carry their copy and time", () => {
+  test("your message is a full-width prompt callout with a You label, time, and copy; the agent's words carry their copy and time", () => {
     const mine = renderToStaticMarkup(
       createElement(ChatMessage, { row: user("hello", "2026-11-11T09:00:00Z"), last: false, streaming: false, arrived: false }),
     );
     expect(mine).toContain('data-row="user"');
-    expect(mine).not.toContain(">You<");
+    expect(mine).toContain(">You<");
+    expect(mine).toContain("bg-loki-panel");
     expect(mine).toContain(`title="${clockLabel("2026-11-11T09:00:00Z")}"`);
     expect(mine).toContain("Copy as Markdown");
     const theirs = renderToStaticMarkup(createElement(ChatMessage, { row: agent("hi", "2026-11-11T09:01:00Z"), last: true, streaming: false, arrived: false }));

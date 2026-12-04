@@ -8,13 +8,13 @@ const APP = join(import.meta.dirname, "..", "app", "src");
 const components = readFileSync(join(APP, "components", "index.tsx"), "utf8");
 const pageList = readFileSync(join(APP, "settings", "page-list.tsx"), "utf8");
 
-describe("Preferences' pane starts at the detail panes' 20px edge", () => {
+describe("Preferences' pane header uses the 16px Notion topbar and 20px body edge", () => {
   const settings = readFileSync(join(APP, "settings", "settings.tsx"), "utf8");
-  test("the header's line and the body both pad 20 on the left, and no page has a tab track (plan 2026-11-15-1035, R10)", () => {
+  test("the header's line pads 16 on the left, the body pads 20, and no page has a tab track", () => {
     expect(PANE_INSET).toBe(20);
     expect(settings).toContain("PANE_LINE_CLS");
     const paneLine = /export const PANE_LINE_CLS = "([^"]+)"/.exec(components)?.[1] ?? "";
-    expect(paneLine).toContain("pl-5");
+    expect(paneLine).toContain("pl-4");
     expect(settings).toContain("padding: `24px ${PANE_INSET}px 48px`");
     expect(settings).not.toContain("<TabRow");
   });

@@ -22,10 +22,10 @@ describe("the approval", () => {
   });
 });
 
-describe("the thread under the floating header and dock", () => {
+describe("the thread under the solid header and dock", () => {
   const css = readFileSync(join(import.meta.dirname, "..", "app", "src", "styles.css"), "utf8");
-  test("pads itself by the measured heights", () => {
-    expect(css).toMatch(/padding-top: calc\(var\(--loki-header-height\) \+ 20px\);/);
+  test("pads itself cleanly under the Notion header and above the measured dock", () => {
+    expect(css).toMatch(/padding-top: 24px;/);
     expect(css).toMatch(/padding-bottom: calc\(var\(--loki-dock-height\) \+ 20px\);/);
   });
 
@@ -165,15 +165,15 @@ describe("the thread as a Mac conversation with an agent (U14)", () => {
   const you = (text: string, m: number) => ({ role: "user" as const, text, at: at(m) });
   const them = (text: string, m: number) => ({ role: "assistant" as const, text, at: at(m) });
 
-  test("your message is a bubble with no label, its time in its tooltip", async () => {
+  test("your message is a full-width Notion prompt callout block with You header and timestamp", async () => {
     const { ChatMessage } = await import("../app/src/item/message-entry.tsx");
     const { clockLabel } = await import("../app/src/shared/thread.ts");
     const row = you("chart the signups", 0);
     const props = { row, last: false, streaming: false, arrived: false };
     const out = html(createElement(ChatMessage, props));
-    expect(out).not.toContain(">You<");
+    expect(out).toContain(">You<");
+    expect(out).toContain("rounded-lg border border-loki-border bg-loki-panel");
     expect(out).toContain(`title="${clockLabel(row.at)}"`);
-    expect(out).toContain("max-w-[75%]");
   });
 
   test("the agent's turn names no one on screen but still to a screen reader, and a quiet finished turn has no header", async () => {

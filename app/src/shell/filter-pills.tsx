@@ -18,7 +18,7 @@ export function FilterPills<V extends string>({ pills, value, onValue }: { pills
         const next = pills.find((p) => p.value === v[0]);
         if (next) onValue(next.value);
       }}
-      className="flex w-fit flex-row items-center gap-2 rounded-lg"
+      className="flex w-full flex-row items-center gap-1 overflow-x-auto border-b border-loki-border px-2"
     >
       {pills.map(({ value: v, label, icon: Mark }) => {
         const on = v === value;
@@ -29,14 +29,12 @@ export function FilterPills<V extends string>({ pills, value, onValue }: { pills
             aria-label={label}
             title={label}
             className={cn(
-              "inline-flex h-7 min-w-7 shrink-0 items-center justify-center gap-1 rounded-full text-sm font-semibold whitespace-nowrap transition-transform hover:text-foreground",
-              on
-                ? "bg-primary px-3 text-primary-foreground data-pressed:bg-primary data-pressed:text-primary-foreground"
-                : "w-9 bg-loki-hover px-0 text-muted-foreground hover:bg-muted",
+              "-mb-px inline-flex h-8 shrink-0 cursor-default items-center justify-center gap-1 border-0 border-b-2 px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors",
+              on ? "border-loki-fg bg-transparent text-loki-fg" : "border-transparent bg-transparent text-loki-muted hover:bg-loki-hover hover:text-loki-fg",
             )}
           >
             <Mark aria-hidden className="size-3.5" />
-            {on && <span>{label}</span>}
+            <span>{label}</span>
           </Toggle>
         );
       })}

@@ -85,14 +85,14 @@ export function Segmented<T extends string>({
   label: string;
 }) {
   return (
-    <span role="group" aria-label={label} className="inline-flex gap-0.5 rounded-lg border-0 bg-loki-hover p-0.5">
+    <span role="group" aria-label={label} className="inline-flex gap-0.5 rounded-md border border-loki-border bg-loki-panel p-0.5">
       {options.map((o) => (
         <button
           key={o}
           type="button"
           aria-pressed={value === o}
           onClick={() => onPick(o)}
-          className="cursor-pointer rounded-md border border-transparent bg-transparent px-3 font-sans text-xs font-normal whitespace-nowrap text-loki-muted transition-colors [&:hover:not([aria-pressed=true])]:text-loki-fg aria-[pressed=true]:bg-loki-segment aria-[pressed=true]:font-semibold aria-[pressed=true]:text-loki-fg aria-[pressed=true]:shadow-low"
+          className="cursor-pointer rounded-sm border border-transparent bg-transparent px-3 font-sans text-xs font-normal whitespace-nowrap text-loki-muted transition-colors [&:hover:not([aria-pressed=true])]:text-loki-fg aria-[pressed=true]:bg-loki-segment aria-[pressed=true]:font-semibold aria-[pressed=true]:text-loki-fg aria-[pressed=true]:shadow-low"
           style={{ minHeight: 26 }}
         >
           {labels[o] ?? o}

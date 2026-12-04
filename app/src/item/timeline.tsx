@@ -70,6 +70,7 @@ function ThreadBody({
   blank = false,
   layout,
   tail,
+  pageHeader,
   style,
   handle,
   onViewport,
@@ -243,6 +244,7 @@ function ThreadBody({
           data-slot="message-scroller-content"
           className="mx-auto flex h-max min-h-full w-full max-w-3xl flex-col gap-4 py-5 text-sm text-foreground"
         >
+          {pageHeader}
           {!rows && !loadFailed && <p className="m-0 text-xs text-muted-foreground">{home ? `Loading from ${home}…` : "Loading the thread…"}</p>}
           {!rows && loadFailed && (
             <div role="alert" className="flex items-center gap-2 text-xs text-destructive">

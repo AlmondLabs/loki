@@ -3,7 +3,7 @@ import { createContext, memo, useContext, useEffect, useState, type ReactNode } 
 import { Collapsible } from "@base-ui/react/collapsible";
 import { Toggle } from "@base-ui/react/toggle";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
-import { BrainIcon, CheckCircleIcon, ChevronDownIcon, ListChecksIcon, WrenchIcon, XCircleIcon, type LucideIcon } from "lucide-react";
+import { BrainIcon, CheckCircleIcon, ChevronDownIcon, ChevronRightIcon, ListChecksIcon, WrenchIcon, XCircleIcon, type LucideIcon } from "lucide-react";
 import type { PlanItem, TranscriptRow, WholeRow } from "../../../core/attention/transcript.ts";
 import { isNamedStep, stepFailed, stepKind, stepName, stepTarget, stepTitle, stepIconOf, stepLines, workSummary, type StepLine } from "../shared/tool-steps";
 import { Badge } from "@/ui/badge";
@@ -120,15 +120,15 @@ export const Work = memo(
           <Collapsible.Root open={open} onOpenChange={(next) => (next ? show() : setOpen(false))} className="not-prose max-w-none">
             <Collapsible.Trigger
               className={cn(
-                "flex w-fit max-w-full cursor-pointer items-center gap-2 text-sm text-muted-foreground hover:text-foreground",
+                "-ml-2 flex w-fit max-w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-sm text-muted-foreground hover:bg-loki-hover hover:text-foreground",
                 running && !waiting && "shimmer",
               )}
             >
-              <HeaderIcon className="size-4" />
+              <ChevronRightIcon className={cn("size-4 flex-none transition-transform", open ? "rotate-90" : "rotate-0")} />
+              <HeaderIcon className="size-4 flex-none" />
               <span className="min-w-0 text-left">{waiting ? "Waiting on you" : workSummary(rows, running)}</span>
-              <ChevronDownIcon className={cn("size-4 transition-transform", open ? "rotate-180" : "rotate-0")} />
             </Collapsible.Trigger>
-            <Collapsible.Panel className="mt-2 space-y-3 text-popover-foreground">
+            <Collapsible.Panel className="mt-2 ml-2 space-y-3 border-l border-loki-border pl-4 text-popover-foreground">
               {rows.length > FILTER_FROM && (
                 <ToggleGroup
                   aria-label="Show"

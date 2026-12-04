@@ -158,7 +158,6 @@
   --sidebar-ring: var(--loki-accent);
 }
 :root {
-  --loki-header-height: 0px;
   --loki-dock-height: 0px;
   --loki-lead: 0px;
 }

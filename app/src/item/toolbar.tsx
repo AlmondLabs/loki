@@ -2,10 +2,12 @@ import type { ReactNode } from "react";
 import { cx } from "../components/parts";
 import type { ItemProperty } from "./item-view";
 
-export const CARD_TOOLBAR_CLS = "loki-card-toolbar relative flex min-h-13 items-center gap-3 bg-loki-bg py-1 pr-3 pl-5 [&>.loki-toolbar-title]:flex-1";
+export const CARD_TOOLBAR_CLS =
+  "loki-card-toolbar relative flex min-h-11 items-center gap-3 border-b border-loki-border bg-loki-bg py-1 pr-3 pl-4 [&>.loki-toolbar-title]:flex-1";
 
 export function ToolbarTitle({
   title,
+  breadcrumb,
   facts,
   extra,
   titleAs: Title = "h2",
@@ -14,6 +16,7 @@ export function ToolbarTitle({
   menu,
 }: {
   title: string;
+  breadcrumb?: ReactNode;
   facts: readonly ItemProperty[];
   extra?: ReactNode;
   titleAs?: "h1" | "h2";
@@ -22,8 +25,9 @@ export function ToolbarTitle({
   menu?: ReactNode;
 }) {
   return (
-    <div className="loki-toolbar-title mt-0.5 flex min-w-0 flex-col self-start" style={{ gap: 1 }}>
-      <Title className="m-0 truncate text-base font-semibold text-loki-fg" title={onOpen ? undefined : title}>
+    <div className="loki-toolbar-title mt-0.5 flex min-w-0 flex-col self-center" style={{ gap: 1 }}>
+      <Title className="m-0 flex min-w-0 items-center gap-1 truncate text-sm font-semibold text-loki-fg" title={onOpen ? undefined : title}>
+        {breadcrumb && <span className="inline-flex flex-none items-center gap-1 font-normal text-loki-muted">{breadcrumb}</span>}
         {menu ??
           (onOpen ? (
             <button
@@ -35,19 +39,21 @@ export function ToolbarTitle({
               {title}
             </button>
           ) : (
-            title
+            <span className="min-w-0 truncate">{title}</span>
           ))}
       </Title>
-      <p className="m-0 truncate text-xs text-loki-muted [&_.loki-chat-links]:ml-2 [&_.loki-chat-links]:inline-flex [&_.loki-chat-links]:align-bottom [&_.loki-chat-strips]:ml-2 [&_.loki-chat-strips]:inline-flex [&_.loki-chat-strips]:flex-nowrap [&_.loki-chat-strips]:align-bottom [&_.loki-chat-strips_.loki-chat-links]:ml-0 [&_.loki-chip]:min-h-0 [&_.loki-chip]:border-0 [&_.loki-chip]:p-0 [&_.loki-chip]:text-xs [&_.loki-chip]:font-normal">
-        {facts.map((p, i) => (
-          <span key={`${p.key}-${i}`}>
-            {i > 0 && " · "}
-            {p.tone === "attention" && <span aria-hidden className="mr-1 inline-block size-1.5 rounded-full bg-loki-attention align-middle" />}
-            {p.label}
-          </span>
-        ))}
-        {extra}
-      </p>
+      {(facts.length > 0 || extra) && (
+        <p className="m-0 truncate text-xs text-loki-muted [&_.loki-chat-links]:ml-2 [&_.loki-chat-links]:inline-flex [&_.loki-chat-links]:align-bottom [&_.loki-chat-strips]:ml-2 [&_.loki-chat-strips]:inline-flex [&_.loki-chat-strips]:flex-nowrap [&_.loki-chat-strips]:align-bottom [&_.loki-chat-strips_.loki-chat-links]:ml-0 [&_.loki-chip]:min-h-0 [&_.loki-chip]:border-0 [&_.loki-chip]:p-0 [&_.loki-chip]:text-xs [&_.loki-chip]:font-normal">
+          {facts.map((p, i) => (
+            <span key={`${p.key}-${i}`}>
+              {i > 0 && " · "}
+              {p.tone === "attention" && <span aria-hidden className="mr-1 inline-block size-1.5 rounded-full bg-loki-attention align-middle" />}
+              {p.label}
+            </span>
+          ))}
+          {extra}
+        </p>
+      )}
     </div>
   );
 }

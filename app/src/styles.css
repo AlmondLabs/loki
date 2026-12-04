@@ -219,47 +219,37 @@ body,
   align-items: center;
   column-gap: 8px;
   padding-right: 12px;
-  background: transparent;
+  background: var(--loki-bg);
+  border-bottom: 1px solid var(--loki-border);
 }
 .loki-pane-header:has(> [data-slot="tabs"] > .loki-tabs) {
   grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
 }
 .loki-pane-header .loki-tabs {
   grid-area: tabs;
+  display: inline-flex;
+  align-items: stretch;
+  gap: 4px;
   background: transparent;
-  border-radius: var(--radius-md);
+  border-radius: 0;
 }
 .loki-pane-header .loki-tab {
-  min-height: 28px;
-  padding: 0 12px;
-  border-bottom: 0;
-  border-radius: var(--radius-md);
+  min-height: 44px;
+  padding: 0 8px;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--loki-muted);
 }
 .loki-pane-header .loki-tab[aria-selected="true"] {
-  background: var(--loki-selection);
+  background: transparent;
   color: var(--loki-fg);
+  border-bottom-color: var(--loki-fg);
   font-weight: 600;
 }
 .loki-pane-header:has(.loki-toolbar-title) .loki-tab {
-  min-height: 22px;
-  padding: 0 12px;
+  min-height: 44px;
+  padding: 0 8px;
   font-size: var(--text-xs);
-}
-.loki-card-toolbar::after,
-.loki-new-chat ~ *,
-.loki-new-chat > .loki-pane-header::after {
-  content: none;
-}
-.loki-card-toolbar::after,
-.loki-pane-header:has(.loki-toolbar-title)::after {
-  content: "";
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  height: 16px;
-  background: linear-gradient(var(--loki-bg), transparent);
-  pointer-events: none;
 }
 .loki-new-chat > .loki-pane-header {
   position: relative;
@@ -277,13 +267,10 @@ body,
 .loki-pane-header:has(.loki-toolbar-title) {
   position: relative;
   z-index: 2;
-  background: linear-gradient(var(--loki-bg) 75%, transparent);
-}
-.loki-canvas-pane-messages {
-  top: calc(-1 * var(--loki-header-height));
+  background: var(--loki-bg);
 }
 .loki-canvas-pane-messages [data-slot="message-scroller-content"] {
-  padding-top: calc(var(--loki-header-height) + 20px);
+  padding-top: 24px;
 }
 :has(> .loki-dock) [data-slot="message-scroller-content"] {
   padding-bottom: calc(var(--loki-dock-height) + 20px);
@@ -301,7 +288,7 @@ body,
   flex-direction: column;
   gap: 8px;
   padding-top: 8px;
-  background: linear-gradient(transparent, var(--loki-bg) 70%);
+  background: var(--loki-bg);
 }
 .loki-dock [data-proposal],
 .loki-dock [data-slot="input-group"],
@@ -314,13 +301,10 @@ body,
 .loki-composer-capsule:focus-within {
   border-color: var(--loki-control-border);
 }
-.loki-dock .loki-composer-capsule[data-slot="input-group"] {
-  min-height: 30px;
-}
 .loki-composer-capsule .loki-composer-field {
-  min-height: 30px;
-  padding: 4px 4px 4px 12px;
-  line-height: 18px;
+  min-height: 36px;
+  padding: 4px 8px;
+  line-height: 20px;
 }
 .loki-composer-round[data-kind="stop"] svg {
   width: 10px;
@@ -428,7 +412,7 @@ body,
 
 /* Chat markdown, animations, hover/focus interactions, and `:not(.loki-phone *)` message layout (formerly chat.css). */
 .loki-md {
-  line-height: 1.6;
+  line-height: 1.65;
 }
 .loki-md > :first-child {
   margin-top: 0;
@@ -447,7 +431,14 @@ body,
   color: var(--loki-fg);
 }
 .loki-md h1 {
+  margin: 20px 0 8px;
+  font-size: var(--text-2xl);
+  font-weight: 700;
+}
+.loki-md h2 {
+  margin: 16px 0 4px;
   font-size: var(--text-base);
+  font-weight: 700;
 }
 .loki-md :is(ul, ol) {
   margin: 4px 0 8px;
@@ -485,13 +476,13 @@ body,
 }
 .loki-md pre {
   margin: 8px 0;
-  padding: 12px;
-  background: var(--loki-well);
+  padding: 12px 16px;
+  background: var(--loki-panel);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   overflow-x: hidden;
   border: 1px solid var(--loki-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
 }
 .loki-md pre code {
   background: transparent;
@@ -532,6 +523,7 @@ body,
   overflow-wrap: anywhere;
 }
 .loki-md th {
+  background: var(--loki-panel);
   color: var(--loki-muted);
   font-weight: 600;
 }

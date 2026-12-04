@@ -1,8 +1,7 @@
-import { cloneElement, useCallback, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactElement } from "react";
+import { cloneElement, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactElement } from "react";
 import { PaneHeader, Popover } from "../components";
 import { Conversation, type ConversationView } from "../chat/conversation";
 import type { Draft } from "../shared/drafts";
-import { useHeightVar } from "../shared/use-height-var";
 import { ToolbarTitle } from "../item/toolbar";
 import { DrawnMenu } from "../shell/menu-items";
 import { popUpMenu, under, NATIVE_MENUS, type MenuEntry } from "../shell/native-menu";
@@ -70,17 +69,26 @@ export function NewChat({
     });
   };
 
-  const paneRef = useRef<HTMLDivElement>(null);
-  const header = useCallback(() => paneRef.current?.querySelector<HTMLElement>(":scope > .loki-pane-header") ?? null, []);
-  useHeightVar(header, "--loki-header-height");
   const boxRef = useRef<HTMLTextAreaElement>(null);
   const lacks = where.lacks.length > 0 ? `${where.remote ? where.remote.name : osWords().Machine} needs ${where.lacks.join("; ")}` : null;
 
   return (
-    <div className="loki-new-chat absolute inset-0 flex flex-col bg-loki-bg" ref={paneRef}>
+    <div className="loki-new-chat absolute inset-0 flex flex-col bg-loki-bg">
       <PaneHeader
         title="New Chat"
-        line={<ToolbarTitle title="New Chat" facts={[]} titleAs="h1" />}
+        line={
+          <ToolbarTitle
+            title="New Chat"
+            breadcrumb={
+              <>
+                <span>Chats</span>
+                <span>/</span>
+              </>
+            }
+            facts={[]}
+            titleAs="h1"
+          />
+        }
         subtitle={
           <ToLine
             agents={agents}
@@ -161,7 +169,7 @@ function ToLine({
   const token = (
     <button
       type="button"
-      className="inline-flex h-6 cursor-default items-center gap-2 rounded-full border-0 bg-loki-accent-soft pr-2 pl-1 font-inherit text-loki-accent"
+      className="inline-flex h-6 cursor-default items-center gap-2 rounded-md border border-loki-border bg-loki-panel pr-2 pl-1 font-inherit text-loki-fg hover:bg-loki-hover"
       aria-haspopup="menu"
       aria-describedby="loki-new-chat-to"
       title="Choose Agent"
@@ -175,7 +183,7 @@ function ToLine({
   const folder = field.folder.trim();
   const folderFailed = !!folder && field.status?.ok === false;
   return (
-    <div className="flex min-h-9 items-center gap-2 border-y border-loki-border pr-3 pl-5 text-sm text-loki-fg">
+    <div className="flex min-h-9 items-center gap-2 border-b border-loki-border bg-loki-panel pr-3 pl-4 text-sm text-loki-fg">
       <span className="text-loki-muted" id="loki-new-chat-to">
         To:
       </span>
@@ -200,7 +208,7 @@ function ToLine({
           trigger={
             <button
               type="button"
-              className="h-6 max-w-70 cursor-default truncate rounded-full border-0 bg-transparent px-2 font-inherit text-xs text-loki-muted hover:bg-loki-hover data-[failed]:text-loki-negative"
+              className="h-6 max-w-70 cursor-default truncate rounded-md border border-loki-border bg-loki-bg px-2 font-inherit text-xs text-loki-muted hover:bg-loki-hover hover:text-loki-fg data-[failed]:text-loki-negative"
               data-failed={folderFailed || undefined}
               title={folder ? `Folder: ${folder}${lives ? `, on ${lives}` : ""}` : "Choose Folder"}
             >

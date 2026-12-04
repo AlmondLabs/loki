@@ -29,7 +29,8 @@ const props: NewChatProps = {
 describe("a new chat", () => {
   test("is titled New Chat, with a To: line holding the agent asked for as a token that opens a menu", () => {
     const out = html(createElement(NewChat, props));
-    expect(out).toContain(">New Chat</h1>");
+    expect(out).toMatch(/<h1[^>]*>.*New Chat.*<\/h1>/);
+    expect(out).toContain(">Chats</span>");
     expect(out).toContain(">To:</span>");
     expect(out).toMatch(/<button[^>]*aria-haspopup="menu"[^>]*>.*<span>Atlas<\/span><\/button>/s);
     expect(out).toContain('placeholder="Message Atlas"');

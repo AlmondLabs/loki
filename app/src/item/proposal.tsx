@@ -250,7 +250,7 @@ export function ApprovalProposal({
   const [confirming, setConfirming] = useState(false);
   const line = inputLine(approval.input);
   const tip = (word: string, key: string | undefined) => (key ? `${word} (${key})` : word);
-  const touchCls = touch ? "min-h-11 rounded-xl px-4" : "rounded-full";
+  const touchCls = touch ? "min-h-11 rounded-xl px-4" : "rounded-md";
   const buttons = (
     <div className={cn("flex items-center gap-2", touch && "w-full flex-wrap justify-end")}>
       <Button size="sm" variant="ghost" className={touchCls} onClick={() => onApprove("deny")} data-action="deny" title={tip("Deny", hints?.deny)}>

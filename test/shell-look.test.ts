@@ -16,10 +16,10 @@ describe("the window shell on Notion", () => {
     expect(css).toMatch(/\.loki-shell-sidebar\[data-empty\] \{\s*display: none;/);
   });
 
-  test("the pane header's tabs are flat Notion tabs beside the title, with zero blur", () => {
+  test("the pane header's tabs are flat Notion underline tabs beside the title, with zero blur", () => {
     const tabs = must(/\.loki-pane-header \.loki-tabs \{([^}]*)\}/.exec(css), "the tabs rule")[1];
     expect(tabs).toContain("grid-area: tabs");
-    expect(tabs).toContain("border-radius: var(--radius-md)");
+    expect(tabs).toContain("border-radius: 0");
     expect(tabs).not.toMatch(/blur\(/);
     expect(tabs).not.toContain("--loki-glass");
   });
@@ -48,10 +48,11 @@ describe("Preferences and every tab row on Notion", () => {
     expect(layout).toContain("aria-[pressed=true]:bg-loki-segment");
   });
 
-  test("a tab row is Base UI's Tabs hugging its tabs; the chosen tab takes the quiet selection fill", () => {
+  test("a tab row is Base UI's Tabs hugging its tabs; the chosen tab takes Notion's active underline", () => {
     const components = readFileSync(join(APP, "components", "index.tsx"), "utf8");
-    expect(components).toMatch(/<TabsPrimitive\.List[\s\S]*aria-label=\{label\}[\s\S]*activateOnFocus[\s\S]*className="loki-tabs [^"]*w-fit[^"]*rounded-md/);
-    expect(must(/\.loki-pane-header \.loki-tab\[aria-selected="true"\] \{([^}]*)\}/.exec(css), "the chosen tab")[1]).toContain("var(--loki-selection)");
+    expect(components).toMatch(/<TabsPrimitive\.List[\s\S]*aria-label=\{label\}[\s\S]*activateOnFocus[\s\S]*className="loki-tabs [^"]*w-fit[^"]*rounded-none/);
+    const chosen = must(/\.loki-pane-header \.loki-tab\[aria-selected="true"\] \{([^}]*)\}/.exec(css), "the chosen tab")[1];
+    expect(chosen).toContain("border-bottom-color: var(--loki-fg)");
   });
 
   test("Appearance's values are in plain words, and there is no palette to pick", () => {
@@ -94,7 +95,7 @@ describe("one sidebar in place of the rail (U12)", () => {
     expect(out).not.toContain("--loki-attention");
   });
 
-  test("a place with sources is a grey heading that is not a row, its sources the rows (plan 2026-11-15-1035, R5)", async () => {
+  test("a place with sources is a collapsible grey Notion heading, its sources the rows", async () => {
     const { createElement } = await import("react");
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { Places } = await import("../app/src/shell/sidebar.tsx");
@@ -108,8 +109,8 @@ describe("one sidebar in place of the rail (U12)", () => {
       onSelect: () => {},
     };
     const out = renderToStaticMarkup(createElement(Places, { segment: "chats", onSelect: () => {}, waiting: 0, sources: { chats } }));
-    expect(out).toContain('<span id="loki-place-heading-chats" class="min-w-0 flex-1 text-xs font-semibold text-loki-muted">Chats</span>');
-    expect(out).not.toMatch(/<button[^>]*>[^]*?>Chats</);
+    expect(out).toContain('<span id="loki-place-heading-chats" class="min-w-0 flex-1 truncate text-xs font-semibold text-loki-muted">Chats</span>');
+    expect(out).toContain('aria-label="Chats sources"');
     expect([...out.matchAll(/<span class="min-w-0 flex-1 truncate">([^<]+)</g)].map((m) => m[1]).slice(0, 3)).toEqual(["All Chats", "Pinned", "Archived"]);
     expect(out).toMatch(/aria-current="page"[^>]*aria-label="All Chats"/);
   });

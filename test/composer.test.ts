@@ -31,9 +31,6 @@ const barLabels = (html: string) => {
   return [...bar.matchAll(/<button[^>]*aria-label="([^"]+)"/g)].map((m) => m[1]);
 };
 
-const boxLabels = (html: string) =>
-  [...html.matchAll(/<button[^>]*class="[^"]*(?:surface|loki-composer-round)[^"]*"[^>]*aria-label="([^"]+)"/g)].map((m) => m[1]);
-
 const conversation = (touch: boolean, draft = "", over: { mode?: string; onStop?: () => Promise<string | null>; status?: "idle" | "streaming" } = {}) =>
   renderToStaticMarkup(
     createElement(Conversation, {
@@ -104,31 +101,31 @@ describe("the phone's message box's bottom row", () => {
 });
 
 describe("the desktop's message box", () => {
-  test("+ outside the capsule and no pills; send once there is text, live", () => {
+  test("unified 2-tier Notion AI card with + and model/mode pills inside its bottom bar, send live once typed", () => {
     const html = conversation(false);
     expect(html).toContain('data-composer="messages"');
-    expect(boxLabels(html)).toEqual(["Attach Files"]);
-    expect(html).not.toContain('data-model-pill=""');
-    expect(html).not.toContain('data-composer-bar=""');
+    expect(html).toContain('data-composer-bar=""');
+    expect(html).toContain('data-model-pill=""');
+    expect(barLabels(html)).toEqual(["Attach Files", "Model: Opus 5.5, medium effort", "Send"]);
+    expect(must(/<button[^>]*aria-label="Send"[^>]*>/.exec(html), "the empty Send button")[0]).toContain('disabled=""');
     const typed = conversation(false, "ship it");
-    expect(boxLabels(typed)).toEqual(["Attach Files", "Send"]);
+    expect(barLabels(typed)).toEqual(["Attach Files", "Model: Opus 5.5, medium effort", "Send"]);
     expect(must(/<button[^>]*aria-label="Send"[^>]*>/.exec(typed), "the Send button")[0]).not.toContain('disabled=""');
   });
 
-  test("the permission mode is not in the box, nor in a row under it", () => {
+  test("the permission mode sits in the unified bar beside the model pill", () => {
     const html = conversation(false, "", { mode: "standard" });
-    expect(boxLabels(html)).toEqual(["Attach Files"]);
-    expect(html).not.toContain("permission mode");
+    expect(barLabels(html)).toEqual(["Attach Files", "Model: Opus 5.5, medium effort", "standard, permission mode", "Send"]);
     expect(html).not.toContain('data-approve-footer=""');
   });
 
   test("while the agent works, an empty box shows Stop; typing brings send back (it queues); no handler, no Stop", () => {
     const stop = () => Promise.resolve(null);
-    const working = (text: string, onStop?: () => Promise<string | null>) => boxLabels(conversation(false, text, { status: "streaming", onStop }));
-    expect(working("", stop)).toEqual(["Attach Files", "Stop"]);
-    expect(working("and also this", stop)).toEqual(["Attach Files", "Queue: sends when this turn ends"]);
-    expect(working("")).toEqual(["Attach Files"]);
-    expect(boxLabels(conversation(false, "", { onStop: stop }))).toEqual(["Attach Files"]);
+    const working = (text: string, onStop?: () => Promise<string | null>) => barLabels(conversation(false, text, { status: "streaming", onStop }));
+    expect(working("", stop)).toEqual(["Attach Files", "Model: Opus 5.5, medium effort", "Stop"]);
+    expect(working("and also this", stop)).toEqual(["Attach Files", "Model: Opus 5.5, medium effort", "Queue: sends when this turn ends"]);
+    expect(working("")).toEqual(["Attach Files", "Model: Opus 5.5, medium effort", "Queue: sends when this turn ends"]);
+    expect(barLabels(conversation(false, "", { onStop: stop }))).toEqual(["Attach Files", "Model: Opus 5.5, medium effort", "Send"]);
   });
 });
 

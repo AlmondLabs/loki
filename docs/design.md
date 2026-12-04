@@ -52,9 +52,8 @@ and reply box keep their width (`max-w-3xl`) and are centred in the detail, neve
 started at the edge from 2026-11-14 until 2026-11-15, when a wide window left most of the pane empty on their right.
 Focus and empty states are centred too: Learn's review deck and welcome card, and the
 "No … Selected" panes. The list column's text starts 16px in, with its boxes (rows, search) 4px in. The list bar, the
-pane header and the card toolbar are each 52px with their title stacks top-aligned 6px down, so the list title and the
-detail title share one line; in the Mac app the bars sit on the traffic lights' row and the list's title is centred on
-it instead. A list row's time sits on its name line, and every Flow row has three lines. Because its three lines would
+pane header and the card toolbar are each 44px with a clean `--loki-border` bottom hairline and solid `--loki-bg` ground, so the list title and the
+detail header share one topbar height; in the Mac app the traffic lights sit in the sidebar header row alongside the workspace switcher and compose trigger. A list row's time sits on its name line, and every Flow row has three lines. Because its three lines would
 otherwise run into the next row's, Flow's list is divided (`ContentList`'s `divided`): 8px above and below each row and
 a `--loki-border` hairline between rows, from where the text starts to the row's trailing padding, gone beside the
 hovered or selected row. A list of one-line rows stays undivided.
@@ -207,29 +206,23 @@ a colour never drops the colour. `test/tokens.test.ts` fences all of it: off-sca
 numbered layers, default sizes, tracking and hard-coded keys fail the build.
 
 **One item.** A chat, a Slack thread, an email and a Jira ticket draw with the same components in
-`app/src/item/` (plan 097): **ToolbarTitle** and **ToolbarGroup** (a chat's and a Flow card's header is a Mac toolbar:
-the name over a grey line of its facts, the moves a glass group of symbols at the trailing edge, their names and keys
-in their tooltips; the one that finishes the item, Archive, is the group's one prominent item, tinted in the accent, or
+`app/src/item/` (plan 097, updated for Notion UI/UX): **ToolbarTitle** and **ToolbarGroup** (a compact 44px Notion document topbar:
+an optional breadcrumb path `Chats / Agent /` before the document name and subtle metadata facts, with flat rectangular actions at the trailing edge, their names and keys
+in their tooltips; the one that finishes the item, Archive, is the group's primary action, tinted in the accent, or
 Mark as Read on a Jira card, which has no archive; an outside card's sender face leads its toolbar and its flags sit in
 the grey line only while they hold; a card whose account needs mending has **Sign In…** in words before its symbols),
-**Timeline** (time told at gaps of a quarter of an hour), **MessageEntry** (yours a bubble at the trailing edge with no
-label, its time in its tooltip; the agent's prose, copy beside it on hover), **AgentTurn** (no name on screen: the
+**Timeline** (time told at gaps of a quarter of an hour), **MessageEntry** (yours a full-width Notion prompt callout on `--loki-panel` with a hairline border, "You" label, timestamp, and hover copy; the agent's prose below, copy beside it on hover), **AgentTurn** (no name on screen: the
 header says only how long it worked and, while it is not simply done, where it stands, with the Loader while working;
-a New line or a day that falls inside a turn is drawn inside it), **Work** (AI Elements' ChainOfThought: one summary line, marked with a checklist once done (a wrench while it works),
-opened to steps; a failure named under the closed line is red only when the turn stopped on it and grey when the agent
+a New line or a day that falls inside a turn is drawn inside it), **Work** (AI Elements' ChainOfThought as a Notion toggle block: rotating triangle disclosure, one summary line marked with a checklist once done or a wrench while it works,
+opened to steps indented behind a subtle left hairline; a failure named under the closed line is red only when the turn stopped on it and grey when the agent
 went on past it (plan 2026-11-15-1035, U9);
 a step to its Tool or Task; finished steps at full strength, never AI Elements' half-faded "pending"), the agent's
 **Plan** (folded to "plan as before" when it repeats unchanged) and **Thought** (Reasoning, folded; inside a Work line a thought is one of its steps, "Thought for 12 seconds", in the place it came, and the thought before a reply that follows work joins that line, so a turn that thinks, reads, thinks and answers is one line before the answer), **EventEntry** (one quiet line; a compaction
 a Checkpoint), **ContentParts**, **Reactions** (Slack only), **Proposal** (above the box, in the thread's column; an
-approval is a question, "Allow friday to run “edit”?", with Deny, Always Allow… and Allow, the default last as a Mac
-alert's, and ⌘Return allows; no key typed alone into the box acts, so a bare Return only sends and a digit is a digit) and **Composer** (Messages' box: "+" in a glass circle outside a one-line
-capsule that grows with the text, the microphone or the accent up-arrow inside it, the Queue above it; "+" only
-attaches files, and the model and the permission mode are ⌘K's). **Brief** is designed and not
+approval is a question, "Allow friday to run “edit”?", with Deny, Always Allow… and Allow, and ⌘Return allows; no key typed alone into the box acts, so a bare Return only sends and a digit is a digit) and **Composer** (a unified two-tier Notion AI card: textarea on top, inline bottom bar inside the same bordered card with attach, Model and permission Mode pickers, Suggestion chip, mic, and Send/Stop button; the Queue above it). **Brief** is designed and not
 built.
 
-**Layout.** One centred column, `max-w-3xl`, for the thread, the proposals and the Composer. The header floats over
-the thread as a toolbar and the dock of decisions and the box floats at the foot; the thread pads itself by their
-measured heights (`shared/use-height-var.ts`) and scrolls on beneath them.
+**Layout.** One centred column, `max-w-3xl`, for the document header (an editorial page title + 2-column Notion properties grid over a hairline divider), the thread, the proposals and the Composer. The header and composer dock sit solid on `--loki-bg` above and below the scroll area rather than floating glass over it.
 
 ## Signature
 
@@ -262,49 +255,27 @@ alone hovers red, because that is what close does on both systems. The strip sit
 up, as a system title bar would. The strip drags; double click maximises. The rest of the window is the Mac's.
 
 The conversation is the signature surface: see [the chat pane and Flow's cards](#the-chat-pane-and-flows-cards-shadcn-and-ai-elements-plans-096-and-097).
-While the agent works and the box is empty, send becomes **Stop** (a filled round with a square), which ends the
+While the agent works and the box is empty, send becomes **Stop** (a filled square button), which ends the
 turn where it is — an approval it waits on too — through the `chat_abort` frame; typing brings send back (it queues).
-**The model and permission mode** are changed in ⌘K (⌘⇧M, ⌘⇧P): its Models scope opens on the agent's Usual, filters
+**The model and permission mode** live inline in the Composer's bottom bar (`ModelPill` and `ModeSwitch`) as well as in ⌘K (⌘⇧M, ⌘⇧P): its Models scope opens on the agent's Usual, filters
 every harness and provider as you type, and takes the effort with ←→; its Permissions scope lists the chat's modes.
-The phone keeps the Claude-style box (2026-09-24): one rounded field with "+", the model pill and the mode chip, the
-mic and a round send, and Select model as a bottom sheet.
+Both desktop and phone share this unified Composer bar.
 
 ## Shell (2026-09-06; one sidebar 2026-11-12)
 
-List and detail, as Mail's: one **sidebar** on the Mac's material, inset from the window's edge, and the **pane** in
-the rest.
+List and detail, styled as Notion's workspace: one docked **sidebar** (`240px` default, expanded by default) on `--loki-panel`, and the **list** (`280px` default) and **detail pane** on `--loki-bg`.
 
 Vocabulary (2026-09-27): a conversation in the list is a chat.
 
-- **Places.** The sidebar's first rows (plan 2026-11-12-1505, U12) are Chats, Flow, Agents and Learn, each a symbol
-  in the accent, its name and a grey count (what waits in Flow, the cards due in Learn), the one showing filled and
-  never bold. Preferences is not a row: it is ⌘, and the menu bar's, and in the Mac app a window of its own. Updates are
-  offered from the loki menu, as a Mac app offers them (plan 2026-11-15-2319, U5): **Check for Updates…** checks now
-  and opens Preferences › About, and once an update has downloaded it reads **Restart to Update…**; a development
-  build never has one ready. The page lists the loki
-  menu's items in `menuSpec` like every other menu, so the Mac's menu bar, the ☰ menu on Windows and Linux, and the ☰
-  beside the sidebar toggle in a browser tab show the same items. A place is a small grey **heading** that is not a row, as Mail's Favourites is, and its
-  **sources** are the rows under it (plan 2026-11-15-1035, R5): the same rows in every place, so changing place moves
-  only the selection, and each agent is listed once, under Agents. A source is a symbol or an agent's face and its name
-  in the label colour and a grey count of what waits in it; the source showing is filled and takes the accent. A chevron
-  at the heading's trailing edge, shown on hover and always while folded, folds the sources; the folds are kept in
-  `loki.desktop.sidebar`. Chats' sources are All Chats, Pinned and Archived; the list keeps a heading per agent, and Mail's
-  category pills under its title (plan 2026-11-15-1523) narrow it to **All**, **Waiting**, **Unread** or **Working**:
-  the chosen one a filled capsule with its symbol and name, the rest grey circles with their symbol; Archived has none. Flow's are Everything and the person's lanes; an agent's
-  lane is the phone's, and on the desktop a saved one reads as Everything. Flow's list carries the same pills
+- **Places.** The sidebar begins with a workspace header (`loki` monogram and compose button) and a Search trigger (`⌘K`), then lists Chats, Flow, Agents and Learn. Each place heading uses a rotating Notion triangle disclosure chevron to fold its sources; the folds are kept in `loki.desktop.sidebar`. A footer at the bottom of the sidebar holds Settings (`⌘,`) and the sidebar collapse toggle. Each **source** is a symbol or an agent's face, its name, and a grey count of what waits in it; the active source fills subtly with `--loki-select`. Chats' sources are All Chats, Pinned and Archived; the list keeps a heading per agent, and horizontal database underline tabs (`FilterPills`) under its 44px bar narrow it to **All**, **Waiting**, **Unread** or **Working**; Archived has none. Flow's are Everything and the person's lanes; an agent's
+  lane is the phone's, and on the desktop a saved one reads as Everything. Flow's list carries the same underline tabs
   (`FilterPills`, plan 2026-11-15-1740) by kind: **All**, then **Chats**, **Mail**, **Slack** and **Jira**, each only
   while Flow holds a card of it (the chosen one kept), none with fewer than two; a kind narrows the deck as a lane does,
   and the two combine. Agents' are its agents (face, name, a green
   dot while one works, the count of what waits in Flow), and Learn's its views (Review with its grey count of cards due,
   Leads, All Cards, Deleted).
-- **Sidebar.** The places and their sources and nothing under them (`ListColumn`), dragged or arrowed on its
-  edge, shown or hidden with ⌃⌘S (Ctrl B off the Mac; ⌘⇧D is Flow's Deny alone) or its toggle, which on the Mac sits
-  at the sidebar's trailing end on the lights' row, in line with the rows' counts, and beside the lights while the
-  sidebar is hidden; columns.ts folds it when the window is too narrow for it, the list and a detail of 480. With it
-  folded, on the Mac the list starts 4 from the window's edge, so its boxes sit 8 in (the glass sidebar's inset) and
-  its text 20 in; only the leading title bar makes room for the lights and the toggle, with a
-  spacer (`LeadRoom`) whose width the shell computes, so its title starts 128 in. Elsewhere the list starts past the
-  toggle (52, and 84 in a browser). Until 2026-11-14 each section's own list sat under the places, mounted on first visit and kept;
+- **Sidebar.** Expanded by default (`rail: false`, `240px`) and toggleable to a compact icon strip (`60px`) or collapsed completely (`0px`) with ⌃⌘S (Ctrl B off the Mac) or its footer/header toggle; `columns.ts` folds it automatically when the window is too narrow for it, the list and a detail of 480. With it
+  collapsed completely, on the Mac only the leading title bar makes room for the lights and the toggle with `LeadRoom`. Until 2026-11-14 each section's own list sat under the places, mounted on first visit and kept;
   Learn's views were the last of them, and every place's items are in the list column now.
 - **Hide List.** View › Show / Hide List (⌃⌘L; Ctrl Shift L off the Mac, where Ctrl L is Focus Message Box) hides the
   list column in every place, and the detail takes its room; showing it brings it back at its width. It is a keymap
@@ -363,16 +334,14 @@ Vocabulary (2026-09-27): a conversation in the list is a chat.
   2026-11-14-1300); the desk's shared scope is never drawn as a chat. Every pane's header is the chat's toolbar: its
   name over a grey line of facts (Flow's lane and what needs you, an agent's page, Learn's counts), its controls at
   the trailing edge.
-- **⌘K.** A floating panel of strong glass, nothing dimmed behind it, over chats, agents, labels, waiting Flow
+- **⌘K.** A crisp Notion Quick Find palette (`rounded-xl`, `bg-loki-surface`, soft backdrop) over chats, agents, labels, waiting Flow
   items and the app's pages, the menu bar's commands for the screen showing, and the open chat's models and modes
-  (plan 2026-11-12-1505, U21, U23); it does not search message text, and says so in its foot line. An empty query lists
+  (plan 2026-11-12-1505, U21, U23); includes an inline `Esc` hint beside Search, does not search message text, and says so in its foot line on `--loki-panel`. An empty query lists
   recent places; ↑↓ move, ↵ opens the top result, Esc or ⌘K closes it.
 - **Preferences.** In the Mac app Preferences is a window of its own (U18), which a browser tab opens with
-  `?window=settings` (and `&page=<id>`) so it can be checked as the Mac draws it; elsewhere a large sheet over the whole
-  window, in System Settings' form (plan 2026-11-15-1035, U6): down the left, each group a small grey heading over one
-  row per page, the page's symbol white-on-colour in a rounded square (`PAGE_ICON`), the page showing filled with the
-  accent (an ARIA tab list; focus follows the page, ↑↓ stop at the ends); on the right the page, with no tabs, its
-  settings in rounded groups divided by hairlines and a grey note of one sentence under each group (a setting's own
+  `?window=settings` (and `&page=<id>`) so it can be checked as the Mac draws it; elsewhere a large modal sheet over the whole
+  window, styled as Notion's Settings modal: down the left (`bg-loki-panel`), monochrome category icons in clean rows, the active page tinted with `--loki-select` (an ARIA tab list; focus follows the page, ↑↓ stop at the ends); on the right the page, its
+  settings in hairline-bordered groups (`bg-loki-bg` / `--loki-border`) and a grey note of one sentence under each group (a setting's own
   help is one sentence too; the manual holds the rest, plan 2026-11-15-2358), a duration as a pop-up menu,
   sentence case, confirmations as sheets, a list of things you make (Flow's lanes) as a row each with what it holds
   and Edit…, Add… under the rows and the editor in a sheet (plan 2026-11-15-2359). ⌘, (or ⌘6) toggles it, ⌘1, ⌘2, ⌘4 and ⌘5 close it
