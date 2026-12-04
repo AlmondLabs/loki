@@ -144,15 +144,19 @@ export function chatFrames(deps: ChatDeps): FrameHandlers {
       ),
     chat_folder: ({ agent_id: agentId, conversation_id: conversationId, cwd }) => served(b, (x) => x.folder(agentId, conversationId, cwd)),
     chat_file_read: (p) => served(b, (x) => x.readFile(p)),
-    chat_model: (p, ctx) =>
-      served(b, async (x) => {
+    chat_model: (p, ctx) => {
+      const blocked = deps.chatBlocked?.(p.agent_id, p.conversation_id);
+      if (blocked) return fail(blocked);
+      return served(b, async (x) => {
         await x.model(p);
+        ctx.broadcast({ type: "chat_changed" });
         if (isSubagentChat(p.conversation_id)) return DONE;
         const usual = deps.usualModels?.record(p.agent_id, p.handle, p.reasoning_effort ?? null);
         if (usual) ctx.broadcast({ type: "models_usual", usual });
         if (isMainChat(p.conversation_id) && harnessOf(p.handle) === null) ctx.broadcast({ type: "agents_changed" });
         return DONE;
-      }),
+      });
+    },
     chat_models: () => served(b, async (x) => ({ entries: await x.models() })),
     chat_agents: () => served(b, async (x) => ({ agents: await x.agents() })),
     chat_agent_create: (p, ctx) =>

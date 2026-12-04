@@ -12,7 +12,8 @@ import {
   type LiveState,
 } from "@earendil-works/pi-durable";
 import { ChatEventConverter } from "../daemon/chat-events.ts";
-import { AgentStore } from "../daemon/kernel/index.ts";
+import { AgentStore, BRANCH_KIND } from "../daemon/kernel/index.ts";
+import { switchedMark } from "../core/harness.ts";
 import { applyChatEvent, chatStatusOf, emptyLive, type ChatEvent } from "../core/attention/model.ts";
 import { must } from "./fixtures/must.ts";
 
@@ -267,6 +268,22 @@ describe("chat event converter", () => {
     expect(converter.convert(view({ live: { run, tools: [{ callId: "t1", name: "bash", status: "done" }] } }), NOW)).toEqual([
       { kind: "step", step: { kind: "result", id: "t1", output: "the tool did not finish", failed: true } },
     ]);
+  });
+
+  test("a loki.branch entry emits its switch divider step live", () => {
+    const converter = new ChatEventConverter();
+    const mark = switchedMark("Claude Code", "loki");
+    const branchEntry = {
+      id: 2,
+      conversationId: 1,
+      kind: BRANCH_KIND,
+      data: { message: { role: "user", content: mark, timestamp: Date.parse(NOW) } },
+    } as unknown as EntryRecord;
+    const events = converter.convert(view({ entries: [branchEntry] }), NOW);
+    expect(events).toEqual([{ kind: "step", step: { kind: "user", raw: mark, at: NOW } }]);
+    const l = emptyLive();
+    for (const e of events) applyChatEvent(l, e, NOW);
+    expect(l.thread.rows()).toMatchObject([{ role: "event", text: "Switched from Claude Code to loki", event: "switched", at: NOW }]);
   });
 
   const ANSWER = "Yes. Skills give townhall a way to preserve how the organisation does things, not just what people discussed.";

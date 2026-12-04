@@ -156,7 +156,7 @@ export function Conversation({
   const linkAsk = question ? linkAskOf(question.input) : null;
   const model = view.model ?? null;
   const reasoningEffort = view.reasoningEffort ?? null;
-  const { mode: currentMode, modes, started, commands } = engineControls(view, actions.commands);
+  const { mode: currentMode, modes, busy, commands } = engineControls(view, actions.commands);
   const g = { ...NO_GUTTER, ...gutter };
 
   const ownRef = useRef<HTMLTextAreaElement>(null);
@@ -252,7 +252,7 @@ export function Conversation({
           entries: models,
           current: model,
           currentEffort: reasoningEffort,
-          started,
+          busy,
           usual: usualModels ?? NO_USUAL,
           agentName: agentName ?? null,
           pick: (selection) => void controls.pickModel(selection),
@@ -277,7 +277,7 @@ export function Conversation({
         current={model}
         currentEffort={reasoningEffort}
         entries={models}
-        started={started}
+        busy={busy}
         loading={!models}
         onPick={(selection) => void controls.pickModel(selection)}
         onClose={controls.closePicker}

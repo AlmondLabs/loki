@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { CommandRow, OpenChat, type TranscriptRow } from "../app/src/chat/transcript.tsx";
+import { threadEntries, threadTurns } from "../app/src/item/entries.ts";
 import { EventEntry } from "../app/src/item/event-entry.tsx";
 
 const mac = (row: TranscriptRow, open: ((agentId: string, chatId: string) => void) | null = null) =>
@@ -49,5 +50,33 @@ describe("another chat and a move, each in its own look (plan 2026-11-24-1736, R
   test("a move is a separator that says where the chat went", () => {
     const html = mac({ role: "event", text: "Moved to Studio", summary: "from MacBook Pro", event: "moved" });
     expect(html).toMatch(/role="separator"[^>]*aria-label="Moved to Studio · from MacBook Pro"/);
+  });
+
+  test("a harness switch renders as a quiet separator with an optional wrapped subline, and closes the prior turn", () => {
+    const plain = mac({ role: "event", text: "Switched from Claude Code to Muse Code", summary: null, event: "switched" });
+    expect(plain).toMatch(/role="separator"[^>]*aria-label="Switched from Claude Code to Muse Code"/);
+    expect(plain).toContain("Switched from Claude Code to Muse Code");
+
+    const noTools = mac({
+      role: "event",
+      text: "Switched from loki to Custom ACP",
+      summary: "Earlier turns are not searchable by this harness",
+      event: "switched",
+    });
+    expect(noTools).toMatch(/role="separator"[^>]*aria-label="Switched from loki to Custom ACP\. Earlier turns are not searchable by this harness"/);
+    expect(noTools).toContain("<p");
+    expect(noTools).toContain("Earlier turns are not searchable by this harness");
+
+    const rows: TranscriptRow[] = [
+      { role: "user", text: "hi" },
+      { role: "assistant", text: "hello" },
+      { role: "event", text: "Switched from Claude Code to Muse Code", summary: null, event: "switched" },
+      { role: "user", text: "next" },
+    ];
+    const turns = threadTurns(threadEntries({ rows, from: 0, above: 0, dividerAt: null, dividerDay: null, busy: false, arrivedFrom: Infinity }), {
+      busy: false,
+      waiting: false,
+    });
+    expect(turns.map((t) => t.kind)).toEqual(["message", "turn", "separator", "message"]);
   });
 });

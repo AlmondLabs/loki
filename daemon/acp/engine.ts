@@ -1,7 +1,6 @@
 import type { Context } from "@earendil-works/chord/context";
 import type { ChatEvent } from "../../core/attention/model.ts";
 import type { ChatState, PayloadOf } from "../../core/frames.ts";
-import { modeOf } from "../../core/chat-links.ts";
 import type { Engine, EngineChat } from "../engine.ts";
 import type { ChatEngine } from "../kernel/index.ts";
 import { acpHandle } from "./agents.ts";
@@ -53,7 +52,6 @@ export class AcpEngine implements Engine {
     const wanted = acpHandle(p.handle);
     if (!wanted) throw new Error(`not an ACP model: ${p.handle}`);
     const sameAgent = c.engine?.agent === wanted.agent;
-    if (!sameAgent && c.engine) await this.deps.acp.leave(c.agentId, c.conversationId);
     const next: ChatEngine = {
       kind: "acp",
       agent: wanted.agent,
@@ -63,17 +61,18 @@ export class AcpEngine implements Engine {
       ...(sameAgent && c.engine?.cost_so_far !== undefined ? { cost_so_far: c.engine.cost_so_far } : {}),
     };
     await c.store.updateChat(c.conversationId, { engine: next }, this.deps.context);
-    await this.deps.acp.setModel(c.agentId, c.conversationId, wanted.model, p.reasoning_effort);
+    if (sameAgent) await this.deps.acp.setModel(c.agentId, c.conversationId, wanted.model, p.reasoning_effort);
     const view = this.deps.acp.view(next);
-    this.deps.push(c.agentId, c.conversationId, [{ kind: "device", engine: view, ...(!sameAgent && view.modes.length ? { mode: view.modes[0].id } : {}) }]);
+    this.deps.push(c.agentId, c.conversationId, [{ kind: "device", engine: view }]);
     if (!started) this.deps.acp.warm(c.agentId, c.conversationId, next);
   }
 
   async leave(c: EngineChat): Promise<void> {
     await this.deps.acp.leave(c.agentId, c.conversationId);
-    await c.store.updateChat(c.conversationId, { engine: null }, this.deps.context);
-    const mode = (await c.store.chatInfo(c.chat.id, this.deps.context))?.mode;
-    this.deps.push(c.agentId, c.conversationId, [{ kind: "device", engine: null, mode: modeOf(mode) }]);
+  }
+
+  closeSession(agentId: string, conversationId: string, engine: ChatEngine): Promise<void> {
+    return this.deps.acp.closeSession(agentId, conversationId, engine);
   }
 
   command(c: EngineChat, p: PayloadOf<"chat_command">): Promise<{ success: boolean; output: string }> {

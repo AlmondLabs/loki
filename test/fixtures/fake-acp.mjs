@@ -23,13 +23,15 @@ const ask = (method, params) =>
     send({ id, method, params });
   });
 
-const MODES = {
-  currentModeId: "default",
-  availableModes: [
-    { id: "default", name: "Default" },
-    { id: "plan", name: "Plan" },
-  ],
-};
+const MODES = process.env.FAKE_ACP_MODES
+  ? JSON.parse(process.env.FAKE_ACP_MODES)
+  : {
+      currentModeId: "default",
+      availableModes: [
+        { id: "default", name: "Default" },
+        { id: "plan", name: "Plan" },
+      ],
+    };
 const modelOption = (value) => ({
   id: "model",
   name: "Model",
@@ -59,7 +61,7 @@ function open(sessionId, params) {
   const prompt = params.systemPrompt?.content?.map((c) => c.text).join("\n") ?? null;
   const servers = (params.mcpServers ?? []).map((m) => `${m.name} ${m.url ?? m.command}`).join(", ") || "none";
   const allowed = params._meta?.claudeCode?.options?.allowedTools?.join(", ") || "none";
-  const s = { mode: "default", model: "default", effort: "default", systemPrompt: prompt, firstPrompt: null, servers, allowed };
+  const s = { mode: MODES.currentModeId, model: "default", effort: "default", systemPrompt: prompt, firstPrompt: null, servers, allowed };
   sessions.set(sessionId, s);
   return { modes: { ...MODES }, configOptions: options(s) };
 }
@@ -356,6 +358,7 @@ async function handle(msg) {
       cancels.delete(p.sessionId);
       return;
     case "session/set_mode":
+      if (process.env.FAKE_ACP_FAIL_SET_MODE) return send({ id: msg.id, error: { code: -32000, message: "mode change refused" } });
       sessions.get(p.sessionId).mode = p.modeId;
       update(p.sessionId, { sessionUpdate: "current_mode_update", currentModeId: p.modeId });
       return ok({});

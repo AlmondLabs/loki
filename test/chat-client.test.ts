@@ -27,6 +27,7 @@ describe("the daemon's chat client", () => {
     await new Promise((r) => setTimeout(r, 10));
     expect(opened.slice(2).sort()).toEqual(["c1", "c2"]);
     expect(seen.find(([c]) => c === "c1")?.[1][0]).toEqual({ kind: "loop", state: "idle" });
+    expect(seen.find(([c]) => c === "c1")?.[1][1]).toEqual({ kind: "device", mode: "unrestricted", engine: null, pending_switch: null });
     expect(client.isSubscribed({ agent_id: "a", conversation_id: "c1" })).toBe(true);
   });
 

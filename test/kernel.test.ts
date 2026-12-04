@@ -4,6 +4,7 @@ import { createModels } from "@earendil-works/pi-ai/models";
 import { fauxAssistantMessage, fauxProvider } from "@earendil-works/pi-ai/providers/faux";
 import { createRegistry, MemoryStorage } from "@earendil-works/pi-durable";
 import { AgentStore } from "../daemon/kernel/index.ts";
+import { switchedMark } from "../core/harness.ts";
 import { entrySteps } from "../core/attention/pi-steps.ts";
 import { foldSteps } from "../core/attention/thread.ts";
 import { branchEntries, sampleEntries } from "./fixtures/entries.ts";
@@ -171,6 +172,38 @@ describe("agent store", () => {
     } finally {
       await a.store.close(ctx);
       await b.store.close(ctx);
+    }
+  });
+
+  test("appendBranch writes a UI-only divider visible in the thread without sending it to the model, and chat.reset keeps all prior entries readable", async () => {
+    const { store, faux, sent, reply, model } = await fauxStore();
+    try {
+      const chat = await store.createChat("sw", { agent: { model }, mode: "strict" }, ctx);
+      faux.setResponses([reply("first"), reply("second")]);
+      await (await chat.submit({ type: "input", content: "before reset" }, ctx)).wait(ctx);
+      await chat.reset(undefined, ctx);
+      await store.appendBranch(chat, switchedMark("Claude Code", "loki"), ctx, Date.parse("2026-12-04T10:00:00Z"));
+      await store.updateChat("sw", { mode: null, switched: true }, ctx);
+      const info = await store.chatInfo(chat.id, ctx);
+      expect(info?.mode).toBeUndefined();
+      expect(info?.switched).toBe(true);
+
+      await (await chat.submit({ type: "input", content: "after reset" }, ctx)).wait(ctx);
+      const secondRequest = JSON.stringify(sent[1]);
+      expect(secondRequest).toContain("after reset");
+      expect(secondRequest).not.toContain("before reset");
+      expect(secondRequest).not.toContain("loki-switched");
+
+      const rows = foldSteps((await store.entries(chat, ctx)).flatMap((e) => entrySteps(e)));
+      expect(rows.map((r) => `${r.event ?? r.role}:${r.text}`)).toEqual([
+        "user:before reset",
+        "assistant:first",
+        "switched:Switched from Claude Code to loki",
+        "user:after reset",
+        "assistant:second",
+      ]);
+    } finally {
+      await store.close(ctx);
     }
   });
 });

@@ -4,14 +4,16 @@ import { LiveDoc, type Conversation, type ConversationWatch, type Submission } f
 import { existsSync } from "node:fs";
 import type { ChatEvent } from "../core/attention/model.ts";
 import type { ImageNamer } from "../core/attention/pi-steps.ts";
+import { switchedMark } from "../core/harness.ts";
 import type { ChatState, PayloadOf } from "../core/frames.ts";
 import type { ReasoningEffort } from "../core/models.ts";
 import { readLocalAgent } from "../mod/agents.ts";
 import type { Approvals } from "./approvals.ts";
-import { isPermissionMode, modeOf } from "../core/chat-links.ts";
+import { effectivePermissionMode, isPermissionMode } from "../core/chat-links.ts";
 import { ChatEventConverter } from "./chat-events.ts";
-import type { Delivery, Engine, EngineChat } from "./engine.ts";
-import type { AgentStore } from "./kernel/index.ts";
+import { lokiSwitchReminder, pendingSwitchView, priorThreadRowCount, type Delivery, type Engine, type EngineChat } from "./engine.ts";
+import type { ChatHistory } from "./history-tools.ts";
+import type { AgentStore, ChatEngine } from "./kernel/index.ts";
 import type { McpTools } from "./mcp/index.ts";
 import type { ModRegistry } from "./mods/registry.ts";
 
@@ -33,6 +35,9 @@ export class LokiEngine implements Engine {
     mcp?: McpTools;
     mods: ModRegistry;
     models: Models;
+    history?: ChatHistory;
+    closeAcpOrigin?: (agentId: string, conversationId: string, engine: ChatEngine) => Promise<void>;
+    now?: () => number;
     backendDir: string;
     context: Context;
     push: (agentId: string, conversationId: string, events: ChatEvent[]) => void;
@@ -81,9 +86,11 @@ export class LokiEngine implements Engine {
 
   async submit(c: EngineChat, p: PayloadOf<"chat_send">): Promise<Submission> {
     await this.ready(c);
+    const switched = await this.preparePendingSwitch(c);
     const images = p.images.map((i) => ({ type: "image" as const, data: i.data, mimeType: i.media_type }));
     const moved = await this.movedNote(c.store, c.chat);
     const parts = [
+      ...(switched ? [{ type: "text" as const, text: switched }] : []),
       ...(moved ? [{ type: "text" as const, text: moved }] : []),
       ...(p.context ? [{ type: "text" as const, text: p.context }] : []),
       ...(p.text.trim() ? [{ type: "text" as const, text: p.text }] : []),
@@ -98,12 +105,21 @@ export class LokiEngine implements Engine {
       typed: p.text.trim() !== "",
     });
     const whenBusy = p.steer ? { whenBusy: "steer" as const } : {};
-    return c.chat.submit({ type: "input", content: content as never, ...whenBusy, ...(p.send_id ? { requestId: p.send_id } : {}) }, this.deps.context);
+    const sub = await c.chat.submit(
+      { type: "input", content: content as never, ...whenBusy, ...(p.send_id ? { requestId: p.send_id } : {}) },
+      this.deps.context,
+    );
+    if (switched) await c.store.updateChat(c.conversationId, { pending_switch: null }, this.deps.context);
+    return sub;
   }
 
   async deliver(c: EngineChat, text: string, whenBusy: "steer" | "followUp"): Promise<Delivery> {
     await this.ready(c);
-    const submission = await c.chat.submit({ type: "input", content: text, whenBusy }, this.deps.context);
+    const switched = await this.preparePendingSwitch(c);
+    const moved = await this.movedNote(c.store, c.chat);
+    const body = [switched, moved, text].filter((s): s is string => Boolean(s)).join("\n\n");
+    const submission = await c.chat.submit({ type: "input", content: body, whenBusy }, this.deps.context);
+    if (switched) await c.store.updateChat(c.conversationId, { pending_switch: null }, this.deps.context);
     return {
       outcome: submission
         .wait(this.deps.context)
@@ -141,26 +157,72 @@ export class LokiEngine implements Engine {
 
   async command(c: EngineChat, p: PayloadOf<"chat_command">): Promise<{ success: boolean; output: string }> {
     switch (p.command) {
-      case "compact":
+      case "compact": {
+        const info = await c.store.chatInfo(c.chat.id, this.deps.context);
+        if (info?.pending_switch) return { success: false, output: "context is already fresh after switching harnesses; nothing to summarize" };
         await c.chat.compact(p.args?.trim() || undefined, this.deps.context);
         return { success: true, output: "summarising the conversation so far" };
-      case "clear":
-        await c.chat.reset(undefined, this.deps.context);
-        await this.deps.mcp?.forget(c.chat, this.deps.context);
+      }
+      case "clear": {
+        const flushed = await this.flushPendingSwitch(c);
+        if (!flushed) {
+          await c.chat.reset(undefined, this.deps.context);
+          await this.deps.mcp?.forget(c.chat, this.deps.context);
+        }
         return { success: true, output: "the agent starts this chat afresh; what was said stays in the thread" };
+      }
       case "remember": {
         const what = p.args?.trim();
         const text = what
           ? `Please remember this in your memory: ${what}`
           : "Look back over this conversation and save to your memory whatever is worth keeping.";
-        await this.deps.mcp?.prepare(c.store, c.chat, this.deps.context);
-        await this.deps.mods.prepare(c.store, c.chat, this.deps.context);
-        await c.chat.submit({ type: "input", content: text }, this.deps.context);
+        await this.ready(c);
+        const switched = await this.preparePendingSwitch(c);
+        const moved = await this.movedNote(c.store, c.chat);
+        const body = [switched, moved, text].filter((s): s is string => Boolean(s)).join("\n\n");
+        await c.chat.submit({ type: "input", content: body }, this.deps.context);
+        if (switched) await c.store.updateChat(c.conversationId, { pending_switch: null }, this.deps.context);
         return { success: true, output: "asked the agent to remember" };
       }
       default:
         return { success: false, output: `/${p.command} is not a command loki's daemon runs` };
     }
+  }
+
+  /** Commits a staged `pending_switch` without sending a message (used before paired-Mac export and `/clear`). */
+  async flushPendingSwitch(c: EngineChat): Promise<boolean> {
+    const reminder = await this.preparePendingSwitch(c);
+    if (reminder === null) return false;
+    await c.store.updateChat(c.conversationId, { pending_switch: null }, this.deps.context);
+    return true;
+  }
+
+  private async preparePendingSwitch(c: EngineChat): Promise<string | null> {
+    const info = await c.store.chatInfo(c.chat.id, this.deps.context);
+    const ps = info?.pending_switch;
+    if (!ps) return null;
+    // Start watching before appending `loki.branch` so `ChatEventConverter` observes the committed divider live.
+    await this.watch(c);
+    const priorCount = await priorThreadRowCount({
+      history: this.deps.history,
+      store: c.store,
+      chat: c.chat,
+      agentId: c.agentId,
+      conversationId: c.conversationId,
+      context: this.deps.context,
+      nameImage: this.deps.nameImage,
+    });
+    if (!ps.divider_committed) {
+      await c.chat.reset(undefined, this.deps.context);
+      await this.deps.mcp?.forget(c.chat, this.deps.context);
+      await c.store.appendBranch(c.chat, switchedMark(ps.from_name, ps.to_name), this.deps.context, (this.deps.now ?? Date.now)());
+      await c.store.updateChat(c.conversationId, { switched: true, pending_switch: { ...ps, divider_committed: true } }, this.deps.context);
+      this.deps.push(c.agentId, c.conversationId, [{ kind: "device", pending_switch: null }]);
+      if (ps.from_engine?.kind === "acp") {
+        await this.deps.closeAcpOrigin?.(c.agentId, c.conversationId, ps.from_engine).catch(() => {});
+      }
+    }
+    return lokiSwitchReminder(ps.from_name, ps.divider_committed ? Math.max(0, priorCount - 1) : priorCount);
   }
 
   private async ready(c: EngineChat): Promise<void> {
@@ -182,13 +244,15 @@ export class LokiEngine implements Engine {
     await following;
   }
 
-  private async follow({ chat, agentId, conversationId }: EngineChat): Promise<ConversationWatch> {
+  private async follow({ store, chat, agentId, conversationId }: EngineChat): Promise<ConversationWatch> {
     const watch = await (this.deps.watch ? this.deps.watch(chat, this.deps.context) : chat.watch(this.deps.context));
     const converter = new ChatEventConverter(agentId, this.deps.nameImage);
     converter.seed(watch.value);
     this.converters.set(keyOf(agentId, conversationId), converter);
     watch.start(async (call) => {
       if (call.kind !== "value") return;
+      const current = await store.chatInfo(chat.id, this.deps.context);
+      if (current?.engine?.kind === "acp") return;
       const events = converter.convert(call.value);
       if (events.length) this.deps.push(agentId, conversationId, events);
       if (converter.compactionEnded()) await this.deps.mcp?.forget(chat, this.deps.context).catch(() => {});
@@ -204,14 +268,17 @@ export class LokiEngine implements Engine {
     ]);
     const waiting = this.deps.approvals.waitingIn(agentId, conversationId).length > 0;
     const streaming = view?.run ? (this.converters.get(keyOf(agentId, conversationId))?.inFlight() ?? null) : null;
+    const pendingSwitch = pendingSwitchView(info?.pending_switch);
     return {
       agent_id: agentId,
       conversation_id: conversationId,
       loop: waiting ? "approval" : view?.run ? "running" : "idle",
-      mode: modeOf(info?.mode),
+      mode: effectivePermissionMode(info?.mode, false),
       // oxlint-disable-next-line typescript/no-unnecessary-type-assertion -- tsgolint 7.0.2005 calls this a no-op, but tsc needs it: agentSettings returns object, which has no fields to read.
       cwd: (settings as { cwd?: string } | undefined)?.cwd ?? null,
+      engine: null,
       ...(streaming ? { streaming } : {}),
+      pending_switch: pendingSwitch,
     };
   }
 

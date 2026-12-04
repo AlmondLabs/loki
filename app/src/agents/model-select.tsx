@@ -59,7 +59,7 @@ export function ModelSelect({
           entries={entries}
           current={value || null}
           currentEffort={null}
-          started={false}
+          busy={false}
           harness={harness}
           loading={entries === null}
           query={query}

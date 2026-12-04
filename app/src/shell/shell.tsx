@@ -75,7 +75,7 @@ import { agentsHasList, agentsSelection, useAgentsSelection } from "../agents/se
 import { SETTINGS_PAGE_KEY } from "../settings/pages";
 import type { Runtime } from "./types";
 import { effortLabel, modelName } from "../chat/model-picker";
-import type { ModelSelection } from "../../../core/models.ts";
+import { harnessOf, type ModelSelection } from "../../../core/models.ts";
 import { useShellAttention } from "./use-shell-attention";
 import { useLaneFollower } from "../shared/lane-follower";
 import { MODELS_CHANGED_KEY, openSettingsWindow, SETTINGS_WINDOW } from "./open-settings";
@@ -150,7 +150,7 @@ export function Shell() {
     desk.models.used(applied.handle);
     const effort = applied.reasoning_effort ? ` · effort ${effortLabel(applied.reasoning_effort)}` : "";
     notice(
-      `${isMainChat(rt.conversation_id) ? "the agent now runs on" : "this conversation now runs on"} ${modelName(modelList ?? null, applied.handle)}${effort}`,
+      `${isMainChat(rt.conversation_id) && harnessOf(applied.handle) === null ? "the agent now runs on" : "this conversation now runs on"} ${modelName(modelList ?? null, applied.handle)}${effort}`,
     );
   };
   const [modelPickerTick, setModelPickerTick] = useState(0);

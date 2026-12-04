@@ -15,6 +15,7 @@ interface ChatKey {
   agentId: string;
   conversationId: string;
   only?: ReadonlySet<string>;
+  acpAgentId?: string;
 }
 
 export interface AcpScripts {
@@ -53,16 +54,16 @@ export class LokiTools {
     await this.http.stop();
   }
 
-  serverFor(agentId: string, conversationId: string, only?: readonly string[]): acp.McpServer | null {
+  serverFor(agentId: string, conversationId: string, only?: readonly string[], acpAgentId = ""): acp.McpServer | null {
     const url = this.http.url();
     if (!url) return null;
-    const chat = chatKey(agentId, conversationId);
-    let key = this.keys.get(chat);
+    const slot = slotKey(agentId, conversationId, acpAgentId);
+    let key = this.keys.get(slot);
     if (!key) {
       key = randomUUID();
-      this.keys.set(chat, key);
+      this.keys.set(slot, key);
     }
-    this.chats.set(key, { agentId, conversationId, ...(only ? { only: new Set(only) } : {}) });
+    this.chats.set(key, { agentId, conversationId, ...(only ? { only: new Set(only) } : {}), ...(acpAgentId ? { acpAgentId } : {}) });
     return { type: "http", name: LOKI_TOOLS_SERVER, url, headers: [{ name: "authorization", value: `Bearer ${key}` }] };
   }
 
@@ -73,21 +74,32 @@ export class LokiTools {
     return calls;
   }
 
-  forgetChat(agentId: string, conversationId: string): void {
-    const chat = chatKey(agentId, conversationId);
-    const key = this.keys.get(chat);
-    this.keys.delete(chat);
-    this.called.delete(chat);
+  forgetChatAgent(agentId: string, conversationId: string, acpAgentId: string): void {
+    const slot = slotKey(agentId, conversationId, acpAgentId);
+    const key = this.keys.get(slot);
+    this.keys.delete(slot);
     if (key) this.chats.delete(key);
+  }
+
+  forgetChat(agentId: string, conversationId: string): void {
+    const prefix = `${chatKey(agentId, conversationId)}\u0000`;
+    for (const [slot, key] of [...this.keys]) {
+      if (!slot.startsWith(prefix)) continue;
+      this.keys.delete(slot);
+      this.chats.delete(key);
+    }
+    this.called.delete(chatKey(agentId, conversationId));
   }
 
   forgetAgent(agentId: string): void {
     const prefix = `${agentId}\u0000`;
-    for (const [chat, key] of this.keys) {
-      if (!chat.startsWith(prefix)) continue;
-      this.keys.delete(chat);
-      this.called.delete(chat);
+    for (const [slot, key] of [...this.keys]) {
+      if (!slot.startsWith(prefix)) continue;
+      this.keys.delete(slot);
       this.chats.delete(key);
+    }
+    for (const chat of [...this.called.keys()]) {
+      if (chat.startsWith(prefix)) this.called.delete(chat);
     }
   }
 
@@ -159,6 +171,12 @@ export class LokiTools {
     const store = await this.deps.stores.get(chat.agentId);
     const conversation = await store.chat(chat.conversationId, this.deps.context);
     if (!conversation) throw new Error("this chat is no longer here");
+    if (chat.acpAgentId) {
+      const info = await store.chatInfo(conversation.id, this.deps.context);
+      if (info?.engine?.kind !== "acp" || info.engine.agent !== chat.acpAgentId) {
+        throw new Error("this harness is no longer active on this chat");
+      }
+    }
     const settings = await store.agentSettings(conversation.id, this.deps.context);
     const cwd = settings && "cwd" in settings && typeof settings.cwd === "string" ? settings.cwd : undefined;
     const call = {
@@ -174,6 +192,7 @@ export class LokiTools {
 }
 
 const chatKey = (agentId: string, conversationId: string) => `${agentId}\u0000${conversationId}`;
+const slotKey = (agentId: string, conversationId: string, acpAgentId: string) => `${agentId}\u0000${conversationId}\u0000${acpAgentId}`;
 
 const schema = (parameters: object) => fromJsonSchema<Record<string, unknown>>(parameters);
 

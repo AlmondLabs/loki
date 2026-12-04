@@ -4,11 +4,13 @@ import {
   decodeEntities,
   extractHarnessEvents,
   movedMark,
+  NO_HISTORY_TOOLS_NOTE,
   ownText,
   repliesOf,
   stripHarnessMarkup,
   suggestedMark,
   suggestedOf,
+  switchedMark,
 } from "../core/harness.ts";
 
 describe("harness markup", () => {
@@ -92,6 +94,20 @@ describe("a chat's move mark (plan 023, addendum A5)", () => {
     const mark = movedMark("Deepak's MacBook", 'Mac "mini"');
     expect(extractHarnessEvents(mark)).toEqual([{ text: 'Moved to Mac "mini"', summary: "from Deepak's MacBook", detail: null, event: "moved" }]);
     expect(stripHarnessMarkup(mark).trim()).toBe("");
+  });
+});
+
+describe("a chat's harness switch mark", () => {
+  test("is stripped from message text and parsed into a quiet switched event with optional no-history-tools summary", () => {
+    const mark = switchedMark("Claude Code", 'Muse "Code"');
+    expect(stripHarnessMarkup(mark).trim()).toBe("");
+    expect(extractHarnessEvents(mark)).toEqual([{ text: 'Switched from Claude Code to Muse "Code"', summary: null, detail: null, event: "switched" }]);
+
+    const noTools = switchedMark("loki", "Custom ACP", true);
+    expect(stripHarnessMarkup(noTools).trim()).toBe("");
+    expect(extractHarnessEvents(noTools)).toEqual([
+      { text: "Switched from loki to Custom ACP", summary: NO_HISTORY_TOOLS_NOTE, detail: null, event: "switched" },
+    ]);
   });
 });
 

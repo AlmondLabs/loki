@@ -10,6 +10,7 @@ export function stripHarnessMarkup(text: string): string {
     .replace(/<lo[ck]i-desk[^>]*>[\s\S]*?<\/lo[ck]i-desk>/g, "")
     .replace(/<loki-tasks>[\s\S]*?<\/loki-tasks>/g, "")
     .replace(/<loki-moved\b[^>]*\/>/g, "")
+    .replace(/<loki-switched\b[^>]*\/>/g, "")
     .replace(/<loki-suggested\b[^>]*\/>/g, "")
     .replace(/<loki-chat-message\b[^>]*>[\s\S]*?<\/loki-chat-message>/g, "")
     .replace(REPLIES_BLOCK, "")
@@ -75,6 +76,17 @@ export function extractHarnessEvents(whole: string): HarnessEvent[] {
     const was = decodeEntities(/\bfrom="([^"]*)"/.exec(m[1])?.[1] ?? "");
     const now = decodeEntities(/\bto="([^"]*)"/.exec(m[1])?.[1] ?? "");
     out.push({ text: `Moved to ${now || "this Mac"}`, summary: was ? `from ${was}` : null, detail: null, event: "moved" });
+  }
+  for (const m of text.matchAll(/<loki-switched\b([^>]*)\/>/g)) {
+    const was = decodeEntities(/\bfrom="([^"]*)"/.exec(m[1])?.[1] ?? "");
+    const now = decodeEntities(/\bto="([^"]*)"/.exec(m[1])?.[1] ?? "");
+    const noHistory = /\bno_history_tools="1"/.test(m[1]);
+    out.push({
+      text: switchedText(was, now),
+      summary: noHistory ? NO_HISTORY_TOOLS_NOTE : null,
+      detail: null,
+      event: "switched",
+    });
   }
   const suggested = suggestedOf(text);
   if (suggested)
@@ -399,9 +411,21 @@ export function toolCall(name: string, input: unknown, id?: string | null, kind?
   return { text: toolLabelOf(name, args), step: toolStepOf(name, args, id, kind) };
 }
 
+export const NO_HISTORY_TOOLS_NOTE = "Earlier turns are not searchable by this harness";
+
+export function switchedText(from: string, to: string): string {
+  if (from && to) return `Switched from ${from} to ${to}`;
+  return to ? `Switched to ${to}` : "Switched harness";
+}
+
 export function movedMark(from: string, to: string): string {
   const attr = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   return `<loki-moved from="${attr(from)}" to="${attr(to)}"/>`;
+}
+
+export function switchedMark(from: string, to: string, noHistoryTools = false): string {
+  const attr = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return `<loki-switched from="${attr(from)}" to="${attr(to)}"${noHistoryTools ? ' no_history_tools="1"' : ""}/>`;
 }
 
 export interface SuggestedFrom {

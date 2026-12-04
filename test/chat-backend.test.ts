@@ -14,7 +14,7 @@ import { Approvals } from "../daemon/approvals.ts";
 import { KeychainCredentials, memorySecrets } from "../daemon/credentials.ts";
 import { Providers } from "../daemon/providers.ts";
 import { Schedules } from "../daemon/schedule.ts";
-import { AgentStore } from "../daemon/kernel/index.ts";
+import { AgentStore, ChatDoc } from "../daemon/kernel/index.ts";
 import { StoreManager } from "../daemon/kernel/stores.ts";
 import { ModRegistry } from "../daemon/mods/registry.ts";
 import { applyChatEvent, emptyLive, type ChatEvent } from "../core/attention/model.ts";
@@ -34,6 +34,7 @@ async function setup(
     background?: ConstructorParameters<typeof DaemonChats>[0]["background"];
     macId?: string;
     usualModel?: ConstructorParameters<typeof DaemonChats>[0]["usualModel"];
+    acp?: ConstructorParameters<typeof DaemonChats>[0]["acp"];
   } = {},
 ) {
   const dir = mkdtempSync(join(tmpdir(), "loki-chat-backend-"));
@@ -83,6 +84,7 @@ async function setup(
     ...(opts.background ? { background: opts.background } : {}),
     ...(opts.macId ? { macId: opts.macId } : {}),
     ...(opts.usualModel ? { usualModel: opts.usualModel } : {}),
+    ...(opts.acp ? { acp: opts.acp } : {}),
   });
   const pushed: Array<{ conversationId: string; events: ChatEvent[] }> = [];
   chats.attach((_agentId, conversationId, events) => pushed.push({ conversationId, events }));
@@ -96,7 +98,7 @@ async function setup(
     await stores.closeAll();
     rmSync(dir, { recursive: true, force: true });
   };
-  return { dir, faux, chats, pushed, sent, reply, handle, stores, cleanup };
+  return { dir, faux, chats, approvals, pushed, sent, reply, handle, stores, cleanup };
 }
 
 const until = async (check: () => boolean, ms = 2000) => {
@@ -227,6 +229,8 @@ describe("the daemon's chats", () => {
         loop: "idle",
         mode: "unrestricted",
         cwd: "/work",
+        engine: null,
+        pending_switch: null,
       });
       s.faux.setResponses([s.reply("Hello back")]);
       expect(await s.chats.send({ agent_id: agent.id, conversation_id: conversationId, text: "hello", images: [], send_id: "s1", context: null })).toBe(true);
@@ -611,6 +615,354 @@ describe("the daemon's chats", () => {
       expect(saw).toContain("Local time on the user's Mac, as loki sends this:");
       expect(saw.indexOf("post the standup")).toBeLessThan(saw.indexOf("Local time on the user's Mac"));
       expect(isScheduledPrompt(`${prompt}\n\n${daemonTimeReminder()}`)).toBe(true);
+    } finally {
+      await s.cleanup();
+    }
+  });
+});
+
+function stubAcp() {
+  const agents = new Map([
+    [
+      "claude",
+      {
+        id: "claude",
+        name: "Claude Code",
+        modes: [
+          { id: "default", name: "Default", description: null },
+          { id: "plan", name: "Plan", description: null },
+          { id: "bypassPermissions", name: "Bypass", description: null },
+        ],
+      },
+    ],
+    [
+      "muse",
+      {
+        id: "muse",
+        name: "Muse Code",
+        modes: [
+          { id: "allowAll", name: "Allow all", description: null },
+          { id: "promptUnmatched", name: "Ask", description: null },
+          { id: "denyUnmatched", name: "Deny", description: null },
+        ],
+      },
+    ],
+    ["cold", { id: "cold", name: "Cold ACP", modes: [] }],
+    ["openonly", { id: "openonly", name: "Open Only", modes: [{ id: "bypassPermissions", name: "Bypass", description: null }] }],
+  ]);
+  const calls: string[] = [];
+  let isBusy = false;
+  const acp = {
+    attach: () => {},
+    agent: (id: string) => agents.get(id),
+    view: (e: { agent: string; model: string }) => {
+      const a = agents.get(e.agent);
+      return { agent: e.agent, name: a?.name ?? e.agent, model: e.model, modes: a?.modes ?? [], commands: [] };
+    },
+    models: () => [],
+    busy: () => isBusy,
+    state: () => Promise.resolve({ agent_id: "", conversation_id: "", loop: "idle" as const, mode: null, cwd: null, engine: null }),
+    setModel: (_a: string, _c: string, model: string) => {
+      calls.push(`setModel:${model}`);
+      return Promise.resolve();
+    },
+    setMode: (_a: string, _c: string, mode: string) => {
+      calls.push(`setMode:${mode}`);
+      return Promise.resolve();
+    },
+    leave: () => {
+      calls.push("leave");
+      return Promise.resolve();
+    },
+    defer: () => {
+      calls.push("defer");
+    },
+    restore: () => {
+      calls.push("restore");
+    },
+    applyDeferredMode: (_a: string, _c: string, _acp: string, mode: string) => {
+      calls.push(`applyDeferredMode:${mode}`);
+      return Promise.resolve();
+    },
+    closeSession: (_a: string, _c: string, eng?: { agent: string }) => {
+      calls.push(`closeSession:${eng?.agent ?? ""}`);
+      return Promise.resolve();
+    },
+    warm: (_a: string, _c: string, eng: { agent: string }) => {
+      calls.push(`warm:${eng.agent}`);
+    },
+    send: () => {
+      calls.push("send");
+    },
+    deliver: () => {
+      calls.push("deliver");
+    },
+    abort: () => {},
+    forgetAgent: () => {},
+  };
+  return {
+    acp: acp as unknown as NonNullable<ConstructorParameters<typeof DaemonChats>[0]["acp"]>,
+    calls,
+    setBusy: (v: boolean) => {
+      isBusy = v;
+    },
+  };
+}
+
+describe("in-place harness switching in DaemonChats", () => {
+  test("main chat switches loki -> ACP -> loki without overwriting agent.json on ACP, then updates it on loki (Covers AE4)", async () => {
+    const stub = stubAcp();
+    const s = await setup({ acp: stub.acp });
+    try {
+      const agent = await s.chats.createAgent({ name: "Ada", description: null, persona: null, model: s.handle });
+      s.faux.setResponses([s.reply("hello")]);
+      await s.chats.send({ agent_id: agent.id, conversation_id: MAIN_CHAT_ID, text: "hi", images: [], send_id: "m1", context: null });
+      await until(() => kinds(s.pushed).includes("turn_end"));
+
+      await s.chats.model({ agent_id: agent.id, conversation_id: MAIN_CHAT_ID, handle: "acp:claude/default", reasoning_effort: null });
+      expect(readLocalAgent(agent.id, join(s.dir, "backend"))?.model).toBe(s.handle);
+
+      const store = await s.stores.get(agent.id);
+      const chat = must(await store.chat(MAIN_CHAT_ID, ctx), "main chat");
+      const pending = (await store.chatInfo(chat.id, ctx))?.pending_switch;
+      expect(pending).toMatchObject({ from_agent: null, from_name: "loki", to_agent: "claude", to_name: "Claude Code" });
+      expect(stub.calls.filter((c) => c.startsWith("warm:"))).toEqual([]);
+
+      // Switching back before sending cancels cleanly and updates loki model in agent.json.
+      await s.chats.model({ agent_id: agent.id, conversation_id: MAIN_CHAT_ID, handle: "openai/gpt-5", reasoning_effort: null });
+      expect(readLocalAgent(agent.id, join(s.dir, "backend"))?.model).toBe("openai/gpt-5");
+      expect((await store.chatInfo(chat.id, ctx))?.pending_switch).toBeNull();
+    } finally {
+      await s.cleanup();
+    }
+  });
+
+  test("unsent A -> B -> C coalesces pending_switch and unsent A -> B -> A cancels without reset or branch divider (Covers AE5)", async () => {
+    const stub = stubAcp();
+    const s = await setup({ acp: stub.acp });
+    try {
+      const agent = await s.chats.createAgent({ name: "Ada", description: null, persona: null, model: s.handle });
+      const { conversationId } = await s.chats.create(agent.id, "/work", null);
+      s.faux.setResponses([s.reply("one")]);
+      await s.chats.send({ agent_id: agent.id, conversation_id: conversationId, text: "start", images: [], send_id: "s1", context: null });
+      await until(() => kinds(s.pushed).includes("turn_end"));
+
+      const store = await s.stores.get(agent.id);
+      const chat = must(await store.chat(conversationId, ctx), "chat");
+      await store.updateChat(conversationId, { turn_cap: "strict" }, ctx);
+
+      await s.chats.model({ agent_id: agent.id, conversation_id: conversationId, handle: "acp:claude/default", reasoning_effort: null });
+      // Stale turn_cap clears on verified-idle human switch.
+      expect((await store.chatInfo(chat.id, ctx))?.turn_cap).toBeNull();
+      expect((await store.chatInfo(chat.id, ctx))?.pending_switch).toMatchObject({ from_agent: null, to_agent: "claude" });
+
+      await s.chats.model({ agent_id: agent.id, conversation_id: conversationId, handle: "acp:muse/default", reasoning_effort: null });
+      expect((await store.chatInfo(chat.id, ctx))?.pending_switch).toMatchObject({
+        from_agent: null,
+        from_name: "loki",
+        to_agent: "muse",
+        to_name: "Muse Code",
+      });
+
+      await s.chats.model({ agent_id: agent.id, conversation_id: conversationId, handle: s.handle, reasoning_effort: null });
+      expect((await store.chatInfo(chat.id, ctx))?.pending_switch).toBeNull();
+      const entries = await store.entries(chat, ctx);
+      expect(entries.some((e) => e.kind === "loki.branch" || e.kind === "pi.reset")).toBe(false);
+    } finally {
+      await s.cleanup();
+    }
+  });
+
+  test("busy or ineligible chats refuse cross-harness switches while leaving active turns untouched (Covers AE6)", async () => {
+    const stub = stubAcp();
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    const s = await setup({ acp: stub.acp, tool: () => held });
+    try {
+      const agent = await s.chats.createAgent({ name: "Ada", description: null, persona: null, model: s.handle });
+      const { conversationId } = await s.chats.create(agent.id, "/work", null);
+      s.faux.setResponses([() => fauxAssistantMessage(fauxToolCall("slow", {}), { stopReason: "toolUse" }), s.reply("done")]);
+      await s.chats.send({ agent_id: agent.id, conversation_id: conversationId, text: "go", images: [], send_id: "s1", context: null });
+      await until(() => kinds(s.pushed).includes("loop"));
+
+      await expect(
+        s.chats.model({ agent_id: agent.id, conversation_id: conversationId, handle: "acp:claude/default", reasoning_effort: null }),
+      ).rejects.toThrow(/stop the turn or answer the prompt/i);
+
+      release();
+      await until(() => kinds(s.pushed).includes("turn_end"), 10_000);
+
+      // Waiting approval also refuses cross-harness switch.
+      const abort = new AbortController();
+      const waiting = s.approvals
+        .ask(agent.id, conversationId, { kind: "approval", request_id: "ap-1", tool_name: "bash", input: {} }, abort.signal)
+        .catch(() => {});
+      await expect(
+        s.chats.model({ agent_id: agent.id, conversation_id: conversationId, handle: "acp:claude/default", reasoning_effort: null }),
+      ).rejects.toThrow(/stop the turn or answer the prompt/i);
+      abort.abort();
+      await waiting;
+
+      // Hidden, read_only, helper_for, subagent_for, advisor-, learn-, and recall- chats are ineligible.
+      const store = await s.stores.get(agent.id);
+      for (const badId of ["advisor-1", "learn-ada", "recall-ada"]) {
+        await store.createChat(badId, { agent: { model: modelRef(s.handle) } }, ctx);
+        await expect(s.chats.model({ agent_id: agent.id, conversation_id: badId, handle: "acp:claude/default", reasoning_effort: null })).rejects.toThrow(
+          /cannot switch harnesses/i,
+        );
+      }
+      for (const patch of [{ read_only: true }, { helper_for: "other" }, { subagent_for: "other" }, { hidden: true }] as const) {
+        const { conversationId: cid } = await s.chats.create(agent.id, "/work", "Flagged");
+        const flagged = await store.chat(cid, ctx);
+        if (!flagged) throw new Error("missing chat");
+        await flagged.commit(async (tx) => {
+          Object.assign(await tx.doc(ChatDoc, flagged.id), patch);
+        }, ctx);
+        await expect(s.chats.model({ agent_id: agent.id, conversation_id: cid, handle: "acp:claude/default", reasoning_effort: null })).rejects.toThrow(
+          /cannot switch harnesses/i,
+        );
+      }
+    } finally {
+      release();
+      await s.cleanup();
+    }
+  });
+
+  test("ACP -> loki commits reset, divider, and handoff on send, deliver, and /remember; exportChat flushes before exporting (Covers AE3, R12)", async () => {
+    const stub = stubAcp();
+    const s = await setup({ acp: stub.acp });
+    try {
+      const agent = await s.chats.createAgent({ name: "Ada", description: null, persona: null, model: s.handle });
+      const store = await s.stores.get(agent.id);
+
+      const makeAcpChat = async (id: string) => {
+        const chat = await store.createChat(id, { agent: { model: modelRef(s.handle) } }, ctx);
+        await store.appendEntries(
+          chat,
+          [
+            { kind: "pi.user", message: { role: "user", timestamp: 1790000001000, content: [{ type: "text", text: "raw acp prompt" }] } },
+            {
+              kind: "pi.assistant",
+              message: {
+                role: "assistant",
+                timestamp: 1790000002000,
+                content: [
+                  { type: "thinking", thinking: "unsigned thinking" },
+                  { type: "toolCall", id: "t-acp", name: "Bash", arguments: { command: "pwd" } },
+                  { type: "text", text: "raw acp reply" },
+                ],
+              },
+            },
+          ],
+          null,
+          ctx,
+        );
+        await store.updateChat(id, { engine: { kind: "acp", agent: "claude", model: "default", session_id: "s-acp" }, mode: "plan" }, ctx);
+        return chat;
+      };
+
+      // 1. /remember commits pending switch and /compact is refused while pending.
+      const c1 = await makeAcpChat("conv-remember");
+      await s.chats.model({ agent_id: agent.id, conversation_id: "conv-remember", handle: s.handle, reasoning_effort: null });
+      // Conservative permission mapping: plan -> strict.
+      expect((await store.chatInfo(c1.id, ctx))?.mode).toBe("strict");
+      expect(await s.chats.command({ agent_id: agent.id, conversation_id: "conv-remember", command: "compact", args: null })).toMatchObject({
+        success: false,
+      });
+      s.faux.setResponses([s.reply("remembered")]);
+      expect((await s.chats.command({ agent_id: agent.id, conversation_id: "conv-remember", command: "remember", args: "keep this" })).success).toBe(true);
+      await until(() => s.sent.length === 1);
+      expect(s.sent[0]).toContain("This conversation switched from Claude Code to loki");
+      expect(s.sent[0]).toContain("codemode");
+      expect(s.sent[0]).not.toContain("unsigned thinking");
+      expect(s.sent[0]).not.toContain("t-acp");
+      expect((await store.chatInfo(c1.id, ctx))?.switched).toBe(true);
+      expect((await store.chatInfo(c1.id, ctx))?.pending_switch).toBeNull();
+
+      // 2. deliver() commits pending switch.
+      const c2 = await makeAcpChat("conv-deliver");
+      await s.chats.model({ agent_id: agent.id, conversation_id: "conv-deliver", handle: s.handle, reasoning_effort: null });
+      s.faux.setResponses([s.reply("delivered")]);
+      await s.chats.deliver(agent.id, "conv-deliver", "scheduled check");
+      await until(() => s.sent.length === 2);
+      expect(s.sent[1]).toContain("This conversation switched from Claude Code to loki");
+      expect(s.sent[1]).not.toContain("raw acp reply");
+      expect((await store.chatInfo(c2.id, ctx))?.pending_switch).toBeNull();
+
+      // 3. exportChat flushes pending ACP -> loki switch before exporting.
+      const c3 = await makeAcpChat("conv-export");
+      await s.chats.model({ agent_id: agent.id, conversation_id: "conv-export", handle: s.handle, reasoning_effort: null });
+      const exported = await s.chats.exportChat(agent.id, "conv-export");
+      expect(exported.busy).toBe(false);
+      expect(exported.chat?.info.switched).toBe(true);
+      expect(exported.chat?.entries.some((e) => e.kind === "pi.reset")).toBe(true);
+      expect(exported.chat?.entries.some((e) => e.kind === "loki.branch")).toBe(true);
+      expect((await store.chatInfo(c3.id, ctx))?.pending_switch).toBeNull();
+
+      // 4. /clear flushes staged ACP -> loki switch and closes origin ACP session.
+      const c4 = await makeAcpChat("conv-clear");
+      stub.calls.length = 0;
+      await s.chats.model({ agent_id: agent.id, conversation_id: "conv-clear", handle: s.handle, reasoning_effort: null });
+      const cleared = await s.chats.command({ agent_id: agent.id, conversation_id: "conv-clear", command: "clear", args: null });
+      expect(cleared.success).toBe(true);
+      expect(stub.calls).toContain("closeSession:claude");
+      expect((await store.chatInfo(c4.id, ctx))?.switched).toBe(true);
+      expect((await store.chatInfo(c4.id, ctx))?.pending_switch).toBeNull();
+
+      // 5. Unstarted restricted chat switching to cold ACP preserves floor; open-door-only ACP is refused.
+      const { conversationId: u1 } = await s.chats.create(agent.id, "/work", "Strict unstarted");
+      const u1Chat = await store.chat(u1, ctx);
+      if (!u1Chat) throw new Error("missing u1");
+      await s.chats.open(agent.id, u1, "strict");
+      await expect(s.chats.model({ agent_id: agent.id, conversation_id: u1, handle: "acp:openonly/default", reasoning_effort: null })).rejects.toThrow(
+        /no safe mode/i,
+      );
+      await s.chats.model({ agent_id: agent.id, conversation_id: u1, handle: "acp:cold/default", reasoning_effort: null });
+      expect((await store.chatInfo(u1Chat.id, ctx))?.mode).toBe("strict");
+
+      // 6. Tightened staged switch cancelling back to cold ACP refuses; cancelling back to warm ACP applies deferred mode; A -> B -> C closes intermediate B.
+      const c5 = await makeAcpChat("conv-cancel-tight");
+      await store.updateChat(
+        "conv-cancel-tight",
+        { engine: { kind: "acp", agent: "claude", model: "default", session_id: "s-orig" }, mode: "bypassPermissions" },
+        ctx,
+      );
+      await s.chats.model({ agent_id: agent.id, conversation_id: "conv-cancel-tight", handle: s.handle, reasoning_effort: null });
+      await s.chats.open(agent.id, "conv-cancel-tight", "strict");
+      stub.calls.length = 0;
+      await s.chats.model({ agent_id: agent.id, conversation_id: "conv-cancel-tight", handle: "acp:claude/default", reasoning_effort: null });
+      expect(stub.calls).toContain("applyDeferredMode:plan");
+      expect((await store.chatInfo(c5.id, ctx))?.mode).toBe("plan");
+      expect((await store.chatInfo(c5.id, ctx))?.pending_switch).toBeNull();
+
+      const c6 = await makeAcpChat("conv-cancel-cold-refuse");
+      await store.updateChat(
+        "conv-cancel-cold-refuse",
+        { engine: { kind: "acp", agent: "cold", model: "default", session_id: "s-cold" }, mode: "bypassPermissions" },
+        ctx,
+      );
+      await s.chats.model({ agent_id: agent.id, conversation_id: "conv-cancel-cold-refuse", handle: s.handle, reasoning_effort: null });
+      await s.chats.open(agent.id, "conv-cancel-cold-refuse", "strict");
+      await expect(
+        s.chats.model({ agent_id: agent.id, conversation_id: "conv-cancel-cold-refuse", handle: "acp:cold/default", reasoning_effort: null }),
+      ).rejects.toThrow(/cannot switch back/i);
+      expect((await store.chatInfo(c6.id, ctx))?.pending_switch).not.toBeNull();
+
+      await makeAcpChat("conv-coalesce-close");
+      stub.calls.length = 0;
+      await s.chats.model({ agent_id: agent.id, conversation_id: "conv-coalesce-close", handle: "acp:muse/default", reasoning_effort: null });
+      await s.chats.model({ agent_id: agent.id, conversation_id: "conv-coalesce-close", handle: "acp:cold/default", reasoning_effort: null });
+      expect(stub.calls.filter((x) => x === "defer")).toHaveLength(1);
+      expect(stub.calls).toContain("closeSession:muse");
+
+      // 7. sendHeld refuses a chat staged on a cold ACP harness (mode: null).
+      await makeAcpChat("conv-held-cold");
+      await s.chats.model({ agent_id: agent.id, conversation_id: "conv-held-cold", handle: "acp:cold/default", reasoning_effort: null });
+      const refused = await s.chats.sendHeld(
+        { agent_id: agent.id, conversation_id: "conv-held-cold", text: "ping", images: [], send_id: "h1", context: null },
+        "standard",
+      );
+      expect(refused).toMatch(/more power/i);
     } finally {
       await s.cleanup();
     }

@@ -149,6 +149,14 @@ describe("history_search and history_read", () => {
     expect(readRows(rows, 0)).toBe("#0 tool bash: input: npm test\noutput: 3 failed");
   });
 
+  test("an event row preserves its summary in history_read and history_search", () => {
+    const rows: TranscriptRow[] = [
+      { role: "event", text: "Switched from loki to Custom ACP", summary: "Earlier turns are not searchable by this harness", event: "switched" },
+    ];
+    expect(readRows(rows, 0)).toBe("#0 event: Switched from loki to Custom ACP (Earlier turns are not searchable by this harness)");
+    expect(searchRows(rows, "not searchable")).toContain("Custom ACP");
+  });
+
   test("a long read stops and says where to go on; a read past the end says which rows there are", () => {
     const rows = Array.from({ length: 5 }, (_, n) => row("assistant", `${n}`.repeat(3000)));
     const read = readRows(rows, 0);
@@ -182,6 +190,27 @@ describe("the history section", () => {
     } finally {
       await compacted.store.close(ctx);
       await whole.store.close(ctx);
+    }
+  });
+
+  test("shows with non-summary wording when switched is true without compaction, while compactedSince stays false (Covers AE3)", async () => {
+    const chats = new ChatProjection(ctx, () => null);
+    const switched = await agentWith(
+      chats,
+      "agent-s",
+      "c",
+      sampleEntries().filter((e) => e.kind !== "pi.compaction"),
+    );
+    try {
+      await switched.store.updateChat("c", { switched: true }, ctx);
+      expect(chats.compactedSince("c", "agent-s", 0)).toBe(false);
+      const text = await render(chats, switched.store, switched.chat.id, ["codemode"]);
+      expect(text).toContain("outside your active context");
+      expect(text).toContain("history_search");
+      expect(text).toContain("history_read");
+      expect(text).not.toContain("summarized");
+    } finally {
+      await switched.store.close(ctx);
     }
   });
 });

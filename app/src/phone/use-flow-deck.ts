@@ -8,6 +8,7 @@ import type { WholeRow } from "../../../core/attention/transcript.ts";
 import type { TranscriptRow } from "../chat/transcript";
 import type { SuggestionsProps } from "../chat/suggestion-card";
 import type { ModelEntry, ModelSelection, ReasoningEffort } from "../chat/model-picker";
+import type { ChatEngineView } from "../../../core/models.ts";
 import { freshSeeds } from "../workspace/outside-words";
 import { spring } from "../kit/spring";
 import { onScreenOffset, releaseVelocity, type Sample } from "../kit/let-go";
@@ -54,6 +55,8 @@ export interface CardView {
   pending?: PendingApproval | null;
   question?: PendingQuestion | null;
   error?: string | null;
+  engine?: ChatEngineView | null;
+  mode?: string | null;
   older?: (() => void) | null;
   loadFailed?: (() => void) | null;
   loadStep?: (row: number) => Promise<WholeRow | null>;

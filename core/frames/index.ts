@@ -12,6 +12,7 @@ export {
   type MacAccountView,
   type Parse,
   type PeerMeaning,
+  type PendingSwitchView,
   type PushName,
   type PushPeerMeaning,
   type Pushes,

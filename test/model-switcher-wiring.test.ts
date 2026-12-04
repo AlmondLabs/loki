@@ -60,7 +60,7 @@ describe("model switcher component wiring", () => {
       entries: ENTRIES,
       current: "anthropic/claude-sonnet",
       currentEffort: null,
-      started: false,
+      busy: false,
       usual: [],
       agentName: "Ada",
       pick: (s) => picked.push(s),

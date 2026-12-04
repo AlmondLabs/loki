@@ -20,7 +20,7 @@ export interface SharedModels {
   entries: ModelEntry[] | null;
   current: string | null;
   currentEffort: ReasoningEffort | null;
-  started: boolean;
+  busy: boolean;
   usual: readonly UsualChoice[];
   agentName: string | null;
   pick: (selection: ModelSelection) => void;
@@ -59,20 +59,20 @@ export function useShareModels(models: SharedModels | null): void {
   const shownModes = models?.modes ?? null;
   const modesKey = shownModes ? `${shownModes.current ?? ""}\n${shownModes.list.map((m) => `${m.id}\t${m.label}\t${m.description}`).join("\n")}` : null;
   const on = models !== null;
-  const { entries = null, current = null, currentEffort = null, started = false, usual = NONE, agentName = null } = models ?? {};
+  const { entries = null, current = null, currentEffort = null, busy = false, usual = NONE, agentName = null } = models ?? {};
   useEffect(() => {
     if (!on) return;
     const id = nextModelId();
     const now = modesKey === null ? null : modes.current;
     const sharedModes = now ? { current: now.current, list: now.list, pick: (m: string) => modes.current?.pick(m) } : null;
-    shared.push({ id, models: { entries, current, currentEffort, started, usual, agentName, pick: (s) => pick.current?.(s), modes: sharedModes } });
+    shared.push({ id, models: { entries, current, currentEffort, busy, usual, agentName, pick: (s) => pick.current?.(s), modes: sharedModes } });
     changed();
     return () => {
       const at = shared.findIndex((x) => x.id === id);
       if (at >= 0) shared.splice(at, 1);
       changed();
     };
-  }, [on, entries, current, currentEffort, started, usual, agentName, modesKey]);
+  }, [on, entries, current, currentEffort, busy, usual, agentName, modesKey]);
 }
 
 const NONE: readonly UsualChoice[] = [];

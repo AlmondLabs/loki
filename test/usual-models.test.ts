@@ -71,7 +71,10 @@ describe("a switch counts and every window hears", () => {
     if (!run) throw new Error("no chat_model handler");
     await run({ agent_id: "a1", conversation_id: "c1", handle: "m/one", reasoning_effort: "high" }, ctx);
     expect(recorded).toEqual(["a1 m/one high"]);
-    expect(broadcasts).toEqual([{ type: "models_usual", usual: { a1: [{ handle: "m/one", reasoning_effort: "high", uses: 1, at: "" }] } }]);
+    expect(broadcasts).toEqual([
+      { type: "chat_changed" },
+      { type: "models_usual", usual: { a1: [{ handle: "m/one", reasoning_effort: "high", uses: 1, at: "" }] } },
+    ]);
     await run({ agent_id: "a1", conversation_id: "default", handle: "m/one", reasoning_effort: null }, ctx);
     expect(broadcasts).toContainEqual({ type: "agents_changed" });
     refuse = true;

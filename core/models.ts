@@ -37,7 +37,7 @@ export interface Harness {
   locked: boolean;
 }
 
-export function harnesses(entries: ModelEntry[], chatHarness: string | null, started: boolean): Harness[] {
+export function harnesses(entries: ModelEntry[], chatHarness: string | null, locked: boolean): Harness[] {
   const names = new Map<string | null, string>();
   for (const entry of entries) {
     const id = harnessOf(entry.handle);
@@ -46,7 +46,7 @@ export function harnesses(entries: ModelEntry[], chatHarness: string | null, sta
     else if (!names.has(id)) names.set(id, entry.label.split(" · ")[0] || id);
   }
   const ids = [...names.keys()].sort((a, b) => (a === null ? -1 : b === null ? 1 : 0));
-  return ids.map((id) => ({ id, name: names.get(id) ?? id ?? "loki", locked: started && id !== chatHarness }));
+  return ids.map((id) => ({ id, name: names.get(id) ?? id ?? "loki", locked: locked && id !== chatHarness }));
 }
 
 export interface ModelSelection {

@@ -41,6 +41,7 @@ export interface Live {
   defaultEffort?: string | null;
   sessionId: string | null;
   epoch: symbol | null;
+  withLokiTools?: boolean;
   loading: boolean;
   preamble: string | null;
   turn: Turn | null;
@@ -65,8 +66,8 @@ export interface StreamHost {
   push: (agentId: string, conversationId: string, events: ChatEvent[]) => void;
   view: (engine: Pick<ChatEngine, "agent" | "model">) => ChatEngineView;
   chat: (agentId: string, conversationId: string) => Promise<{ store: AgentStore; chat: Conversation }>;
-  saveMode: (agentId: string, conversationId: string, modeId: string) => Promise<void>;
-  saveCost?: (agentId: string, conversationId: string, costSoFar: number) => Promise<void>;
+  saveMode: (agentId: string, conversationId: string, modeId: string, acpAgent?: string) => Promise<void>;
+  saveCost?: (agentId: string, conversationId: string, costSoFar: number, acpAgent?: string) => Promise<void>;
   remember: (live: Live) => void;
 }
 
@@ -258,7 +259,7 @@ export function applySessionNotification(host: StreamHost, live: Live, n: acp.Se
   switch (u.sessionUpdate) {
     case "current_mode_update":
       if (live.modes) live.modes = { ...live.modes, currentModeId: u.currentModeId };
-      void host.saveMode(live.agentId, live.conversationId, u.currentModeId).catch(() => {});
+      void host.saveMode(live.agentId, live.conversationId, u.currentModeId, live.agent).catch(() => {});
       push([{ kind: "device", mode: u.currentModeId }]);
       return;
     case "available_commands_update":
@@ -271,7 +272,7 @@ export function applySessionNotification(host: StreamHost, live: Live, n: acp.Se
       const model = configValue(u.configOptions, "model");
       if (model) live.model = model;
       const mode = configValue(u.configOptions, "mode");
-      if (mode) void host.saveMode(live.agentId, live.conversationId, mode).catch(() => {});
+      if (mode) void host.saveMode(live.agentId, live.conversationId, mode, live.agent).catch(() => {});
       host.remember(live);
       push([{ kind: "device", ...(mode ? { mode } : {}), engine: host.view({ agent: live.agent, model: live.model }) }]);
       return;
@@ -343,7 +344,7 @@ export function applySessionNotification(host: StreamHost, live: Live, n: acp.Se
         // Outside (ACP): an agent reports its session's running total; a total below the last one is a restarted agent's, all of it new.
         turn.cost += u.cost.amount >= live.costSoFar ? u.cost.amount - live.costSoFar : u.cost.amount;
         live.costSoFar = u.cost.amount;
-        void host.saveCost?.(live.agentId, live.conversationId, live.costSoFar).catch(() => {});
+        void host.saveCost?.(live.agentId, live.conversationId, live.costSoFar, live.agent).catch(() => {});
       }
       return;
     }

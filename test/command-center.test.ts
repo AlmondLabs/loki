@@ -18,7 +18,7 @@ const models = (over: Partial<SharedModels> = {}): SharedModels => ({
   ],
   current: "openai/gpt-x",
   currentEffort: null,
-  started: false,
+  busy: false,
   usual: [],
   agentName: "friday",
   pick: () => {},

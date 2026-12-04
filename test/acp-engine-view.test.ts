@@ -3,6 +3,7 @@ import { harnessOf, harnesses, type ChatEngineView, type ModelEntry } from "../c
 import { engineCommands, LOKI_COMMANDS } from "../core/attention/commands.ts";
 import { applyChatEvent, emptyLive } from "../core/attention/model.ts";
 import { agentModes } from "../app/src/chat/permission-mode.tsx";
+import { engineControls } from "../app/src/chat/engine-controls.ts";
 
 const CLAUDE: ChatEngineView = {
   agent: "claude-code",
@@ -23,9 +24,14 @@ const entry = (handle: string): ModelEntry => ({ id: handle, handle, label: hand
 const ENTRIES = [entry("anthropic/claude-fable-5"), entry("acp:claude-code/default"), entry("acp:claude-code/sonnet"), entry("acp:codex/default")];
 
 describe("a chat's engine in the app (plan 020)", () => {
-  test("every harness is open before the first message; after it, only the chat's own (plan 021)", () => {
-    const tabs = (chat: string | null, started: boolean) => harnesses(ENTRIES, chat, started).map((h) => [h.id, h.name, h.locked]);
+  test("every harness is open when idle; while busy, only the chat's own", () => {
+    const tabs = (chat: string | null, busy: boolean) => harnesses(ENTRIES, chat, busy).map((h) => [h.id, h.name, h.locked]);
     expect(tabs(null, false)).toEqual([
+      [null, "loki", false],
+      ["claude-code", "acp:claude-code/default", false],
+      ["codex", "acp:codex/default", false],
+    ]);
+    expect(tabs("claude-code", false)).toEqual([
       [null, "loki", false],
       ["claude-code", "acp:claude-code/default", false],
       ["codex", "acp:codex/default", false],
@@ -84,8 +90,44 @@ describe("a chat's engine in the app (plan 020)", () => {
     expect(l.engine).toEqual(CLAUDE);
     expect(applyChatEvent(l, { kind: "device", engine: { ...CLAUDE } }).changed).toBe(false);
     expect(applyChatEvent(l, { kind: "device", mode: "plan" }).changed).toBe(true);
+    expect(l.mode).toBe("plan");
+    expect(applyChatEvent(l, { kind: "device", mode: null }).changed).toBe(true);
+    expect(l.mode).toBeUndefined();
     expect(l.engine).toEqual(CLAUDE);
     expect(applyChatEvent(l, { kind: "device", engine: null }).changed).toBe(true);
     expect(l.engine).toBeNull();
+  });
+
+  test("engineControls marks chats busy only when streaming, thinking, or awaiting approval or question", () => {
+    expect(engineControls({ status: undefined, approval: null, question: null, engine: null, mode: "strict" }, undefined).busy).toBe(false);
+    expect(engineControls({ status: "idle", approval: null, question: null, engine: null, mode: "strict" }, undefined).busy).toBe(false);
+    expect(engineControls({ status: "thinking", approval: null, question: null, engine: null, mode: "strict" }, undefined).busy).toBe(true);
+    expect(engineControls({ status: "streaming", approval: null, question: null, engine: null, mode: "strict" }, undefined).busy).toBe(true);
+    expect(
+      engineControls(
+        {
+          status: "idle",
+          approval: { request_id: "a1", tool_name: "bash", input: {} },
+          question: null,
+          engine: null,
+          mode: "strict",
+        },
+        undefined,
+      ).busy,
+    ).toBe(true);
+    expect(
+      engineControls(
+        {
+          status: "idle",
+          approval: null,
+          question: { question_id: "q1", kind: "question", title: "Choose", questions: [] },
+          engine: null,
+          mode: "strict",
+        },
+        undefined,
+      ).busy,
+    ).toBe(true);
+    // Unmapped ACP mode string on loki is filtered out rather than passed through raw.
+    expect(engineControls({ status: "idle", approval: null, question: null, engine: null, mode: "plan" }, undefined).mode).toBeNull();
   });
 });

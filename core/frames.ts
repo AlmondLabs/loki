@@ -31,6 +31,7 @@ export {
   type Parse,
   type PayloadOf,
   type PeerMeaning,
+  type PendingSwitchView,
   type PushFrame,
   type PushName,
   type PushPeerMeaning,

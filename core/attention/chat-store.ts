@@ -280,12 +280,16 @@ export class ChatStore {
     const l = this.liveOf(key);
     const wasInTurn = l.inTurn;
     const errorBefore = l.error;
+    const harnessBefore = l.engine?.agent ?? null;
     let changed = false;
     let userSpoke = false;
     for (const e of events) {
       const r = applyChatEvent(l, e);
       changed ||= r.changed;
       userSpoke ||= r.userSpoke;
+    }
+    if (events.some((e) => e.kind === "device" && e.engine !== undefined) && (l.engine?.agent ?? null) !== harnessBefore) {
+      this.envNotes.delete(key);
     }
     const move = this.folderMoves.get(key);
     const answer = move ? folderMoveAnswer(events, l.cwd, move) : null;

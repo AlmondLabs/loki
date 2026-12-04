@@ -190,6 +190,61 @@ const looseness = (m: PermissionMode): number => PERMISSION_MODES.indexOf(m);
 export const UNKNOWN_CAP: PermissionMode = "strict";
 const UNKNOWN_SENDER_LOOSENESS = PERMISSION_MODES.length;
 
+/** Fail-closed canonical permission level: reserves `DEFAULT_MODE` for unset loki mode, mapping unrecognized non-empty strings to `strict`. */
+export function effectivePermissionMode(mode: string | null | undefined, acp: boolean): PermissionMode {
+  if (!mode) return acp ? UNKNOWN_CAP : DEFAULT_MODE;
+  if (isPermissionMode(mode)) return mode;
+  return acp ? (ACP_MODES[mode] ?? UNKNOWN_CAP) : UNKNOWN_CAP;
+}
+
+const PREFERRED_ACP_MODES: Record<PermissionMode, readonly string[]> = {
+  strict: ["plan", "ask", "read-only", "denyUnmatched"],
+  standard: ["default", "agent", "promptUnmatched", "onRequest"],
+  acceptEdits: ["acceptEdits", "accept-edits", "auto"],
+  unrestricted: ["bypassPermissions", "allowAll", "full-access", "yolo", "dontAsk"],
+};
+
+function pickPreferred(candidates: ReadonlyArray<{ id: string }>, level: PermissionMode): string {
+  const order = PREFERRED_ACP_MODES[level];
+  for (const id of order) {
+    if (candidates.some((c) => c.id === id)) return id;
+  }
+  return candidates[0].id;
+}
+
+/**
+ * Map a canonical loki permission level to an ACP agent's offered mode without silently escalating:
+ * exact rank -> closest stricter -> strictest known mode no looser than `standard`. Returns `null` when `offered` is empty or
+ * when a non-unrestricted level has no recognized safe mode in `offered`.
+ */
+export function acpModeFor(level: PermissionMode, offered: ReadonlyArray<{ id: string }>): string | null {
+  if (!offered.length) return null;
+  const ranked = offered.flatMap((m) => {
+    const mapped = lokiModeOf(m.id, true);
+    return mapped ? [{ id: m.id, level: mapped, rank: looseness(mapped) }] : [];
+  });
+  const target = looseness(level);
+  const exact = ranked.filter((m) => m.rank === target);
+  if (exact.length) return pickPreferred(exact, level);
+  const stricter = ranked.filter((m) => m.rank < target);
+  if (stricter.length) {
+    const best = Math.max(...stricter.map((m) => m.rank));
+    return pickPreferred(
+      stricter.filter((m) => m.rank === best),
+      PERMISSION_MODES[best],
+    );
+  }
+  const safe = ranked.filter((m) => m.rank <= looseness("standard"));
+  if (safe.length) {
+    const safest = Math.min(...safe.map((m) => m.rank));
+    return pickPreferred(
+      safe.filter((m) => m.rank === safest),
+      PERMISSION_MODES[safest],
+    );
+  }
+  return level === "unrestricted" ? offered[0].id : null;
+}
+
 export function stricterMode(a: PermissionMode | null, b: PermissionMode | null): PermissionMode {
   const x = a ?? UNKNOWN_CAP;
   const y = b ?? UNKNOWN_CAP;

@@ -93,6 +93,7 @@ export type TurnEntry =
   | Extract<ThreadEntry, { kind: "day" | "new" }>
   | Extract<ThreadEntry, { kind: "message" }>
   | { kind: "command"; key: string; row: TranscriptRow; arrived: boolean }
+  | { kind: "separator"; key: string; row: TranscriptRow }
   | { kind: "turn"; key: string; parts: TurnPart[]; state: TurnState; failed: number; took: string | null };
 
 const opensTurn = (p: TurnPart): boolean => p.kind === "event" && (p.row.event === "subagent" || p.row.event === "chat_message");
@@ -123,6 +124,10 @@ export function threadTurns(entries: ThreadEntry[], { busy, waiting }: { busy: b
     } else if (e.kind === "event" && e.row.event === "command") {
       close();
       out.push(...held, { kind: "command", key: e.key, row: e.row, arrived: e.arrived });
+      held = [];
+    } else if (e.kind === "event" && e.row.event === "switched") {
+      close();
+      out.push(...held, { kind: "separator", key: e.key, row: e.row });
       held = [];
     } else if (opensTurn(e) && open !== null && !onlyOpeners(open)) {
       close();

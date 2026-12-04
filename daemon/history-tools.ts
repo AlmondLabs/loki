@@ -15,12 +15,17 @@ const EXCERPT = 300;
 const READ_CHARS = 8000;
 
 const SUMMARIZED = "Earlier turns of this conversation were summarized; every one is stored.";
-const IN_A_SCRIPT = `${SUMMARIZED} Find them with history_search and read them with history_read, in a script, before you guess.`;
-const DIRECT = `${SUMMARIZED} Find them with history_search and read them with history_read before you guess.`;
+const SWITCHED = "Earlier turns of this conversation are outside your active context; every one is stored in full.";
+const FIND_IN_SCRIPT = "Find them with history_search and read them with history_read, in a script, before you guess.";
+const FIND_DIRECT = "Find them with history_search and read them with history_read before you guess.";
 
-async function chatOf(read: DocumentReader, conversationId: ConversationId, context: Context): Promise<{ agentId: string; chatId: string } | null> {
+async function chatOf(
+  read: DocumentReader,
+  conversationId: ConversationId,
+  context: Context,
+): Promise<{ agentId: string; chatId: string; switched: boolean } | null> {
   const [agent, chat] = await Promise.all([read.snapshot(AgentInfoDoc, context), read.snapshot(ChatDoc, conversationId, context)]);
-  return agent?.id && chat?.id ? { agentId: agent.id, chatId: chat.id } : null;
+  return agent?.id && chat?.id ? { agentId: agent.id, chatId: chat.id, switched: chat.switched === true } : null;
 }
 
 function speaker(row: TranscriptRow): string {
@@ -31,6 +36,11 @@ function speaker(row: TranscriptRow): string {
 }
 
 function body(row: TranscriptRow): string {
+  if (row.role === "event") {
+    const text = row.text.trim();
+    const summary = row.summary?.trim();
+    return summary ? `${text} (${summary})` : text;
+  }
   if (row.role !== "tool" || !row.tool) return row.text.trim();
   const { input, output, failed, error } = row.tool;
   const parts: string[] = [];
@@ -223,10 +233,13 @@ export function historyExtension(history: ChatHistory): Extension {
     sections: [
       section("history", async (input, context) => {
         const offered = (name: string) => input.agent.tools.some((t) => t.name === name);
-        const note = offered(SCRIPT_TOOL) ? IN_A_SCRIPT : offered("history_search") ? DIRECT : undefined;
-        if (!note) return undefined;
+        const tail = offered(SCRIPT_TOOL) ? FIND_IN_SCRIPT : offered("history_search") ? FIND_DIRECT : undefined;
+        if (!tail) return undefined;
         const chat = await chatOf(input.read, input.conversationId, context);
-        return chat && history.compactedSince(chat.chatId, chat.agentId, 0) ? note : undefined;
+        if (!chat) return undefined;
+        const compacted = history.compactedSince(chat.chatId, chat.agentId, 0);
+        if (!compacted && !chat.switched) return undefined;
+        return `${compacted ? SUMMARIZED : SWITCHED} ${tail}`;
       }),
     ],
     tools: historyTools(history).map(piTool),

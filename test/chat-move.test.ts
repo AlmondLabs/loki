@@ -7,6 +7,9 @@ import { createModels } from "@earendil-works/pi-ai/models";
 import { fauxAssistantMessage, fauxProvider } from "@earendil-works/pi-ai/providers/faux";
 import { createRegistry, MemoryStorage } from "@earendil-works/pi-durable";
 import { exportChat, importChat } from "../daemon/chat-move.ts";
+import { entrySteps } from "../core/attention/pi-steps.ts";
+import { foldSteps } from "../core/attention/thread.ts";
+import { switchedMark } from "../core/harness.ts";
 import { AgentStore } from "../daemon/kernel/index.ts";
 import { Schedules } from "../daemon/schedule.ts";
 import { must } from "./fixtures/must.ts";
@@ -142,6 +145,60 @@ describe("a moved chat's mark", () => {
     const chat = await s.book.createChat("conv-acp", { agent: { model: s.model } }, ctx);
     await s.book.updateChat("conv-acp", { engine: { kind: "acp", agent: "claude-code", model: "default", session_id: "s1" } }, ctx);
     await expect(exportChat(s.book, "agent-ira", chat.id ? "conv-acp" : "conv-acp", { schedules: [], cursors: {} }, ctx)).rejects.toThrow(/stays on this Mac/);
+  });
+
+  test("a chat switched back from ACP preserves its pi.reset boundary, branch divider, and switched flag across Mac move (Covers R12)", async () => {
+    const s = await stores();
+    const sent: unknown[][] = [];
+    s.faux.setResponses([
+      (c: { messages: unknown[] }) => {
+        sent.push(c.messages);
+        return fauxAssistantMessage("post-move answer");
+      },
+    ]);
+    const chat = await s.book.createChat("conv-sw", { agent: { model: s.model } }, ctx);
+    await s.book.appendEntries(
+      chat,
+      [
+        { kind: "pi.user", message: { role: "user", timestamp: 1790000001000, content: [{ type: "text", text: "from ACP" }] } },
+        {
+          kind: "pi.assistant",
+          message: {
+            role: "assistant",
+            timestamp: 1790000002000,
+            content: [
+              { type: "thinking", thinking: "unsigned acp thought" },
+              { type: "toolCall", id: "acp-1", name: "Bash", arguments: { command: "ls" } },
+              { type: "text", text: "acp reply" },
+            ],
+          },
+        },
+      ],
+      null,
+      ctx,
+    );
+    await chat.reset(undefined, ctx);
+    await s.book.appendBranch(chat, switchedMark("Antigravity", "loki"), ctx, 1790000003000);
+    await s.book.updateChat("conv-sw", { switched: true }, ctx);
+
+    const moved = must(await exportChat(s.book, "agent-ira", "conv-sw", { schedules: [], cursors: {} }, ctx), "the export");
+    expect(moved.info.switched).toBe(true);
+    expect(moved.entries.some((e) => e.kind === "pi.reset")).toBe(true);
+    // react-doctor-disable-next-line react-doctor/no-json-parse-stringify-clone
+    expect(await importChat(s.mini, JSON.parse(JSON.stringify(moved)) as typeof moved, ctx)).toBe(true);
+
+    const onMini = must(await s.mini.chat("conv-sw", ctx), "imported chat");
+    expect((await s.mini.chatInfo(onMini.id, ctx))?.switched).toBe(true);
+    const rows = foldSteps((await s.mini.entries(onMini, ctx)).flatMap((e) => entrySteps(e)));
+    expect(rows.map((r) => `${r.event ?? r.role}:${r.text}`)).toContain("switched:Switched from Antigravity to loki");
+    expect(rows.some((r) => r.text === "from ACP")).toBe(true);
+
+    await (await onMini.submit({ type: "input", content: "fresh turn on mini" }, ctx)).wait(ctx);
+    const modelInput = JSON.stringify(sent[0]);
+    expect(modelInput).toContain("fresh turn on mini");
+    expect(modelInput).not.toContain("from ACP");
+    expect(modelInput).not.toContain("unsigned acp thought");
+    expect(modelInput).not.toContain("acp-1");
   });
 });
 
