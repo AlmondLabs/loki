@@ -58,8 +58,8 @@ export function useColumn(segment: Segment, hasList: boolean) {
     [pref],
   );
   const has = segment !== "settings";
-  const frame = { windowWidth, inset: GLASS_INSET, clearance: sidebarClearance(), hasList, peek: has && peek };
-  const layout = columnsLayout(has ? pref : { ...pref, collapsed: true }, frame);
+  const frame = { windowWidth, inset: GLASS_INSET, clearance: sidebarClearance(), hasList, peek: has && peek, hasSidebar: has };
+  const layout = columnsLayout(pref, frame);
   const over = layout.sidebarOver;
   useEffect(() => {
     if (!over) return;
@@ -70,5 +70,17 @@ export function useColumn(segment: Segment, hasList: boolean) {
     window.addEventListener("pointerdown", onPress, true);
     return () => window.removeEventListener("pointerdown", onPress, true);
   }, [over]);
-  return { sidebar: pref.sidebar, layout, open: layout.sidebarShown, has, toggle, toggleList: hideList, dismiss, setSidebar, setList };
+  return {
+    sidebar: layout.sidebarWidth,
+    mode: layout.sidebarMode,
+    expanded: layout.sidebarMode === "full",
+    layout,
+    open: layout.sidebarShown,
+    has,
+    toggle,
+    toggleList: hideList,
+    dismiss,
+    setSidebar,
+    setList,
+  };
 }

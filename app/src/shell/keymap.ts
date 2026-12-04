@@ -36,7 +36,7 @@ export const KEYMAP: Binding[] = [
     keys: ["ctrl+cmd+s"],
     keysOn: { windows: ["cmd+b"], linux: ["cmd+b"] },
     where: "anywhere",
-    label: "Show / Hide Sidebar",
+    label: "Expand / Collapse Sidebar",
     typing: true,
     menu: "View/column",
     was: "was {flow.deny} outside Flow",

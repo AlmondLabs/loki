@@ -8,11 +8,13 @@ import {
   SIDEBAR_DEFAULT,
   SIDEBAR_MAX,
   SIDEBAR_MIN,
+  SIDEBAR_RAIL,
   clampSidebar,
   columnsLayout,
   keptPeek,
   columnsStore,
   loadColumns,
+  railFits,
   saveColumns,
   sidebarFits,
   toggleList,
@@ -26,7 +28,8 @@ const memory = (seed: Record<string, string> = {}) => {
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), m };
 };
 
-const DEFAULTS = { sidebar: SIDEBAR_DEFAULT, list: LIST_DEFAULT, collapsed: false, listHidden: false };
+const DEFAULTS = { sidebar: SIDEBAR_DEFAULT, list: LIST_DEFAULT, rail: true, listHidden: false };
+const FULL = { ...DEFAULTS, rail: false };
 const mac = (windowWidth: number, more: Partial<ColumnsFrame> = {}): ColumnsFrame => ({
   windowWidth,
   inset: 8,
@@ -38,7 +41,7 @@ const mac = (windowWidth: number, more: Partial<ColumnsFrame> = {}): ColumnsFram
 
 describe("columns: widths", () => {
   test("the ranges and defaults", () => {
-    expect([SIDEBAR_MIN, SIDEBAR_MAX, SIDEBAR_DEFAULT]).toEqual([200, 300, 220]);
+    expect([SIDEBAR_MIN, SIDEBAR_MAX, SIDEBAR_DEFAULT, SIDEBAR_RAIL]).toEqual([200, 300, 220, 80]);
     expect([LIST_MIN, LIST_DEFAULT, DETAIL_MIN]).toEqual([260, 300, 480]);
     expect(clampSidebar(100)).toBe(200);
     expect(clampSidebar(250.6)).toBe(251);
@@ -47,44 +50,96 @@ describe("columns: widths", () => {
 });
 
 describe("columns: where they go", () => {
-  test("at 1440 with the defaults, the sidebar is 220 and the list 300, and the detail starts after both", () => {
-    expect(columnsLayout(DEFAULTS, mac(1440))).toEqual({ sidebarShown: true, sidebarOver: false, listShown: true, listLeft: 236, list: 300, detailLeft: 536 });
+  test("at 1440 with the defaults, the 80px rail is shown, the list is 300 at 96, and the detail starts at 396", () => {
+    expect(columnsLayout(DEFAULTS, mac(1440))).toEqual({
+      sidebarShown: true,
+      sidebarMode: "rail",
+      sidebarWidth: 80,
+      sidebarOver: false,
+      listShown: true,
+      listLeft: 96,
+      list: 300,
+      detailLeft: 396,
+    });
   });
-  test("the sidebar folds below inset + sidebar + list + 480, 1016 at the defaults", () => {
-    expect(sidebarFits(DEFAULTS, mac(1016))).toBe(true);
-    expect(sidebarFits(DEFAULTS, mac(1015))).toBe(false);
+  test("when expanded to full at 1440, the sidebar is 220 and the list 300, and the detail starts after both", () => {
+    expect(columnsLayout(FULL, mac(1440))).toEqual({
+      sidebarShown: true,
+      sidebarMode: "full",
+      sidebarWidth: 220,
+      sidebarOver: false,
+      listShown: true,
+      listLeft: 236,
+      list: 300,
+      detailLeft: 536,
+    });
   });
-  test("at 1000, the sidebar is folded, the list starts after the 128 clearance, and the detail keeps at least 480", () => {
-    const at = columnsLayout(DEFAULTS, mac(1000));
-    expect(at).toEqual({ sidebarShown: false, sidebarOver: false, listShown: true, listLeft: 128, list: 300, detailLeft: 428 });
+  test("the full sidebar folds to the rail below inset + sidebar + list + 480, 1016 at the defaults", () => {
+    expect(sidebarFits(FULL, mac(1016))).toBe(true);
+    expect(sidebarFits(FULL, mac(1015))).toBe(false);
+    expect(railFits(DEFAULTS, mac(900))).toBe(true);
+    expect(railFits(DEFAULTS, mac(835))).toBe(false);
+  });
+  test("at 1000 with full chosen, it falls back to the 80px rail and keeps at least 480 for detail", () => {
+    const at = columnsLayout(FULL, mac(1000));
+    expect(at).toEqual({
+      sidebarShown: true,
+      sidebarMode: "rail",
+      sidebarWidth: 80,
+      sidebarOver: false,
+      listShown: true,
+      listLeft: 96,
+      list: 300,
+      detailLeft: 396,
+    });
     expect(1000 - at.detailLeft).toBeGreaterThanOrEqual(480);
   });
-  test("at the Mac's 900, the list is 292 and the detail 480", () => {
+  test("at the Mac's 900 minimum, the 80px rail stays shown with the 300 list and 504 detail", () => {
     const at = columnsLayout(DEFAULTS, mac(900));
-    expect(at.list).toBe(292);
-    expect(900 - at.detailLeft).toBe(480);
-  });
-  test("with a browser's clearance of 52 at 700, the list stays at 260 and only the detail gives way", () => {
-    const at = columnsLayout(DEFAULTS, { windowWidth: 700, inset: 8, clearance: 52, hasList: true, peek: false });
-    expect(at).toEqual({ sidebarShown: false, sidebarOver: false, listShown: true, listLeft: 52, list: 260, detailLeft: 312 });
-  });
-  test("a place without a list counts none: the sidebar stays at the Mac's 900, and the detail starts after it", () => {
-    expect(columnsLayout(DEFAULTS, mac(900, { hasList: false }))).toEqual({
+    expect(at).toEqual({
       sidebarShown: true,
+      sidebarMode: "rail",
+      sidebarWidth: 80,
+      sidebarOver: false,
+      listShown: true,
+      listLeft: 96,
+      list: 300,
+      detailLeft: 396,
+    });
+    expect(900 - at.detailLeft).toBe(504);
+  });
+  test("with a browser's clearance of 52 at 700, even the rail hides, the list stays at 260 and only the detail gives way", () => {
+    const at = columnsLayout(DEFAULTS, { windowWidth: 700, inset: 8, clearance: 52, hasList: true, peek: false });
+    expect(at).toEqual({
+      sidebarShown: false,
+      sidebarMode: "hidden",
+      sidebarWidth: 0,
+      sidebarOver: false,
+      listShown: true,
+      listLeft: 52,
+      list: 260,
+      detailLeft: 312,
+    });
+  });
+  test("a place without a list counts none: the expanded sidebar stays at the Mac's 900, and the detail starts after it", () => {
+    expect(columnsLayout(FULL, mac(900, { hasList: false }))).toEqual({
+      sidebarShown: true,
+      sidebarMode: "full",
+      sidebarWidth: 220,
       sidebarOver: false,
       listShown: false,
       listLeft: 236,
       list: 0,
       detailLeft: 236,
     });
-    expect(sidebarFits(DEFAULTS, mac(715, { hasList: false }))).toBe(false);
+    expect(sidebarFits(FULL, mac(715, { hasList: false }))).toBe(false);
   });
-  test("with the sidebar folded on the Mac, the list starts near the window's edge and only its title clears the lights and toggle", () => {
+  test("when no sidebar is shown on the Mac, the list starts near the window's edge and only its title clears the lights and toggle", () => {
     const clearance = sidebarClearance(true, "macos");
     expect(clearance + 4).toBe(8);
     expect(clearance + LIST_BAR.padding).toBe(20);
-    expect(columnsLayout({ ...DEFAULTS, collapsed: true }, mac(1440, { clearance })).listLeft).toBe(clearance);
-    expect(columnsLayout(DEFAULTS, mac(900, { clearance })).listLeft).toBe(clearance);
+    expect(columnsLayout(DEFAULTS, mac(1440, { clearance, hasSidebar: false })).listLeft).toBe(clearance);
+    expect(columnsLayout(DEFAULTS, mac(700, { clearance })).listLeft).toBe(clearance);
     const title = clearance + LIST_BAR.padding + sidebarLeadRoom(true, "macos") + LIST_BAR.gap;
     expect(title).toBe(sidebarToggleLeft(true, "macos") + 28 + 8);
     expect(paneTop(true, "macos") + 26).toBe(GLASS_LIGHTS.middle);
@@ -92,9 +147,11 @@ describe("columns: where they go", () => {
     expect(paneTop(true, "windows")).toBe(32);
     expect(paneTop(false, "macos")).toBe(0);
   });
-  test("a sidebar folded by choice leaves the list at the clearance", () => {
-    expect(columnsLayout({ ...DEFAULTS, collapsed: true }, mac(1440))).toEqual({
+  test("hasSidebar: false hides even the rail and leaves the list at the clearance", () => {
+    expect(columnsLayout(DEFAULTS, mac(1440, { hasSidebar: false }))).toEqual({
       sidebarShown: false,
+      sidebarMode: "hidden",
+      sidebarWidth: 0,
       sidebarOver: false,
       listShown: true,
       listLeft: 128,
@@ -105,17 +162,19 @@ describe("columns: where they go", () => {
 });
 
 describe("columns: the toggle", () => {
-  test("at a narrow width it peeks over the window without changing the saved fold or moving the list", () => {
+  test("at a narrow width it peeks the full sidebar over the window without changing the saved rail or moving the list", () => {
     const fits = sidebarFits(DEFAULTS, mac(900));
     expect(toggleSidebar(DEFAULTS, fits, false)).toEqual({ pref: DEFAULTS, peek: true });
     expect(toggleSidebar(DEFAULTS, fits, true)).toEqual({ pref: DEFAULTS, peek: false });
     expect(columnsLayout(DEFAULTS, mac(900, { peek: true }))).toEqual({
       sidebarShown: true,
+      sidebarMode: "full",
+      sidebarWidth: 220,
       sidebarOver: true,
       listShown: true,
-      listLeft: 128,
-      list: 292,
-      detailLeft: 420,
+      listLeft: 96,
+      list: 300,
+      detailLeft: 396,
     });
   });
   test("a peek lasts only while the sidebar does not fit: widened to fit, it is spent, so narrowing again does not bring it back", () => {
@@ -130,19 +189,28 @@ describe("columns: the toggle", () => {
     const hook = readFileSync(new URL("../app/src/shell/use-column.ts", import.meta.url), "utf8");
     expect(hook).toContain('window.addEventListener("pointerdown", onPress, true)');
   });
-  test("where the sidebar fits it flips the saved fold and drops any peek", () => {
-    expect(toggleSidebar(DEFAULTS, true, false)).toEqual({ pref: { ...DEFAULTS, collapsed: true }, peek: false });
-    expect(toggleSidebar({ ...DEFAULTS, collapsed: true }, true, true)).toEqual({ pref: DEFAULTS, peek: false });
+  test("where the full sidebar fits it flips between rail and full and drops any peek", () => {
+    expect(toggleSidebar(DEFAULTS, true, false)).toEqual({ pref: FULL, peek: false });
+    expect(toggleSidebar(FULL, true, true)).toEqual({ pref: DEFAULTS, peek: false });
   });
 });
 
 describe("columns: Hide List", () => {
   test("a hidden list gives its room to the detail, and the place counts no list for the sidebar's fold", () => {
-    const hidden = { ...DEFAULTS, listHidden: true };
-    expect(columnsLayout(hidden, mac(1440))).toEqual({ sidebarShown: true, sidebarOver: false, listShown: false, listLeft: 236, list: 0, detailLeft: 236 });
-    expect(sidebarFits(DEFAULTS, mac(900))).toBe(false);
+    const hidden = { ...FULL, listHidden: true };
+    expect(columnsLayout(hidden, mac(1440))).toEqual({
+      sidebarShown: true,
+      sidebarMode: "full",
+      sidebarWidth: 220,
+      sidebarOver: false,
+      listShown: false,
+      listLeft: 236,
+      list: 0,
+      detailLeft: 236,
+    });
+    expect(sidebarFits(FULL, mac(900))).toBe(false);
     expect(sidebarFits(hidden, mac(900))).toBe(true);
-    expect(columnsLayout({ ...hidden, collapsed: true }, mac(1440)).detailLeft).toBe(128);
+    expect(columnsLayout({ ...hidden, rail: true }, mac(1440)).detailLeft).toBe(96);
   });
   test("Hide List flips only the list, and showing it again restores its width", () => {
     const wide = { ...DEFAULTS, list: 380 };
@@ -152,12 +220,12 @@ describe("columns: Hide List", () => {
     expect(shown).toEqual(wide);
     expect(columnsLayout(shown, mac(1440)).list).toBe(380);
   });
-  test("a hidden list is kept across reloads under the columns' key, and older saves read as shown", () => {
+  test("a hidden list is kept across reloads under the columns' key, and older saves read as shown on rail", () => {
     const s = memory();
     saveColumns(s, { ...DEFAULTS, list: 340, listHidden: true });
-    expect(JSON.parse(s.m.get(COLUMNS_KEY) ?? "")).toEqual({ width: SIDEBAR_DEFAULT, collapsed: false, list: 340, list_hidden: true });
+    expect(JSON.parse(s.m.get(COLUMNS_KEY) ?? "")).toEqual({ width: SIDEBAR_DEFAULT, rail: true, list: 340, list_hidden: true });
     expect(loadColumns(s)).toEqual({ ...DEFAULTS, list: 340, listHidden: true });
-    expect(loadColumns(memory({ [COLUMNS_KEY]: JSON.stringify({ width: 220, collapsed: false, list: 300 }) })).listHidden).toBe(false);
+    expect(loadColumns(memory({ [COLUMNS_KEY]: JSON.stringify({ width: 220, collapsed: false, list: 300 }) }))).toEqual(DEFAULTS);
   });
 });
 
@@ -165,19 +233,19 @@ describe("columns: persistence", () => {
   test("nothing stored reads as the defaults", () => {
     expect(loadColumns(memory())).toEqual(DEFAULTS);
   });
-  test("the one-column window's {width: 400, collapsed: false} loads as a sidebar of 300 with the default list", () => {
-    expect(loadColumns(memory({ [COLUMNS_KEY]: JSON.stringify({ width: 400, collapsed: false }) }))).toEqual({
+  test("the one-column window's {width: 400, rail: false} loads as a sidebar of 300 with the default list", () => {
+    expect(loadColumns(memory({ [COLUMNS_KEY]: JSON.stringify({ width: 400, rail: false }) }))).toEqual({
       sidebar: 300,
       list: 300,
-      collapsed: false,
+      rail: false,
       listHidden: false,
     });
   });
-  test("both widths and the fold come back across a reload, under the old key's shape", () => {
+  test("both widths and the rail mode come back across a reload", () => {
     const s = memory();
-    saveColumns(s, { sidebar: 250, list: 360, collapsed: true, listHidden: false });
-    expect(JSON.parse(s.m.get(COLUMNS_KEY) ?? "")).toEqual({ width: 250, collapsed: true, list: 360, list_hidden: false });
-    expect(loadColumns(s)).toEqual({ sidebar: 250, list: 360, collapsed: true, listHidden: false });
+    saveColumns(s, { sidebar: 250, list: 360, rail: false, listHidden: false });
+    expect(JSON.parse(s.m.get(COLUMNS_KEY) ?? "")).toEqual({ width: 250, rail: false, list: 360, list_hidden: false });
+    expect(loadColumns(s)).toEqual({ sidebar: 250, list: 360, rail: false, listHidden: false });
   });
   test("a malformed saved value reads as the defaults", () => {
     expect(loadColumns(memory({ [COLUMNS_KEY]: "{not json" }))).toEqual(DEFAULTS);
