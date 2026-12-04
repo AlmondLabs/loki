@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useId, useState } from "react";
 import type { ConnectProvider } from "../../../core/attention/protocol.ts";
 import { Button, Dot, Field, Row } from "../components";
 import { SHORTLIST, canConnect, fieldValues, fieldsFor, isConnected, sortProviders } from "./provider-model";
-import { Block, Segmented, Setting } from "./layout";
+import { Block, PopUp, Setting } from "./layout";
 
 export function Providers({
   providers,
@@ -279,7 +279,7 @@ function ConnectForm({ p, connected, state }: { p: ConnectProvider; connected: b
     <>
       {p.auth_methods && p.auth_methods.length > 1 && (
         <span>
-          <Segmented
+          <PopUp
             label="How to sign in"
             options={p.auth_methods.map((m) => m.id)}
             value={authMethodId ?? p.auth_methods[0].id}

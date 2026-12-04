@@ -5,7 +5,7 @@ import type { AccountProvider, AccountView } from "../../../core/frame-types.ts"
 import type { MacAccountView } from "../../../core/frames.ts";
 import { Button, Chip, Field, Sheet } from "../components";
 import type { AgentName } from "./accounts";
-import { Block, SETTINGS_BLOCK_CLS, Segmented, Setting } from "./layout";
+import { Block, PopUp, SETTINGS_BLOCK_CLS, Setting } from "./layout";
 
 export interface LanesApi {
   lanes: Lane[] | null;
@@ -308,7 +308,7 @@ export function LaneEditor({
       )}
       <div className={SETTINGS_BLOCK_CLS}>
         <Setting label="Chats" help="All takes in agents added later.">
-          <Segmented
+          <PopUp
             label={`Chats in ${title}`}
             options={SIDE_CHOICES}
             value={draft.chats}
@@ -326,7 +326,7 @@ export function LaneEditor({
           />
         )}
         <Setting label="Mail and Slack" help="All takes in accounts connected later, on every Mac.">
-          <Segmented
+          <PopUp
             label={`Mail and Slack in ${title}`}
             options={SIDE_CHOICES}
             value={draft.accounts}

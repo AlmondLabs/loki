@@ -70,9 +70,9 @@ Radii are Tailwind's own, at the 16px root: `rounded-sm` **4** and `rounded-md` 
 `app/src/kit/layers.ts` (panel 100, bubble 101, rail 110 (the sidebar toggle), modal 200, strip 250, toast 300), never arithmetic
 on one; small inline z-indexes are for stacking inside one component only.
 
-Focus on the desktop is Apple's (plan 2026-11-15-1035, U5, in `components.css`): a control that has keyboard focus
+Focus on the desktop follows Notion's high-contrast focus ring (plan 2026-11-15-1035, U5): a control that has keyboard focus
 (buttons, rows, tabs, links, selects) wears a steady 3px accent ring just outside it, the accent at full strength
-because Apple's half-strength tint measured under the 3:1 a focus mark needs. A text field wears the accent as its
+for WCAG 3:1 focus contrast. A text field wears the accent as its
 edge instead of a ring (plan 2026-11-15-2345), except the bare first line of a sheet, which is focused whenever the
 sheet is open. The phone keeps its own in `phone.css`: a 2px ring that flashes and settles on the muted colour, and
 the caret alone for a field, as iOS does. Nothing sets `outline: none`, and a rule that turns a ring off also says `animation: none`. Reduced motion means less
@@ -85,12 +85,10 @@ phone never leaves a control looking hovered. A rule that also answers focus or 
 Asked for less transparency, the phone's floating navigation is solid with no blur; asked for more contrast, it is
 solid too and every hairline (`--loki-border`) takes the controls' stronger edge.
 
-Motion is springs, the way Apple's is (the phone first; the desktop follows). `app/src/kit/spring.ts` holds three,
-named after SwiftUI's: *smooth* (no bounce, sheets, screens, and menus, pills and banners that appear without being
-thrown), *snappy* (a trace of bounce, for what a finger let go of or pressed: a card springing home, a button) and
-*bouncy* (small confirmations only: the send button, the inbox badge). `node --experimental-strip-types scripts/springs.ts`
-writes them into `tokens.css` as `--spring-<name>` (a `linear()` curve) and `--spring-<name>-ms`; each looks settled by
-~300 ms. The rules, from Rauno Freiberg's and Emil Kowalski's essays: only transform and opacity move, so it runs on the
+Motion on desktop is crisp and quiet (`140–160ms ease-out`, zero bounce) for sidebar transitions, popovers, badges and the
+scroll-to-latest button, while Phone PWA uses springs. `app/src/kit/spring.ts` holds three springs
+(`smooth`, `snappy`, `bouncy`), written into `tokens.css` as `--spring-<name>` (`linear()`) and `--spring-<name>-ms`
+via `node --experimental-strip-types scripts/springs.ts`. The rules, from Rauno Freiberg's and Emil Kowalski's essays: only transform and opacity move, so it runs on the
 compositor while agents stream; a finger's speed carries into the spring it lets go of (`spring(name, velocity)`);
 a release is judged by where it was going, not where it stopped: its speed (zero if the finger rested first) is
 projected forward as a scroll view slows, and it commits when that lands past the line, so a pull that turns back
@@ -138,8 +136,7 @@ the scale, and a value from `var()` or `env()` is not read), and views set mono 
 `--phone-space-1` to `--phone-space-6`. It fails a Mac key symbol (⌘, ⌥, ⇧ …) in any app string outside `MAC_SYMBOL` in
 `shell/keymap.ts`, so keys are formatted for the viewer's system. It checks that
 every `var(--loki-*)` is defined and used and every `loki-*` class has a rule, that `index.html`, the manifest
-and the native window carry `--loki-bg`, that both sides define the attention and affirm roles with AA ink, that the
-glass turns solid under the media block and `data-glass`,
+and the native window carry `--loki-bg`, that both sides define the attention and affirm roles with AA ink, that desktop stylesheets contain zero blur or `--loki-glass`,
 and that no serif or condensed face, no tracking and no display/label face is left in a stylesheet. Inline
 styles are held to the same: no `letterSpacing`, no `textTransform: uppercase`, and no face but the sans or
 mono (the display and label aliases never appear in a view). Mono inline is for code, diffs, file bodies,
@@ -168,15 +165,14 @@ On the desktop the primitives are thin wrappers over shadcn's components in `app
 and IconButton draw `ui/button`, Chip draws `ui/badge`, Switch draws `ui/switch`, and a `type="search"` Field draws an
 `ui/input-group` capsule. The phone, and any `touch`-sized control, keeps loki's own markup and `phone.css`'s restyle of it,
 in `components/phone.tsx` (plan 2026-11-15-2330): the choice is made at run time, since one screen serves both, so screens
-import the wrappers rather than `app/src/ui`. A menu loki draws itself, where the Mac app's native one is not there (a
-button's menu, a sidebar row's menu), is shadcn's DropdownMenu on Base UI (`DrawnMenu` in `shell/menu-items.tsx`): hung
-from its button or the pointer, on the side with room, moved with ↑↓ Home End and type-ahead, closed by Esc, Tab, a press
-outside or a pick, focus returned to what opened it.
-The tone names predate this look and are kept for compatibility. What they render on the desktop, as the Mac's buttons:
-`quiet` and `paper` the push button (raised grey in the dark, white with a hairline edge in the day) · `brass` the plain
-button, accent text with no bezel · `positive` the default button, the accent filled with white ink · `negative` the
-destructive button, red. A `bare` button has no bezel and keeps its tone's ink. A chip is a filled capsule with no
-hairline, the accent fill when active, picked or waiting. A search field is a filled capsule with the magnifier leading.
+import the wrappers rather than `app/src/ui`. Desktop menus (`DrawnMenu` in `shell/menu-items.tsx` and `ModeMenu` in `chat/permission-mode.tsx`) use shadcn's DropdownMenu on Base UI with Notion's solid `surface` popup everywhere (never native macOS `NSMenu`), hung
+from their button or the pointer, on the side with room, moved with ↑↓ Home End and type-ahead, closed by Esc, Tab, a press
+outside or a pick, focus returned to what opened it. Preferences opens in Notion's centered in-app modal across all desktop platforms (`SETTINGS_WINDOW = false`), using `PopUp` dropdowns instead of Apple segmented controls.
+What the button tones render on the desktop:
+`quiet` and `paper` the subtle surface button (`bg-loki-panel` / white with a hairline edge in light mode) · `brass` the plain
+button, accent text with no bezel · `positive` the affirmative button, filled with white ink · `negative` the
+destructive button, red. A `bare` button has no bezel and keeps its tone's ink. A chip is a compact rounded-md tag with no
+hairline, the accent fill when active, picked or waiting. A search field wears `--loki-control-border` with the magnifier leading.
 In a list with focus, the chosen row's fill is the focus mark; its ring goes transparent. Buttons are semibold; a label takes a capital
 (`capitalChildren`) and a `kbd` goes into the tooltip ("Archive (⌘E)"), not onto the face. Chips, meta, banners and labels are the sans at 12, no caps, no tracking; titles are sans bold. Kbd
 stays mono. Selection and hover use distinct neutral steps; neither the accent nor the badge is spent on a
@@ -187,7 +183,7 @@ hand-built: the sidebar toggle (`.loki-rail`), the chat bubble, the phone's tab 
 The list-and-detail layout has its own blocks (2026-09-23): **ListRow** (a lead, the title bold when unread, a preview,
 the time or the count, hover actions; `aria-current` on the chosen one), **ListSection** (a folding
 heading with a count and actions), **TabRow** (shadcn's Tabs on Base UI since plan 2026-11-15-2130: an ARIA tablist with
-roving focus, ←→ choosing, in the toolbar's glass capsule; each tab names the panel the host draws outside it),
+roving focus, ←→ choosing, as flat Notion underline tabs beside the title; each tab names the panel the host draws outside it),
 **PaneHeader** (the pane's name line and tab row) and **EmptyPane**.
 
 ## The chat pane and Flow's cards (shadcn and AI Elements, plans 096 and 097)
@@ -236,9 +232,7 @@ window title is still set, for the Window menu, Mission Control and screen reade
 "· archived" or "· deleted"), "Inbox · n waiting", "Agents", or "Preferences" while Preferences
 is up. There is no top bar of search or history. Each pane draws its own header instead: a chat's is a Mac toolbar
 (plan 2026-11-12-1505, U13), its name over a grey line of its facts, Messages and Workers (shown once the chat has workers)
-as a glass segmented control centred in the toolbar and its moves as a glass group of symbols at the trailing edge (plan 2026-11-14-1330, KTD11: one
-band, as Mail's; where the detail is too narrow to centre them, the tabs fall in line just before the symbols and the
-title gives way); other panes keep a name line with a quiet aside and a tab row. The name line drags the window too, so anything clickable in it is a real
+as flat Notion underline tabs in `.loki-pane-header` (`border-bottom: 2px solid var(--loki-fg)` on the selected tab, trailing flat icon actions); other panes keep a name line with a quiet aside and a tab row. The name line drags the window too, so anything clickable in it is a real
 button. A chat's header carries its agent with the live word (working, writing, needs approval, asked you).
 What works on the chat as a whole (rename, folder, pin) lives on the sidebar row, with Label, Mark as Read and
 Archive also in the toolbar; model and mode are ⌘K's. Dropped on 2026-09-28 as copies: the header's pin and archive buttons, and from its
@@ -247,7 +241,7 @@ keys stay; ⌘⇧↵ still marks the open chat read). Two earlier forms were dro
 drafting title block (DESK · DRAWN BY · STATUS · SCALE) and then a custom 40px bar with a header line.
 
 **Windows and Linux (preview, plan 014).** There the window is undecorated and the strip is loki's for those
-systems: 32px, the height Windows gives its caption buttons, on `--loki-panel`. At its left a ☰ button opens the Mac's menu bar as a strong-glass popover: the menu titles (the `menuSpec()` groups), each a submenu opening its items
+systems: 32px, the height Windows gives its caption buttons, on `--loki-panel`. At its left a ☰ button opens the menu bar as a solid `surface` popover: the menu titles (the `menuSpec()` groups), each a submenu opening its items
 beside it, keys written Ctrl, Alt, Shift; it is shadcn's DropdownMenu on Base UI with its submenus, as every drawn menu is,
 so it moves and closes as they do (plan 2026-11-15-1930); at its right minimise, maximise (Restore, with the two-square glyph, while maximised) and close,
 46px wide, flat and full height, square because they run to the window's edge. Hover is `--loki-hover`; close
@@ -425,15 +419,12 @@ box is one for both, its sizes set by `touch`.
 
 ## Rules
 
-- Blue is for interaction, for what waits on you and for the default button; red is for failures (and the phone's
-  and the Dock's badges, as Apple's are). No colour is decoration.
-- Glass only on what floats and steers (the sidebar, toolbar groups, menus, popovers, sheets, decisions, the box);
-  content is solid. Glass turns solid under Reduce Transparency, Increase Contrast and `data-glass="solid"`.
+- Blue (`#1a6fc4` / `#529cca`) is for interaction, affirmative buttons, focus, and waiting badges; red is for failures (and the phone's and Dock's badges). No colour is decoration.
+- Every desktop surface is solid matte paper (`--loki-bg`, `--loki-panel`, `--loki-surface`) with whisper-soft shadows and zero backdrop blur or macOS vibrancy; `DrawnMenu` and `PopUp` render solid DOM popovers everywhere.
 - Structure encodes truth: no numbering, eyebrows, or dividers that do not carry information (Flow's hairlines mark
   where one item of several lines ends).
 - Chrome is rounded on the radius scale; nothing on screen is a square plate unless it runs edge to edge.
-- Apple's title case on controls, sentences everywhere else (docs/style.md); keys in the menu bar and tooltips, not on
-  buttons; sans for every label, mono only for code, data and keys.
+- Title case on controls, sentences everywhere else (`docs/style.md`); keys in tooltips and menus, not on buttons; sans for every label, mono only for code, data and keys.
 - Motion is springs, only transform and opacity, never for the keyboard; reduced motion keeps only short fades; focus is a 2px accent-blue flash that settles on a muted ring (controls) or nothing (text fields).
 - No real money amounts on screen, in the repo, or in recordings (R9), but for the agents' estimated spend on the
   usage page (plan 019, KD2); its fixtures and screenshots use made-up numbers.

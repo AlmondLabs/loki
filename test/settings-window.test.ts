@@ -15,9 +15,9 @@ describe("the Settings window", () => {
     expect(main).toContain("open_settings: (args) => openSettings(settingsPage(args.page)),");
   });
 
-  test("the page boots the settings-only root in that window, and the shell sends Preferences there on the Mac", () => {
+  test("the page boots the settings-only root in ?window=settings tabs, while desktop opens Preferences in-app", () => {
     expect(read(APP, "boot.tsx")).toMatch(/settingsWindow\s*\? \(await import\("\.\/shell\/settings-window"\)\)\.SettingsWindow/);
-    expect(read(APP, "shell", "open-settings.ts")).toContain('export const SETTINGS_WINDOW = inDesktop && platform === "macos";');
+    expect(read(APP, "shell", "open-settings.ts")).toContain("export const SETTINGS_WINDOW = separateSettingsWindow();");
     const win = read(APP, "shell", "settings-window.tsx");
     expect(win).toContain("<Settings key={opening.n} {...preferencesProps(sources)} windowed initialPage={opening.page} />");
     const shell = read(APP, "shell", "shell.tsx");

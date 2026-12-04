@@ -67,37 +67,6 @@ export function Setting({ label, help, mono = false, children }: { label: string
   );
 }
 
-export function Segmented<T extends string>({
-  options,
-  value,
-  onPick,
-  labels = {},
-  label,
-}: {
-  options: readonly T[];
-  value: T;
-  onPick: (v: T) => void;
-  labels?: Partial<Record<T, string>>;
-  label: string;
-}) {
-  return (
-    <span role="group" aria-label={label} className="inline-flex gap-0.5 rounded-md border border-loki-border bg-loki-panel p-0.5">
-      {options.map((o) => (
-        <button
-          key={o}
-          type="button"
-          aria-pressed={value === o}
-          onClick={() => onPick(o)}
-          className="cursor-pointer rounded-sm border border-transparent bg-transparent px-3 font-sans text-xs font-normal whitespace-nowrap text-loki-muted transition-colors [&:hover:not([aria-pressed=true])]:text-loki-fg aria-[pressed=true]:bg-loki-segment aria-[pressed=true]:font-semibold aria-[pressed=true]:text-loki-fg aria-[pressed=true]:shadow-low"
-          style={{ minHeight: 26 }}
-        >
-          {labels[o] ?? o}
-        </button>
-      ))}
-    </span>
-  );
-}
-
 export function PopUp<T extends string>({
   options,
   value,
@@ -134,8 +103,8 @@ export function PopUp<T extends string>({
         <SelectPrimitive.Icon render={<ChevronDownIcon className="pointer-events-none size-4 text-muted-foreground" />} />
       </SelectPrimitive.Trigger>
       <SelectPrimitive.Portal>
-        <SelectPrimitive.Positioner side="bottom" sideOffset={4} align="center" alignItemWithTrigger className="isolate z-toast">
-          <SelectPrimitive.Popup className="relative isolate z-toast max-h-(--available-height) w-(--anchor-width) min-w-36 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-popover text-popover-foreground shadow-float ring-1 ring-foreground/10">
+        <SelectPrimitive.Positioner side="bottom" sideOffset={4} align={fullWidth ? "start" : "end"} alignItemWithTrigger={false} className="isolate z-toast">
+          <SelectPrimitive.Popup className="relative isolate z-toast max-h-(--available-height) w-(--anchor-width) min-w-36 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-lg surface border p-1 text-popover-foreground shadow-float">
             <SelectPrimitive.List>
               {items.map((it) => (
                 <SelectPrimitive.Item
@@ -144,7 +113,9 @@ export function PopUp<T extends string>({
                   className="relative flex w-full cursor-default items-center gap-2 rounded-md py-1 pr-8 pl-2 text-sm outline-hidden select-none focus:bg-accent focus:text-accent-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
                 >
                   <SelectPrimitive.ItemText className="block min-w-0 flex-1 truncate">{it.label}</SelectPrimitive.ItemText>
-                  <SelectPrimitive.ItemIndicator render={<span className="pointer-events-none absolute right-2 flex size-4 items-center justify-center" />}>
+                  <SelectPrimitive.ItemIndicator
+                    render={<span className="pointer-events-none absolute right-2 flex size-4 items-center justify-center text-loki-accent" />}
+                  >
                     <CheckIcon className="pointer-events-none" />
                   </SelectPrimitive.ItemIndicator>
                 </SelectPrimitive.Item>

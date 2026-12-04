@@ -1,9 +1,9 @@
-import { useEffect, useRef, type ButtonHTMLAttributes, type ReactElement } from "react";
+import { useRef, type ButtonHTMLAttributes, type ReactElement } from "react";
 import { Chip, Meta, Popover, Row } from "../components";
 import type { ChatEngineView } from "../../../core/models.ts";
 import { DEFAULT_MODE, isPermissionMode, PERMISSION_MODES, type PermissionMode } from "../../../core/chat-links.ts";
 import type { ModelAndMode } from "./use-model-and-mode";
-import { popUpMenu, under, NATIVE_MENUS, type MenuEntry } from "../shell/native-menu";
+import { type MenuEntry } from "../shell/native-menu";
 
 export interface ModeChoice {
   id: string;
@@ -167,52 +167,24 @@ export function modeMenuEntries(current: string | null, modes: ModeChoice[], onP
 }
 
 export function ModeSwitch({ mode, modes, controls }: { mode: string | null; modes?: ModeChoice[]; controls: ModelAndMode }) {
-  const native = NATIVE_MENUS;
-  const chip = useRef<HTMLSpanElement>(null);
-  const latest = useRef({ mode, modes, controls });
-  useEffect(() => {
-    latest.current = { mode, modes, controls };
-  });
-  const open = native && controls.modeOpen;
-  useEffect(() => {
-    const el = chip.current;
-    if (!open || !el) return;
-    const { mode: m, modes: list, controls: c } = latest.current;
-    void popUpMenu(
-      modeMenuEntries(m, list ?? MODES, (id) => void c.pickMode(id)),
-      under(el),
-    )
-      .catch((e: unknown) => console.warn("loki: mode menu", e))
-      .finally(() => latest.current.controls.closeMode());
-  }, [open]);
   return (
-    <span ref={chip} className="relative inline-flex min-w-0 flex-initial">
-      {native ? (
-        <ModeChip
-          className="relative min-h-7 min-w-0 flex-initial px-2 font-semibold text-loki-fg in-[.loki-phone]:min-h-9 in-[.loki-phone]:pr-3 in-[.loki-phone]:pl-4 loki-mode-pill"
-          mode={mode}
-          modes={modes}
-          busy={controls.changingMode}
-          onClick={controls.toggleMode}
-        />
-      ) : (
-        <ModeMenu
-          trigger={
-            <ModeChip
-              className="relative min-h-7 min-w-0 flex-initial px-2 font-semibold text-loki-fg in-[.loki-phone]:min-h-9 in-[.loki-phone]:pr-3 in-[.loki-phone]:pl-4 loki-mode-pill"
-              mode={mode}
-              modes={modes}
-              busy={controls.changingMode}
-            />
-          }
-          open={controls.modeOpen}
-          onOpenChange={(next) => (next ? !controls.modeOpen && controls.toggleMode() : controls.closeMode())}
-          side="above"
-          current={mode}
-          modes={modes}
-          onPick={(m) => void controls.pickMode(m)}
-        />
-      )}
+    <span className="relative inline-flex min-w-0 flex-initial">
+      <ModeMenu
+        trigger={
+          <ModeChip
+            className="relative min-h-7 min-w-0 flex-initial px-2 font-semibold text-loki-fg in-[.loki-phone]:min-h-9 in-[.loki-phone]:pr-3 in-[.loki-phone]:pl-4 loki-mode-pill"
+            mode={mode}
+            modes={modes}
+            busy={controls.changingMode}
+          />
+        }
+        open={controls.modeOpen}
+        onOpenChange={(next) => (next ? !controls.modeOpen && controls.toggleMode() : controls.closeMode())}
+        side="above"
+        current={mode}
+        modes={modes}
+        onPick={(m) => void controls.pickMode(m)}
+      />
     </span>
   );
 }

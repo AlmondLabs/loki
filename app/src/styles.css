@@ -27,7 +27,6 @@
   --color-loki-on-attention: var(--loki-on-attention);
   --color-loki-affirm: var(--loki-affirm);
   --color-loki-on-affirm: var(--loki-on-affirm);
-  --color-loki-segment: var(--loki-segment);
   --color-loki-surface: var(--loki-surface);
   --color-loki-surface-edge: var(--loki-surface-edge);
   --color-loki-well: var(--loki-well);
@@ -146,7 +145,7 @@ body,
   }
 }
 .loki-popover[data-grow] {
-  animation: loki-popover-grow var(--spring-smooth-ms) var(--spring-smooth);
+  animation: loki-popover-grow 140ms ease-out;
 }
 
 .loki-notices[data-sonner-toaster][data-sonner-theme] {
@@ -209,7 +208,7 @@ body,
   }
 }
 .loki-list-badge[data-pop] {
-  animation: loki-badge-pop var(--spring-bouncy-ms) var(--spring-bouncy);
+  animation: loki-badge-pop 140ms ease-out;
 }
 
 .loki-pane-header {
@@ -382,9 +381,9 @@ body,
   display: block;
   pointer-events: none;
   transition:
-    left var(--spring-smooth-ms) var(--spring-smooth),
-    top var(--spring-smooth-ms) var(--spring-smooth),
-    width var(--spring-smooth-ms) var(--spring-smooth);
+    left 160ms ease-out,
+    top 160ms ease-out,
+    width 160ms ease-out;
 }
 .loki-shell-sidebar[data-empty] {
   display: none;

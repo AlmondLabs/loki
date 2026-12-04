@@ -3,7 +3,7 @@ import type { PassSettings } from "../../../core/attention/protocol.ts";
 import { Meta, Switch, notify } from "../components";
 import type { ReflectionControls } from "../agents/types";
 import { READING, answered, type Fetched } from "../shared/fetched";
-import { Block, Segmented, Setting } from "./layout";
+import { Block, PopUp, Setting } from "./layout";
 
 type FallbackChoice = "acp" | "wait";
 
@@ -80,7 +80,7 @@ export function ReflectionSettings({ reflect }: { reflect: ReflectionControls })
           label="Fallback engine"
           help="Runs background passes on the agent's latest Claude Code or Cursor chat, or waits until a provider is connected."
         >
-          <Segmented<FallbackChoice>
+          <PopUp<FallbackChoice>
             label="Without a provider"
             options={["acp", "wait"]}
             value={settings.value.acp.enabled ? "acp" : "wait"}

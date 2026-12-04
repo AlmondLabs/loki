@@ -4,7 +4,7 @@ import { Icon, glyphOf, type IconName } from "../shared/icons";
 import { registerActions } from "./keymap";
 import { createListSelection, heldRows, listKeyOf, type KeyPress, type ListSelection } from "./list-keys";
 import { DrawnMenu } from "./menu-items";
-import { NATIVE_MENUS, popUpMenu, type MenuEntry } from "./native-menu";
+import { type MenuEntry } from "./native-menu";
 import { useListSources, type ListSources } from "./list-sources";
 
 export interface ContentRow extends Omit<ListRowProps, "onOpen" | "current" | "onMenu" | "rowId" | "tabIndex" | "onKeyDown"> {
@@ -246,22 +246,6 @@ function ListSourceSwitch({ sources, heading }: { sources: ListSources; heading:
       <Icon name="chevron-down" size={12} className="flex-none text-loki-muted" />
     </>
   );
-  if (NATIVE_MENUS) {
-    return (
-      <button
-        type="button"
-        className={cls}
-        aria-label={sources.label}
-        aria-haspopup="menu"
-        onClick={(e) => {
-          const box = e.currentTarget.getBoundingClientRect();
-          void popUpMenu(sourceMenuEntries(sources), { x: box.left, y: box.bottom + 4 }).catch((err: unknown) => console.warn("loki: source menu", err));
-        }}
-      >
-        {label}
-      </button>
-    );
-  }
   return (
     <DrawnMenu
       label={sources.label}

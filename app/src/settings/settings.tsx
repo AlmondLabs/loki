@@ -36,7 +36,7 @@ export interface ReturnTimesApi {
 }
 import { PAGES, SETTINGS_PAGE_KEY, pageTitle, savedPage, type SettingsPage } from "./pages";
 import { NAV_TEXT_INSET, PageList } from "./page-list";
-import { Block, Fact, Fold, PopUp, Segmented, Setting } from "./layout";
+import { Block, Fact, Fold, PopUp, Setting } from "./layout";
 import type { UsageApi } from "../shared/use-usage";
 import { UsagePage } from "./usage";
 import { THEME_PREFERENCES, useTheme } from "../theme";
@@ -237,7 +237,7 @@ function AppearancePage() {
           theme.preference === "system" ? `Follows ${systemName(keyboard)} as it changes: ${theme.resolved} now.` : "On this device, whatever the system does."
         }
       >
-        <Segmented label="Light or dark" options={THEME_PREFERENCES} value={theme.preference} onPick={theme.setPreference} labels={THEME_LABEL} />
+        <PopUp label="Light or dark" options={THEME_PREFERENCES} value={theme.preference} onPick={theme.setPreference} labels={THEME_LABEL} />
       </Setting>
     </Block>
   );
@@ -377,7 +377,7 @@ export function LokiVersionFact({ update, working }: { update: LokiUpdate; worki
               : "Stable gets each release, Nightly every change as it lands."
           }
         >
-          <Segmented label="Update channel" options={["stable", "nightly"] as const} value={status.channel} onPick={update.setChannel} labels={CHANNEL_LABEL} />
+          <PopUp label="Update channel" options={["stable", "nightly"] as const} value={status.channel} onPick={update.setChannel} labels={CHANNEL_LABEL} />
         </Setting>
       )}
     </>

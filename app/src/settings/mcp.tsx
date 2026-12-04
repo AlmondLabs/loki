@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useId, useState } from "react";
 import { Button, Chip, Dot, Field, Row, TextArea, sentence } from "../components";
 import type { McpServerView, McpView } from "../../../core/frame-types.ts";
 import { openExternal } from "../workspace/env";
-import { Block, Segmented, Setting } from "./layout";
+import { Block, PopUp, Setting } from "./layout";
 import { messageOf } from "../../../core/errors.ts";
 
 export interface McpApi {
@@ -361,7 +361,7 @@ function ServerForm({
         data-1p-ignore
       />
       <span>
-        <Segmented
+        <PopUp
           label="Kind"
           options={["local", "remote"] as const}
           value={form.kind}

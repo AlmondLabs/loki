@@ -244,7 +244,7 @@ export function Workbench() {
           </div>
         </Section>
 
-        <Section title="Type" note="San Francisco on Apple platforms; weight carries the hierarchy.">
+        <Section title="Type" note="System sans-serif; weight carries the hierarchy.">
           <div className="flex flex-col gap-2">
             {TYPE.map(([cls, name]) => (
               <span key={name} className={cls}>
@@ -254,7 +254,7 @@ export function Workbench() {
           </div>
         </Section>
 
-        <Section title="Controls" note="Apple's title case; the default button is the accent; keys live in tooltips and menus.">
+        <Section title="Controls" note="Title-case controls; the default button is the accent; keys live in tooltips and menus.">
           <div className="flex flex-wrap items-center gap-3">
             <Button>Allow</Button>
             <Button variant="secondary">Always Allow…</Button>
@@ -471,7 +471,7 @@ function Section({ title, note, children }: { title: string; note: string; child
 
 function Toggle({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <Button size="sm" variant={on ? "secondary" : "outline"} aria-pressed={on} onClick={onClick} className="rounded-full">
+    <Button size="sm" variant={on ? "secondary" : "outline"} aria-pressed={on} onClick={onClick} className="rounded-md">
       {children}
     </Button>
   );
