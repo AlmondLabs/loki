@@ -1,7 +1,7 @@
 export const SIDEBAR_MIN = 200;
 export const SIDEBAR_MAX = 300;
 export const SIDEBAR_DEFAULT = 220;
-export const SIDEBAR_RAIL = 80;
+export const SIDEBAR_RAIL = 48;
 export const LIST_MIN = 260;
 export const LIST_MAX = 420;
 export const LIST_DEFAULT = 300;

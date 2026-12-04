@@ -192,13 +192,14 @@ Contrast, and on Linux, the glass is drawn solid with the same shapes. The nativ
 along the top drags the window (double-click zooms). The window title still names what shows — the chat's name,
 "Flow · n waiting", "Agents", "Preferences" — for the Window menu and Mission Control. A window with no chat to reopen opens on Flow when something waits on you, else on your latest chat, else on "No
 Chat Selected" with **New Chat**. On the left, one **sidebar**
-on the Mac's own material, the traffic lights in its top row: by default it sits as a compact 80 px **rail** showing
-**Chats**, **Flow**, **Goals**, **Agents** and **Learn** as icons with labels, waiting counts, and a green dot when
-an agent is working. In the rail, the list header above the middle column becomes a pop-up switcher (**All Chats ⌄**,
-the active lane, the chosen agent, or the Goals/Learn view) so you can switch sources without expanding the sidebar.
-⌃⌘S, as in Mail and Finder (Ctrl B on Windows and Linux), or the sidebar button at the foot of the rail, expands the
-sidebar to its full width (drag its edge, or focus it and use the arrows, for a width between 200 and 300) where
-each place's sources list directly under it; pressing ⌃⌘S again returns to the compact rail. On the Mac, when expanded,
+on the Mac's own material: by default it sits as a compact 48 px **rail** below the traffic lights showing
+**Chats**, **Flow**, **Goals**, **Agents** and **Learn** as icons (hover for names and keys) with waiting counts and
+a green dot when an agent is working. In the rail, the list header above the middle column clears the traffic lights
+and becomes a pop-up switcher (**All Chats ⌄**, the active lane, the chosen agent, or the Goals/Learn view) so you can
+switch sources without expanding the sidebar. ⌃⌘S, as in Mail and Finder (Ctrl B on Windows and Linux), or the sidebar
+button at the foot of the rail, expands the sidebar to its full width (with the traffic lights in its top row; drag its
+edge, or focus it and use the arrows, for a width between 200 and 300) where each place's sources list directly under
+it; pressing ⌃⌘S again returns to the compact rail. On the Mac, when expanded,
 the button sits at the sidebar's right end on the traffic lights' row; elsewhere it stays at the left. The full sidebar
 folds back to the rail on its own when the window cannot keep the detail at least 480 wide beside it and the list;
 ⌃⌘S then peeks the full sidebar over the window until you choose something in it, and widening the window brings back

@@ -247,7 +247,7 @@ export function Conversation({
   const modesInCommand = !touch && hasModeMenu;
   const modeList = modes ?? MODES;
   useShareModels(
-    inCommand || modesInCommand
+    composer && (inCommand || modesInCommand)
       ? {
           entries: models,
           current: model,

@@ -175,6 +175,8 @@ describe("keymap: resolution", () => {
     expect(resolve(ev("Enter", { meta: true }), "flow")?.id).toBe("flow.approve");
     expect(resolve(ev("d", { meta: true, shift: true }), "flow")?.id).toBe("flow.deny");
     expect(resolve(ev("o", { meta: true }), "flow")?.id).toBe("flow.open");
+    expect(resolve(ev("m", { meta: true, shift: true }), "flow")?.id).toBe("flow.model");
+    expect(resolve(ev("m", { meta: true, shift: true }, true), "flow")?.id).toBe("flow.model");
     expect(resolve(ev("z", { meta: true }), "flow")?.id).toBe("flow.undo");
     expect(resolve(ev("o"), "learn")).toBeNull();
     expect(resolve(ev("o", { meta: true }), "learn")?.id).toBe("learn.open");

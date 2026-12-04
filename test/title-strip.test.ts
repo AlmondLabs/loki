@@ -77,7 +77,7 @@ describe("the title strip (plan 014 U4, KTD4)", () => {
         sidebarShown: true,
         sidebarMode: "rail",
         listShown: true,
-        listLeft: 96,
+        listLeft: 64,
         list: 300,
       });
       expect(columnsLayout(pref, { ...frame, hasSidebar: false }).listLeft).toBe(52);

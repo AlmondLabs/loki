@@ -438,6 +438,9 @@ export class DaemonChats implements ChatBackend {
     if (from !== to) await from.leave(c);
     await to.setModel(c, p, started);
     if (isSubagentChat(p.conversation_id)) this.deps.subagents?.modelChanged(p.agent_id, p.conversation_id, p.handle);
+    else if (isMainChat(p.conversation_id) && !wanted && readLocalAgent(p.agent_id, this.deps.backendDir)) {
+      await this.updateAgent({ agent_id: p.agent_id, name: undefined, description: undefined, model: p.handle, home_mac: undefined });
+    }
   }
 
   async models(): Promise<ModelEntry[]> {
