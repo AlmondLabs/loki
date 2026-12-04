@@ -19,6 +19,7 @@ export function useDeckKeys({
   replySender = () => {},
   forward = () => {},
   onOpenChat,
+  onModel = () => {},
   onClose,
 }: {
   typing: boolean;
@@ -34,10 +35,11 @@ export function useDeckKeys({
   replySender?: () => void;
   forward?: () => void;
   onOpenChat: (agentId: string, conversationId: string) => void;
+  onModel?: () => void;
   onClose: () => void;
 }) {
   const mailKey = useEffectEvent((mode: "reply" | "forward") => (mode === "reply" ? replySender() : forward()));
-  const act = useEffectEvent((action: "read" | "later" | "archive" | "label" | "approve" | "deny" | "reply" | "open" | "undo") => {
+  const act = useEffectEvent((action: "read" | "later" | "archive" | "label" | "approve" | "deny" | "reply" | "open" | "model" | "undo") => {
     switch (action) {
       case "read":
         return read();
@@ -58,6 +60,9 @@ export function useDeckKeys({
         onOpenChat(current.agent_id, current.id);
         onClose();
         return;
+      case "model":
+        if (opensChat(current)) onModel();
+        return;
       case "undo":
         return undo();
     }
@@ -72,6 +77,7 @@ export function useDeckKeys({
       "flow.deny": () => act("deny"),
       "flow.reply": () => act("reply"),
       "flow.open": () => act("open"),
+      "flow.model": () => act("model"),
       "flow.undo": () => act("undo"),
       "flow.reply_sender": () => mailKey("reply"),
       "flow.forward": () => mailKey("forward"),

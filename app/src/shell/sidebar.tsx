@@ -54,6 +54,13 @@ export function sidebarLeadRoom(shell: boolean = inDesktop, os: Platform = platf
   if (!(shell && os === "macos")) return 0;
   return sidebarToggleLeft(shell, os) + TOGGLE.box + 8 - sidebarClearance(shell, os) - LIST_BAR.padding - LIST_BAR.gap;
 }
+export function railTop(shell: boolean = inDesktop, os: Platform = platform): number {
+  return shell && os === "macos" ? GLASS_INSET + GLASS_HEAD : GLASS_INSET;
+}
+export function railLeadRoom(railLeft: number, shell: boolean = inDesktop, os: Platform = platform): number {
+  if (!(shell && os === "macos")) return 0;
+  return Math.max(0, GLASS_LIGHTS.right + LIGHTS_GAP - railLeft - LIST_BAR.padding - LIST_BAR.gap);
+}
 export function paneTop(shell: boolean = inDesktop, os: Platform = platform): number {
   return shell && os === "macos" ? Math.max(0, GLASS_LIGHTS.middle - 26) : titlebarHeight(shell, os);
 }
@@ -199,7 +206,7 @@ export function Places({
   if (compact) {
     const anyLive = sources.agents?.items.some((it) => it.live) ?? false;
     return (
-      <div className="flex min-h-0 flex-1 shrink flex-col gap-1 overflow-y-auto px-1 pb-2">
+      <div className="flex min-h-0 flex-1 shrink flex-col items-center gap-1 overflow-y-auto px-1 py-2">
         {SEGMENTS.filter((s) => s.id !== "settings").map((s) => {
           const count = s.id === "flow" ? waiting : s.id === "learn" ? dueCards : s.id === "goals" ? goalsAttention : 0;
           const said = s.id === "flow" ? `${count} waiting` : s.id === "goals" ? `${count} needing focus` : `${count} due`;
@@ -209,7 +216,7 @@ export function Places({
             <button
               key={s.id}
               type="button"
-              className="flex w-full cursor-default flex-col items-center justify-center gap-0.5 rounded-lg border-0 bg-transparent px-1 py-2 font-sans text-xs font-normal text-loki-fg hover:bg-loki-hover aria-[current]:bg-loki-selection aria-[current]:text-loki-accent"
+              className="flex h-9 w-full cursor-default items-center justify-center rounded-lg border-0 bg-transparent p-0 font-sans text-xs font-normal text-loki-fg hover:bg-loki-hover aria-[current]:bg-loki-selection aria-[current]:text-loki-accent"
               aria-current={here ? "page" : undefined}
               aria-label={[s.label, live && "working", count > 0 && said].filter(Boolean).join(", ")}
               title={`${s.label} (${s.key})`}
@@ -228,7 +235,6 @@ export function Places({
                   </span>
                 )}
               </span>
-              <span className="max-w-full truncate text-xs leading-none">{s.label}</span>
             </button>
           );
         })}

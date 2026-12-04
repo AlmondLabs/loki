@@ -1,3 +1,4 @@
+import { isMainChat } from "../../core/chat-scope.ts";
 import { isSubagentChat, type SubagentView } from "../../core/subagents.ts";
 import type { PermissionMode } from "../../core/chat-links.ts";
 import type { MovedChat } from "../../daemon/chat-move.ts";
@@ -7,7 +8,7 @@ import type { ChatEvent } from "../../core/attention/model.ts";
 import type { ChatState, PayloadOf, Replies } from "../../core/frames.ts";
 import type { ChatMetaFrame } from "../chat-listing.ts";
 import type { UsualModels } from "../usual-models.ts";
-import type { ReasoningEffort } from "../../core/models.ts";
+import { harnessOf, type ReasoningEffort } from "../../core/models.ts";
 import { fail, guard, type FrameContext, type FrameHandlers, type Outcome } from "./context.ts";
 
 type Maybe<T> = T | Promise<T>;
@@ -149,6 +150,7 @@ export function chatFrames(deps: ChatDeps): FrameHandlers {
         if (isSubagentChat(p.conversation_id)) return DONE;
         const usual = deps.usualModels?.record(p.agent_id, p.handle, p.reasoning_effort ?? null);
         if (usual) ctx.broadcast({ type: "models_usual", usual });
+        if (isMainChat(p.conversation_id) && harnessOf(p.handle) === null) ctx.broadcast({ type: "agents_changed" });
         return DONE;
       }),
     chat_models: () => served(b, async (x) => ({ entries: await x.models() })),

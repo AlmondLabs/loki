@@ -166,6 +166,7 @@ export function FlowView({
         modelFor={(agentId, conversationId) => desk.modelOf(scopeFor(conversationId, agentId))}
         reasoningEffortFor={(agentId, conversationId) => desk.reasoningEffortOf(scopeFor(conversationId, agentId))}
         models={models}
+        usualModels={desk.models.usual}
         onLoadModels={onLoadModels}
         onPickModel={(item, selection) => onPickModel(scopeFor(item.id, item.agent_id), item.runtime, selection)}
         modeFor={(agentId, conversationId) => desk.modeOf(scopeFor(conversationId, agentId))}

@@ -155,6 +155,7 @@ export function SearchSheet({
     sw.pick(row, effort);
     onClose();
   };
+  const modelSwitch = { ...sw, pick: pickModel };
   const take = (r: Row) => {
     if (r.kind === "hit") {
       open(r.hit);
@@ -284,7 +285,7 @@ export function SearchSheet({
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto p-2">
         {inModels ? (
           models ? (
-            <ModelSwitchList sw={sw} query={typed} />
+            <ModelSwitchList sw={modelSwitch} query={typed} />
           ) : (
             <div className={SEARCH_EMPTY}>
               <p className={SEARCH_MISS}>Open a chat to switch its model</p>
@@ -403,7 +404,7 @@ export function SearchSheet({
         )}
       </div>
       {inModels ? (
-        models && <ModelSwitchFoot sw={{ ...sw, pick: (row, effort) => pickModel(row, effort) }} />
+        models && <ModelSwitchFoot sw={modelSwitch} />
       ) : inModes ? (
         <p className="loki-meta loki-meta--wrap m-0 flex-none border-t border-loki-border px-4 py-2">
           Applies to this chat. ↑ ↓ to move, {formatKeys("enter")} to change.

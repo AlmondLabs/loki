@@ -86,6 +86,7 @@ export function CanvasPane(props: DeskPaneProps) {
   const { scope, title, agentName, agentId, conversationId, attention } = desk;
   const visible = paneView(active, tab);
   const onMessages = visible === "messages";
+  const onWorkers = visible === "workers";
 
   const chat = useWorkspaceChat({ agentId, conversationId, showing: active, catchUp });
   const key = agentId && conversationId ? draftKey(agentId, conversationId) : null;
@@ -274,6 +275,7 @@ export function CanvasPane(props: DeskPaneProps) {
                     focusTick={tickFor(focus, "workers")}
                     findTick={tickFor(find, "workers")}
                     modelPickerTick={tickFor(model, "workers")}
+                    composer={onWorkers}
                   />
                 )}
               </div>

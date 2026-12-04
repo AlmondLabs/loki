@@ -31,6 +31,8 @@ import {
   sidebarToggleTop,
   TitleStrip,
   paneTop,
+  railLeadRoom,
+  railTop,
   sidebarLeadRoom,
 } from "./sidebar";
 import { commandsFor, runAction, type Segment } from "./keymap";
@@ -457,7 +459,7 @@ export function Shell() {
   const sidebarShown = layout.sidebarShown;
   const sidebarMode = layout.sidebarMode;
   const compactRail = sidebarMode === "rail";
-  const leadRoom = sidebarShown && !layout.sidebarOver ? 0 : sidebarLeadRoom();
+  const leadRoom = !sidebarShown || layout.sidebarOver ? sidebarLeadRoom() : compactRail ? railLeadRoom(layout.listLeft) : 0;
   const lead = (on: boolean) => (on && leadRoom ? { "data-lead": "", style: { "--loki-lead": `${leadRoom}px` } as CSSProperties } : { style: {} });
   const listLead = lead(layout.listShown);
   const detailLead = lead(!layout.listShown);
@@ -631,7 +633,7 @@ export function Shell() {
               position: "absolute",
               zIndex: sidebarLayer,
               left: GLASS_INSET,
-              top: GLASS_INSET,
+              top: compactRail ? railTop() : GLASS_INSET,
               bottom: GLASS_INSET,
               width: sidebarShown ? column.sidebar : 0,
               borderRadius: "var(--radius-xl)",
@@ -745,7 +747,7 @@ export function Shell() {
                 desk={desk}
                 onOpenChat={openChat}
                 catchUp={catchUp}
-                active={onChat && !unselected}
+                active={onChat && !noChat}
                 tab={pane.tab}
                 onTab={pane.setTab}
                 selectedWorker={pane.selectedWorker}

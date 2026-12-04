@@ -72,8 +72,10 @@ describe("a switch counts and every window hears", () => {
     await run({ agent_id: "a1", conversation_id: "c1", handle: "m/one", reasoning_effort: "high" }, ctx);
     expect(recorded).toEqual(["a1 m/one high"]);
     expect(broadcasts).toEqual([{ type: "models_usual", usual: { a1: [{ handle: "m/one", reasoning_effort: "high", uses: 1, at: "" }] } }]);
+    await run({ agent_id: "a1", conversation_id: "default", handle: "m/one", reasoning_effort: null }, ctx);
+    expect(broadcasts).toContainEqual({ type: "agents_changed" });
     refuse = true;
     await run({ agent_id: "a1", conversation_id: "c1", handle: "m/two", reasoning_effort: null }, ctx);
-    expect(recorded).toHaveLength(1);
+    expect(recorded).toHaveLength(2);
   });
 });
