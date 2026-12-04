@@ -214,24 +214,24 @@ export const ChatMessage = memo(function ChatMessage({
         data-row="user"
         data-queued={m.queued ? "true" : undefined}
         data-arrived={arrived || undefined}
-        className="group/row is-user group ml-auto flex w-full max-w-[75%] flex-col justify-end gap-2"
+        className="group/row is-user group flex w-full flex-col gap-1"
         {...hold}
       >
-        <div className="relative ml-auto w-fit max-w-full">
-          {copyable && (
-            <span className="absolute top-1/2 right-full mr-1 -translate-y-1/2">
-              <CopyAsMarkdown text={text} />
-            </span>
+        <div
+          title={time ?? undefined}
+          className={cn(
+            "flex w-full min-w-0 flex-col gap-2 overflow-hidden rounded-lg border border-loki-border bg-loki-panel px-4 py-3 text-sm text-foreground",
+            m.queued && "border-dashed border-loki-accent",
           )}
-          <div
-            title={time ?? undefined}
-            className={cn(
-              "ml-auto flex w-fit max-w-full min-w-0 flex-col gap-2 overflow-hidden rounded-xl! border border-loki-border bg-loki-panel! px-4! py-2! text-sm text-foreground",
-              m.queued && "border border-dashed border-ring",
-            )}
-          >
-            <UserContent row={m} />
+        >
+          <div className="flex items-center justify-between gap-2 text-xs text-loki-muted">
+            <span className="font-semibold text-loki-fg">You</span>
+            <span className="inline-flex items-center gap-2">
+              {time && <span>{time}</span>}
+              {copyable && <CopyAsMarkdown text={text} />}
+            </span>
           </div>
+          <UserContent row={m} />
         </div>
         {m.queued && (
           <div className="flex items-center justify-end gap-1 text-xs text-muted-foreground">

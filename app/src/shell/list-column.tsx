@@ -33,7 +33,7 @@ export function ListColumn({
       style={{ top, left, width, zIndex: layer, visibility: shown ? "visible" : "hidden" }}
     >
       {head}
-      {foot && <div className="flex flex-none flex-col items-center py-2">{foot}</div>}
+      {foot && <div className="flex flex-none flex-col items-stretch">{foot}</div>}
       {resizable && <ColumnEdge label="Resize sidebar" min={SIDEBAR_MIN} max={SIDEBAR_MAX} width={width} onWidth={onWidth} shown={shown} />}
     </nav>
   );

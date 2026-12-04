@@ -50,11 +50,11 @@ describe("Flow's kinds", () => {
     expect(offeredKinds([], "all")).toEqual([]);
   });
 
-  test("the pills are named and draw the chosen one with its name, the rest as symbols", () => {
+  test("the database view tabs show every kind with icon and label, active one underlined", () => {
     const html = renderToStaticMarkup(createElement(FilterPills<string>, { pills: kindPills(all, "gmail"), value: "gmail", onValue: () => {} }));
     expect([...html.matchAll(/aria-label="([^"]+)"/g)].map((m) => m[1])).toEqual(["Show", "All", "Chats", "Mail", "Slack", "Jira"]);
-    expect(html).toContain("<span>Mail</span>");
-    expect(html).not.toContain("<span>Slack</span>");
+    for (const name of ["All", "Chats", "Mail", "Slack", "Jira"]) expect(html).toContain(`<span>${name}</span>`);
+    expect(html).toMatch(/aria-label="Mail"[^>]*border-loki-fg/);
   });
 });
 

@@ -29,16 +29,16 @@ function decls(selector: string): Map<string, string> {
 
 describe("the title bars share one top line (KTD4)", () => {
   const listBar = /function ListBar[\s\S]*?className="([^"]+)"/.exec(contentList)?.[1] ?? "";
-  const paneLine = /export const PANE_LINE_CLS = "([^"]+)"/.exec(components)?.[1] ?? "";
-  const cardBar = /export const CARD_TOOLBAR_CLS = "([^"]+)"/.exec(toolbar)?.[1] ?? "";
+  const paneLine = /export const PANE_LINE_CLS =\s*"([^"]+)"/.exec(components)?.[1] ?? "";
+  const cardBar = /export const CARD_TOOLBAR_CLS =\s*"([^"]+)"/.exec(toolbar)?.[1] ?? "";
 
-  test("the list's bar, the pane header's line and the card toolbar are 52 high, their title stacks 6px down (4 of padding, 2 of margin)", () => {
+  test("the list's bar, the pane header's line and the card toolbar are 44 high, aligned across columns", () => {
     for (const [name, cls] of [
       ["ListBar", listBar],
       ["PANE_LINE_CLS", paneLine],
       ["CARD_TOOLBAR_CLS", cardBar],
     ] as const) {
-      expect([name, cls.includes("min-h-13")]).toEqual([name, true]);
+      expect([name, cls.includes("min-h-11")]).toEqual([name, true]);
       expect([name, cls.includes("py-1")]).toEqual([name, true]);
     }
     expect(contentList).toMatch(/loki-content-list-head mt-0\.5/);

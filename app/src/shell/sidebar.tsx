@@ -187,6 +187,8 @@ export function Places({
   goalsAttention = 0,
   sources = {},
   compact = false,
+  onSearch,
+  onNewChat,
 }: {
   segment: Segment;
   onSelect: (s: Segment) => void;
@@ -195,6 +197,8 @@ export function Places({
   goalsAttention?: number;
   sources?: Partial<Record<Segment, PlaceSources>>;
   compact?: boolean;
+  onSearch?: () => void;
+  onNewChat?: () => void;
 }) {
   const [folds, setFolds] = useState(savedFolds);
   const fold = (id: string) => {
@@ -207,6 +211,18 @@ export function Places({
     const anyLive = sources.agents?.items.some((it) => it.live) ?? false;
     return (
       <div className="flex min-h-0 flex-1 shrink flex-col items-center gap-1 overflow-y-auto px-1 py-2">
+        {onSearch && (
+          <button
+            type="button"
+            className="flex h-9 w-full cursor-default items-center justify-center rounded-md border-0 bg-transparent p-0 text-loki-muted hover:bg-loki-hover hover:text-loki-fg"
+            aria-label="Search"
+            title={`Search (${keyFor("search.open")})`}
+            aria-keyshortcuts={ariaShortcut(keyFor("search.open"))}
+            onClick={onSearch}
+          >
+            <Icon name="search" size={18} />
+          </button>
+        )}
         {SEGMENTS.filter((s) => s.id !== "settings").map((s) => {
           const count = s.id === "flow" ? waiting : s.id === "learn" ? dueCards : s.id === "goals" ? goalsAttention : 0;
           const said = s.id === "flow" ? `${count} waiting` : s.id === "goals" ? `${count} needing focus` : `${count} due`;
@@ -216,7 +232,7 @@ export function Places({
             <button
               key={s.id}
               type="button"
-              className="flex h-9 w-full cursor-default items-center justify-center rounded-lg border-0 bg-transparent p-0 font-sans text-xs font-normal text-loki-muted hover:bg-loki-hover hover:text-loki-fg aria-[current]:bg-loki-selection aria-[current]:font-semibold aria-[current]:text-loki-fg"
+              className="flex h-9 w-full cursor-default items-center justify-center rounded-md border-0 bg-transparent p-0 font-sans text-xs font-normal text-loki-muted hover:bg-loki-hover hover:text-loki-fg aria-[current]:bg-loki-selection aria-[current]:font-semibold aria-[current]:text-loki-fg"
               aria-current={here ? "page" : undefined}
               aria-label={[s.label, live && "working", count > 0 && said].filter(Boolean).join(", ")}
               title={`${s.label} (${s.key})`}
@@ -242,7 +258,44 @@ export function Places({
     );
   }
   return (
-    <div className="flex min-h-0 flex-1 shrink flex-col gap-px overflow-y-auto px-3 pb-3">
+    <div className="flex min-h-0 flex-1 shrink flex-col gap-px overflow-y-auto px-2 pb-3">
+      {(onNewChat ?? onSearch) && (
+        <div className="mb-2 flex flex-col gap-1 border-b border-loki-border pb-2">
+          <div className="flex h-8 items-center gap-2 px-2">
+            <span aria-hidden className="grid size-5 flex-none place-items-center rounded-sm bg-loki-fg font-sans text-xs font-bold text-loki-bg">
+              L
+            </span>
+            <span className="flex-1 truncate font-sans text-sm font-semibold text-loki-fg">loki</span>
+            {onNewChat && (
+              <button
+                type="button"
+                className={PLACE_TOOL_CLS}
+                aria-label="New Chat"
+                title={`New Chat (${keyFor("chat.new")})`}
+                aria-keyshortcuts={ariaShortcut(keyFor("chat.new"))}
+                onClick={onNewChat}
+              >
+                <Icon name="compose" size={14} />
+              </button>
+            )}
+          </div>
+          {onSearch && (
+            <button
+              type="button"
+              className="flex h-7 w-full cursor-default items-center gap-2 rounded-md border-0 bg-transparent px-2 text-left font-sans text-sm font-normal text-loki-muted hover:bg-loki-hover hover:text-loki-fg"
+              title={`Search (${keyFor("search.open")})`}
+              aria-keyshortcuts={ariaShortcut(keyFor("search.open"))}
+              onClick={onSearch}
+            >
+              <span className={PLACE_ICON_CLS}>
+                <Icon name="search" size={16} />
+              </span>
+              <span className="flex-1 truncate">Search</span>
+              <span className="font-mono text-xs text-loki-muted">{keyFor("search.open")}</span>
+            </button>
+          )}
+        </div>
+      )}
       {SEGMENTS.filter((s) => s.id !== "settings").map((s, groupIndex) => {
         const count = s.id === "flow" ? waiting : s.id === "learn" ? dueCards : s.id === "goals" ? goalsAttention : 0;
         const said = s.id === "flow" ? `${count} waiting` : s.id === "goals" ? `${count} needing focus` : `${count} due`;
@@ -276,9 +329,19 @@ export function Places({
         return (
           <div key={s.id} className="flex flex-col gap-px">
             <div className={`group/place-head relative flex h-7 items-center gap-0.5 pr-1 pl-2 ${groupIndex > 0 ? "mt-2" : ""}`}>
-              <span id={headingId} className="min-w-0 flex-1 text-xs font-semibold text-loki-muted">
-                {s.label}
-              </span>
+              <button
+                type="button"
+                className="flex min-w-0 flex-1 cursor-default items-center gap-1 border-0 bg-transparent p-0 text-left"
+                aria-expanded={!folded}
+                aria-label={`${s.label} sources`}
+                title={folded ? "Show" : "Hide"}
+                onClick={() => fold(s.id)}
+              >
+                <Icon name="chevron-right" size={12} className={`flex-none text-loki-muted transition-transform ${folded ? "rotate-0" : "rotate-90"}`} />
+                <span id={headingId} className="min-w-0 flex-1 truncate text-xs font-semibold text-loki-muted">
+                  {s.label}
+                </span>
+              </button>
               {own.action && (
                 <button
                   type="button"
@@ -290,16 +353,6 @@ export function Places({
                   <Icon name={own.action.icon ?? "plus"} size={12} />
                 </button>
               )}
-              <button
-                type="button"
-                className={`${PLACE_TOOL_CLS} opacity-0 group-hover/place-head:opacity-100 focus-visible:opacity-100 aria-[expanded=false]:opacity-100`}
-                aria-expanded={!folded}
-                aria-label={`${s.label} sources`}
-                title={folded ? "Show" : "Hide"}
-                onClick={() => fold(s.id)}
-              >
-                <Icon name="chevron-down" size={12} className={!folded ? "transition-transform" : "-rotate-90 transition-transform"} />
-              </button>
             </div>
             {!folded && (
               <ul className="m-0 flex list-none flex-col gap-px p-0 [&_button]:w-full" aria-labelledby={headingId}>
@@ -331,6 +384,43 @@ export function Places({
           </div>
         );
       })}
+    </div>
+  );
+}
+
+export function SidebarFooter({ compact, onSettings, columnToggle }: { compact: boolean; onSettings: () => void; columnToggle?: ReactNode }) {
+  if (compact) {
+    return (
+      <div className="flex flex-col items-center gap-1 px-1 py-2">
+        <button
+          type="button"
+          className="flex h-9 w-full cursor-default items-center justify-center rounded-md border-0 bg-transparent p-0 text-loki-muted hover:bg-loki-hover hover:text-loki-fg"
+          aria-label="Settings"
+          title={`Settings (${keyFor("segment.settings")})`}
+          aria-keyshortcuts={ariaShortcut(keyFor("segment.settings"))}
+          onClick={onSettings}
+        >
+          <Icon name="settings" size={18} />
+        </button>
+        {columnToggle}
+      </div>
+    );
+  }
+  return (
+    <div className="border-t border-loki-border px-2 py-2">
+      <button
+        type="button"
+        className="flex h-7 w-full cursor-default items-center gap-2 rounded-md border-0 bg-transparent px-2 text-left font-sans text-sm font-normal text-loki-muted hover:bg-loki-hover hover:text-loki-fg"
+        title={`Settings (${keyFor("segment.settings")})`}
+        aria-keyshortcuts={ariaShortcut(keyFor("segment.settings"))}
+        onClick={onSettings}
+      >
+        <span className={PLACE_ICON_CLS}>
+          <Icon name="settings" size={16} />
+        </span>
+        <span className="flex-1 truncate">Settings</span>
+        <span className="font-mono text-xs text-loki-muted">{keyFor("segment.settings")}</span>
+      </button>
     </div>
   );
 }

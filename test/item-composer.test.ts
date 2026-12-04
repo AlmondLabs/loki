@@ -71,11 +71,11 @@ describe("the message box's behaviour", () => {
 });
 
 describe("the Composer", () => {
-  test("is a field named message with send only once there is something to send", () => {
+  test("is a field named message with send disabled until there is something to send", () => {
     const out = html(createElement(Composer, props()));
     expect(out).toContain('data-composer="messages"');
     expect(out).toContain('name="message"');
-    expect(out).not.toContain('aria-label="Send"');
+    expect(out).toMatch(/<button[^>]*aria-label="Send"[^>]*disabled=""/);
     expect(html(createElement(Composer, props({ value: "hello", canSend: true })))).toMatch(/data-kind="send"[^>]*aria-label="Send"/);
   });
 

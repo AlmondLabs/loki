@@ -1,10 +1,10 @@
 export const SIDEBAR_MIN = 200;
-export const SIDEBAR_MAX = 300;
-export const SIDEBAR_DEFAULT = 220;
+export const SIDEBAR_MAX = 320;
+export const SIDEBAR_DEFAULT = 240;
 export const SIDEBAR_RAIL = 48;
 export const LIST_MIN = 260;
 export const LIST_MAX = 420;
-export const LIST_DEFAULT = 300;
+export const LIST_DEFAULT = 280;
 export const DETAIL_MIN = 480;
 export const COLUMNS_KEY = "loki.desktop.column";
 
@@ -37,7 +37,7 @@ export interface ColumnsLayout {
   detailLeft: number;
 }
 
-const DEFAULTS: ColumnsPref = { sidebar: SIDEBAR_DEFAULT, list: LIST_DEFAULT, rail: true, listHidden: false };
+const DEFAULTS: ColumnsPref = { sidebar: SIDEBAR_DEFAULT, list: LIST_DEFAULT, rail: false, listHidden: false };
 
 const clampTo = (min: number, max: number, fallback: number, w: unknown): number =>
   typeof w === "number" && Number.isFinite(w) ? Math.min(max, Math.max(min, Math.round(w))) : fallback;
@@ -71,7 +71,7 @@ export function loadColumns(store: Store | null): ColumnsPref {
     return {
       sidebar: clampSidebar(saved.width),
       list: clampList(saved.list),
-      rail: typeof saved.rail === "boolean" ? saved.rail : true,
+      rail: typeof saved.rail === "boolean" ? saved.rail : false,
       listHidden: saved.list_hidden === true,
     };
   } catch {

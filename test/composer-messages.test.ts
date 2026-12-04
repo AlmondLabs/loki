@@ -22,20 +22,24 @@ const box = (over: Partial<ComposerProps> = {}) =>
   });
 
 describe("the message box", () => {
-  test("is one capsule with + outside it, and draws no pills in it", () => {
+  test("is one unified Notion AI card with + and tools inside its bottom toolbar", () => {
     const out = html(box());
     expect(out).toContain('data-composer="messages"');
     expect(out).toContain("loki-composer-capsule");
-    expect(out).not.toContain("data-pill");
-    expect(out.indexOf('aria-label="Attach Files"')).toBeLessThan(out.indexOf("loki-composer-capsule"));
-    expect(out).toMatch(/<button[^>]*surface[^>]*aria-label="Attach Files"/);
+    expect(out).toContain('data-composer-bar=""');
+    expect(out).toContain("data-pill");
+    expect(out.indexOf("loki-composer-capsule")).toBeLessThan(out.indexOf('aria-label="Attach Files"'));
+    expect(out).toMatch(/<button[^>]*loki-composer-round[^>]*aria-label="Attach Files"/);
     expect(out).not.toContain('aria-haspopup="menu"');
   });
 
-  test("shows send, the up-arrow, only once there is something to send", () => {
-    expect(html(box())).not.toContain('data-kind="send"');
+  test("shows send disabled when empty and live once there is something to send", () => {
+    const empty = html(box());
+    expect(empty).toMatch(/<button[^>]*aria-label="Send"[^>]*disabled=""/);
+    expect(empty).not.toContain('data-kind="send"');
     const typed = html(box({ value: "hello", canSend: true }));
     expect(typed).toMatch(/data-kind="send"[^>]*aria-label="Send"/);
+    expect(typed).not.toContain('disabled=""');
     expect(typed).not.toContain('data-kind="dictate"');
   });
 

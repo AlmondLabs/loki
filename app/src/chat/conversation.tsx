@@ -97,6 +97,7 @@ export function Conversation({
   usualModels,
   agentName,
   header,
+  pageHeader,
   hints,
   inputRef: inputRefProp,
   prefill = null,
@@ -128,6 +129,7 @@ export function Conversation({
   usualModels?: readonly UsualChoice[];
   agentName?: string | null;
   header?: ReactNode;
+  pageHeader?: ReactNode;
   hints?: { approve?: string; deny?: string };
   inputRef?: RefObject<HTMLTextAreaElement | null>;
   prefill?: { text: string; tick: number } | null;
@@ -319,6 +321,7 @@ export function Conversation({
         blank={view.blank}
         layout={layout}
         onViewport={setThreadEl}
+        pageHeader={pageHeader}
         tail={composer && replies && <QuickReplyChips options={replies} onPick={sendReply} touch={touch} />}
         style={{ padding: `16px calc(20px + ${g.right}) 16px calc(20px + ${g.left})` }}
       />
@@ -375,7 +378,7 @@ export function Conversation({
               folded={folding.folded}
               aria-describedby={describe ? describedBy : undefined}
               tools={
-                touch && (hasModelPicker || hasModeMenu || suggestions) ? (
+                hasModelPicker || hasModeMenu || suggestions ? (
                   <>
                     {hasModelPicker && (
                       <ModelPill
@@ -400,7 +403,6 @@ export function Conversation({
               queued={queuedRows}
               onCancelQueued={actions.onCancelQueued}
               annotations={annotationTray}
-              extras={!touch && suggestions ? <SuggestionChip {...suggestions} touch={touch} tick={suggestionsTick} /> : undefined}
               {...palette.aria}
             />
           </div>
@@ -496,6 +498,7 @@ export interface ThreadProps {
   blank?: boolean;
   layout?: MessageLayout;
   tail?: ReactNode;
+  pageHeader?: ReactNode;
   style?: CSSProperties;
   phone?: boolean;
   onViewport?: (el: HTMLDivElement | null) => void;

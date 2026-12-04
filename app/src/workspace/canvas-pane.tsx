@@ -15,7 +15,6 @@ import {
   type FocusEvent,
   type RefObject,
 } from "react";
-import { useHeightVar } from "../shared/use-height-var";
 import { lastInput, prefersReducedMotion } from "../kit/motion";
 import { PaneHeader, type Tab } from "../components";
 import { Icon } from "../shared/icons";
@@ -38,7 +37,7 @@ import { doneAction } from "../shell/sidebar-model";
 import { useViewed } from "../shared/use-viewed";
 import { keyOf, type AttentionItem } from "../../../core/attention/model.ts";
 import { ToolbarGroup, ToolbarTitle } from "../item/toolbar";
-import { ArchiveIcon, MailOpenIcon, TagIcon } from "lucide-react";
+import { ArchiveIcon, BotIcon, FileTextIcon, LinkIcon, MailOpenIcon, TagIcon } from "lucide-react";
 import { chatItem } from "../item/item-view";
 import { EMPTY_ROUTE, agentState, paneView, routeTick, tickFor, type CanvasTab, type PaneView, type TickRoute } from "./pane";
 import { isMainChat } from "../../../core/chat-scope.ts";
@@ -133,8 +132,6 @@ export function CanvasPane(props: DeskPaneProps) {
   useDoneKey(active, item, catchUp);
 
   const paneRef = useRef<HTMLDivElement>(null);
-  const header = useCallback(() => paneRef.current?.querySelector<HTMLElement>(":scope > .loki-pane-header") ?? null, []);
-  useHeightVar(header, "--loki-header-height");
   const threadFocus = useRef<HTMLElement | null>(null);
   useTabFocus(visible, paneRef, threadFocus);
   useSwitchFade(paneRef, scope);
@@ -147,7 +144,79 @@ export function CanvasPane(props: DeskPaneProps) {
   ) : null;
   const itemView = item ? chatItem({ item, live: null, turns: [] }) : null;
   const toolbar = itemView && item;
-  const itemLine = toolbar ? <ToolbarTitle title={itemView.header.title} facts={itemView.header.properties} extra={links} titleAs="h1" /> : undefined;
+  const pageTitle = itemView?.header.title ?? name;
+  const breadcrumb = (
+    <>
+      <span>Chats</span>
+      <span>/</span>
+      <span>{agentName ?? "Agent"}</span>
+      <span>/</span>
+    </>
+  );
+  const itemLine = <ToolbarTitle title={pageTitle} breadcrumb={breadcrumb} facts={[]} titleAs="h1" />;
+  const pageHeader = (
+    <header className="mb-2 border-b border-loki-border pb-4">
+      <div className="flex items-center gap-3">
+        <AgentFace name={agentName} src={agentId ? avatarUrl(agentId) : null} size={24} />
+        <h2 className="m-0 min-w-0 truncate text-2xl font-bold text-loki-fg">{pageTitle}</h2>
+      </div>
+      <div className="mt-3 grid grid-cols-[96px_minmax(0,1fr)] items-center gap-x-3 gap-y-1 text-xs">
+        <span className="inline-flex items-center gap-1 text-loki-muted">
+          <BotIcon className="size-3.5" aria-hidden />
+          <span>Agent</span>
+        </span>
+        <span className="inline-flex min-w-0 items-center gap-2 text-loki-fg">
+          <AgentFace name={agentName} src={agentId ? avatarUrl(agentId) : null} size={16} />
+          <span className="truncate font-semibold">{agentName ?? "No agent"}</span>
+          {live && (
+            <span className="inline-flex items-center gap-1 rounded-sm bg-loki-hover px-1 py-0.5 text-xs text-loki-positive">
+              <span className="size-1.5 flex-none rounded-full bg-loki-positive" aria-hidden />
+              <span>{live}</span>
+            </span>
+          )}
+        </span>
+        {runtime && (
+          <>
+            <span className="inline-flex items-center gap-1 text-loki-muted">
+              <TagIcon className="size-3.5" aria-hidden />
+              <span>Labels</span>
+            </span>
+            <span className="inline-flex min-w-0 flex-wrap items-center gap-2">
+              <LabelChips labels={chatLabels} list={catchUp.labels.list} onPick={props.onShowLabel} />
+              <button
+                type="button"
+                className="cursor-pointer rounded-sm border-0 bg-transparent px-1 py-0.5 text-xs text-loki-muted hover:bg-loki-hover hover:text-loki-fg"
+                onClick={() => setLabeling(true)}
+                title="Label this chat (/label)"
+              >
+                {chatLabels.length ? "Edit Labels" : "+ Add label"}
+              </button>
+            </span>
+          </>
+        )}
+        {purpose && (
+          <>
+            <span className="inline-flex items-center gap-1 text-loki-muted">
+              <FileTextIcon className="size-3.5" aria-hidden />
+              <span>About</span>
+            </span>
+            <span className="min-w-0 truncate text-loki-fg" title={purpose}>
+              {purpose}
+            </span>
+          </>
+        )}
+        {links && (
+          <>
+            <span className="inline-flex items-center gap-1 text-loki-muted">
+              <LinkIcon className="size-3.5" aria-hidden />
+              <span>Linked</span>
+            </span>
+            <span className="min-w-0">{links}</span>
+          </>
+        )}
+      </div>
+    </header>
+  );
   const toolbarItems = toolbar ? (
     <ToolbarGroup
       label="Chat actions"
@@ -239,6 +308,7 @@ export function CanvasPane(props: DeskPaneProps) {
                   composer={onMessages}
                   draft={draft}
                   dim={false}
+                  pageHeader={pageHeader}
                   focusTick={tickFor(focus, "messages")}
                   findTick={tickFor(find, "messages")}
                   modelPickerTick={tickFor(model, "messages")}

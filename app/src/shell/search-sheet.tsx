@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { LIST_CLS, LIST_ITEM_CLS, LIST_ROW_COPY, LIST_ROW_NAME, LIST_ROW_PREVIEW, LIST_ROW_TITLE, ListIcon, Sheet } from "../components";
+import { Kbd, LIST_CLS, LIST_ITEM_CLS, LIST_ROW_COPY, LIST_ROW_NAME, LIST_ROW_PREVIEW, LIST_ROW_TITLE, ListIcon, Sheet } from "../components";
 import { AgentFace } from "../workspace/agent-chip";
 import { Icon } from "../shared/icons";
 import { cleanQuery } from "../shared/search";
@@ -211,11 +211,11 @@ export function SearchSheet({
       >
         <Icon name="search" size={18} className="text-loki-muted" />
         {scoped && (
-          <span className="inline-flex flex-none items-center gap-0.5 rounded-full bg-loki-selection py-0.5 pl-2 pr-1 text-xs font-semibold text-loki-fg">
+          <span className="inline-flex flex-none items-center gap-0.5 rounded-sm bg-loki-selection py-0.5 pr-1 pl-2 text-xs font-semibold text-loki-fg">
             {inModels ? "Models" : "Permissions"}
             <button
               type="button"
-              className="grid size-4 cursor-default place-items-center rounded-full border-0 bg-transparent p-0 text-loki-muted"
+              className="grid size-4 cursor-default place-items-center rounded-sm border-0 bg-transparent p-0 text-loki-muted"
               aria-label="Search everything"
               tabIndex={-1}
               onPointerDown={(e) => e.preventDefault()}
@@ -278,6 +278,7 @@ export function SearchSheet({
           data-1p-ignore
           data-form-type="other"
         />
+        <Kbd>{formatKeys("escape")}</Kbd>
       </form>
       <p className="sr-only" aria-live="polite">
         {!inModels && typed ? (found ? `${found} ${found === 1 ? "result" : "results"}` : "No results") : ""}
@@ -406,11 +407,11 @@ export function SearchSheet({
       {inModels ? (
         models && <ModelSwitchFoot sw={modelSwitch} />
       ) : inModes ? (
-        <p className="loki-meta loki-meta--wrap m-0 flex-none border-t border-loki-border px-4 py-2">
+        <p className="loki-meta loki-meta--wrap m-0 flex-none border-t border-loki-border bg-loki-panel px-4 py-2">
           Applies to this chat. ↑ ↓ to move, {formatKeys("enter")} to change.
         </p>
       ) : (
-        <p id="loki-search-coverage" className="loki-meta loki-meta--wrap m-0 flex-none border-t border-loki-border px-4 py-2">
+        <p id="loki-search-coverage" className="loki-meta loki-meta--wrap m-0 flex-none border-t border-loki-border bg-loki-panel px-4 py-2">
           {coverageLine({ commands: commands.length > 0, chat: models !== null })} ↑ ↓ to move, {formatKeys("enter")} to open.
         </p>
       )}

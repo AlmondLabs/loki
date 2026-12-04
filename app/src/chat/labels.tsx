@@ -58,7 +58,7 @@ export function LabelChips({
   }
   const shown = max === undefined ? labels : labels.slice(0, max);
   const rest = labels.length - shown.length;
-  const chipClass = "loki-label-chip inline-flex items-center gap-1 truncate rounded-full border-0 px-2 font-sans text-xs font-semibold text-loki-fg";
+  const chipClass = "loki-label-chip inline-flex items-center gap-1 truncate rounded-sm border-0 px-2 font-sans text-xs font-semibold text-loki-fg";
   return (
     <span className="inline-flex min-w-0 flex-wrap items-center gap-1">
       {shown.map((name) => {

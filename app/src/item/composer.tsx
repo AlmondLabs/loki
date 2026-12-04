@@ -254,8 +254,8 @@ function RoundAction({
   return (
     <button
       type="button"
-      className={`loki-composer-round grid cursor-default place-items-center border-0 bg-transparent p-0 text-loki-muted disabled:opacity-35 data-[kind=send]:bg-loki-affirm data-[kind=send]:text-loki-on-affirm data-[kind=stop]:bg-loki-fg data-[kind=stop]:text-loki-bg data-[kind=dictate]:aria-[pressed=true]:text-loki-accent [&_svg]:size-4 [&_svg]:stroke-2 ${
-        touch ? "relative size-9 flex-none rounded-full" : "size-6 rounded-md"
+      className={`loki-composer-round grid cursor-default place-items-center border-0 bg-transparent p-0 text-loki-muted [&:hover:not(:disabled)]:bg-loki-hover [&:hover:not(:disabled)]:text-loki-fg disabled:opacity-35 data-[kind=send]:bg-loki-affirm data-[kind=send]:text-loki-on-affirm data-[kind=stop]:bg-loki-fg data-[kind=stop]:text-loki-bg data-[kind=dictate]:aria-[pressed=true]:text-loki-accent [&_svg]:size-4 [&_svg]:stroke-2 ${
+        touch ? "relative size-9 flex-none rounded-full" : "relative size-7 flex-none rounded-md"
       }`}
       data-kind={kind}
       aria-label={label}
@@ -291,7 +291,6 @@ function MessagesBox({
 }: ComposerProps & { box: ReturnType<typeof useMessageBox> }) {
   const { uploading, picker, dictation, listening, interim, startDictation, send, field, onPicked } = box;
   const stop = onStop && !canSend;
-  const barMode = touch;
   const sendReady = canSend && !uploading;
   const stopBtn = stop ? (
     <RoundAction
@@ -334,10 +333,9 @@ function MessagesBox({
   const attachBtn = onImages ? (
     <button
       type="button"
-      className={`surface border shadow-low grid flex-none cursor-default place-items-center p-0 text-loki-muted [&:hover:not(:disabled)]:bg-loki-hover [&:hover:not(:disabled)]:text-loki-fg [&_svg]:size-4 [&_svg]:stroke-2 ${
-        touch ? "size-9 rounded-full" : "rounded-md"
+      className={`loki-composer-round grid flex-none cursor-default place-items-center border-0 bg-transparent p-0 text-loki-muted [&:hover:not(:disabled)]:bg-loki-hover [&:hover:not(:disabled)]:text-loki-fg [&_svg]:size-4 [&_svg]:stroke-2 ${
+        touch ? "size-9 rounded-full" : "size-7 rounded-md"
       }`}
-      style={touch ? undefined : { width: 30, height: 30 }}
       aria-label="Attach Files"
       title="Attach Files"
       disabled={disabled}
@@ -348,66 +346,58 @@ function MessagesBox({
   ) : null;
   return (
     <div data-composer="messages" className="mx-auto flex w-full max-w-3xl flex-col gap-2 pb-3">
-      {extras && !barMode && <div className="flex justify-end">{extras}</div>}
+      {extras && <div className="flex justify-end">{extras}</div>}
       {annotations}
       <QueuedList queued={queued} onCancelQueued={onCancelQueued} />
-      <div className="flex items-end gap-2">
-        {!barMode && attachBtn}
-        <div
-          data-slot="input-group"
-          role="group"
-          data-listening={listening || undefined}
-          data-folded={folded || undefined}
-          className="loki-composer-capsule group/input-group relative flex h-auto w-full min-w-0 flex-1 flex-col items-stretch rounded-lg border border-input bg-card p-1"
-        >
-          {!folded && <Attachments box={box} />}
-          <div className="flex items-end">
-            <textarea
-              data-slot="input-group-control"
-              rows={1}
-              name="message"
-              // Outside (macOS): iCloud Passwords ignores autocomplete=off but skips a textarea that calls itself a search
-              // field; `type` is inert on a textarea, so it costs nothing and stops the password popup on a chat box.
-              {...({ type: "search" } as object)}
-              autoComplete="off"
-              autoCorrect="on"
-              spellCheck
-              data-1p-ignore
-              data-lpignore="true"
-              data-bwignore
-              data-form-type="other"
-              disabled={disabled}
-              onFocus={onFocus}
-              onBlur={onBlur}
-              {...field}
-              aria-describedby={props["aria-describedby"] ?? field["aria-describedby"]}
-              aria-controls={props["aria-controls"]}
-              aria-activedescendant={props["aria-activedescendant"]}
-              aria-expanded={props["aria-expanded"]}
-              className="loki-composer-field flex field-sizing-content max-h-36 min-h-8 w-full min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-2 text-sm shadow-none ring-0 placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
-            />
-            {!barMode && (
-              <span data-composer-end="" className="flex flex-none p-1">
-                {stopBtn ?? (canSend ? sendBtn : dictateBtn)}
-              </span>
-            )}
-            {folded && stopBtn && (
-              <span data-composer-end="" className="flex flex-none p-1">
-                {stopBtn}
-              </span>
-            )}
-          </div>
-          {barMode && !folded && (
-            <div data-composer-bar="" className="flex min-w-0 items-center gap-2 px-1 pt-1">
-              {attachBtn}
-              {tools}
-              <span data-composer-end="" className="ml-auto flex flex-none items-center gap-2">
-                {dictateBtn}
-                {stopBtn ?? sendBtn}
-              </span>
-            </div>
+      <div
+        data-slot="input-group"
+        role="group"
+        data-listening={listening || undefined}
+        data-folded={folded || undefined}
+        className="loki-composer-capsule group/input-group relative flex h-auto w-full min-w-0 flex-1 flex-col items-stretch rounded-xl border border-loki-surface-edge bg-loki-surface p-2 shadow-panel"
+      >
+        {!folded && <Attachments box={box} />}
+        <div className="flex items-end">
+          <textarea
+            data-slot="input-group-control"
+            rows={1}
+            name="message"
+            // Outside (macOS): iCloud Passwords ignores autocomplete=off but skips a textarea that calls itself a search
+            // field; `type` is inert on a textarea, so it costs nothing and stops the password popup on a chat box.
+            {...({ type: "search" } as object)}
+            autoComplete="off"
+            autoCorrect="on"
+            spellCheck
+            data-1p-ignore
+            data-lpignore="true"
+            data-bwignore
+            data-form-type="other"
+            disabled={disabled}
+            onFocus={onFocus}
+            onBlur={onBlur}
+            {...field}
+            aria-describedby={props["aria-describedby"] ?? field["aria-describedby"]}
+            aria-controls={props["aria-controls"]}
+            aria-activedescendant={props["aria-activedescendant"]}
+            aria-expanded={props["aria-expanded"]}
+            className="loki-composer-field flex field-sizing-content max-h-36 min-h-8 w-full min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-1 text-sm shadow-none ring-0 placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          />
+          {folded && stopBtn && (
+            <span data-composer-end="" className="flex flex-none p-1">
+              {stopBtn}
+            </span>
           )}
         </div>
+        {!folded && (
+          <div data-composer-bar="" className="flex min-w-0 items-center gap-1 px-1 pt-1">
+            {attachBtn}
+            {tools}
+            <span data-composer-end="" className="ml-auto flex flex-none items-center gap-1">
+              {dictateBtn}
+              {stopBtn ?? sendBtn}
+            </span>
+          </div>
+        )}
       </div>
       {onImages && <input ref={picker} type="file" multiple hidden onChange={onPicked} />}
       {dictation.error && (

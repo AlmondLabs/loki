@@ -77,8 +77,11 @@ export function PageList({ page, onPick, extra }: { page: SettingsPage; onPick: 
                   tabIndex={p === stop ? 0 : -1}
                   onClick={() => onPick(p)}
                 >
-                  <span aria-hidden className="grid size-5 flex-none place-items-center rounded-sm text-loki-bg" style={{ background: mark.tint }}>
-                    <Icon name={mark.icon} size={14} />
+                  <span
+                    aria-hidden
+                    className={on ? "grid size-5 flex-none place-items-center text-loki-fg" : "grid size-5 flex-none place-items-center text-loki-muted"}
+                  >
+                    <Icon name={mark.icon} size={16} />
                   </span>
                   {pageTitle(p)}
                   {extra?.(p)}

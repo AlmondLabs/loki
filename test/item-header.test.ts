@@ -126,7 +126,7 @@ describe("an outside card's toolbar and moves", () => {
 
   test("a mail's toolbar is its subject over a grey line that says it is unread; its moves are what it is given", () => {
     const out = head();
-    expect(out).toMatch(/<h2[^>]*>Your invoice</);
+    expect(out).toMatch(/<h2[^>]*>.*Your invoice/);
     expect(out).toContain("bg-loki-attention");
     expect(out).not.toContain('role="group"');
     expect(head({ actions: createElement("span", null, "the moves") })).toContain("the moves");

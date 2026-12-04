@@ -72,13 +72,13 @@ describe("the title strip (plan 014 U4, KTD4)", () => {
       expect(labels).toEqual(["Menu", "Minimise", "Maximise", "Close"]);
       const frame = { windowWidth: 1280, inset: 0, clearance: sidebarClearance(true, os), hasList: true, peek: false };
       const pref = { sidebar: SIDEBAR_DEFAULT, list: LIST_DEFAULT, rail: false, listHidden: false };
-      expect(columnsLayout(pref, frame)).toMatchObject({ sidebarShown: true, sidebarMode: "full", listShown: true, listLeft: 220, list: 300 });
+      expect(columnsLayout(pref, frame)).toMatchObject({ sidebarShown: true, sidebarMode: "full", listShown: true, listLeft: 240, list: 280 });
       expect(columnsLayout({ ...pref, rail: true }, frame)).toMatchObject({
         sidebarShown: true,
         sidebarMode: "rail",
         listShown: true,
         listLeft: 48,
-        list: 300,
+        list: 280,
       });
       expect(columnsLayout(pref, { ...frame, hasSidebar: false }).listLeft).toBe(52);
     }

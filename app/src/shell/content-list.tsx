@@ -285,7 +285,7 @@ function ListBar({ title, count, line, newAction }: Pick<ContentListProps, "titl
   const heading = sources?.currentTitle ?? title;
   const subline = sources?.currentTitle ? (line ?? title) : line;
   return (
-    <div className="flex min-h-13 flex-none items-center gap-2 py-1 pr-2 pl-4" data-drag-region="">
+    <div className="flex min-h-11 flex-none items-center gap-2 border-b border-loki-border py-1 pr-2 pl-4" data-drag-region="">
       <LeadRoom />
       <div className="loki-content-list-head mt-0.5 flex min-w-0 flex-col self-start" style={{ gap: 1 }}>
         <div className="flex min-w-0 items-baseline gap-2">
@@ -320,7 +320,7 @@ function ListSearch({ label, query, onQuery }: { label: string; query: string; o
   const searchRef = useRef<HTMLInputElement>(null);
   useEffect(() => registerActions({ "list.search": () => searchRef.current?.focus() }), []);
   return (
-    <div className="flex-none px-1 pb-2">
+    <div className="flex-none px-2 py-2">
       <Field
         ref={searchRef}
         size="sm"

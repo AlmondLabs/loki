@@ -170,9 +170,8 @@ export function Chip(props: ChipProps) {
   const { active, brass, attention, tone, static: isStatic, touch, label, float, tag, className, style, children, type = "button", ...rest } = props;
   if (inLan || touch) {
     const cls = cx(
-      "inline-flex items-center gap-2 box-border rounded-full border bg-transparent text-xs leading-tight whitespace-nowrap flex-none active:scale-95 disabled:opacity-50 disabled:cursor-default",
-      touch ? "min-h-8 px-3 py-1" : "min-h-6 px-2 py-0.5",
-      tag && "min-h-0 py-px px-2",
+      "inline-flex items-center gap-2 box-border border bg-transparent text-xs leading-tight whitespace-nowrap flex-none active:scale-95 disabled:opacity-50 disabled:cursor-default",
+      tag ? "rounded-sm min-h-0 py-px px-2" : touch ? "rounded-md min-h-8 px-3 py-1" : "rounded-md min-h-6 px-2 py-0.5",
       active
         ? "border-loki-fg bg-loki-selection text-loki-fg"
         : brass
@@ -203,6 +202,7 @@ export function Chip(props: ChipProps) {
   }
   const look = cx(
     "h-6 px-2 font-normal",
+    tag ? "rounded-sm" : "rounded-md",
     (active || brass || attention) && "font-semibold",
     label && "font-semibold",
     tag && "h-auto py-px",
@@ -259,7 +259,10 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field({ s
       <div
         data-slot="input-group"
         role="group"
-        className={cx("group/input-group relative flex h-7 w-full min-w-0 items-center rounded-full border border-transparent bg-loki-hover", className)}
+        className={cx(
+          "group/input-group relative flex h-7 w-full min-w-0 items-center rounded-md border border-loki-border bg-loki-well focus-within:border-loki-control-border",
+          className,
+        )}
         style={style}
       >
         <div
@@ -808,7 +811,7 @@ export const LIST_ROW_NAME = "min-w-0 truncate";
 export const LIST_ROW_PREVIEW = "loki-list-row-preview truncate text-xs font-normal text-loki-muted";
 export const LIST_ROW_TIME = "loki-list-row-time ml-auto flex-none pl-1 text-xs font-normal text-loki-muted";
 export const LIST_BADGE_CLS = "loki-list-badge min-w-0 flex-none bg-transparent p-0 text-center text-xs font-normal leading-snug text-loki-muted tabular-nums";
-export const PANE_LINE_CLS = "flex min-h-13 items-center gap-2 py-1 pr-3 pl-5";
+export const PANE_LINE_CLS = "flex min-h-11 items-center gap-2 py-1 pr-3 pl-4";
 export const PANE_TRAILING_CLS = "flex items-center gap-2 justify-self-end";
 
 export function ListRow({
@@ -997,7 +1000,7 @@ export function TabRow<T extends string>({
         data-slot="tabs-list"
         aria-label={label}
         activateOnFocus
-        className="loki-tabs group/tabs-list inline-flex h-auto w-fit items-center justify-center gap-0.5 rounded-md bg-transparent p-0.5 text-muted-foreground"
+        className="loki-tabs group/tabs-list inline-flex h-auto w-fit items-center justify-center gap-1 rounded-none bg-transparent p-0 text-muted-foreground"
       >
         {tabs.map((t) => (
           <TabsPrimitive.Tab
@@ -1007,7 +1010,7 @@ export function TabRow<T extends string>({
             aria-controls={panelId?.(t.id)}
             title={t.status?.words}
             aria-describedby={t.status ? `${described}-${t.id}` : undefined}
-            className="loki-tab relative inline-flex h-full flex-none items-center justify-center gap-2 rounded-md border border-transparent px-3 py-0.5 text-sm font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:bg-loki-hover hover:text-foreground data-active:bg-loki-selection data-active:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+            className="loki-tab relative inline-flex h-full flex-none items-center justify-center gap-2 rounded-none border-0 border-b-2 border-transparent px-2 py-1 text-sm font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground data-active:border-loki-fg data-active:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
           >
             {t.icon && <Icon name={t.icon} size={14} />}
             {t.label}

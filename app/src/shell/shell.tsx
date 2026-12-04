@@ -26,6 +26,7 @@ import {
   SIDEBAR_HEAD,
   SIDEBAR_INSET,
   Places,
+  SidebarFooter,
   sidebarToggleLeft,
   sidebarToggleLeftShown,
   sidebarToggleTop,
@@ -678,13 +679,21 @@ export function Shell() {
                   column.dismiss();
                   setSegment(s);
                 }}
+                onSearch={() => (column.dismiss(), openSearch())}
+                onNewChat={() => (column.dismiss(), startNewChat(source.agentId))}
                 waiting={waiting}
                 dueCards={recall.due}
                 goalsAttention={goals.attentionCount}
                 sources={placeSources}
               />
             }
-            foot={compactRail && column.has ? <ColumnToggle open={false} onToggle={column.toggle} /> : undefined}
+            foot={
+              <SidebarFooter
+                compact={compactRail}
+                onSettings={() => (column.dismiss(), segmentKey("segment.settings"))}
+                columnToggle={compactRail && column.has ? <ColumnToggle open={false} onToggle={column.toggle} /> : undefined}
+              />
+            }
           />
 
           <div
