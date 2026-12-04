@@ -5,6 +5,7 @@ import { popupEntries, tidyEntries, type MenuEntry } from "../app/src/shell/nati
 import { rowMenuEntries } from "../app/src/shell/chat-sidebar.tsx";
 import { effortTitle } from "../app/src/chat/model-picker.tsx";
 import { stepEffort, switcherGroups } from "../app/src/chat/model-switcher.tsx";
+import { matchModels } from "../app/src/shell/search-sheet.tsx";
 import { modeMenuEntries, MODES } from "../app/src/chat/permission-mode.tsx";
 import type { ChatSummary } from "../core/frame-types.ts";
 import { ArchiveIcon, ArchiveRestoreIcon, FolderIcon, MailOpenIcon, PencilIcon, PinIcon, PinOffIcon, TagIcon, type LucideIcon } from "lucide-react";
@@ -187,10 +188,12 @@ describe("Switch model, ⌘K's way", () => {
     expect(switcherGroups(entries, null, false, "nothing like it")).toEqual([]);
   });
 
-  test("once the chat has started, only its own agent's models, under its name; no handle is a name", () => {
+  test("while the chat is busy, other harnesses stay visible as disabled rows with an idle-required reason, and global search excludes them (Covers AE6)", () => {
     const groups = switcherGroups(entries, "acp:fake/sonnet", true, "");
-    expect(shape(groups)).toEqual(["Demo agent: Default, Sonnet ✓"]);
-    expect(shape(switcherGroups(entries, "acp:fake/sonnet", true, "gpt"))).toEqual([]);
+    expect(shape(groups)).toEqual(["Demo agent: Default, Sonnet ✓", "loki: Fable 5 (off), GPT X (off)"]);
+    expect(groups[0].note).toBeUndefined();
+    expect(groups[1].note).toMatch(/stop the turn or answer the prompt/i);
+    expect(shape(switcherGroups(entries, "acp:fake/sonnet", true, "gpt"))).toEqual(["loki: GPT X (off), GPT Old (off)"]);
     expect(groups.flatMap((g) => g.rows.map((r) => r.name)).join(" ")).not.toContain("acp:");
     expect(groups[0].rows.find((r) => r.name === "Sonnet")?.line).toBeNull();
     expect(
@@ -198,6 +201,8 @@ describe("Switch model, ⌘K's way", () => {
         .find((g) => g.id === "loki")
         ?.rows.find((r) => r.name === "GPT X")?.line,
     ).toBe("openai");
+    const hits = matchModels({ entries, current: "acp:fake/sonnet", currentEffort: null, busy: true, usual: [], agentName: "Ada", pick: () => {} }, "gpt");
+    expect(hits).toEqual([]);
   });
 
   test("the agent's usual configurations lead with nothing typed, each with its effort, only ones the chat can take", () => {
@@ -206,12 +211,12 @@ describe("Switch model, ⌘K's way", () => {
       { handle: "acp:fake/sonnet", reasoning_effort: null },
       { handle: "gone/model", reasoning_effort: null },
     ];
-    const fresh = switcherGroups(entries, "anthropic/claude-fable-5", false, "", usual, "high");
-    expect(fresh[0].title).toBe("Usual");
-    expect(fresh[0].rows.map((r) => `${r.name} · ${r.line}${r.current ? " ✓" : ""}`)).toEqual(["Fable 5 · High effort · loki ✓", "Sonnet · Demo agent"]);
-    expect(fresh[0].rows[0].effort).toBe("high");
-    const started = switcherGroups(entries, "anthropic/claude-fable-5", true, "", usual, "medium");
-    expect(started[0].rows.map((r) => `${r.name}${r.current ? " ✓" : ""}`)).toEqual(["Fable 5"]);
+    const idle = switcherGroups(entries, "anthropic/claude-fable-5", false, "", usual, "high");
+    expect(idle[0].title).toBe("Usual");
+    expect(idle[0].rows.map((r) => `${r.name} · ${r.line}${r.current ? " ✓" : ""}`)).toEqual(["Fable 5 · High effort · loki ✓", "Sonnet · Demo agent"]);
+    expect(idle[0].rows[0].effort).toBe("high");
+    const busy = switcherGroups(entries, "anthropic/claude-fable-5", true, "", usual, "medium");
+    expect(busy[0].rows.map((r) => `${r.name}${r.current ? " ✓" : ""}`)).toEqual(["Fable 5"]);
     expect(switcherGroups(entries, "anthropic/claude-fable-5", false, "gpt", usual).map((g) => g.title)).toEqual(["loki"]);
   });
 

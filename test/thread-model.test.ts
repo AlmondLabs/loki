@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { applyChatEvent, chatStatusOf, emptyLive } from "../core/attention/model.ts";
 import { commandIdOf, foldSteps, ownSendKey, ThreadModel, type HistoryRow, type Step } from "../core/attention/thread.ts";
 import { leanPage, LEAN_DETAIL_MAX, LEAN_LINE_MAX, type TranscriptRow } from "../core/attention/transcript.ts";
-import { suggestedMark } from "../core/harness.ts";
+import { suggestedMark, switchedMark } from "../core/harness.ts";
 import { approval, call, piece, push, result, said, user } from "./fixtures/chat-events.ts";
 import { must } from "./fixtures/must.ts";
 
@@ -773,5 +773,70 @@ describe("rows keep their identity until they change", () => {
     expect(shown).toHaveLength(2);
     expect(shown[0].tool).toMatchObject({ id: "c1", row: 0 });
     expect(shown[1].tool).toMatchObject({ name: "Bash", id: "p2" });
+  });
+});
+
+describe("in-place harness switch dividers (Covers AE5)", () => {
+  const t0 = "2026-12-04T10:00:00.000Z";
+  const t1 = "2026-12-04T10:01:00.000Z";
+  const t2 = "2026-12-04T10:02:00.000Z";
+
+  test("pending_switch renders a transient divider, updates in place on A -> B -> C, and disappears on A -> B -> A", () => {
+    const l = emptyLive();
+    // Suppressed while history is unloaded and tail is empty so initial loading is not masked.
+    applyChatEvent(l, { kind: "device", pending_switch: { from: "Claude Code", to: "Muse", at: t1 } });
+    expect(l.thread.rows()).toBeUndefined();
+
+    l.thread.load([{ role: "user", text: "hi", at: t0 }], 0);
+    expect(rowsOf(l.thread)).toMatchObject([
+      { role: "user", text: "hi" },
+      { role: "event", text: "Switched from Claude Code to Muse", event: "switched", at: t1 },
+    ]);
+
+    // A -> B -> C coalesces in place.
+    applyChatEvent(l, { kind: "device", pending_switch: { from: "Claude Code", to: "Antigravity", at: t2 } });
+    expect(rowsOf(l.thread)).toMatchObject([
+      { role: "user", text: "hi" },
+      { role: "event", text: "Switched from Claude Code to Antigravity", event: "switched", at: t2 },
+    ]);
+
+    // A -> B -> A cancels cleanly.
+    applyChatEvent(l, { kind: "device", pending_switch: null });
+    expect(rowsOf(l.thread).map((r) => r.text)).toEqual(["hi"]);
+  });
+
+  test("both transient pending divider and arriving committed divider anchor before an un-echoed optimistic user message", () => {
+    const l = emptyLive();
+    l.thread.load([{ role: "user", text: "earlier", at: t0 }], 0);
+    applyChatEvent(l, { kind: "device", pending_switch: { from: "Claude Code", to: "Muse", at: t1 } });
+    l.thread.own({ role: "user", text: "continue", at: t2 }, ownSendKey("continue"));
+    expect(rowsOf(l.thread).map((r) => `${r.event ?? r.role}:${r.text}`)).toEqual([
+      "user:earlier",
+      "switched:Switched from Claude Code to Muse",
+      "user:continue",
+    ]);
+
+    // Committed divider arrives before the user echo and clears pending_switch.
+    push(l, user(switchedMark("Claude Code", "Muse")), t2);
+    applyChatEvent(l, { kind: "device", pending_switch: null });
+    push(l, user("continue"), t2);
+    expect(rowsOf(l.thread).map((r) => `${r.event ?? r.role}:${r.text}`)).toEqual([
+      "user:earlier",
+      "switched:Switched from Claude Code to Muse",
+      "user:continue",
+    ]);
+  });
+
+  test("repeated switches with different summaries do not mis-deduplicate on history load", () => {
+    const t = new ThreadModel();
+    const s1 = switchedMark("loki", "Custom ACP", false);
+    const s2 = switchedMark("loki", "Custom ACP", true);
+    const page = foldSteps([user(s1, t0), user("a", t0), user(s2, t1), user("b", t1)]);
+    t.apply(user(s2, t1));
+    t.load(page, 0);
+    const events = rowsOf(t).filter((r) => r.event === "switched");
+    expect(events).toHaveLength(2);
+    expect(events[0].summary).toBeNull();
+    expect(events[1].summary).toBeTruthy();
   });
 });

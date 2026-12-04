@@ -18,6 +18,7 @@ const ctx = () => {
 const backend = (fail = false) =>
   ({
     update: async () => (fail ? Promise.reject(new Error("no chat conv-1")) : undefined),
+    model: async () => (fail ? Promise.reject(new Error("chat is busy")) : undefined),
   }) as unknown as ChatBackend;
 
 const title = (conversationId: string): ChatMetaFrame => ({
@@ -54,5 +55,26 @@ describe("chat_changed", () => {
     const h = chatFrames({ chat: backend(true), titleFrame: (_, conversationId) => title(conversationId) });
     expect(await must(h.chat_update, "the chat_update handler")(update, c)).toMatchObject({ ok: false });
     expect(broadcasts).toEqual([]);
+  });
+
+  test("chat_model checks chatBlocked and broadcasts chat_changed on success", async () => {
+    const modelReq = { agent_id: "agent-local-a", conversation_id: "conv-1", handle: "acp:claude/default", reasoning_effort: null };
+    const blocked = ctx();
+    const hBlocked = chatFrames({ chat: backend(), chatBlocked: () => "this chat is moving to another Mac" });
+    expect(await must(hBlocked.chat_model, "the chat_model handler")(modelReq, blocked.c)).toMatchObject({
+      ok: false,
+      message: "this chat is moving to another Mac",
+    });
+    expect(blocked.broadcasts).toEqual([]);
+
+    const ok = ctx();
+    const hOk = chatFrames({ chat: backend() });
+    expect(await must(hOk.chat_model, "the chat_model handler")(modelReq, ok.c)).toMatchObject({ ok: true });
+    expect(ok.broadcasts).toEqual([{ frame: { type: "chat_changed" }, scope: undefined }]);
+
+    const failed = ctx();
+    const hFailed = chatFrames({ chat: backend(true) });
+    expect(await must(hFailed.chat_model, "the chat_model handler")(modelReq, failed.c)).toMatchObject({ ok: false });
+    expect(failed.broadcasts).toEqual([]);
   });
 });

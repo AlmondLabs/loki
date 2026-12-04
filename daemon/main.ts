@@ -263,13 +263,15 @@ const acp = new AcpChats({
   nameImage,
   clientVersion: appVersion(paths.root) ?? "1",
   mods,
-  mcpServers: async (agentId, conversationId, engineEnv) => {
-    const own = lokiTools.serverFor(agentId, conversationId);
+  history: chats,
+  mcpServers: async (agentId, conversationId, engineEnv, acpAgentId) => {
+    const own = lokiTools.serverFor(agentId, conversationId, undefined, acpAgentId);
     return [...(own ? [own] : []), ...(await mcp.acpServers(agentId, engineEnv))];
   },
   allowedTools: (agentId) => [...lokiTools.readOnly(agentId), ...mcp.acpReadOnly(agentId)],
   passServer: (agentId, conversationId, tools) => lokiTools.serverFor(agentId, conversationId, tools),
   forgetChat: (agentId, conversationId) => lokiTools.forgetChat(agentId, conversationId),
+  forgetChatAgent: (agentId, conversationId, acpAgentId) => lokiTools.forgetChatAgent(agentId, conversationId, acpAgentId),
   forgetAgent: (agentId) => lokiTools.forgetAgent(agentId),
   openUrl: (url) => openInBrowser(url, report),
   configFile: acpFile,
@@ -284,6 +286,7 @@ const chat: DaemonChats = new DaemonChats({
   passes: { runner: passes, state: passState },
   mcp,
   models,
+  history: chats,
   acp,
   labelsFile: join(paths.state, "labels.json"),
   nameImage,

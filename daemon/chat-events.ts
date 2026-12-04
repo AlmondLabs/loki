@@ -1,6 +1,7 @@
 import type { ConversationView, EntryRecord, LiveState } from "@earendil-works/pi-durable";
-import { COMPACTION, compactionSteps, messageAt, messageSteps, type ImageNamer, type PiMessage } from "../core/attention/pi-steps.ts";
+import { COMPACTION, compactionSteps, entrySteps, messageAt, messageSteps, type ImageNamer, type PiMessage } from "../core/attention/pi-steps.ts";
 import type { ChatEvent } from "../core/attention/model.ts";
+import { BRANCH_KIND } from "./kernel/index.ts";
 
 const DETAIL_CHARS = 300;
 
@@ -100,6 +101,8 @@ export class ChatEventConverter {
         out.push(...this.answered(entry, now));
       } else if (entry.kind === "pi.user") {
         out.push(...this.answered(entry, now));
+      } else if (entry.kind === BRANCH_KIND) {
+        out.push(...entrySteps(entry, this.nameImage).map((step) => ({ kind: "step" as const, step })));
       } else if (entry.kind === "pi.tool-result") {
         const result = entry.model?.[0] as { toolCallId?: string; content?: unknown; isError?: boolean } | undefined;
         if (result?.toolCallId) {

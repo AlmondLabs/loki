@@ -2,12 +2,17 @@ import type { Context } from "@earendil-works/chord/context";
 import type { Conversation } from "@earendil-works/pi-durable";
 import type * as acp from "@agentclientprotocol/sdk";
 import { randomUUID } from "node:crypto";
-import { contentText } from "../../core/harness.ts";
+import { existsSync } from "node:fs";
+import { contentText, switchedMark } from "../../core/harness.ts";
 import type { ChatEvent } from "../../core/attention/model.ts";
 import type { ImageNamer } from "../../core/attention/pi-steps.ts";
+import { acpModeFor, effectivePermissionMode, looserThan, lokiModeOf } from "../../core/chat-links.ts";
+import { messageOf } from "../../core/errors.ts";
 import type { ChatState, PayloadOf } from "../../core/frames.ts";
 import type { ChatEngineView, ModelEntry } from "../../core/models.ts";
 import type { Approvals } from "../approvals.ts";
+import { acpSwitchReminder, pendingSwitchView, priorThreadRowCount } from "../engine.ts";
+import type { ChatHistory } from "../history-tools.ts";
 import { AgentInfoDoc, type AgentStore, type ChatEngine, type ChatInfo } from "../kernel/index.ts";
 import type { StoreManager } from "../kernel/stores.ts";
 import type { EnginesView } from "../../core/frame-types.ts";
@@ -28,14 +33,16 @@ export interface AcpChatsDeps {
   agents: () => AcpAgentConfig[];
   systemPrompt?: (agentId: string, withTools: boolean) => string | null;
   mods?: Pick<ModRegistry, "renderSections" | "transformMessage">;
+  history?: ChatHistory;
   homeDir: string;
   nameImage?: ImageNamer;
   clientVersion?: string;
-  mcpServers?: (agentId: string, conversationId: string, engineEnv?: Record<string, string>) => Promise<acp.McpServer[]>;
+  mcpServers?: (agentId: string, conversationId: string, engineEnv?: Record<string, string>, acpAgentId?: string) => Promise<acp.McpServer[]>;
   openUrl?: (url: string) => void;
   allowedTools?: (agentId: string) => string[];
   passServer?: (agentId: string, conversationId: string, tools: readonly string[]) => acp.McpServer | null;
   forgetChat?: (agentId: string, conversationId: string) => void;
+  forgetChatAgent?: (agentId: string, conversationId: string, acpAgentId: string) => void;
   forgetAgent?: (agentId: string) => void;
   report?: (message: string) => void;
   stopWaitMs?: number;
@@ -57,10 +64,14 @@ export interface PassRun {
 }
 
 const key = (agentId: string, conversationId: string) => `${agentId}\u0000${conversationId}`;
+const slot = (agentId: string, conversationId: string, acpAgent: string) => `${agentId}\u0000${conversationId}\u0000${acpAgent}`;
 
 export class AcpChats {
   private push: (agentId: string, conversationId: string, events: ChatEvent[]) => void = () => {};
   private readonly live = new Map<string, Live>();
+  private readonly deferred = new Map<string, Live>();
+  private readonly deferredSessions = new Set<string>();
+  private readonly pendingRuns = new Map<string, number>();
   private readonly bySession = new Map<string, Live>();
   private readonly opening = new Map<string, Live>();
   /** Updates for a session loki has not registered yet (they can arrive with its `session/new` answer), replayed once it has. */
@@ -84,13 +95,14 @@ export class AcpChats {
       push: (agentId, conversationId, events) => this.push(agentId, conversationId, events),
       view: (engine) => this.view(engine),
       chat: (agentId, conversationId) => this.chat(agentId, conversationId),
-      saveMode: async (agentId, conversationId, modeId) => {
-        const store = await this.deps.stores.get(agentId);
+      saveMode: async (agentId, conversationId, modeId, acpAgent) => {
+        const { store, info } = await this.chat(agentId, conversationId);
+        if (info.engine?.kind !== "acp" || (acpAgent && info.engine.agent !== acpAgent)) return;
         await store.updateChat(conversationId, { mode: modeId }, this.deps.context);
       },
-      saveCost: async (agentId, conversationId, costSoFar) => {
+      saveCost: async (agentId, conversationId, costSoFar, acpAgent) => {
         const { store, info } = await this.chat(agentId, conversationId);
-        if (info.engine?.kind === "acp") {
+        if (info.engine?.kind === "acp" && (!acpAgent || info.engine.agent === acpAgent)) {
           await store.updateChat(conversationId, { engine: { ...info.engine, cost_so_far: costSoFar } }, this.deps.context);
         }
       },
@@ -163,28 +175,108 @@ export class AcpChats {
     return this.catalog.engines();
   }
 
+  /** Moves the chat's idle live ACP session aside while a cross-harness switch is staged so cancellation can restore it losslessly. */
+  defer(agentId: string, conversationId: string): void {
+    const k = key(agentId, conversationId);
+    const live = this.live.get(k);
+    if (!live || live.turn) return;
+    this.live.delete(k);
+    if (live.sessionId) {
+      this.bySession.delete(live.sessionId);
+      this.deferredSessions.add(live.sessionId);
+    }
+    this.deferred.set(slot(agentId, conversationId, live.agent), live);
+  }
+
+  /** Restores a previously deferred ACP session when a pending switch cancels back to its origin harness. */
+  restore(agentId: string, conversationId: string, acpAgent: string): void {
+    const s = slot(agentId, conversationId, acpAgent);
+    const live = this.deferred.get(s);
+    if (!live) return;
+    this.deferred.delete(s);
+    if (live.sessionId) {
+      this.deferredSessions.delete(live.sessionId);
+      this.bySession.set(live.sessionId, live);
+    }
+    this.live.set(key(agentId, conversationId), live);
+  }
+
+  /** Applies a stricter mode to a deferred origin session before cancelling back to it; throws if the mode does not take effect. */
+  async applyDeferredMode(agentId: string, conversationId: string, acpAgent: string, modeId: string): Promise<void> {
+    const live = this.deferred.get(slot(agentId, conversationId, acpAgent));
+    if (!live?.sessionId) return;
+    const proc = this.processes.get(live.agent);
+    if (!proc || live.epoch !== proc.epoch()) return;
+    await this.applyMode(live, modeId);
+    if (this.currentMode(live) !== modeId) {
+      throw new Error(
+        `${this.catalog.view({ agent: live.agent, model: live.model }).name} stayed in ${this.currentMode(live) ?? "unknown"} mode instead of ${modeId}`,
+      );
+    }
+  }
+
+  private async closeRemoteSession(agent: string, sessionId: string, expectedEpoch?: symbol | null): Promise<void> {
+    const proc = this.processes.get(agent);
+    if (!proc || (expectedEpoch !== undefined && expectedEpoch !== proc.epoch())) return;
+    const caps = await proc.capabilities().catch(() => null);
+    if (caps?.sessionCapabilities?.close) await proc.closeSession({ sessionId }).catch(() => {});
+  }
+
+  /** Closes a specific origin ACP session and revokes only that ACP agent's LokiTools bearer token. */
+  async closeSession(agentId: string, conversationId: string, engine: ChatEngine): Promise<void> {
+    const s = slot(agentId, conversationId, engine.agent);
+    const deferredLive = this.deferred.get(s);
+    const k = key(agentId, conversationId);
+    const activeLive = this.live.get(k);
+    const matched = deferredLive ?? (activeLive?.agent === engine.agent ? activeLive : undefined);
+    if (deferredLive) this.deferred.delete(s);
+    if (matched === activeLive) this.live.delete(k);
+    const sessionId = matched?.sessionId ?? engine.session_id;
+    if (sessionId) {
+      this.bySession.delete(sessionId);
+      this.deferredSessions.delete(sessionId);
+      await this.closeRemoteSession(engine.agent, sessionId, matched ? matched.epoch : undefined);
+    }
+    this.deps.forgetChatAgent?.(agentId, conversationId, engine.agent);
+  }
+
   async leave(agentId: string, conversationId: string): Promise<void> {
-    const live = this.live.get(key(agentId, conversationId));
+    const k = key(agentId, conversationId);
+    const live = this.live.get(k);
     if (live) {
       this.abort(agentId, conversationId);
-      const proc = this.processes.get(live.agent);
       const sessionId = live.sessionId;
-      if (proc && sessionId && live.epoch === proc.epoch()) {
-        const caps = await proc.capabilities().catch(() => null);
-        if (caps?.sessionCapabilities?.close) await proc.closeSession({ sessionId }).catch(() => {});
+      if (sessionId) {
+        await this.closeRemoteSession(live.agent, sessionId, live.epoch);
+        this.bySession.delete(sessionId);
       }
-      if (sessionId) this.bySession.delete(sessionId);
-      this.live.delete(key(agentId, conversationId));
+      this.live.delete(k);
     }
+    const prefix = `${k}\u0000`;
+    const closing: Array<Promise<void>> = [];
+    for (const [s, d] of [...this.deferred]) {
+      if (!s.startsWith(prefix)) continue;
+      this.deferred.delete(s);
+      if (d.sessionId) {
+        this.deferredSessions.delete(d.sessionId);
+        closing.push(this.closeRemoteSession(d.agent, d.sessionId, d.epoch));
+      }
+    }
+    await Promise.all(closing);
     this.deps.forgetChat?.(agentId, conversationId);
   }
 
   forgetAgent(agentId: string): void {
-    for (const [k, live] of this.live) {
+    for (const [k, live] of [...this.live]) {
       if (live.agentId !== agentId) continue;
       this.abort(agentId, live.conversationId);
       if (live.sessionId) this.bySession.delete(live.sessionId);
       this.live.delete(k);
+    }
+    for (const [s, d] of [...this.deferred]) {
+      if (d.agentId !== agentId) continue;
+      if (d.sessionId) this.deferredSessions.delete(d.sessionId);
+      this.deferred.delete(s);
     }
     this.deps.forgetAgent?.(agentId);
   }
@@ -287,16 +379,19 @@ export class AcpChats {
   }
 
   busy(agentId: string, conversationId: string): boolean {
-    return Boolean(this.live.get(key(agentId, conversationId))?.turn) || this.deps.approvals.waitingIn(agentId, conversationId).length > 0;
+    const k = key(agentId, conversationId);
+    return (this.pendingRuns.get(k) ?? 0) > 0 || Boolean(this.live.get(k)?.turn) || this.deps.approvals.waitingIn(agentId, conversationId).length > 0;
   }
 
   async state(agentId: string, conversationId: string): Promise<ChatState> {
     const { store, chat, info } = await this.chat(agentId, conversationId);
-    const live = this.live.get(key(agentId, conversationId));
+    const candidate = this.live.get(key(agentId, conversationId));
+    const live = candidate && info.engine?.kind === "acp" && candidate.agent === info.engine.agent ? candidate : undefined;
     // oxlint-disable-next-line typescript/no-unnecessary-type-assertion -- tsgolint 7.0.2005 calls this a no-op, but tsc needs it: agentSettings returns object, which has no fields to read.
     const settings = (await store.agentSettings(chat.id, this.deps.context)) as { cwd?: string } | undefined;
     const waiting = this.deps.approvals.waitingIn(agentId, conversationId).length > 0;
     const turn = live?.turn ?? null;
+    const pendingSwitch = pendingSwitchView(info.pending_switch);
     return {
       agent_id: agentId,
       conversation_id: conversationId,
@@ -305,6 +400,7 @@ export class AcpChats {
       cwd: settings?.cwd ?? null,
       engine: info.engine?.kind === "acp" ? this.view(info.engine) : null,
       ...(turn?.text ? { streaming: { text: turn.text, at: turn.at } } : {}),
+      pending_switch: pendingSwitch,
     };
   }
 
@@ -327,7 +423,7 @@ export class AcpChats {
         try {
           const { store, chat, info } = await this.chat(agentId, conversationId);
           if (info.engine?.kind === "acp" && info.engine.agent === live.agent)
-            await unlessStopped(this.session(live, store, chat, info, info.engine), stop.signal, this.stopWaitMs);
+            await unlessStopped(this.session(live, store, chat, info, info.engine, stop.signal), stop.signal, this.stopWaitMs);
         } finally {
           if (live.stop === stop) live.stop = null;
         }
@@ -340,9 +436,18 @@ export class AcpChats {
   }
 
   private enqueue(live: Live, text: string, images: PayloadOf<"chat_send">["images"], person?: { typed: boolean }): void {
+    const k = key(live.agentId, live.conversationId);
+    this.pendingRuns.set(k, (this.pendingRuns.get(k) ?? 0) + 1);
     live.queue = live.queue
-      .then(() => this.run(live, text, images, person))
-      .then(() => {})
+      .then(async () => {
+        try {
+          await this.run(live, text, images, person);
+        } finally {
+          const left = (this.pendingRuns.get(k) ?? 1) - 1;
+          if (left <= 0) this.pendingRuns.delete(k);
+          else this.pendingRuns.set(k, left);
+        }
+      })
       .catch(() => {});
   }
 
@@ -397,16 +502,19 @@ export class AcpChats {
   }
 
   async setMode(agentId: string, conversationId: string, modeId: string): Promise<void> {
-    const { store } = await this.chat(agentId, conversationId);
+    const { store, info } = await this.chat(agentId, conversationId);
     const live = this.live.get(key(agentId, conversationId));
-    if (live?.sessionId && live.epoch === this.process(live.agent).epoch()) await this.applyMode(live, modeId);
+    if (live && info.engine?.kind === "acp" && live.agent === info.engine.agent && live.sessionId && live.epoch === this.process(live.agent).epoch()) {
+      await this.applyMode(live, modeId);
+    }
     await store.updateChat(conversationId, { mode: modeId }, this.deps.context);
     this.push(agentId, conversationId, [{ kind: "device", mode: modeId }]);
   }
 
   async setModel(agentId: string, conversationId: string, model: string, effort: string | null = null): Promise<void> {
+    const { info } = await this.chat(agentId, conversationId);
     const live = this.live.get(key(agentId, conversationId));
-    if (!live) return;
+    if (!live || info.engine?.kind !== "acp" || live.agent !== info.engine.agent) return;
     live.model = model;
     live.effort = effort;
     if (live.sessionId && live.epoch === this.process(live.agent).epoch()) {
@@ -463,10 +571,10 @@ export class AcpChats {
     info: Readonly<ChatInfo>,
     engine: ChatEngine,
     signal?: AbortSignal,
-  ): Promise<string> {
+  ): Promise<{ sessionId: string; withLokiTools: boolean }> {
     const proc = this.process(live.agent);
     const caps = await proc.capabilities();
-    if (live.sessionId && live.epoch === proc.epoch()) return live.sessionId;
+    if (live.sessionId && live.epoch === proc.epoch()) return { sessionId: live.sessionId, withLokiTools: live.withLokiTools ?? false };
     // oxlint-disable-next-line typescript/no-unnecessary-type-assertion -- tsgolint 7.0.2005 calls this a no-op, but tsc needs it: agentSettings returns object, which has no fields to read.
     const settings = (await store.agentSettings(chat.id, this.deps.context)) as { cwd?: string } | undefined;
     const cwd = settings?.cwd ?? this.deps.homeDir;
@@ -475,21 +583,19 @@ export class AcpChats {
     const servers = pass
       ? [this.deps.passServer && pass.tools.length ? this.deps.passServer(live.agentId, live.conversationId, pass.tools) : null].filter((m) => m !== null)
       : this.deps.mcpServers
-        ? await this.deps.mcpServers(live.agentId, live.conversationId, this.agent(live.agent)?.env)
+        ? await this.deps.mcpServers(live.agentId, live.conversationId, this.agent(live.agent)?.env, live.agent)
         : [];
     const mcpServers = servers.filter((m) =>
       !("type" in m) ? true : m.type === "http" ? Boolean(caps.mcpCapabilities?.http) : m.type === "sse" ? Boolean(caps.mcpCapabilities?.sse) : false,
     );
-    if (pass && pass.tools.length > 0 && servers.length > 0 && !mcpServers.some((m) => m.name === LOKI_TOOLS_SERVER)) {
+    const withLokiTools = mcpServers.some((m) => m.name === LOKI_TOOLS_SERVER);
+    if (pass && pass.tools.length > 0 && servers.length > 0 && !withLokiTools) {
       throw new Error("this agent does not support HTTP MCP servers, so it cannot run passes that need loki's tools");
     }
     const prompt = pass
       ? pass.instructions
       : [
-          this.deps.systemPrompt?.(
-            live.agentId,
-            mcpServers.some((m) => m.name === LOKI_TOOLS_SERVER),
-          ),
+          this.deps.systemPrompt?.(live.agentId, withLokiTools),
           ...((await this.deps.mods?.renderSections({ chatId: live.conversationId, agentId: live.agentId, agentName: await this.agentName(store), cwd })) ??
             []),
         ]
@@ -522,7 +628,24 @@ export class AcpChats {
         }
       }
     }
+    const assertActive = async (sid?: string): Promise<void> => {
+      const owned = Boolean(live.pass) || this.live.get(key(live.agentId, live.conversationId)) === live;
+      if (!signal?.aborted && owned) return;
+      const id = sid ?? live.sessionId;
+      live.sessionId = null;
+      if (id) {
+        this.bySession.delete(id);
+        void this.closeRemoteSession(live.agent, id);
+        const cur = (await store.chatInfo(chat.id, this.deps.context).catch(() => null))?.engine;
+        if (cur?.kind === "acp" && cur.agent === engine.agent && cur.session_id === id) {
+          await store.updateChat(live.conversationId, { engine: { ...cur, session_id: null } }, this.deps.context).catch(() => {});
+        }
+      }
+      this.deps.forgetChatAgent?.(live.agentId, live.conversationId, live.agent);
+      throw new Stopped("the turn was stopped");
+    };
     const resumed = opened !== null;
+    if (resumed && opened) await assertActive(opened.sessionId);
     if (!opened) {
       if (engine.session_id) {
         const note = "the agent could not pick up where this chat left off, so it starts afresh; it does not remember the messages above";
@@ -534,16 +657,15 @@ export class AcpChats {
       } finally {
         if (this.opening.get(live.agent) === live) this.opening.delete(live.agent);
       }
-      if (signal?.aborted) {
-        if (caps.sessionCapabilities?.close) void proc.closeSession({ sessionId: opened.sessionId }).catch(() => {});
-        throw new Stopped("the turn was stopped");
-      }
+      await assertActive(opened.sessionId);
       const now = (await store.chatInfo(chat.id, this.deps.context))?.engine;
       if (now?.kind === "acp" && now.agent === engine.agent)
         await store.updateChat(live.conversationId, { engine: { ...now, session_id: opened.sessionId, cost_so_far: 0 } }, this.deps.context);
     }
+    await assertActive(opened.sessionId);
     live.sessionId = opened.sessionId;
     live.epoch = proc.epoch();
+    live.withLokiTools = withLokiTools;
     live.modes = opened.modes ?? null;
     live.configOptions = opened.configOptions ?? [];
     if (!resumed || live.defaultModel === undefined) {
@@ -559,13 +681,62 @@ export class AcpChats {
     await this.applyModel(live, live.model);
     await this.applyEffort(live, live.effort);
     this.remember(live);
-    const wanted = (await store.chatInfo(chat.id, this.deps.context))?.mode ?? info.mode;
+
+    const latestInfo = (await store.chatInfo(chat.id, this.deps.context)) ?? info;
+    const wanted = latestInfo.mode;
     const offered = this.catalog.offeredBy(live.agent)?.modes ?? [];
-    if (wanted && offered.some((m) => m.id === wanted)) await this.applyMode(live, wanted).catch(() => {});
+    const targetLevel = !resumed ? (latestInfo.pending_switch?.mode_level ?? (wanted ? effectivePermissionMode(wanted, true) : null)) : null;
+    const restricted = targetLevel !== null && targetLevel !== "unrestricted";
+    const failClose = async (reason: string): Promise<never> => {
+      const sid = opened.sessionId;
+      live.sessionId = null;
+      this.bySession.delete(sid);
+      await this.closeRemoteSession(live.agent, sid);
+      this.deps.forgetChatAgent?.(live.agentId, live.conversationId, live.agent);
+      const cur = (await store.chatInfo(chat.id, this.deps.context))?.engine;
+      if (cur?.kind === "acp" && cur.agent === engine.agent && cur.session_id === sid) {
+        await store.updateChat(live.conversationId, { engine: { ...cur, session_id: null } }, this.deps.context).catch(() => {});
+      }
+      throw new Error(reason);
+    };
+
+    let desiredMode: string | null = null;
+    if (wanted && offered.some((m) => m.id === wanted)) {
+      desiredMode = wanted;
+    } else if (targetLevel !== null) {
+      desiredMode = acpModeFor(targetLevel, offered);
+      if (restricted && !desiredMode) {
+        return failClose(`${this.catalog.view(engine).name} offers no safe mode matching this chat's ${targetLevel} permission level`);
+      }
+    }
+
+    if (desiredMode) {
+      if (restricted) {
+        try {
+          await this.applyMode(live, desiredMode);
+        } catch (err: unknown) {
+          return failClose(`could not apply ${desiredMode} mode on ${this.catalog.view(engine).name}: ${messageOf(err)}`);
+        }
+      } else {
+        await this.applyMode(live, desiredMode).catch(() => {});
+      }
+    }
+
     const mode = this.currentMode(live);
-    if (mode && mode !== wanted) await store.updateChat(live.conversationId, { mode }, this.deps.context);
-    this.pushView(live, engine, mode ?? undefined);
-    return opened.sessionId;
+    if (restricted) {
+      const actualLevel = lokiModeOf(mode, true);
+      const ceiling = targetLevel === "strict" ? "standard" : targetLevel;
+      if ((desiredMode && mode !== desiredMode) || actualLevel === null || actualLevel === "unrestricted" || looserThan(actualLevel, ceiling)) {
+        return failClose(`${this.catalog.view(engine).name} stayed in an unsafe permission mode (${mode ?? "unknown"})`);
+      }
+    }
+    await assertActive(opened.sessionId);
+    const afterInfo = await store.chatInfo(chat.id, this.deps.context);
+    if (afterInfo?.engine?.kind === "acp" && afterInfo.engine.agent === engine.agent) {
+      if (mode && mode !== afterInfo.mode) await store.updateChat(live.conversationId, { mode }, this.deps.context);
+      this.pushView(live, engine, mode ?? undefined);
+    }
+    return { sessionId: opened.sessionId, withLokiTools };
   }
 
   private async agentName(store: AgentStore): Promise<string> {
@@ -580,9 +751,20 @@ export class AcpChats {
     return content.flatMap((p) => (p.type === "text" && typeof p.text === "string" ? [p.text] : [])).join("\n\n");
   }
 
+  private async movedNote(store: AgentStore, chat: Conversation, info: Readonly<ChatInfo>): Promise<string | null> {
+    if (!info.moved) return null;
+    const { from, to, files_left: filesLeft } = info.moved;
+    // oxlint-disable-next-line typescript/no-unnecessary-type-assertion -- tsgolint 7.0.2005 calls this a no-op, but tsc needs it: agentSettings returns object, which has no fields to read.
+    const cwd = ((await store.agentSettings(chat.id, this.deps.context)) as { cwd?: string } | undefined)?.cwd;
+    const lines = [`This chat moved from ${from} to ${to}: you now run on ${to}, with its files, tools and sign-ins.`];
+    if (filesLeft > 0) lines.push(`${filesLeft === 1 ? "A file" : `${filesLeft} files`} attached before the move stayed on ${from} and cannot be read here.`);
+    if (cwd && !existsSync(cwd)) lines.push(`This chat's folder, ${cwd}, is not on ${to}.`);
+    return `<system-reminder>\n${lines.join("\n")}\n</system-reminder>`;
+  }
+
   private async run(live: Live, sent: string, images: PayloadOf<"chat_send">["images"], person?: { typed: boolean }): Promise<TurnOutcome> {
     const { store, chat, info } = await this.chat(live.agentId, live.conversationId);
-    if (info.engine?.kind !== "acp") return { text: "", error: "the chat is not on an ACP agent" };
+    if (info.engine?.kind !== "acp" || info.engine.agent !== live.agent) return { text: "", error: "the chat is not on this ACP agent" };
     const text = person ? await this.transformed(live, store, sent, person.typed) : sent;
     const proc = this.process(live.agent);
     const turn: Turn = {
@@ -607,31 +789,79 @@ export class AcpChats {
     ];
     const namer = this.deps.nameImage;
     const stepImages = namer ? images.flatMap((i) => namer({ data: i.data, mimeType: i.media_type }) ?? []) : [];
+    const ps = live.pass ? null : (info.pending_switch ?? null);
     this.push(live.agentId, live.conversationId, [{ kind: "loop", state: "running" }]);
     let usage: acp.Usage | null = null;
     const outcome: TurnOutcome = { text: "", error: null };
     try {
-      await store.appendEntries(chat, [{ kind: "pi.user", message: { role: "user", content, timestamp: Date.parse(at) } }], null, this.deps.context);
-      this.push(live.agentId, live.conversationId, [
-        { kind: "step", step: { kind: "user", raw: contentText(content), at, ...(stepImages.length ? { images: stepImages } : {}) } },
-      ]);
-      const sessionId = await unlessStopped(this.session(live, store, chat, info, info.engine, turn.abort.signal), turn.abort.signal, this.stopWaitMs);
+      let sessionId: string;
+      let switchNote: string | null = null;
+      if (ps) {
+        const priorCount = await priorThreadRowCount({
+          history: this.deps.history,
+          store,
+          chat,
+          agentId: live.agentId,
+          conversationId: live.conversationId,
+          context: this.deps.context,
+          nameImage: this.deps.nameImage,
+        });
+        const opened = await unlessStopped(this.session(live, store, chat, info, info.engine, turn.abort.signal), turn.abort.signal, this.stopWaitMs);
+        sessionId = opened.sessionId;
+        if (!ps.divider_committed) {
+          const mark = switchedMark(ps.from_name, ps.to_name, !opened.withLokiTools);
+          await store.appendBranch(chat, mark, this.deps.context, Date.parse(at));
+          await store.updateChat(live.conversationId, { switched: true, pending_switch: { ...ps, divider_committed: true } }, this.deps.context);
+          this.push(live.agentId, live.conversationId, [
+            { kind: "step", step: { kind: "user", raw: mark, at } },
+            { kind: "device", pending_switch: null },
+          ]);
+        }
+        if (ps.from_engine?.kind === "acp") {
+          await this.closeSession(live.agentId, live.conversationId, ps.from_engine).catch(() => {});
+        }
+        await store.appendEntries(chat, [{ kind: "pi.user", message: { role: "user", content, timestamp: Date.parse(at) } }], null, this.deps.context);
+        this.push(live.agentId, live.conversationId, [
+          { kind: "step", step: { kind: "user", raw: contentText(content), at, ...(stepImages.length ? { images: stepImages } : {}) } },
+        ]);
+        switchNote = acpSwitchReminder(ps.from_name, ps.to_name, ps.divider_committed ? Math.max(0, priorCount - 1) : priorCount, opened.withLokiTools);
+      } else {
+        await store.appendEntries(chat, [{ kind: "pi.user", message: { role: "user", content, timestamp: Date.parse(at) } }], null, this.deps.context);
+        this.push(live.agentId, live.conversationId, [
+          { kind: "step", step: { kind: "user", raw: contentText(content), at, ...(stepImages.length ? { images: stepImages } : {}) } },
+        ]);
+        sessionId = (await unlessStopped(this.session(live, store, chat, info, info.engine, turn.abort.signal), turn.abort.signal, this.stopWaitMs)).sessionId;
+      }
+      const moved = live.pass ? null : await this.movedNote(store, chat, info);
       const caps = await proc.capabilities();
-      const prompt: acp.ContentBlock[] = [
-        ...(live.preamble ? [{ type: "text" as const, text: `<loki-agent>\n${live.preamble}\n</loki-agent>` }] : []),
+      const userBlocks: acp.ContentBlock[] = [
         ...(text ? [{ type: "text" as const, text }] : []),
         ...(caps.promptCapabilities?.image ? images.map((i) => ({ type: "image" as const, data: i.data, mimeType: i.media_type })) : []),
       ];
       if (images.length && !caps.promptCapabilities?.image) {
         this.push(live.agentId, live.conversationId, [{ kind: "error", message: "this agent takes no pictures; they were not sent" }]);
-        if (prompt.length === 0) {
+        if (userBlocks.length === 0) {
           outcome.error = "this agent takes no pictures, so there was nothing to send";
           this.push(live.agentId, live.conversationId, [{ kind: "error", message: outcome.error }]);
           return outcome;
         }
       }
-      live.preamble = null;
+      const prompt: acp.ContentBlock[] = [
+        ...(live.preamble ? [{ type: "text" as const, text: `<loki-agent>\n${live.preamble}\n</loki-agent>` }] : []),
+        ...(switchNote ? [{ type: "text" as const, text: switchNote }] : []),
+        ...(moved ? [{ type: "text" as const, text: moved }] : []),
+        ...userBlocks,
+      ];
       const response = await unlessStopped(proc.prompt({ sessionId, prompt }, turn.abort.signal), turn.abort.signal, this.stopWaitMs);
+      live.preamble = null;
+      if (ps || moved) {
+        await store.updateChat(
+          live.conversationId,
+          { ...(ps ? { switched: true, pending_switch: null } : {}), ...(moved ? { moved: null } : {}) },
+          this.deps.context,
+        );
+        if (ps) this.push(live.agentId, live.conversationId, [{ kind: "device", pending_switch: null }]);
+      }
       usage = response.usage ?? null;
       outcome.text = await finishTurn(this.streamHost(), live, store, chat, turn, usage, info.engine);
       if (response.stopReason !== "end_turn") outcome.error = stopNote(response.stopReason) ?? `the agent stopped: ${response.stopReason}`;
@@ -645,18 +875,11 @@ export class AcpChats {
         live.sessionId = null;
         if (sid) {
           this.bySession.delete(sid);
-          void store
-            .chatInfo(chat.id, this.deps.context)
-            .then((latest) => {
-              if (latest?.engine?.kind === "acp" && latest.engine.session_id === sid) {
-                return store.updateChat(live.conversationId, { engine: { ...latest.engine, session_id: null } }, this.deps.context);
-              }
-            })
-            .catch(() => {});
-          void proc
-            .capabilities()
-            .then((caps) => (caps.sessionCapabilities?.close ? proc.closeSession({ sessionId: sid }) : undefined))
-            .catch(() => {});
+          const latest = await store.chatInfo(chat.id, this.deps.context).catch(() => null);
+          if (latest?.engine?.kind === "acp" && latest.engine.session_id === sid) {
+            await store.updateChat(live.conversationId, { engine: { ...latest.engine, session_id: null } }, this.deps.context).catch(() => {});
+          }
+          void this.closeRemoteSession(live.agent, sid);
         }
         outcome.error = "the turn was stopped";
         this.push(live.agentId, live.conversationId, [{ kind: "error", message: "the agent did not answer the stop, so loki ended the turn without it" }]);
@@ -685,6 +908,7 @@ export class AcpChats {
   }
 
   private update(n: acp.SessionNotification): void {
+    if (this.deferredSessions.has(n.sessionId)) return;
     const live = this.bySession.get(n.sessionId);
     if (!live) {
       const held = this.early.get(n.sessionId) ?? [];
@@ -701,12 +925,15 @@ export class AcpChats {
     const sessionId = "sessionId" in r && typeof r.sessionId === "string" ? r.sessionId : null;
     const openUrl = this.deps.openUrl;
     if (!url || (!sessionId && !this.opening.has(agent)) || !openUrl) return { action: "decline" };
+    if (sessionId && this.deferredSessions.has(sessionId)) return { action: "cancel" };
     const timeoutSignal = AbortSignal.timeout(SIGN_IN_WAIT_MS);
     const live =
       (sessionId ? this.bySession.get(sessionId) : undefined) ??
       this.opening.get(agent) ??
       (sessionId ? await this.sessionLive(sessionId, timeoutSignal) : null);
     if (!live) return { action: "cancel" };
+    const { info } = await this.chat(live.agentId, live.conversationId).catch(() => ({ info: undefined }));
+    if (info && (info.engine?.kind !== "acp" || info.engine.agent !== live.agent)) return { action: "cancel" };
     const askSignal = live.stop ? AbortSignal.any([timeoutSignal, live.stop.signal]) : timeoutSignal;
     const event = { kind: "approval" as const, request_id: `acp-page-${randomUUID()}`, tool_name: r.message, input: { url }, allow_always: false };
     try {

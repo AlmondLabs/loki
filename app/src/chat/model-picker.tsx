@@ -211,7 +211,7 @@ export interface ModelChoicesProps {
   entries: ModelEntry[] | null;
   current: string | null;
   currentEffort: ReasoningEffort | null;
-  started?: boolean;
+  busy?: boolean;
   harness?: string | null;
   loading: boolean;
   query: string;
@@ -229,7 +229,7 @@ export function ModelChoices({
   entries,
   current,
   currentEffort,
-  started = false,
+  busy = false,
   harness,
   loading,
   query,
@@ -242,9 +242,11 @@ export function ModelChoices({
   onClose,
 }: ModelChoicesProps) {
   const chatHarness = harnessOf(current);
-  const tabs = harnesses(entries ?? [], chatHarness, started);
+  const tabs = harnesses(entries ?? [], chatHarness, busy);
   const shownId = harness === undefined ? chatHarness : harness;
-  const shown = tabs.find((t) => t.id === shownId) ?? tabs.at(0) ?? { id: null, name: "loki", locked: false };
+  const requested = tabs.find((t) => t.id === shownId);
+  const activeTab = tabs.find((t) => t.id === chatHarness);
+  const shown = (requested && !requested.locked ? requested : activeTab) ?? tabs.at(0) ?? { id: null, name: "loki", locked: false };
   const inShown = (entries ?? []).filter((entry) => harnessOf(entry.handle) === shown.id);
   const { short, more } = shown.id === null ? modelLists(inShown, current) : { short: groupModelEntries(inShown), more: [] };
   const efforts = harnessOf(current) === shown.id ? effortEntriesFor(entries ?? [], current) : [];
@@ -340,7 +342,7 @@ export function ModelChoices({
                         : "bg-transparent text-loki-muted hover:text-loki-fg"
                   }`}
                   style={{ minHeight: 26, ...(on ? { boxShadow: "var(--loki-shadow-low)" } : null) }}
-                  title={t.locked ? "Fixed once the chat has started; start a new chat to change" : undefined}
+                  title={t.locked ? "Stop the turn or answer the prompt to switch harnesses" : undefined}
                   onClick={() => !t.locked && onHarness(t.id)}
                 >
                   {t.name}
@@ -348,6 +350,9 @@ export function ModelChoices({
               );
             })}
           </div>
+        )}
+        {touch && busy && tabs.some((t) => t.locked) && (
+          <p className="m-0 px-1 text-xs text-loki-muted">Stop the turn or answer the prompt to switch harnesses.</p>
         )}
         {short.length === 0 ? (
           status(`${shown.name} has not listed its models yet`)
@@ -461,7 +466,7 @@ interface ModelPickerProps {
   current: string | null;
   currentEffort: ReasoningEffort | null;
   entries: ModelEntry[] | null;
-  started?: boolean;
+  busy?: boolean;
   loading: boolean;
   onPick: (selection: ModelSelection) => void;
   onClose: () => void;
@@ -473,7 +478,7 @@ export function ModelPicker({ open, ...props }: ModelPickerProps & { open: boole
   return <ModelPickerOpen {...props} />;
 }
 
-function ModelPickerOpen({ touch = false, current, currentEffort, entries, started = false, loading, onPick, onClose, pillRef }: ModelPickerProps) {
+function ModelPickerOpen({ touch = false, current, currentEffort, entries, busy = false, loading, onPick, onClose, pillRef }: ModelPickerProps) {
   const [view, setView] = useState<PickerView>("models");
   const [harness, setHarness] = useState<string | null>(() => harnessOf(current));
   const [query, setQuery] = useState("");
@@ -532,7 +537,7 @@ function ModelPickerOpen({ touch = false, current, currentEffort, entries, start
       entries={entries}
       current={current}
       currentEffort={currentEffort}
-      started={started}
+      busy={busy}
       harness={harness}
       loading={loading}
       query={query}

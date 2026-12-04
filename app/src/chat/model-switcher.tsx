@@ -20,6 +20,7 @@ export interface SwitchRow {
 export interface SwitchGroup {
   id: string;
   title: string;
+  note?: string;
   rows: SwitchRow[];
   hidden: number;
 }
@@ -37,19 +38,21 @@ const providerOf = (handle: string) => {
   return p?.startsWith("acp:") ? null : p;
 };
 
+const BUSY_LOCK_NOTE = "Stop the turn or answer the prompt to switch";
+
 export function switcherGroups(
   entries: ModelEntry[],
   current: string | null,
-  started: boolean,
+  busy: boolean,
   query: string,
   usual: readonly UsualChoice[] = [],
   currentEffort: ReasoningEffort | null = null,
 ): SwitchGroup[] {
   const chatHarness = harnessOf(current);
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  const tabs = harnesses(entries, chatHarness, started);
+  const tabs = harnesses(entries, chatHarness, busy);
   const open = tabs.filter((t) => !t.locked);
-  const ordered = [...open.filter((t) => t.id === chatHarness), ...open.filter((t) => t.id !== chatHarness)];
+  const ordered = [...tabs.filter((t) => t.id === chatHarness), ...tabs.filter((t) => t.id !== chatHarness)];
   const all = groupModelEntries(entries);
   const usualRows = words.length
     ? []
@@ -100,7 +103,15 @@ export function switcherGroups(
             .sort((a, b) => Number(!a.name.toLowerCase().startsWith(words[0])) - Number(!b.name.toLowerCase().startsWith(words[0])))
         : rows;
       if (!matched.length) return [];
-      return [{ id: harness.id ?? "loki", title: harness.name, rows: matched.slice(0, PER_HARNESS), hidden: Math.max(0, matched.length - PER_HARNESS) }];
+      return [
+        {
+          id: harness.id ?? "loki",
+          title: harness.name,
+          ...(harness.locked ? { note: BUSY_LOCK_NOTE } : {}),
+          rows: matched.slice(0, PER_HARNESS),
+          hidden: Math.max(0, matched.length - PER_HARNESS),
+        },
+      ];
     }),
   ];
 }
@@ -120,13 +131,13 @@ export function stepEffort(offered: ReasoningEffort[], at: ReasoningEffort | nul
 const LIST_ID = "loki-model-switch-list";
 const optionId = (key: string) => `loki-model-switch-${key.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
 
-export type SwitchSource = Pick<SharedModels, "entries" | "current" | "currentEffort" | "started" | "usual" | "pick">;
+export type SwitchSource = Pick<SharedModels, "entries" | "current" | "currentEffort" | "busy" | "usual" | "pick">;
 
 export function useModelSwitch(src: SwitchSource, query: string) {
-  const { entries, current, currentEffort, started, usual } = src;
+  const { entries, current, currentEffort, busy, usual } = src;
   const groups = useMemo(
-    () => switcherGroups(entries ?? [], current, started, query, usual, currentEffort),
-    [entries, current, started, query, usual, currentEffort],
+    () => switcherGroups(entries ?? [], current, busy, query, usual, currentEffort),
+    [entries, current, busy, query, usual, currentEffort],
   );
   const live = groups.flatMap((g) => g.rows).filter((r) => !r.off);
   const [activeKey, setActiveKey] = useState<string | null>(null);
@@ -206,6 +217,7 @@ export function ModelSwitchList({ sw, query }: { sw: ModelSwitch; query: string 
         <div key={g.id} role="group" aria-label={g.title} className={SEARCH_GROUP}>
           <div className={SEARCH_GROUP_HEAD}>
             <span className={SEARCH_GROUP_TITLE}>{g.title}</span>
+            {g.note && <span className="loki-meta">{g.note}</span>}
             {g.hidden > 0 && <span className="loki-meta">{`${g.hidden} more: type more letters`}</span>}
           </div>
           <ul className={LIST_CLS} role="presentation">

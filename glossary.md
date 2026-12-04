@@ -67,9 +67,9 @@ app-server, server.
 
 **Engine** (`ChatInfo.engine`, plan 020): what a chat runs on. loki's own engine is pi-durable with a provider's
 model; an **ACP agent** (`daemon/acp/`) is a program loki starts and talks to over the Agent Client Protocol, such
-as Claude Code. Chosen in the model picker before a chat's first message, fixed after it. The agent the chat
-belongs to (its name, memory, skills) stays the same either way. In the daemon each is an adapter behind one
-interface (`Engine`, `daemon/engine.ts`): `LokiEngine` and `AcpEngine`. _Avoid_: backend, harness (both taken).
+as Claude Code. Chosen in the model picker; any idle user-visible chat can switch engines in place while keeping its
+conversation history and agent (its name, memory, skills). In the daemon each is an adapter behind one interface
+(`Engine`, `daemon/engine.ts`): `LokiEngine` and `AcpEngine`. _Avoid_: backend, harness (both taken).
 
 **Background pass** (`daemon/passes.ts`): a job the daemon runs on a batch of one agent's due chats, as the agent in
 that job's hidden chat, one run at a time. A chat is due once it has been quiet for half an hour (or, for reflection,

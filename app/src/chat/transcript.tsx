@@ -42,7 +42,7 @@ export function MarkerContent({ className, ...props }: React.ComponentProps<"spa
     <span
       data-slot="marker-content"
       className={cn(
-        "min-w-0 wrap-break-word group-data-[variant=separator]/marker:flex-none group-data-[variant=separator]/marker:text-center *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
+        "min-w-0 wrap-break-word group-data-[variant=separator]/marker:shrink group-data-[variant=separator]/marker:text-center *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
         className,
       )}
       {...props}
@@ -147,6 +147,17 @@ export function ChatMessageLine({ row: m, arrived }: { row: TranscriptRow; arriv
 }
 
 export function MovedLine({ row: m }: { row: TranscriptRow }) {
+  if (m.event === "switched") {
+    const label = m.summary ? `${m.text}. ${m.summary}` : m.text;
+    return (
+      <div data-row="event" className="flex flex-col items-center gap-1">
+        <Marker variant="separator" role="separator" aria-label={label} className="text-xs">
+          <MarkerContent>{m.text}</MarkerContent>
+        </Marker>
+        {m.summary && <p className="m-0 max-w-full text-center text-xs wrap-break-word text-muted-foreground">{m.summary}</p>}
+      </div>
+    );
+  }
   const words = m.summary ? `${m.text} · ${m.summary}` : m.text;
   return (
     <Marker variant="separator" role="separator" aria-label={words} data-row="event" className="text-xs">
@@ -190,6 +201,7 @@ export function kindedEvent(m: TranscriptRow, arrived?: true): ReactNode {
     case "chat_message":
       return <ChatMessageLine row={m} arrived={arrived} />;
     case "moved":
+    case "switched":
       return <MovedLine row={m} />;
     case undefined:
       return null;

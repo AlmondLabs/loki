@@ -14,6 +14,7 @@ import {
   UsageDoc,
   type UsageState,
 } from "@earendil-works/pi-durable";
+import type { PermissionMode } from "../../core/chat-links.ts";
 import type { SavedDraft, Suggestion } from "../../core/frame-types.ts";
 import type { SubagentStatus } from "../../core/subagents.ts";
 
@@ -67,10 +68,17 @@ export type ChatInfo = {
   mcpKnown?: string[];
   /**
    * Where the chat runs (plan 020): absent, on loki's own engine (pi-durable and a provider's model); `acp`, on an ACP
-   * agent loki starts (daemon/acp/), with the model it was given and the agent's session once one is open. Set before
-   * the chat's first message and fixed after it (KD4).
+   * agent loki starts (daemon/acp/), with the model it was given and the agent's session once one is open. Can switch
+   * in place while idle.
    */
   engine?: ChatEngine | null;
+  /**
+   * Staged cross-harness switch awaiting the first post-switch turn (in-place harness switching): coalesced on re-pick
+   * and cleared on cancellation or after the first post-switch turn commits.
+   */
+  pending_switch?: PendingSwitch | null;
+  /** Persisted once a chat has committed at least one cross-harness switch so history guidance stays active across restarts. */
+  switched?: boolean;
   /** The person's labels on the chat (plan 022), as core/labels.ts names them; absent, none. */
   labels?: string[];
   /** The person's one line on what the chat is for, which agents read and never write (plan 049, R11); absent or null, none. */
@@ -111,22 +119,35 @@ export type ChatInfo = {
 // oxlint-disable-next-line typescript/consistent-type-definitions -- part of ChatInfo, a pi-durable document
 export type ChatEngine = { kind: "acp"; agent: string; model: string; effort?: string | null; session_id: string | null; cost_so_far?: number };
 
+// oxlint-disable-next-line typescript/consistent-type-definitions -- part of ChatInfo, a pi-durable document
+export type PendingSwitch = {
+  from_agent: string | null;
+  from_name: string;
+  from_engine: ChatEngine | null;
+  from_mode: string | null;
+  to_agent: string | null;
+  to_name: string;
+  mode_level: PermissionMode | null;
+  at: string;
+  divider_committed?: boolean;
+};
+
 export type ImportedMessage = Record<string, unknown> & { role: string; timestamp: number };
 
 /**
  * A message the person saw but the model never did, kept for the thread with no model messages
- * (core/attention/pi-steps.ts reads it): the mark a chat move leaves (daemon/chat-move.ts).
+ * (core/attention/pi-steps.ts reads it): the mark a chat move or harness switch leaves.
  */
 export const BRANCH_KIND = "loki.branch";
 
 export interface ImportedEntry {
   sourceId: string;
   line: number;
-  kind: "pi.user" | "pi.assistant" | "pi.tool-result" | "pi.compaction" | typeof BRANCH_KIND;
-  /** Absent for a branch entry: the model does not see it. */
+  kind: "pi.user" | "pi.assistant" | "pi.tool-result" | "pi.compaction" | "pi.reset" | typeof BRANCH_KIND;
+  /** Absent for a branch or reset entry: the model does not see it. */
   model?: ImportedMessage[];
-  data?: { diagnostics: [] } | { reason: "threshold" } | { message: ImportedMessage };
-  /** For a compaction: the source entry its summary keeps from. */
+  data?: { diagnostics: [] } | { reason: "threshold" } | { message: ImportedMessage } | Record<string, unknown>;
+  /** For a compaction or reset: the source entry its head points to. */
   headSourceId?: string;
 }
 
@@ -219,9 +240,22 @@ export class AgentStore {
     change: Partial<
       Pick<
         ChatInfo,
-        "title" | "archived" | "hidden" | "mode" | "turn_cap" | "engine" | "labels" | "purpose" | "draft" | "suggestions" | "placed" | "moved" | "subagent_meta"
+        | "title"
+        | "archived"
+        | "hidden"
+        | "turn_cap"
+        | "engine"
+        | "pending_switch"
+        | "switched"
+        | "labels"
+        | "purpose"
+        | "draft"
+        | "suggestions"
+        | "placed"
+        | "moved"
+        | "subagent_meta"
       >
-    >,
+    > & { mode?: string | null },
     context: Context,
   ): Promise<boolean> {
     const chat = await this.chat(id, context);
@@ -231,9 +265,14 @@ export class AgentStore {
       if (change.title !== undefined) info.title = change.title;
       if (change.archived !== undefined) info.archived = change.archived;
       if (change.hidden !== undefined) info.hidden = change.hidden;
-      if (change.mode !== undefined) info.mode = change.mode;
+      if (change.mode !== undefined) {
+        if (change.mode === null) delete info.mode;
+        else info.mode = change.mode;
+      }
       if (change.turn_cap !== undefined) info.turn_cap = change.turn_cap;
       if (change.engine !== undefined) info.engine = change.engine;
+      if (change.pending_switch !== undefined) info.pending_switch = change.pending_switch;
+      if (change.switched !== undefined) info.switched = change.switched;
       if (change.labels !== undefined) info.labels = change.labels;
       if (change.purpose !== undefined) info.purpose = change.purpose;
       if (change.draft !== undefined) info.draft = change.draft;
@@ -322,8 +361,15 @@ export class AgentStore {
       const bySource = new Map<string, EntryId>();
       const byLine = new Map<number, EntryId>();
       for (const entry of entries) {
-        const head = entry.headSourceId === undefined ? undefined : bySource.get(entry.headSourceId);
-        if (entry.kind === "pi.compaction" && head === undefined) continue;
+        const head =
+          entry.kind === "pi.reset"
+            ? ("self" as const)
+            : entry.headSourceId === undefined
+              ? undefined
+              : entry.headSourceId === entry.sourceId
+                ? ("self" as const)
+                : bySource.get(entry.headSourceId);
+        if (entry.kind === "pi.compaction" && (head === undefined || head === "self")) continue;
         const written = await tx.appendEntry(conversation.id, {
           kind: entry.kind,
           ...(entry.model ? { model: entry.model as unknown as EntryRecord["model"] } : {}),
@@ -335,6 +381,18 @@ export class AgentStore {
       }
       return byLine;
     }, context);
+  }
+
+  /** Appends a UI-only `loki.branch` marker entry (visible in the thread, never sent to the model). */
+  async appendBranch(conversation: Conversation, message: string, context: Context, timestamp = Date.now()): Promise<EntryRecord> {
+    return conversation.commit(
+      (tx) =>
+        tx.appendEntry(conversation.id, {
+          kind: BRANCH_KIND,
+          data: { message: { role: "user", content: message, timestamp } },
+        }),
+      context,
+    );
   }
 
   async appendEntries(

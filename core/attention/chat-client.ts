@@ -150,9 +150,10 @@ export class FrameChatClient {
       { kind: "loop", state: state.loop },
       {
         kind: "device",
-        ...(state.mode ? { mode: state.mode } : {}),
+        mode: state.mode,
         ...(state.cwd ? { cwd: state.cwd } : {}),
-        ...(state.engine !== undefined ? { engine: state.engine } : {}),
+        engine: state.engine ?? null,
+        pending_switch: state.pending_switch ?? null,
       },
       ...(state.streaming?.text ? [{ kind: "streaming" as const, text: state.streaming.text, at: state.streaming.at }] : []),
       ...(state.suggestions ? [{ kind: "suggestions" as const, suggestions: state.suggestions }] : []),

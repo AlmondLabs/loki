@@ -98,9 +98,9 @@ describe("model switcher hooks", () => {
       return renderHook(useSharedModels);
     };
 
-    expect(mount({ entries: [], current: "a/1", currentEffort: null, started: false, usual: [], agentName: "A", pick: pickA })?.current).toBe("a/1");
+    expect(mount({ entries: [], current: "a/1", currentEffort: null, busy: false, usual: [], agentName: "A", pick: pickA })?.current).toBe("a/1");
     expect(mount(null)).toBeNull();
-    expect(mount({ entries: [], current: "b/1", currentEffort: null, started: false, usual: [], agentName: "B", pick: pickB })?.current).toBe("b/1");
+    expect(mount({ entries: [], current: "b/1", currentEffort: null, busy: false, usual: [], agentName: "B", pick: pickB })?.current).toBe("b/1");
   });
 
   test("useDeckKeys runs onModel on flow.model only for chat items, never outside items", () => {

@@ -305,16 +305,17 @@ describe("select model", () => {
     expect(picked).toEqual([{ id: "acp:claude-code/default", handle: "acp:claude-code/default" }]);
   });
 
-  test("once the chat has started, the other harnesses are locked and say why", () => {
+  test("while the chat is busy, the other harnesses are locked and say why; touch adds a visible caption (Covers AE6)", () => {
     const harnesses: Array<string | null> = [];
-    const tree = ModelChoices({ ...props, entries: ACP, started: true, view: "models", onHarness: (h) => harnesses.push(h) });
+    const tree = ModelChoices({ ...props, entries: ACP, busy: true, view: "models", onHarness: (h) => harnesses.push(h) });
     const html = renderToStaticMarkup(tree);
     expect(tabsOf(html).map((t) => [t[0], t[3]])).toEqual([
       ["loki", false],
       ["claude-code", true],
       ["codex", true],
     ]);
-    expect(html).toContain('title="Fixed once the chat has started; start a new chat to change"');
+    expect(html).toContain('title="Stop the turn or answer the prompt to switch harnesses"');
+    expect(html).not.toContain("Stop the turn or answer the prompt to switch harnesses.");
     (
       must(
         elements(tree).find((e) => e.props["data-harness"] === "codex"),
@@ -322,6 +323,11 @@ describe("select model", () => {
       ).props.onClick as () => void
     )();
     expect(harnesses).toEqual([]);
+
+    // Touch renders a visible caption below the tablist, and falls back to the active harness tab if busy while browsing another tab.
+    const touchHtml = renderToStaticMarkup(ModelChoices({ ...props, entries: ACP, busy: true, harness: "claude-code", touch: true, view: "models" }));
+    expect(touchHtml).toContain("Stop the turn or answer the prompt to switch harnesses.");
+    expect(tabsOf(touchHtml).find((t) => t[0] === "loki")?.[2]).toBe(true);
   });
 
   test("a model's name in its harness's tab", () => {

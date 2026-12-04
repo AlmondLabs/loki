@@ -613,6 +613,8 @@ function cardConversationConfig(item: AttentionItem, view: CardView, banner: Rea
       question,
       model: model?.modelOf(item) ?? null,
       reasoningEffort: model?.effortOf(item) ?? null,
+      engine: view.engine ?? null,
+      mode: view.mode ?? null,
       older: view.older ?? null,
       loadFailed: view.loadFailed ?? null,
       loadStep: view.loadStep,

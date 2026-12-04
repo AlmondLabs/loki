@@ -276,10 +276,13 @@ are on is read.
   per conversation; a main chat's model is the agent's. On the desktop, Select model is
   ⌘K's **Models** scope (⌘⇧M opens ⌘K on it, a "Models" chip in the field): type to filter every harness and provider at once, ↑↓ and
   Return to switch, ←→ (with nothing typed) or a click for the effort, Esc to close. It opens on the agent's **Usual**:
-  the three model and effort settings you switch that agent's chats to most. Once a chat has started it lists only its
-  own harness's models, since a chat stays on the harness it started on. A **new chat starts on the agent's most used
-  setting**, harness included; with none yet, on the agent's own model. Only a switch counts toward Usual, from the
-  Mac or a phone, not each message you send. On the desktop the message box is drawn as Messages draws its own: one line that grows with what you
+  the three model and effort settings you switch that agent's chats to most. Any idle chat — including an agent's main
+  chat — can switch in place between loki and any configured ACP harness; while a turn is running or waiting on an
+  approval or question, other harnesses stay disabled until the chat is idle. Switching a main chat to a loki model
+  updates the agent's stored default loki model; switching it to an ACP harness leaves that loki fallback intact while
+  still updating **Usual**. A **new chat starts on the agent's most used setting**, harness included; with none yet, on
+  the agent's own model. Only a switch counts toward Usual, from the Mac or a phone, not each message you send. On the
+  desktop the message box is drawn as Messages draws its own: one line that grows with what you
   type, with **+** outside it; inside it, the microphone while it is empty and a blue up-arrow once there is something
   to send (a stop button while the agent works and nothing is typed); **+** attaches files. The two chips are gone:
   the model and the permission mode change rarely, so ⌘K is their one home (the phone keeps its two chips). ⌘⇧M opens it on **Models**, ⌘⇧P on
@@ -584,8 +587,9 @@ turning this one away.
 3. **The first pairing hands chats over.** When a Mac first pairs, it takes over the chats of the agents that live
    on it from the other Mac: pair the mini, and Ira's chats move to it, with their history, folder, labels and
    schedules. A chat with a turn running moves once it is idle; a chat on Claude Code or another ACP
-   agent stays where its session is. Files attached to a moved chat stay on the Mac they were attached on. Setting
-   an agent's home later moves its chats the same way.
+   agent stays where its session is until you switch it back to loki's engine, which makes it movable again. Files
+   attached to a moved chat stay on the Mac they were attached on. Setting an agent's home later moves its chats the
+   same way.
 4. **Move one chat by hand.** Right-click a chat in the sidebar and pick **Move to Mac mini** (or the MacBook): it
    moves with everything above, and works the same in both directions, so you can bring a chat back. A chat you
    moved, or started on a Mac other than its agent's home, stays where you put it: moving its agent's home later
@@ -764,12 +768,20 @@ starts the next turn. If the turn fails instead (the model could not be reached,
 starts the next turn on its own. A message that joined a turn cannot be taken back; **stop** still ends a turn going
 the wrong way.
 
-**Chat through Claude Code.** Any agent's chat can run through Claude Code instead of one of loki's models, signed
-in with your own Claude plan. In a new chat, before you send anything, choose the **Claude Code** tab in the model picker
-and one of its models (the others show once it has run once). From the first message the chat stays on Claude
-Code: the other tabs are greyed out, and a new chat is how you go back to loki's. loki starts Claude
-Code itself, always through `npx` at the adapter version this loki pins (npx, which comes with the Node loki runs on,
-fetches it the first time), so it needs a `claude` that is signed in (`claude /login` in a terminal). In such a chat:
+**Chat through Claude Code and other ACP engines.** Any agent's chat can run through Claude Code, Cursor, Antigravity,
+Muse Code, or a custom ACP engine instead of one of loki's models, signed in with your own plan. Pick a harness in
+Select model (⌘⇧M on desktop, or the model chip on phone) before starting or whenever the chat is idle — switching mid-chat
+keeps the same conversation, thread history, Flow state, labels, purpose, schedules and working folder in place. While a
+turn is running or waiting on an approval or question, other harnesses stay disabled until you stop the turn or answer
+the prompt. Each cross-harness switch stages a quiet divider in the thread (re-picking before sending coalesces into one
+switch, and switching back cancels cleanly), maps your permission mode conservatively without silently loosening it,
+closes the previous session on your next message, starts a fresh context on the new harness, and gives it a one-shot
+note pointing to earlier thread rows via `history_search` and `history_read` (or an honest note when a custom ACP engine
+cannot attach loki's HTTP MCP tools). Switching back from an ACP harness to loki resets loki's active model context so
+raw ACP tool calls are never replayed, keeps all earlier rows visible and searchable via history tools, and makes the
+chat eligible for paired-Mac moves again. loki starts Claude Code itself, always through `npx` at the adapter version
+this loki pins (npx, which comes with the Node loki runs on, fetches it the first time), so it needs a `claude` that is
+signed in (`claude /login` in a terminal). In such a chat:
 
 - the replies, tool calls and their diffs show as in any chat, and stay in loki's history and Flow;
 - when Claude Code asks before a tool, the card is loki's, on the Mac and the phone; **always allow** goes to Claude

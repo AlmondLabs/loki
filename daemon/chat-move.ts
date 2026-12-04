@@ -21,6 +21,7 @@ export interface MovedChat {
     purpose?: string | null;
     draft?: SavedDraft | null;
     suggestions?: Suggestion[];
+    switched?: boolean;
   };
   /** What the conversation ran with: its model and folder, when it had its own. */
   agent: { model?: { provider: string; modelId: string }; cwd?: string };
@@ -79,6 +80,7 @@ export async function exportChat(
       ...(info?.purpose ? { purpose: info.purpose } : {}),
       ...(info?.draft ? { draft: info.draft } : {}),
       ...(info?.suggestions?.length ? { suggestions: info.suggestions } : {}),
+      ...(info?.switched ? { switched: true } : {}),
     },
     agent: { ...(model ? { model } : {}), ...(cwd ? { cwd } : {}) },
     entries: movedEntries(entries),
@@ -115,6 +117,7 @@ export async function importChat(store: AgentStore, moved: MovedChat, context: C
         ...(moved.info.purpose ? { purpose: moved.info.purpose } : {}),
         ...(moved.info.draft ? { draft: moved.info.draft } : {}),
         ...(moved.info.suggestions?.length ? { suggestions: moved.info.suggestions } : {}),
+        ...(moved.info.switched ? { switched: true } : {}),
         ...(names ? { moved: { ...names, files_left: filesLeft(moved) } } : {}),
       },
       context,

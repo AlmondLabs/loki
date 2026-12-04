@@ -22,7 +22,7 @@ import { MessageScroller as MS, useMessageScroller, useMessageScrollerScrollable
 import type { ThreadHandle, ThreadProps } from "../chat/conversation";
 import { ThreadError } from "../chat/thread-error";
 import { ThreadAnnouncer } from "../chat/thread-announcer";
-import { CommandRow, useArrivedFrom } from "../chat/transcript";
+import { CommandRow, MovedLine, useArrivedFrom } from "../chat/transcript";
 import { findStart, keepStart, openStart, threadId } from "../chat/transcript-window";
 import { threadEntries, threadTurns, thoughtsIntoWork, type TurnPart } from "./entries";
 import { ChangeEntry, DayMarker, EventEntry, NewMarker, Trace, TraceLine, TraceTitle } from "./event-entry";
@@ -197,6 +197,8 @@ function ThreadBody({
         return <ChangeEntry who={e.who} text={e.text} at={e.at} />;
       case "command":
         return <CommandRow row={e.row} arrived={e.arrived || undefined} />;
+      case "separator":
+        return <MovedLine row={e.row} />;
       case "turn":
         return <AgentTurn agentName={who} state={e.state} failed={e.failed} took={e.took} parts={e.parts} draw={part} />;
     }

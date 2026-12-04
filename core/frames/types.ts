@@ -83,6 +83,12 @@ export interface MacAccountView extends AccountView {
   mac_name: string;
 }
 
+export interface PendingSwitchView {
+  from: string;
+  to: string;
+  at: string;
+}
+
 export interface ChatState {
   agent_id: string;
   conversation_id: string;
@@ -91,6 +97,7 @@ export interface ChatState {
   cwd: string | null;
   streaming?: { text: string; at: string | null } | null;
   engine?: ChatEngineView | null;
+  pending_switch?: PendingSwitchView | null;
   suggestions?: Suggestion[];
   reply_proposals?: ReplyProposal[];
   links?: ChatLink[];

@@ -284,8 +284,17 @@ every chat gets, the chats, then the mods.
     `daemon/chat-events.ts`).** `DaemonChats` runs chats for the mod's chat frames: open, send, steer, abort, approve,
     answer, models, agents, providers, the passes, memory and skills. It finds each chat's engine and hands every
     per-chat call to it through one interface (`Engine`), with two adapters: `LokiEngine` on pi-durable, and `AcpEngine`
-    (item 14). `DaemonChats` keeps only the rules about which engine a chat runs on: chosen before the first message,
-    fixed after it. On loki's engine, a message sent while the chat is busy waits its turn, or with `steer` joins it;
+    (item 14). `DaemonChats` serializes mutating per-chat operations (`model`, `open` with a mode, `send`, `sendHeld`,
+    `deliver`, `command`, `folder`, `exportChat`) on one per-chat queue and enforces engine-switch rules
+    (`engineSwitchRefused`): any eligible idle chat can switch in place between loki and any ACP agent, while busy,
+    hidden, pass, helper, read-only or advisor chats refuse cross-harness switches. Switches on started chats stage
+    `ChatInfo.pending_switch` (coalescing `A -> B -> C` and cancelling `A -> B -> A` cleanly without closing the origin
+    session), map permission modes conservatively via `effectivePermissionMode` and `acpModeFor` in `core/chat-links.ts`,
+    and commit on the first post-switch turn (or before paired-Mac export for `ACP -> loki`): `LokiEngine` resets its
+    active model context (`pi.reset`) and MCP filter, appends a UI-only `loki.branch` switch divider (`<loki-switched/>`),
+    closes the deferred origin ACP session, sets `ChatInfo.switched = true` (which activates `historyExtension` without
+    touching `compactedSince`), and delivers a one-shot minimal handoff naming the stored row range. On loki's engine, a
+    message sent while the chat is busy waits its turn, or with `steer` joins it;
     pi-durable's events become loki's chat events and are pushed to every socket. `ChatProjection` keeps a synchronous
     view of every chat (its details and its entries as thread steps), kept current from each store's commits. It exists
     because the mod asks about chats often and needs an answer at once (the chat list, the Flow, a thread's page,
@@ -306,7 +315,12 @@ every chat gets, the chats, then the mods.
     its engine is `AcpEngine` (`daemon/acp/engine.ts`), which hands its send, stop, mode, model and commands to
     `AcpChats` (`chats.ts`). Each agent is one process (`process.ts`, on `@agentclientprotocol/sdk`, started on first
     use and again after it exits), offered no files or terminals; each chat is a session on it, resumed or loaded
-    again after a restart (`resumeSession` / `loadSession`) and closed when leaving an ACP engine (`closeSession`). What
+    again after a restart (`resumeSession` / `loadSession`) and closed when leaving an ACP engine (`closeSession`). On a
+    cross-harness switch, `AcpChats` defers the idle origin session so cancelling before sending restores it losslessly;
+    on the first post-switch turn it opens a fresh target session (enforcing mapped cold permission modes fail-closed),
+    closes the deferred origin session and revokes only that origin agent's `LokiTools` bearer token, appends a
+    `loki.branch` switch divider before `pi.user`, delivers a one-shot minimal handoff (or an honest notice when the
+    agent lacks HTTP MCP support), and clears `pending_switch` only after `proc.prompt()` resolves cleanly. What
     the agent reports (`session/update`) becomes chat events and, as each message completes, `pi.user`,
     `pi.assistant`, `pi.tool-result` and `pi.compaction` entries in the chat's own store, written without pi
     (`AgentStore.appendEntries`), so the projection, the Flow, history and the passes read it as any chat; its reported

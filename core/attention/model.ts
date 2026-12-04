@@ -87,6 +87,7 @@ export interface Live {
 }
 
 import { askQuestions, type AskQuestion } from "./content.ts";
+import type { PendingSwitchView } from "../frames/types.ts";
 
 export interface AttentionItem extends ConversationInfo {
   status: AttentionStatus;
@@ -211,8 +212,8 @@ export type ChatEvent =
   | { kind: "approval"; request_id: string; tool_name: string; input: unknown; allow_always?: boolean }
   /** The agent asks you questions (a question card), answered with the input filled in. */
   | { kind: "question"; request_id: string; input: unknown }
-  /** The chat's permission mode, folder or engine, as the backend has them now. */
-  | { kind: "device"; mode?: string; cwd?: string; engine?: ChatEngineView | null }
+  /** The chat's permission mode, folder, engine or pending harness switch, as the backend has them now. */
+  | { kind: "device"; mode?: string | null; cwd?: string; engine?: ChatEngineView | null; pending_switch?: PendingSwitchView | null }
   /** Whether the chat is running, idle, or waiting on an approval. */
   | { kind: "loop"; state: "running" | "idle" | "approval" }
   /** A piece of the thread: a message, a streamed piece of the reply, a call, an approval, a result. */
@@ -256,7 +257,10 @@ export function applyChatEvent(l: Live, e: ChatEvent, now = new Date().toISOStri
       return { changed: true, userSpoke: false };
     case "device": {
       let changed = false;
-      if (e.mode && e.mode !== l.mode) {
+      if (e.mode === null && l.mode !== undefined) {
+        delete l.mode;
+        changed = true;
+      } else if (e.mode && e.mode !== l.mode) {
         l.mode = e.mode;
         changed = true;
       }
@@ -266,6 +270,9 @@ export function applyChatEvent(l: Live, e: ChatEvent, now = new Date().toISOStri
       }
       if (e.engine !== undefined && JSON.stringify(e.engine) !== JSON.stringify(l.engine ?? null)) {
         l.engine = e.engine;
+        changed = true;
+      }
+      if (e.pending_switch !== undefined && l.thread.setPendingSwitch(e.pending_switch)) {
         changed = true;
       }
       return { changed, userSpoke: false };

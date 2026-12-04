@@ -3,8 +3,10 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  acpModeFor,
   CHAT_LINK_MESSAGES_PER_HOUR,
   allows,
+  effectivePermissionMode,
   expiresAt,
   linkAnswers,
   linkAskOf,
@@ -96,6 +98,47 @@ describe("the link rules", () => {
         expect(stricterMode(a, b)).toBe(loosest === a ? b : a);
         expect(looserThan(a, b)).toBe(PERMISSION_MODES.indexOf(a) > PERMISSION_MODES.indexOf(b));
       }
+  });
+
+  test("effectivePermissionMode fails closed for unknown strings while keeping unset loki unrestricted", () => {
+    expect(effectivePermissionMode(null, false)).toBe("unrestricted");
+    expect(effectivePermissionMode(undefined, false)).toBe("unrestricted");
+    expect(effectivePermissionMode("strict", false)).toBe("strict");
+    expect(effectivePermissionMode("plan", false)).toBe("strict");
+    expect(effectivePermissionMode("plan", true)).toBe("strict");
+    expect(effectivePermissionMode("default", true)).toBe("standard");
+    expect(effectivePermissionMode("accept-edits", true)).toBe("acceptEdits");
+    expect(effectivePermissionMode("allowAll", true)).toBe("unrestricted");
+    expect(effectivePermissionMode(null, true)).toBe("strict");
+    expect(effectivePermissionMode("custom-unknown", true)).toBe("strict");
+  });
+
+  test("acpModeFor maps conservatively across ACP harnesses without silently escalating (Covers AE7)", () => {
+    const claude = [{ id: "default" }, { id: "acceptEdits" }, { id: "plan" }, { id: "bypassPermissions" }, { id: "dontAsk" }];
+    expect(acpModeFor("strict", claude)).toBe("plan");
+    expect(acpModeFor("standard", claude)).toBe("default");
+    expect(acpModeFor("acceptEdits", claude)).toBe("acceptEdits");
+    expect(acpModeFor("unrestricted", claude)).toBe("bypassPermissions");
+
+    const muse = [{ id: "allowAll" }, { id: "promptUnmatched" }, { id: "onRequest" }, { id: "denyUnmatched" }];
+    expect(acpModeFor("strict", muse)).toBe("denyUnmatched");
+    expect(acpModeFor("standard", muse)).toBe("promptUnmatched");
+    expect(acpModeFor("acceptEdits", muse)).toBe("promptUnmatched");
+    expect(acpModeFor("unrestricted", muse)).toBe("allowAll");
+
+    const cursor = [{ id: "agent" }, { id: "ask" }, { id: "plan" }];
+    expect(acpModeFor("strict", cursor)).toBe("plan");
+    expect(acpModeFor("standard", cursor)).toBe("agent");
+    expect(acpModeFor("unrestricted", cursor)).toBe("agent");
+
+    // AE7: strict -> [default, bypassPermissions] selects default, never bypassPermissions or acceptEdits.
+    expect(acpModeFor("strict", [{ id: "default" }, { id: "bypassPermissions" }])).toBe("default");
+    expect(acpModeFor("strict", [{ id: "acceptEdits" }, { id: "bypassPermissions" }])).toBeNull();
+    expect(acpModeFor("standard", [{ id: "acceptEdits" }, { id: "bypassPermissions" }])).toBeNull();
+    expect(acpModeFor("strict", [{ id: "bypassPermissions" }])).toBeNull();
+    expect(acpModeFor("strict", [])).toBeNull();
+    expect(acpModeFor("standard", [{ id: "custom-a" }, { id: "custom-b" }])).toBeNull();
+    expect(acpModeFor("unrestricted", [{ id: "custom-a" }, { id: "custom-b" }])).toBe("custom-a");
   });
 
   test("the card's answers go out and come back as the person picked them; anything else is a deny", () => {

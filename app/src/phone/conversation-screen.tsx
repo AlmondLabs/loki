@@ -49,6 +49,7 @@ export interface ThreadView {
   question: PendingQuestion | null;
   error: string | null;
   engine?: ChatEngineView | null;
+  mode?: string | null;
   older?: (() => void) | null;
   loadFailed?: (() => void) | null;
   loadStep?: (row: number) => Promise<WholeRow | null>;
@@ -200,6 +201,7 @@ export function ConversationScreen({
               model,
               reasoningEffort,
               engine: view.engine ?? null,
+              mode: view.mode ?? null,
               approval: view.pending,
               question: view.question,
               older: view.older ?? null,

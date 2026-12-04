@@ -29,6 +29,7 @@ function daemon(rows: Array<ConversationInfo & Digest> = [row("c1", "2026-10-29T
   let hear: (rt: Runtime, events: ChatEvent[]) => void = () => {};
   let reopened: () => void = () => {};
   const sent: string[] = [];
+  const sentContexts: Array<string | undefined> = [];
   const started: string[] = [];
   const settled: string[][] = [];
   const answers = { approval: true, fails: null as string | null, noList: false };
@@ -99,7 +100,8 @@ function daemon(rows: Array<ConversationInfo & Digest> = [row("c1", "2026-10-29T
       ]),
     isSubscribed: (rt: Runtime) => started.includes(rt.conversation_id),
     runtimeStart: (rt: Runtime) => Promise.resolve(void started.push(rt.conversation_id)),
-    sendUserMessage: (_rt: Runtime, text: string) => (answers.fails ? Promise.reject(new Error(answers.fails)) : Promise.resolve(void sent.push(text))),
+    sendUserMessage: (_rt: Runtime, text: string, _images?: unknown, context?: string) =>
+      answers.fails ? Promise.reject(new Error(answers.fails)) : Promise.resolve(void (sent.push(text), sentContexts.push(context))),
     resendOutside: (accountId: string, threadId: string, outboxId: string) =>
       answers.fails
         ? Promise.reject(new Error(answers.fails))
@@ -126,6 +128,7 @@ function daemon(rows: Array<ConversationInfo & Digest> = [row("c1", "2026-10-29T
     host,
     settled,
     sent,
+    sentContexts,
     started,
     answers,
     updates,
@@ -651,5 +654,24 @@ describe("the chat store (plan 052)", () => {
     // Archiving or dropping the parent chat prunes child subagent keys as well.
     await d.store.archiveConversation("c1", true, undefined, "ada");
     expect(d.store.threadRows("ada", worker.conversation_id)).toBeUndefined();
+  });
+
+  test("switching a chat's harness clears cached env notes so desk and label context re-attaches on the next send", async () => {
+    const d = daemon();
+    await flush();
+    const env = { desk: "desk-1", labels: ["Urgent"] };
+    d.store.send(ADA, "first", [], env);
+    await flush();
+    d.store.send(ADA, "second", [], env);
+    await flush();
+    expect(d.sentContexts[0]).toContain("desk-1");
+    expect(d.sentContexts[0]).toContain("Urgent");
+    expect(d.sentContexts[1]).toBeUndefined();
+
+    d.events({ kind: "device", engine: ENGINE });
+    d.store.send(ADA, "after switch", [], env);
+    await flush();
+    expect(d.sentContexts[2]).toContain("desk-1");
+    expect(d.sentContexts[2]).toContain("Urgent");
   });
 });

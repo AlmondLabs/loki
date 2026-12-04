@@ -1,4 +1,5 @@
-import { extractHarnessEvents, messageFiles, stripHarnessMarkup, toolCall, withResult, type HarnessEvent } from "../harness.ts";
+import { extractHarnessEvents, messageFiles, stripHarnessMarkup, switchedText, toolCall, withResult, type HarnessEvent } from "../harness.ts";
+import type { PendingSwitchView } from "../frames/types.ts";
 import { THOUGHT_MAX, type FileRef, type TranscriptRow } from "./transcript.ts";
 
 /** One thing the harness reported, in the shape every source is parsed into. `at` is when it was written, null when unknown. */
@@ -60,12 +61,13 @@ const COMPACTION_FAILED_TEXT = "compaction failed";
 
 const withoutImageMarks = (text: string) => text.replace(/(^|\n)\[image\](?=\n|$)/g, "").trim();
 
-const pairKey = (r: TranscriptRow) => `${r.role}\u0000${r.role === "user" ? withoutImageMarks(r.text) : r.text}`;
+const pairKey = (r: TranscriptRow) => `${r.role}\u0000${r.event ?? ""}\u0000${r.role === "user" ? withoutImageMarks(r.text) : r.text}\u0000${r.summary ?? ""}`;
 
 const pending = (r: TranscriptRow) => r.queued === true || (r.role === "event" && (r.summary === RUNNING || r.summary === COMPACTING));
 
 const sameRow = (a: TranscriptRow, b: TranscriptRow) =>
   a.role === b.role &&
+  a.event === b.event &&
   a.text === b.text &&
   a.summary === b.summary &&
   a.detail === b.detail &&
@@ -83,6 +85,7 @@ const sameValue = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === J
 
 const samePageRow = (a: TranscriptRow, b: TranscriptRow) =>
   a.role === b.role &&
+  a.event === b.event &&
   a.text === b.text &&
   a.summary === b.summary &&
   a.detail === b.detail &&
@@ -142,6 +145,8 @@ export class ThreadModel {
   private readonly echoes: string[] = [];
   private readonly shown = new WeakMap<TranscriptRow, TranscriptRow>();
   private streamingRow: TranscriptRow | null = null;
+  private pendingSwitch: PendingSwitchView | null = null;
+  private pendingSwitchRow: TranscriptRow | null = null;
   private drawn: { revision: number; rows: TranscriptRow[] | undefined } | null = null;
   revision = 0;
 
@@ -164,9 +169,42 @@ export class ThreadModel {
     return this.drawn.rows;
   }
 
+  setPendingSwitch(next: PendingSwitchView | null): boolean {
+    const same =
+      this.pendingSwitch === next ||
+      (this.pendingSwitch !== null &&
+        next !== null &&
+        this.pendingSwitch.from === next.from &&
+        this.pendingSwitch.to === next.to &&
+        this.pendingSwitch.at === next.at);
+    if (same) return false;
+    this.pendingSwitch = next ? { ...next } : null;
+    this.pendingSwitchRow = null;
+    this.touch();
+    return true;
+  }
+
   private draw(): TranscriptRow[] | undefined {
     if (this.history === null && !this.tail.length && !this.streamingText) return undefined;
+    const historyLen = this.history?.length ?? 0;
     const out = [...(this.history ?? []), ...this.tail.map((r) => this.copyOf(r))];
+    if (this.pendingSwitch) {
+      let row = this.pendingSwitchRow;
+      if (!row) {
+        row = {
+          role: "event",
+          event: "switched",
+          text: switchedText(this.pendingSwitch.from, this.pendingSwitch.to),
+          summary: null,
+          detail: null,
+          ...rowAt(this.pendingSwitch.at),
+        };
+        this.pendingSwitchRow = row;
+      }
+      const echoAt = this.firstEchoIndex();
+      if (echoAt >= 0) out.splice(historyLen + echoAt, 0, row);
+      else out.push(row);
+    }
     if (this.streamingText) {
       const at = this.streamingAt ?? undefined;
       let row = this.streamingRow;
@@ -479,7 +517,10 @@ export class ThreadModel {
     const text = images.length ? withoutImageMarks(typed) : typed;
     const files = messageFiles(raw);
     if (!text && !files.length && !images.length) {
-      for (const row of [...before, ...after]) this.push(row);
+      for (const row of [...before, ...after]) {
+        if (row.event === "switched") this.insertBefore(this.firstEchoIndex(), [row]);
+        else this.push(row);
+      }
       return { changed: events.length > 0, spoke: null };
     }
     this.settle(at);
@@ -507,6 +548,15 @@ export class ThreadModel {
       return true;
     }
     return false;
+  }
+
+  private firstEchoIndex(): number {
+    let earliest = -1;
+    for (const key of this.echoes) {
+      const i = this.shownSend(key);
+      if (i >= 0 && (earliest < 0 || i < earliest)) earliest = i;
+    }
+    return earliest;
   }
 
   private shownSend(key: string): number {

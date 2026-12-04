@@ -69,13 +69,13 @@ export function matchCommands(commands: readonly CommandHit[], typed: string): C
 
 export function matchModels(models: SharedModels | null, typed: string): SwitchRow[] {
   if (!models?.entries || !typed) return [];
-  return switcherGroups(models.entries, models.current, models.started, typed)
+  return switcherGroups(models.entries, models.current, models.busy, typed)
     .flatMap((g) => g.rows)
     .filter((r) => !r.off)
     .slice(0, MODELS_MAX);
 }
 
-const EMPTY_SOURCE: SwitchSource = { entries: null, current: null, currentEffort: null, started: false, usual: [], pick: () => {} };
+const EMPTY_SOURCE: SwitchSource = { entries: null, current: null, currentEffort: null, busy: false, usual: [], pick: () => {} };
 
 export function SearchSheet({
   sources,

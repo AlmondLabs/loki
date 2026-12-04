@@ -18,18 +18,20 @@ import { isReasoningEffort, type ModelEntry, type ReasoningEffort } from "../cor
 import { readLocalAgent } from "../mod/agents.ts";
 import type { ChatBackend } from "../mod/frames/chat.ts";
 import type { Approvals } from "./approvals.ts";
-import { engineMoveRefused, type Delivery, type Engine, type EngineChat } from "./engine.ts";
+import { acpModeFor, effectivePermissionMode, looserThan, lokiModeOf, stricterMode, UNKNOWN_CAP, type PermissionMode } from "../core/chat-links.ts";
+import { isWriterChat } from "../core/learn/model.ts";
+import { engineSwitchRefused, pendingSwitchView, type Delivery, type Engine, type EngineChat } from "./engine.ts";
+import type { ChatHistory } from "./history-tools.ts";
 import { LokiEngine, modelRef } from "./loki-engine.ts";
 import { keyedQueue } from "../core/serial.ts";
 import { messageOf } from "../core/errors.ts";
-import { looserThan, lokiModeOf, modeOf, stricterMode, UNKNOWN_CAP, type PermissionMode } from "../core/chat-links.ts";
 import { AcpEngine } from "./acp/engine.ts";
 import type { Providers } from "./providers.ts";
 import type { PassRunner } from "./passes.ts";
 import type { McpTools } from "./mcp/index.ts";
 import type { PassState } from "./passes-state.ts";
 import { editMemoryFile, isDoctorChat, isReflectionChat, revertMemoryCommit } from "./memory.ts";
-import type { AgentStore, ChatInfo } from "./kernel/index.ts";
+import type { AgentStore, ChatEngine, ChatInfo, PendingSwitch } from "./kernel/index.ts";
 import { LabelColors, type LabelColorsSnapshot } from "./labels.ts";
 import { exportChat, importChat, type MoveNames, type MovedChat } from "./chat-move.ts";
 import type { BackgroundTasks } from "./background.ts";
@@ -54,6 +56,7 @@ interface Deps {
   mcp?: McpTools;
   mods: ModRegistry;
   models: Models;
+  history?: ChatHistory;
   acp?: AcpChats;
   labelsFile?: string;
   nameImage?: ImageNamer;
@@ -96,7 +99,11 @@ export class DaemonChats implements ChatBackend {
     this.deps = deps;
     this.colors = new LabelColors(deps.labelsFile);
     const push = (agentId: string, conversationId: string, events: ChatEvent[]) => this.push(agentId, conversationId, events);
-    this.loki = new LokiEngine({ ...deps, push });
+    this.loki = new LokiEngine({
+      ...deps,
+      push,
+      closeAcpOrigin: (agentId, conversationId, engine) => deps.acp?.closeSession(agentId, conversationId, engine) ?? Promise.resolve(),
+    });
     this.acpEngine = deps.acp ? new AcpEngine({ acp: deps.acp, context: deps.context, push }) : null;
     deps.stores.onOpen((agentId) => this.loki.forgetAgent(agentId));
   }
@@ -138,12 +145,26 @@ export class DaemonChats implements ChatBackend {
     return { c: { agentId, conversationId, store, chat, engine: onAcp?.saved ?? null }, engine: onAcp?.engine ?? this.loki };
   }
 
+  private chatKey(agentId: string, conversationId: string): string {
+    return `${agentId}\u0000${conversationId}`;
+  }
+
   async open(agentId: string, conversationId: string, mode: string | null = null): Promise<ChatState> {
-    const { c, engine } = await this.resolve(agentId, conversationId);
-    const state = await engine.open(c, mode);
-    const waiting = this.deps.approvals.waitingIn(agentId, conversationId);
-    if (waiting.length) queueMicrotask(() => this.push(agentId, conversationId, waiting));
-    return state;
+    const run = async (): Promise<ChatState> => {
+      const { c, engine } = await this.resolve(agentId, conversationId);
+      const state = await engine.open(c, mode);
+      if (mode !== null) {
+        const info = await c.store.chatInfo(c.chat.id, this.deps.context);
+        if (info?.pending_switch) {
+          const level = effectivePermissionMode(mode, c.engine !== null);
+          await c.store.updateChat(conversationId, { pending_switch: { ...info.pending_switch, mode_level: level } }, this.deps.context);
+        }
+      }
+      const waiting = this.deps.approvals.waitingIn(agentId, conversationId);
+      if (waiting.length) queueMicrotask(() => this.push(agentId, conversationId, waiting));
+      return state;
+    };
+    return mode !== null ? this.capped(this.chatKey(agentId, conversationId), run) : run();
   }
 
   approve(p: PayloadOf<"chat_approve">): Promise<boolean> {
@@ -216,27 +237,27 @@ export class DaemonChats implements ChatBackend {
     const { c } = await this.resolve(agentId, conversationId);
     if (c.engine) return lokiModeOf((await this.acp.state(agentId, conversationId)).mode, true);
     const info = await c.store.chatInfo(c.chat.id, this.deps.context);
-    const own = modeOf(info?.mode);
+    const own = effectivePermissionMode(info?.mode, false);
     return info?.turn_cap ? stricterMode(own, lokiModeOf(info.turn_cap, false)) : own;
   }
 
   async sendHeld(p: PayloadOf<"chat_send">, cap: PermissionMode | null): Promise<string | null> {
-    const { c, engine } = await this.resolve(p.agent_id, p.conversation_id);
-    if (c.engine) {
-      // Outside (ACP): an agent's mode cannot be lowered for one turn, so a chat whose mode has more power is refused instead.
-      const mode = lokiModeOf((await this.acp.state(p.agent_id, p.conversation_id)).mode, true);
-      if (looserThan(mode, cap ?? UNKNOWN_CAP))
-        return "that chat runs in a mode with more power than the chat that sent this: lower its mode, or ask the person";
-      await engine.send(c, p);
-      return null;
-    }
-    await this.capped(`${p.agent_id}\u0000${p.conversation_id}`, async () => {
+    return this.capped(this.chatKey(p.agent_id, p.conversation_id), async () => {
+      const { c, engine } = await this.resolve(p.agent_id, p.conversation_id);
+      if (c.engine) {
+        // Outside (ACP): an agent's mode cannot be lowered for one turn, so a chat whose mode has more power (or is unresolved) is refused instead.
+        const mode = lokiModeOf((await this.acp.state(p.agent_id, p.conversation_id)).mode, true);
+        if (looserThan(mode, cap ?? UNKNOWN_CAP))
+          return "that chat runs in a mode with more power than the chat that sent this: lower its mode, or ask the person";
+        await engine.send(c, p);
+        return null;
+      }
       const held = (await c.store.chatInfo(c.chat.id, this.deps.context))?.turn_cap;
       const next = held ? stricterMode(lokiModeOf(held, false), cap) : (cap ?? UNKNOWN_CAP);
       await c.store.updateChat(p.conversation_id, { turn_cap: next }, this.deps.context);
       await engine.send(c, p);
+      return null;
     });
-    return null;
   }
 
   answer(p: PayloadOf<"chat_answer">): boolean {
@@ -265,13 +286,13 @@ export class DaemonChats implements ChatBackend {
   }
 
   async send(p: PayloadOf<"chat_send">): Promise<boolean> {
-    const { c, engine } = await this.resolve(p.agent_id, p.conversation_id);
-    void this.maybeAutoTitle(p.agent_id, p.conversation_id, p.text, c);
-    await this.capped(`${p.agent_id}\u0000${p.conversation_id}`, async () => {
+    await this.capped(this.chatKey(p.agent_id, p.conversation_id), async () => {
+      const { c, engine } = await this.resolve(p.agent_id, p.conversation_id);
+      void this.maybeAutoTitle(p.agent_id, p.conversation_id, p.text, c);
       await this.uncap(c, engine);
       await engine.send(c, p);
+      if ((await c.store.chatInfo(c.chat.id, this.deps.context))?.draft) await c.store.updateChat(p.conversation_id, { draft: null }, this.deps.context);
     });
-    if ((await c.store.chatInfo(c.chat.id, this.deps.context))?.draft) await c.store.updateChat(p.conversation_id, { draft: null }, this.deps.context);
     return true;
   }
 
@@ -330,8 +351,10 @@ export class DaemonChats implements ChatBackend {
   }
 
   async deliver(agentId: string, conversationId: string, text: string, whenBusy: "steer" | "followUp" = "followUp"): Promise<Delivery | null> {
-    const { c, engine } = await this.resolve(agentId, conversationId);
-    return engine.deliver(c, `${text}\n\n${daemonTimeReminder(new Date((this.deps.now ?? Date.now)()))}`, whenBusy);
+    return this.capped(this.chatKey(agentId, conversationId), async () => {
+      const { c, engine } = await this.resolve(agentId, conversationId);
+      return engine.deliver(c, `${text}\n\n${daemonTimeReminder(new Date((this.deps.now ?? Date.now)()))}`, whenBusy);
+    });
   }
 
   async abort(agentId: string, conversationId: string): Promise<void> {
@@ -392,8 +415,10 @@ export class DaemonChats implements ChatBackend {
   }
 
   async folder(agentId: string, conversationId: string, cwd: string): Promise<ChatState> {
-    const { c, engine } = await this.resolve(agentId, conversationId);
-    return engine.folder(c, cwd);
+    return this.capped(this.chatKey(agentId, conversationId), async () => {
+      const { c, engine } = await this.resolve(agentId, conversationId);
+      return engine.folder(c, cwd);
+    });
   }
 
   async readFile(p: PayloadOf<"chat_file_read">): Promise<Replies["chat_file"]> {
@@ -426,21 +451,192 @@ export class DaemonChats implements ChatBackend {
     return readChatFile({ requestedPath: p.path, cwd, allowedRoots, referencedPaths });
   }
 
+  private isIneligibleForSwitch(conversationId: string, info: Readonly<ChatInfo>): boolean {
+    return (
+      info.hidden ||
+      info.read_only === true ||
+      info.helper_for !== undefined ||
+      info.subagent_for !== undefined ||
+      isSubagentChat(conversationId) ||
+      isReflectionChat(conversationId) ||
+      isDoctorChat(conversationId) ||
+      conversationId.startsWith("advisor-") ||
+      isWriterChat(conversationId)
+    );
+  }
+
   async model(p: PayloadOf<"chat_model">): Promise<void> {
-    const { c, engine: from } = await this.resolve(p.agent_id, p.conversation_id);
-    const wanted = acpHandle(p.handle);
-    if (wanted && !this.acp.agent(wanted.agent)) throw new Error(`no ACP agent named ${wanted.agent}`);
-    const to = wanted ? this.acpEngine : this.loki;
-    if (!to) throw new Error("ACP agents are not running in this daemon");
-    const started = await this.started(c.chat);
-    const refused = engineMoveRefused(c.engine, wanted?.agent ?? null, started);
-    if (refused) throw new Error(refused);
-    if (from !== to) await from.leave(c);
-    await to.setModel(c, p, started);
-    if (isSubagentChat(p.conversation_id)) this.deps.subagents?.modelChanged(p.agent_id, p.conversation_id, p.handle);
-    else if (isMainChat(p.conversation_id) && !wanted && readLocalAgent(p.agent_id, this.deps.backendDir)) {
-      await this.updateAgent({ agent_id: p.agent_id, name: undefined, description: undefined, model: p.handle, home_mac: undefined });
+    await this.capped(this.chatKey(p.agent_id, p.conversation_id), async () => {
+      const { c, engine: from } = await this.resolve(p.agent_id, p.conversation_id);
+      const info = await c.store.chatInfo(c.chat.id, this.deps.context);
+      if (!info) throw new Error(`no chat ${p.conversation_id} for ${p.agent_id}`);
+      const wanted = acpHandle(p.handle);
+      if (wanted && !this.acp.agent(wanted.agent)) throw new Error(`no ACP agent named ${wanted.agent}`);
+      const to = wanted ? this.acpEngine : this.loki;
+      if (!to) throw new Error("ACP agents are not running in this daemon");
+      const fromAgent = c.engine?.agent ?? null;
+      const toAgent = wanted?.agent ?? null;
+      const crossHarness = fromAgent !== toAgent;
+      const busy = await from.busy(c);
+      const refused = engineSwitchRefused(c.engine, toAgent, { busy, ineligible: this.isIneligibleForSwitch(p.conversation_id, info) });
+      if (refused) throw new Error(refused);
+      const started = await this.started(c.chat);
+
+      if (!crossHarness) {
+        await to.setModel(c, p, started);
+      } else if (!started) {
+        await this.switchUnstarted(c, info, from, wanted, p);
+      } else {
+        await this.switchStarted(c, info, wanted, p);
+      }
+
+      if (isSubagentChat(p.conversation_id)) this.deps.subagents?.modelChanged(p.agent_id, p.conversation_id, p.handle);
+      else if (isMainChat(p.conversation_id) && !wanted && readLocalAgent(p.agent_id, this.deps.backendDir)) {
+        await this.updateAgent({ agent_id: p.agent_id, name: undefined, description: undefined, model: p.handle, home_mac: undefined });
+      }
+    });
+  }
+
+  private async switchUnstarted(
+    c: EngineChat,
+    info: Readonly<ChatInfo>,
+    from: Engine,
+    wanted: { agent: string; model: string } | null,
+    p: PayloadOf<"chat_model">,
+  ): Promise<void> {
+    const currentLevel = effectivePermissionMode(info.mode, c.engine !== null);
+    if (!wanted) {
+      if (!modelRef(p.handle)) throw new Error(`not a model handle: ${p.handle}`);
+      if (c.engine) await this.acp.leave(c.agentId, c.conversationId);
+      await this.loki.setModel(c, p);
+      await c.store.updateChat(c.conversationId, { engine: null, mode: currentLevel, turn_cap: null, pending_switch: null }, this.deps.context);
+      this.push(c.agentId, c.conversationId, [{ kind: "device", engine: null, mode: currentLevel, pending_switch: null }]);
+      return;
     }
+    const next: ChatEngine = { kind: "acp", agent: wanted.agent, model: wanted.model, effort: p.reasoning_effort, session_id: null };
+    const view = this.acp.view(next);
+    const mapped = acpModeFor(currentLevel, view.modes);
+    if (currentLevel !== "unrestricted" && view.modes.length > 0 && mapped === null) {
+      throw new Error(`${view.name} offers no safe mode matching this chat's ${currentLevel} permission level`);
+    }
+    if (c.engine) await this.acp.leave(c.agentId, c.conversationId);
+    else await from.leave(c);
+    // Preserve non-unrestricted canonical floor when cold (empty cached modes) so `AcpChats.session()` enforces it fail-closed on first open.
+    const storedMode = mapped ?? (currentLevel === "unrestricted" ? null : currentLevel);
+    await c.store.updateChat(c.conversationId, { engine: next, mode: storedMode, turn_cap: null, pending_switch: null }, this.deps.context);
+    this.push(c.agentId, c.conversationId, [{ kind: "device", engine: view, mode: mapped, pending_switch: null }]);
+    this.acp.warm(c.agentId, c.conversationId, next);
+  }
+
+  private async switchStarted(
+    c: EngineChat,
+    info: Readonly<ChatInfo>,
+    wanted: { agent: string; model: string } | null,
+    p: PayloadOf<"chat_model">,
+  ): Promise<void> {
+    const fromAgent = c.engine?.agent ?? null;
+    const toAgent = wanted?.agent ?? null;
+    // Once a divider has already been committed (and origin closed), treat a further switch as a fresh transition from the current harness.
+    const existing = info.pending_switch?.divider_committed ? null : (info.pending_switch ?? null);
+
+    if (existing?.from_agent === toAgent) {
+      await this.cancelPendingSwitch(c, existing, wanted, p);
+      return;
+    }
+
+    if (!wanted && !modelRef(p.handle)) throw new Error(`not a model handle: ${p.handle}`);
+
+    const originAgent = existing ? existing.from_agent : fromAgent;
+    const originName = existing ? existing.from_name : fromAgent === null ? "loki" : (this.acp.agent(fromAgent)?.name ?? fromAgent);
+    const originEngine = existing ? existing.from_engine : c.engine;
+    const originMode = existing ? existing.from_mode : (info.mode ?? null);
+    const sourceLevel = existing
+      ? (existing.mode_level ?? effectivePermissionMode(existing.from_mode, existing.from_agent !== null))
+      : effectivePermissionMode(info.mode, fromAgent !== null);
+    const toName = wanted ? (this.acp.agent(wanted.agent)?.name ?? wanted.agent) : "loki";
+    const at = new Date((this.deps.now ?? Date.now)()).toISOString();
+
+    let nextEngine: ChatEngine | null = null;
+    let nextView: ReturnType<AcpChats["view"]> | null = null;
+    let nextMode: string | null = sourceLevel;
+    if (!wanted) {
+      await this.loki.setModel(c, p);
+    } else {
+      nextEngine = { kind: "acp", agent: wanted.agent, model: wanted.model, effort: p.reasoning_effort, session_id: null };
+      nextView = this.acp.view(nextEngine);
+      nextMode = acpModeFor(sourceLevel, nextView.modes);
+    }
+
+    const pending: PendingSwitch = {
+      from_agent: originAgent,
+      from_name: originName,
+      from_engine: originEngine,
+      from_mode: originMode,
+      to_agent: toAgent,
+      to_name: toName,
+      mode_level: sourceLevel,
+      at,
+    };
+    await c.store.updateChat(c.conversationId, { engine: nextEngine, mode: nextMode, turn_cap: null, pending_switch: pending }, this.deps.context);
+
+    // Mutate in-memory session state only after durable commit; defer origin on the first switch, close abandoned intermediate targets.
+    if (!existing) {
+      if (fromAgent !== null) this.deps.acp?.defer(c.agentId, c.conversationId);
+      else await this.loki.leave(c);
+    } else if (c.engine !== null) {
+      await this.deps.acp?.closeSession(c.agentId, c.conversationId, c.engine).catch(() => {});
+    } else {
+      await this.loki.leave(c);
+    }
+
+    this.push(c.agentId, c.conversationId, [{ kind: "device", engine: nextView, mode: nextMode, pending_switch: pendingSwitchView(pending) }]);
+  }
+
+  private async cancelPendingSwitch(
+    c: EngineChat,
+    existing: PendingSwitch,
+    wanted: { agent: string; model: string } | null,
+    p: PayloadOf<"chat_model">,
+  ): Promise<void> {
+    const originLevel = effectivePermissionMode(existing.from_mode, existing.from_agent !== null);
+    const stagedLevel = existing.mode_level ?? originLevel;
+    const capped = stricterMode(originLevel, stagedLevel);
+    const tightened = capped !== originLevel;
+
+    if (!wanted) {
+      if (!modelRef(p.handle)) throw new Error(`not a model handle: ${p.handle}`);
+      await this.loki.setModel(c, p);
+      const restored = tightened ? capped : existing.from_mode;
+      await c.store.updateChat(c.conversationId, { engine: null, mode: restored, turn_cap: null, pending_switch: null }, this.deps.context);
+      if (c.engine) await this.deps.acp?.closeSession(c.agentId, c.conversationId, c.engine).catch(() => {});
+      await this.loki.open(c, null);
+      this.push(c.agentId, c.conversationId, [{ kind: "device", engine: null, mode: effectivePermissionMode(restored, false), pending_switch: null }]);
+      return;
+    }
+
+    const restoredEngine: ChatEngine = {
+      ...(existing.from_engine ?? { kind: "acp", agent: wanted.agent, model: wanted.model, session_id: null }),
+      agent: wanted.agent,
+      model: wanted.model,
+      effort: p.reasoning_effort,
+    };
+    const view = this.acp.view(restoredEngine);
+    const restoredMode = tightened ? acpModeFor(capped, view.modes) : existing.from_mode;
+    if (tightened && !restoredMode) {
+      throw new Error(`cannot switch back to ${view.name}: no safe mode matches your ${capped} permission level`);
+    }
+    if (tightened && restoredMode && restoredMode !== existing.from_mode) {
+      await this.acp.applyDeferredMode(c.agentId, c.conversationId, wanted.agent, restoredMode);
+    }
+    await c.store.updateChat(c.conversationId, { engine: restoredEngine, mode: restoredMode, turn_cap: null, pending_switch: null }, this.deps.context);
+    if (c.engine && c.engine.agent !== wanted.agent) {
+      await this.deps.acp?.closeSession(c.agentId, c.conversationId, c.engine).catch(() => {});
+    } else if (!c.engine) {
+      await this.loki.leave(c);
+    }
+    this.deps.acp?.restore(c.agentId, c.conversationId, wanted.agent);
+    await this.acp.setModel(c.agentId, c.conversationId, wanted.model, p.reasoning_effort).catch(() => {});
+    this.push(c.agentId, c.conversationId, [{ kind: "device", engine: view, mode: restoredMode, pending_switch: null }]);
   }
 
   async models(): Promise<ModelEntry[]> {
@@ -519,7 +715,6 @@ export class DaemonChats implements ChatBackend {
   }
 
   async command(p: PayloadOf<"chat_command">): Promise<{ success: boolean; output: string }> {
-    const { c, engine } = await this.resolve(p.agent_id, p.conversation_id);
     switch (p.command) {
       case "reflect":
         if (!this.deps.passes) return { success: false, output: "reflection is not running" };
@@ -534,7 +729,10 @@ export class DaemonChats implements ChatBackend {
         return { success: r.outcome !== "failed" && r.outcome !== "skipped", output: `${r.report}${tail}` };
       }
       default:
-        return engine.command(c, p);
+        return this.capped(this.chatKey(p.agent_id, p.conversation_id), async () => {
+          const { c, engine } = await this.resolve(p.agent_id, p.conversation_id);
+          return engine.command(c, p);
+        });
     }
   }
 
@@ -577,15 +775,19 @@ export class DaemonChats implements ChatBackend {
   }
 
   async exportChat(agentId: string, chatId: string): Promise<{ chat: MovedChat | null; busy: boolean }> {
-    if (await this.busy(agentId, chatId)) return { chat: null, busy: true };
-    const store = await this.deps.stores.get(agentId);
-    const schedules = (this.deps.schedules?.list() ?? []).filter((t) => t.status === "active" && t.agent_id === agentId && t.conversation_id === chatId);
-    const cursors: Record<string, number> = {};
-    for (const job of ["reflection", "learn"] as const) {
-      const at = this.deps.passes?.state.cursor(job, agentId, chatId);
-      if (at !== undefined) cursors[job] = at;
-    }
-    return { chat: await exportChat(store, agentId, chatId, { schedules, cursors }, this.deps.context), busy: false };
+    return this.capped(this.chatKey(agentId, chatId), async () => {
+      if (await this.busy(agentId, chatId)) return { chat: null, busy: true };
+      const found = await this.find(agentId, chatId);
+      if (found && !found.c.engine) await this.loki.flushPendingSwitch(found.c);
+      const store = await this.deps.stores.get(agentId);
+      const schedules = (this.deps.schedules?.list() ?? []).filter((t) => t.status === "active" && t.agent_id === agentId && t.conversation_id === chatId);
+      const cursors: Record<string, number> = {};
+      for (const job of ["reflection", "learn"] as const) {
+        const at = this.deps.passes?.state.cursor(job, agentId, chatId);
+        if (at !== undefined) cursors[job] = at;
+      }
+      return { chat: await exportChat(store, agentId, chatId, { schedules, cursors }, this.deps.context), busy: false };
+    });
   }
 
   async importChat(moved: MovedChat, names?: MoveNames): Promise<boolean> {

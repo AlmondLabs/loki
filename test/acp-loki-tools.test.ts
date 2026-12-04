@@ -68,7 +68,7 @@ async function setup(make: (store: AgentStore, conversationId: string) => Promis
     await stores.closeAll();
     rmSync(dir, { recursive: true, force: true });
   });
-  return { tools, conversationId };
+  return { tools, store, conversationId };
 }
 
 async function connect(server: { url: string; headers: Array<{ name: string; value: string }> }) {
@@ -383,5 +383,18 @@ describe("loki's tools for a chat on an ACP agent (plan 044)", () => {
     });
     expect(cleared.isError).not.toBe(true);
     expect(goalsStore.get(goal.id)?.lead_habit).toBeNull();
+  });
+
+  test("an ACP-agent-scoped LokiTools token is rejected once the chat switches to another harness", async () => {
+    const { tools, store, conversationId } = await setup();
+    await store.updateChat(conversationId, { engine: { kind: "acp", agent: "claude", model: "default", session_id: null } }, ctx);
+    const claude = await connect(http(tools.serverFor("ada", conversationId, undefined, "claude") ?? undefined));
+    const ok = await claude.callTool({ name: "whoami", arguments: {} });
+    expect(ok.isError).not.toBe(true);
+
+    // Switching the chat to another harness invalidates the old harness's token even before revocation.
+    await store.updateChat(conversationId, { engine: { kind: "acp", agent: "muse", model: "default", session_id: null } }, ctx);
+    const rejected = await claude.callTool({ name: "whoami", arguments: {} });
+    expect(rejected.isError).toBe(true);
   });
 });

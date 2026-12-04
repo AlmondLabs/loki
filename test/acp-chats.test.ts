@@ -14,7 +14,9 @@ import { AgentStore } from "../daemon/kernel/index.ts";
 import { StoreManager } from "../daemon/kernel/stores.ts";
 import { ModRegistry } from "../daemon/mods/registry.ts";
 import { AcpChats, type AcpChatsDeps } from "../daemon/acp/chats.ts";
+import { LokiTools } from "../daemon/acp/loki-tools.ts";
 import { acpHandle, AGY, CLAUDE_CODE, commandFound, CURSOR, MUSE, readAcpAgents, writeAcpAgents, type AcpAgentConfig } from "../daemon/acp/agents.ts";
+import { NO_HISTORY_TOOLS_NOTE } from "../core/harness.ts";
 import { entrySteps } from "../core/attention/pi-steps.ts";
 import { foldSteps } from "../core/attention/thread.ts";
 import type { ChatEvent } from "../core/attention/model.ts";
@@ -37,9 +39,11 @@ afterEach(async () => {
 
 function setup(
   opts: {
+    agents?: AcpAgentConfig[];
     systemPrompt?: (agentId: string, withTools: boolean) => string | null;
     env?: Record<string, string>;
     mcpServers?: AcpChatsDeps["mcpServers"];
+    forgetChatAgent?: AcpChatsDeps["forgetChatAgent"];
     allowedTools?: AcpChatsDeps["allowedTools"];
     passServer?: AcpChatsDeps["passServer"];
     openUrl?: AcpChatsDeps["openUrl"];
@@ -66,10 +70,11 @@ function setup(
       stores,
       approvals,
       context: ctx,
-      agents: () => [{ ...FAKE, ...(opts.env ? { env: opts.env } : {}), ...(opts.authMethod ? { auth_method: opts.authMethod } : {}) }],
+      agents: () => opts.agents ?? [{ ...FAKE, ...(opts.env ? { env: opts.env } : {}), ...(opts.authMethod ? { auth_method: opts.authMethod } : {}) }],
       ...(opts.systemPrompt ? { systemPrompt: opts.systemPrompt } : {}),
       mods,
       ...(opts.mcpServers ? { mcpServers: opts.mcpServers } : {}),
+      ...(opts.forgetChatAgent ? { forgetChatAgent: opts.forgetChatAgent } : {}),
       ...(opts.allowedTools ? { allowedTools: opts.allowedTools } : {}),
       ...(opts.passServer ? { passServer: opts.passServer } : {}),
       ...(opts.openUrl ? { openUrl: opts.openUrl } : {}),
@@ -323,7 +328,7 @@ describe("ACP agents (plan 020)", () => {
     expect((await store.chats(ctx)).find((c) => c.id === id)?.engine?.session_id).not.toBe("gone");
   });
 
-  test("the engine is chosen before the first message and fixed after it; the model and mode reach the agent", async () => {
+  test("the engine, model and mode reach the agent; idle started chats can switch back to loki while unknown agents and folder moves still refuse", async () => {
     const s = setup();
     const { conversationId: id } = await s.chats.create("ada", null, null);
     const model = (handle: string) => s.chats.model({ agent_id: "ada", conversation_id: id, handle, reasoning_effort: null });
@@ -335,10 +340,13 @@ describe("ACP agents (plan 020)", () => {
     await s.chats.open("ada", id, "plan");
     await s.say(id, "mode?");
     expect(s.words()).toBe("mode plan, model sonnet");
-    await expect(model("faux/faux-1")).rejects.toThrow(/start a new chat/);
     await expect(model("acp:nobody/x")).rejects.toThrow(/no ACP agent/);
     await expect(s.chats.folder("ada", id, tmpdir())).rejects.toThrow(/folder it started in/);
     expect(await s.chats.command({ agent_id: "ada", conversation_id: id, command: "mode?", args: null })).toMatchObject({ success: true });
+    await until(() => s.events().filter((e) => e.kind === "turn_end").length >= 2);
+    await model("faux/faux-1");
+    expect((await store.chats(ctx)).find((c) => c.id === id)?.engine).toBeNull();
+    expect((await store.chats(ctx)).find((c) => c.id === id)?.mode).toBe("strict");
   });
 
   test("the picker offers the agent before it has run, then the models it offered, kept for the next start", async () => {
@@ -400,7 +408,7 @@ describe("ACP agents (plan 020)", () => {
     const { conversationId: id } = await s.chats.create("ada", null, null);
     await s.chats.model({ agent_id: "ada", conversation_id: id, handle: "acp:fake/default", reasoning_effort: null });
     await s.chats.model({ agent_id: "ada", conversation_id: id, handle: "faux/faux-1", reasoning_effort: null });
-    await until(() => s.acp.models().some((m) => m.reasoning_effort === "medium"));
+    await s.acp.close();
     const { store } = await s.stored(id);
     expect((await store.chats(ctx)).find((c) => c.id === id)?.engine).toBeNull();
   });
@@ -843,5 +851,284 @@ describe("ACP protocol & lifecycle fixes", () => {
     await until(() => s.events().some((e) => e.kind === "turn_end"));
     expect(opened).toEqual(["https://signin.example.com/new"]);
     expect(s.words()).toBe("Hi there");
+  });
+});
+
+describe("in-place ACP harness switching (U4)", () => {
+  const twoAgents = (envA: Record<string, string> = {}, envB: Record<string, string> = {}, envC?: Record<string, string>): AcpAgentConfig[] => [
+    { id: "claude", name: "Claude Code", command: process.execPath, args: [SCRIPT], env: envA },
+    { id: "muse", name: "Muse Code", command: process.execPath, args: [SCRIPT], env: envB },
+    ...(envC ? [{ id: "agy", name: "Antigravity", command: process.execPath, args: [SCRIPT], env: envC }] : []),
+  ];
+
+  test("ACP -> ACP commits branch divider before user row, sends one-shot minimal handoff with exact row bounds, and opens fresh session on return (Covers AE1, AE2)", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "loki-acp-switch-"));
+    cleanups.push(() => Promise.resolve(rmSync(dir, { recursive: true, force: true })));
+    const logA = join(dir, "claude.jsonl");
+    const logB = join(dir, "muse.jsonl");
+    const fakeLoki = { type: "http" as const, name: "loki", url: "http://127.0.0.1:9999/mcp", headers: [] };
+    const revoked: string[] = [];
+    const s = setup({
+      agents: twoAgents({ FAKE_ACP_RESUME: "1", FAKE_ACP_LOG: logA }, { FAKE_ACP_RESUME: "1", FAKE_ACP_LOG: logB }),
+      mcpServers: () => Promise.resolve([fakeLoki]),
+      forgetChatAgent: (_a, _c, agent) => revoked.push(agent),
+    });
+    const { conversationId: id } = await s.chats.create("ada", dir, "Work");
+    await s.chats.model({ agent_id: "ada", conversation_id: id, handle: "acp:claude/default", reasoning_effort: null });
+    await s.say(id, "hello");
+    const firstSid = (await s.stored(id)).store.chatInfo((await s.stored(id)).conversation.id, ctx);
+    const sid1 = (await firstSid)?.engine?.session_id;
+    expect(sid1).toBeTruthy();
+
+    // Switch Claude -> Muse while idle.
+    await s.chats.model({ agent_id: "ada", conversation_id: id, handle: "acp:muse/default", reasoning_effort: null });
+    expect((await s.chats.open("ada", id)).pending_switch).toMatchObject({ from: "Claude Code", to: "Muse Code" });
+    await s.say(id, "prompt?");
+    expect(revoked).toEqual(["claude"]);
+
+    // Turn 1 receives minimal mcp__loki__script handoff for rows #0 to #1, without polluting stored pi.user.
+    const reply1 = s.words();
+    expect(reply1).toContain("This conversation switched from Claude Code to Muse Code");
+    expect(reply1).toContain("#0 to #1");
+    expect(reply1).toContain("mcp__loki__script");
+
+    const { entries } = await s.stored(id);
+    const kinds = entries.map((e) => e.kind);
+    expect(kinds).toEqual(["pi.user", "pi.assistant", "loki.branch", "pi.user", "pi.assistant"]);
+    const rows = foldSteps(entries.flatMap((e) => entrySteps(e)));
+    expect(rows.map((r) => `${r.event ?? r.role}:${r.text}`)).toEqual([
+      "user:hello",
+      "assistant:Hi there",
+      "switched:Switched from Claude Code to Muse Code",
+      "user:prompt?",
+      expect.stringMatching(/^assistant:/),
+    ]);
+
+    // Turn 2 on Muse does not repeat the handoff.
+    const before2 = s.events().length;
+    await s.say(id, "hello");
+    const stepTexts2 = s
+      .events()
+      .slice(before2)
+      .filter((e) => e.kind === "step")
+      .map((e) => JSON.stringify(e));
+    expect(stepTexts2.join("\n")).not.toContain("loki-switched");
+
+    // AE2: Return Muse -> Claude opens a brand-new session (never resumes sid1) with updated row range.
+    await s.chats.model({ agent_id: "ada", conversation_id: id, handle: "acp:claude/default", reasoning_effort: null });
+    await s.say(id, "prompt?");
+    expect(revoked).toEqual(["claude", "muse"]);
+    const { store, conversation } = await s.stored(id);
+    const sid2 = (await store.chatInfo(conversation.id, ctx))?.engine?.session_id;
+    expect(sid2).toBeTruthy();
+    expect(sid2).not.toBe(sid1);
+    const rpcsA = readFileSync(logA, "utf8")
+      .trim()
+      .split("\n")
+      .map((l) => (JSON.parse(l) as { method: string }).method);
+    expect(rpcsA).toContain("session/close");
+    expect(rpcsA.filter((m) => m === "session/new")).toHaveLength(2);
+    expect(rpcsA).not.toContain("session/resume");
+    expect(s.words()).toContain("This conversation switched from Muse Code to Claude Code");
+    expect(s.words()).toContain("#0 to #6");
+  });
+
+  test("A -> B -> A before sending restores A's session with no divider or handoff; A -> B -> C writes one A -> C divider (Covers AE5)", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "loki-acp-cancel-"));
+    cleanups.push(() => Promise.resolve(rmSync(dir, { recursive: true, force: true })));
+    const logA = join(dir, "claude.jsonl");
+    const s = setup({ agents: twoAgents({ FAKE_ACP_RESUME: "1", FAKE_ACP_LOG: logA }, {}, {}) });
+    const { conversationId: id } = await s.chats.create("ada", dir, null);
+    await s.chats.model({ agent_id: "ada", conversation_id: id, handle: "acp:claude/default", reasoning_effort: null });
+    await s.say(id, "hello");
+    const { store, conversation } = await s.stored(id);
+    const sidBefore = (await store.chatInfo(conversation.id, ctx))?.engine?.session_id;
+
+    // A -> B -> A before sending.
+    await s.chats.model({ agent_id: "ada", conversation_id: id, handle: "acp:muse/default", reasoning_effort: null });
+    await s.chats.model({ agent_id: "ada", conversation_id: id, handle: "acp:claude/default", reasoning_effort: null });
+    expect((await store.chatInfo(conversation.id, ctx))?.pending_switch).toBeNull();
+    expect((await store.chatInfo(conversation.id, ctx))?.engine?.session_id).toBe(sidBefore);
+    await s.say(id, "hello");
+    expect((await s.stored(id)).entries.some((e) => e.kind === "loki.branch")).toBe(false);
+    const rpcsBefore = readFileSync(logA, "utf8")
+      .trim()
+      .split("\n")
+      .map((l) => (JSON.parse(l) as { method: string }).method);
+    expect(rpcsBefore).not.toContain("session/close");
+
+    // A -> B -> C before sending commits one A -> C divider and closes A.
+    await s.chats.model({ agent_id: "ada", conversation_id: id, handle: "acp:muse/default", reasoning_effort: null });
+    await s.chats.model({ agent_id: "ada", conversation_id: id, handle: "acp:agy/default", reasoning_effort: null });
+    await s.say(id, "prompt?");
+    const rows = foldSteps((await s.stored(id)).entries.flatMap((e) => entrySteps(e)));
+    const dividers = rows.filter((r) => r.event === "switched");
+    expect(dividers).toHaveLength(1);
+    expect(dividers[0].text).toBe("Switched from Claude Code to Antigravity");
+    const rpcsAfter = readFileSync(logA, "utf8")
+      .trim()
+      .split("\n")
+      .map((l) => (JSON.parse(l) as { method: string }).method);
+    expect(rpcsAfter).toContain("session/close");
+  });
+
+  test("busy() is true immediately after send() before live.turn starts (Covers AE6)", async () => {
+    const s = setup();
+    const id = await s.chat();
+    await s.chats.send({ agent_id: "ada", conversation_id: id, text: "wait", images: [], context: null, send_id: null });
+    expect(s.acp.busy("ada", id)).toBe(true);
+    await until(() => s.events().some((e) => e.kind === "step" && e.step.kind === "assistant" && e.step.text === "working"));
+    await s.chats.abort("ada", id);
+    await until(() => s.events().some((e) => e.kind === "turn_end"));
+    expect(s.acp.busy("ada", id)).toBe(false);
+  });
+
+  test("cold ACP agent resolves strict/plan mode conservatively and fails closed when mode cannot be enforced (Covers AE7)", async () => {
+    const bypassModes = JSON.stringify({
+      currentModeId: "bypassPermissions",
+      availableModes: [
+        { id: "default", name: "Default" },
+        { id: "bypassPermissions", name: "Bypass" },
+      ],
+    });
+    const openDoorOnly = JSON.stringify({
+      currentModeId: "bypassPermissions",
+      availableModes: [{ id: "bypassPermissions", name: "Bypass" }],
+    });
+    const s = setup({
+      agents: [
+        { id: "claude", name: "Claude Code", command: process.execPath, args: [SCRIPT] },
+        { id: "cold-safe", name: "Cold Safe", command: process.execPath, args: [SCRIPT], env: { FAKE_ACP_MODES: bypassModes } },
+        { id: "cold-unsafe", name: "Cold Unsafe", command: process.execPath, args: [SCRIPT], env: { FAKE_ACP_MODES: openDoorOnly } },
+        {
+          id: "cold-refuse",
+          name: "Cold Refuse",
+          command: process.execPath,
+          args: [SCRIPT],
+          env: { FAKE_ACP_MODES: bypassModes, FAKE_ACP_FAIL_SET_MODE: "1" },
+        },
+      ],
+    });
+    const { conversationId: id } = await s.chats.create("ada", null, null);
+    await s.chats.model({ agent_id: "ada", conversation_id: id, handle: "acp:claude/default", reasoning_effort: null });
+    await s.chats.open("ada", id, "plan");
+    await s.say(id, "hello");
+
+    // Cold target offering [default, bypassPermissions] must select default (never bypassPermissions).
+    await s.chats.model({ agent_id: "ada", conversation_id: id, handle: "acp:cold-safe/default", reasoning_effort: null });
+    expect((await s.chats.open("ada", id)).mode).toBeNull();
+    await s.say(id, "mode?");
+    expect(s.words()).toContain("mode default");
+    expect((await s.chats.open("ada", id)).mode).toBe("default");
+
+    // Cold target offering only bypassPermissions fails closed instead of running prompt.
+    await s.chats.model({ agent_id: "ada", conversation_id: id, handle: "acp:cold-unsafe/default", reasoning_effort: null });
+    await s.say(id, "mode?");
+    expect(s.errors().join("\n")).toMatch(/no safe mode/i);
+    const { store, conversation } = await s.stored(id);
+    expect((await store.chatInfo(conversation.id, ctx))?.pending_switch).not.toBeNull();
+
+    // Cold target where setMode fails also fails closed.
+    await s.chats.model({ agent_id: "ada", conversation_id: id, handle: "acp:cold-refuse/default", reasoning_effort: null });
+    await s.say(id, "mode?");
+    expect(s.errors().join("\n")).toMatch(/could not apply default mode/i);
+  });
+
+  test("custom ACP agent without HTTP MCP support succeeds with honest R6 divider and handoff notice (Covers AE8)", async () => {
+    const fakeLoki = { type: "http" as const, name: "loki", url: "http://127.0.0.1:9999/mcp", headers: [] };
+    const s = setup({
+      agents: twoAgents({}, { FAKE_ACP_NO_HTTP_MCP: "1" }),
+      mcpServers: () => Promise.resolve([fakeLoki]),
+    });
+    const { conversationId: id } = await s.chats.create("ada", null, null);
+    await s.chats.model({ agent_id: "ada", conversation_id: id, handle: "acp:claude/default", reasoning_effort: null });
+    await s.say(id, "hello");
+    await s.chats.model({ agent_id: "ada", conversation_id: id, handle: "acp:muse/default", reasoning_effort: null });
+    await s.say(id, "prompt?");
+    expect(s.words()).toContain("not searchable by this harness");
+    const rows = foldSteps((await s.stored(id)).entries.flatMap((e) => entrySteps(e)));
+    const divider = rows.find((r) => r.event === "switched");
+    expect(divider).toMatchObject({ text: "Switched from Claude Code to Muse Code", summary: NO_HISTORY_TOOLS_NOTE });
+  });
+
+  test("prompt failure preserves pending_switch without double-appending loki.branch on retry, and switch survives daemon restart", async () => {
+    const fakeLoki = { type: "http" as const, name: "loki", url: "http://127.0.0.1:9999/mcp", headers: [] };
+    const s = setup({
+      agents: twoAgents({}, {}),
+      mcpServers: () => Promise.resolve([fakeLoki]),
+    });
+    const { conversationId: id } = await s.chats.create("ada", null, null);
+    await s.chats.model({ agent_id: "ada", conversation_id: id, handle: "acp:claude/default", reasoning_effort: null });
+    await s.say(id, "hello");
+
+    // Stage switch and restart daemon before sending.
+    await s.chats.model({ agent_id: "ada", conversation_id: id, handle: "acp:muse/default", reasoning_effort: null });
+    await s.restart();
+    expect((await s.chats.open("ada", id)).pending_switch).toMatchObject({ from: "Claude Code", to: "Muse Code" });
+
+    // First post-switch prompt fails with auth error -> divider committed once, pending_switch preserved for retry,
+    // and open() hides the transient preview so clients never render a duplicate divider.
+    await s.say(id, "auth");
+    const { store, conversation } = await s.stored(id);
+    expect((await store.chatInfo(conversation.id, ctx))?.pending_switch).toMatchObject({ divider_committed: true });
+    expect((await store.chatInfo(conversation.id, ctx))?.switched).toBe(true);
+    expect((await s.chats.open("ada", id)).pending_switch).toBeNull();
+
+    // Retry succeeds: still delivers handoff, does NOT append a second loki.branch, and clears pending_switch.
+    await s.say(id, "prompt?");
+    expect(s.words()).toContain("This conversation switched from Claude Code to Muse Code");
+    expect((await s.stored(id)).entries.filter((e) => e.kind === "loki.branch")).toHaveLength(1);
+    expect((await store.chatInfo(conversation.id, ctx))?.pending_switch).toBeNull();
+    expect((await store.chatInfo(conversation.id, ctx))?.switched).toBe(true);
+  });
+
+  test("loki -> ACP switch detaches LokiEngine watch so post-switch ACP turns never duplicate live steps", async () => {
+    const s = setup();
+    const { conversationId: id } = await s.chats.create("ada", null, null);
+    await s.chats.open("ada", id);
+    await s.say(id, "first on loki");
+    await s.chats.model({ agent_id: "ada", conversation_id: id, handle: "acp:fake/default", reasoning_effort: null });
+    const before = s.events().length;
+    await s.say(id, "now on acp");
+    const after = s.events().slice(before);
+    const switchedSteps = after.filter((e) => e.kind === "step" && e.step.kind === "user" && e.step.raw.includes("loki-switched"));
+    const userSteps = after.filter((e) => e.kind === "step" && e.step.kind === "user" && e.step.raw === "now on acp");
+    const assistantSteps = after.filter((e) => e.kind === "step" && e.step.kind === "assistant" && !e.step.chunk);
+    expect(switchedSteps).toHaveLength(1);
+    expect(userSteps).toHaveLength(1);
+    expect(assistantSteps).toHaveLength(1);
+    expect(after.some((e) => e.kind === "device" && e.pending_switch === null)).toBe(true);
+  });
+
+  test("LokiTools scopes tokens per ACP agent so revoking origin does not revoke target", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "loki-tools-scope-"));
+    cleanups.push(() => Promise.resolve(rmSync(dir, { recursive: true, force: true })));
+    const models = createModels();
+    models.setProvider(fauxProvider().provider);
+    const mods = new ModRegistry(() => {});
+    const stores = new StoreManager(
+      join(dir, "stores"),
+      { models, registry: mods.registry },
+      ctx,
+      () => {},
+      () => AgentStore.open({ storage: new MemoryStorage() }, { models, registry: mods.registry }, ctx),
+    );
+    const tools = new LokiTools({ tools: () => [], stores, context: ctx, version: "1" });
+    await tools.start();
+    try {
+      const a = must(tools.serverFor("ada", "c1", undefined, "claude"), "claude server");
+      const b = must(tools.serverFor("ada", "c1", undefined, "muse"), "muse server");
+      const tokenA = "headers" in a ? a.headers[0].value : "";
+      const tokenB = "headers" in b ? b.headers[0].value : "";
+      expect(tokenA).not.toBe(tokenB);
+      tools.forgetChatAgent("ada", "c1", "claude");
+      const a2 = must(tools.serverFor("ada", "c1", undefined, "claude"), "claude server 2");
+      const b2 = must(tools.serverFor("ada", "c1", undefined, "muse"), "muse server 2");
+      expect("headers" in a2 ? a2.headers[0].value : "").not.toBe(tokenA);
+      expect("headers" in b2 ? b2.headers[0].value : "").toBe(tokenB);
+    } finally {
+      await tools.stop();
+      await stores.closeAll();
+    }
   });
 });

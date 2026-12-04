@@ -4,7 +4,7 @@ import { readJsonList, writeJsonAtomic } from "../mod/json-file.ts";
 import { NEVER_ALWAYS_TOOLS, type ChatEvent } from "../core/attention/model.ts";
 import { readOnlyRefusal, type ReadOnlyFolders } from "./read-only-gate.ts";
 import { AgentInfoDoc, ChatDoc, type ChatInfo } from "./kernel/index.ts";
-import { lokiModeOf, modeOf, stricterMode, type PermissionMode } from "../core/chat-links.ts";
+import { effectivePermissionMode, lokiModeOf, stricterMode, type PermissionMode } from "../core/chat-links.ts";
 import { isReadOnlyCommand } from "./read-only-command.ts";
 import { SCRIPT_TOOL } from "./scripts.ts";
 import { CODING_TOOL_KINDS, type ToolKind } from "./tool-kinds.ts";
@@ -210,7 +210,8 @@ export class Approvals {
   ): Promise<Decision | null> {
     const [agent, settings] = await Promise.all([api.snapshot(AgentInfoDoc, context), api.snapshot(PiAgentDoc, api.conversationId, context)]);
     const chat = own?.helper_for === undefined ? own : ((await api.snapshot(ChatDoc, own.helper_for, context)) ?? own);
-    const mode = chat?.turn_cap ? stricterMode(modeOf(chat.mode), lokiModeOf(chat.turn_cap, false)) : modeOf(chat?.mode);
+    const base = effectivePermissionMode(chat?.mode, chat?.engine?.kind === "acp");
+    const mode = chat?.turn_cap ? stricterMode(base, lokiModeOf(chat.turn_cap, false)) : base;
     if (!asks(mode, name, args, { cwd: settings?.cwd, kind: this.kindOfTool(name) })) return null;
     if (mode !== "strict" && this.alwaysAllowed.has(name)) return null;
     const agentId = agent?.id ?? "";
