@@ -7,6 +7,7 @@ import type { Attachment } from "../../../core/attention/content.ts";
 import type { SlashCommand } from "../../../core/attention/commands.ts";
 import { useConversation, type ChatViews, type HandoffSource, type OutsideSource } from "../../../core/attention/use-attention.ts";
 import type { ModelEntry } from "../chat/model-picker";
+import type { UsualChoice } from "../chat/model-switcher";
 import { Conversation } from "../chat/conversation";
 import { OpenDocument, OpenChatDocument, type DocumentTarget } from "../chat/document-context";
 import { OpenWorker, OpenChat } from "../chat/transcript";
@@ -64,6 +65,7 @@ interface FlowPlaceProps {
   modelFor?: (agentId: string, conversationId: string) => string | null;
   reasoningEffortFor?: (agentId: string, conversationId: string) => ReasoningEffort | null;
   models?: ModelEntry[] | null;
+  usualModels?: Record<string, readonly UsualChoice[]>;
   onLoadModels?: () => void;
   onPickModel?: (item: AttentionItem, selection: ModelSelection) => Promise<void>;
   modeFor?: (agentId: string, conversationId: string) => string | null;
@@ -148,6 +150,9 @@ export function FlowPlace(props: FlowPlaceProps) {
     forward: () => mailMode("forward"),
     onOpenChat: (agentId, conversationId) => {
       if (!current?.outside) onOpenChat(agentId, conversationId);
+    },
+    onModel: () => {
+      if (props.onPickModel) setModelTick((t) => t + 1);
     },
     onClose,
   });
@@ -360,6 +365,7 @@ function Card({
                 onPickMode: onPickMode && modeFor ? (mode) => onPickMode(current, mode) : undefined,
               }}
               models={deck.models ?? null}
+              usualModels={deck.usualModels?.[agentId]}
               agentName={current.agent_name}
               header={
                 <ChatItemHeader

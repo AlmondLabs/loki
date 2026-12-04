@@ -7,6 +7,8 @@ import { createModels } from "@earendil-works/pi-ai/models";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import { defineExtension, defineTool, MemoryStorage } from "@earendil-works/pi-durable";
 import { DaemonChats, lokiModelEntries } from "../daemon/chat-backend.ts";
+import { MAIN_CHAT_ID } from "../core/chat-scope.ts";
+import { readLocalAgent } from "../mod/agents.ts";
 import { modelRef } from "../daemon/loki-engine.ts";
 import { Approvals } from "../daemon/approvals.ts";
 import { KeychainCredentials, memorySecrets } from "../daemon/credentials.ts";
@@ -485,7 +487,7 @@ describe("the daemon's chats", () => {
     expect(new Set(lokiModelEntries([{ ...base, reasoning: true }]).map((e) => e.handle))).toEqual(new Set([handle]));
   });
 
-  test("max reaches pi as max, and no reasoning as off", async () => {
+  test("max reaches pi as max, no reasoning as off, and null effort clears thinkingLevel to off", async () => {
     const s = await setup();
     try {
       const agent = await s.chats.createAgent({ name: "Ada", description: null, persona: null, model: s.handle });
@@ -496,6 +498,24 @@ describe("the daemon's chats", () => {
       expect(await store.agentSettings(chat.id, ctx)).toMatchObject({ thinkingLevel: "max" });
       await s.chats.model({ agent_id: agent.id, conversation_id: conversationId, handle: s.handle, reasoning_effort: "none" });
       expect(await store.agentSettings(chat.id, ctx)).toMatchObject({ thinkingLevel: "off" });
+      await s.chats.model({ agent_id: agent.id, conversation_id: conversationId, handle: s.handle, reasoning_effort: "high" });
+      expect(await store.agentSettings(chat.id, ctx)).toMatchObject({ thinkingLevel: "high" });
+      await s.chats.model({ agent_id: agent.id, conversation_id: conversationId, handle: s.handle, reasoning_effort: null });
+      expect(await store.agentSettings(chat.id, ctx)).toMatchObject({ thinkingLevel: "off" });
+    } finally {
+      await s.cleanup();
+    }
+  });
+
+  test("switching a main chat's model updates the agent record, while another chat leaves the agent's model alone", async () => {
+    const s = await setup();
+    try {
+      const agent = await s.chats.createAgent({ name: "Ada", description: null, persona: null, model: "other/initial" });
+      const { conversationId } = await s.chats.create(agent.id, null, null);
+      await s.chats.model({ agent_id: agent.id, conversation_id: conversationId, handle: s.handle, reasoning_effort: null });
+      expect(readLocalAgent(agent.id, join(s.dir, "backend"))?.model).toBe("other/initial");
+      await s.chats.model({ agent_id: agent.id, conversation_id: MAIN_CHAT_ID, handle: s.handle, reasoning_effort: null });
+      expect(readLocalAgent(agent.id, join(s.dir, "backend"))?.model).toBe(s.handle);
     } finally {
       await s.cleanup();
     }

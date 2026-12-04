@@ -124,8 +124,7 @@ export class LokiEngine implements Engine {
   async setModel(c: EngineChat, p: PayloadOf<"chat_model">): Promise<void> {
     const model = modelRef(p.handle);
     if (!model) throw new Error(`not a model handle: ${p.handle}`);
-    const level = thinkingLevel(p.reasoning_effort);
-    await c.chat.configure({ model, ...(level ? { thinkingLevel: level } : {}) }, this.deps.context);
+    await c.chat.configure({ model, thinkingLevel: thinkingLevel(p.reasoning_effort) ?? "off" }, this.deps.context);
   }
 
   async leave(c: EngineChat): Promise<void> {

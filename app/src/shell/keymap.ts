@@ -98,6 +98,7 @@ export const KEYMAP: Binding[] = [
   { id: "flow.approve", keys: ["cmd+enter"], where: "flow", label: "Approve", typing: true, menu: "Flow/decide" },
   { id: "flow.deny", keys: ["cmd+shift+d"], where: "flow", label: "Deny", typing: true, menu: "Flow/decide" },
   { id: "flow.open", keys: ["cmd+o"], where: "flow", label: "Open the Chat", typing: true, menu: "Flow/go" },
+  { id: "flow.model", keys: ["cmd+shift+m"], where: "flow", label: "Change Model…", typing: true, menu: "Flow/go" },
   { id: "flow.reply", keys: ["r"], where: "flow", label: "reply (focus the box)" },
   { id: "flow.reply_sender", keys: ["shift+r"], where: "flow", label: "reply to the sender only (mail)" },
   { id: "flow.forward", keys: ["f"], where: "flow", label: "forward (mail)" },

@@ -26,10 +26,17 @@ export function useModelList({
   const load = useCallback(() => {
     if (loading.current === harnessKey) return;
     loading.current = harnessKey;
-    void listRef.current().then((m) => {
-      setModels({ key: harnessKey, list: m });
-      if (loading.current === harnessKey) loading.current = null;
-    });
+    void listRef
+      .current()
+      .then(
+        (m) => {
+          if (loading.current === harnessKey) setModels({ key: harnessKey, list: m });
+        },
+        () => {},
+      )
+      .finally(() => {
+        if (loading.current === harnessKey) loading.current = null;
+      });
   }, [harnessKey]);
   const forget = useCallback(() => setModels(null), []);
   return { list, load, forget };

@@ -21,7 +21,18 @@ import {
   toggleSidebar,
   type ColumnsFrame,
 } from "../app/src/shell/columns.ts";
-import { GLASS_LIGHTS, LIST_BAR, paneTop, sidebarClearance, sidebarLeadRoom, sidebarToggleLeft } from "../app/src/shell/sidebar.tsx";
+import {
+  GLASS_HEAD,
+  GLASS_INSET,
+  GLASS_LIGHTS,
+  LIST_BAR,
+  paneTop,
+  railLeadRoom,
+  railTop,
+  sidebarClearance,
+  sidebarLeadRoom,
+  sidebarToggleLeft,
+} from "../app/src/shell/sidebar.tsx";
 
 const memory = (seed: Record<string, string> = {}) => {
   const m = new Map(Object.entries(seed));
@@ -41,7 +52,7 @@ const mac = (windowWidth: number, more: Partial<ColumnsFrame> = {}): ColumnsFram
 
 describe("columns: widths", () => {
   test("the ranges and defaults", () => {
-    expect([SIDEBAR_MIN, SIDEBAR_MAX, SIDEBAR_DEFAULT, SIDEBAR_RAIL]).toEqual([200, 300, 220, 80]);
+    expect([SIDEBAR_MIN, SIDEBAR_MAX, SIDEBAR_DEFAULT, SIDEBAR_RAIL]).toEqual([200, 300, 220, 48]);
     expect([LIST_MIN, LIST_DEFAULT, DETAIL_MIN]).toEqual([260, 300, 480]);
     expect(clampSidebar(100)).toBe(200);
     expect(clampSidebar(250.6)).toBe(251);
@@ -50,16 +61,16 @@ describe("columns: widths", () => {
 });
 
 describe("columns: where they go", () => {
-  test("at 1440 with the defaults, the 80px rail is shown, the list is 300 at 96, and the detail starts at 396", () => {
+  test("at 1440 with the defaults, the 48px rail is shown, the list is 300 at 64, and the detail starts at 364", () => {
     expect(columnsLayout(DEFAULTS, mac(1440))).toEqual({
       sidebarShown: true,
       sidebarMode: "rail",
-      sidebarWidth: 80,
+      sidebarWidth: 48,
       sidebarOver: false,
       listShown: true,
-      listLeft: 96,
+      listLeft: 64,
       list: 300,
-      detailLeft: 396,
+      detailLeft: 364,
     });
   });
   test("when expanded to full at 1440, the sidebar is 220 and the list 300, and the detail starts after both", () => {
@@ -77,36 +88,36 @@ describe("columns: where they go", () => {
   test("the full sidebar folds to the rail below inset + sidebar + list + 480, 1016 at the defaults", () => {
     expect(sidebarFits(FULL, mac(1016))).toBe(true);
     expect(sidebarFits(FULL, mac(1015))).toBe(false);
-    expect(railFits(DEFAULTS, mac(900))).toBe(true);
-    expect(railFits(DEFAULTS, mac(835))).toBe(false);
+    expect(railFits(DEFAULTS, mac(804))).toBe(true);
+    expect(railFits(DEFAULTS, mac(803))).toBe(false);
   });
-  test("at 1000 with full chosen, it falls back to the 80px rail and keeps at least 480 for detail", () => {
+  test("at 1000 with full chosen, it falls back to the 48px rail and keeps at least 480 for detail", () => {
     const at = columnsLayout(FULL, mac(1000));
     expect(at).toEqual({
       sidebarShown: true,
       sidebarMode: "rail",
-      sidebarWidth: 80,
+      sidebarWidth: 48,
       sidebarOver: false,
       listShown: true,
-      listLeft: 96,
+      listLeft: 64,
       list: 300,
-      detailLeft: 396,
+      detailLeft: 364,
     });
     expect(1000 - at.detailLeft).toBeGreaterThanOrEqual(480);
   });
-  test("at the Mac's 900 minimum, the 80px rail stays shown with the 300 list and 504 detail", () => {
+  test("at the Mac's 900 minimum, the 48px rail stays shown with the 300 list and 536 detail", () => {
     const at = columnsLayout(DEFAULTS, mac(900));
     expect(at).toEqual({
       sidebarShown: true,
       sidebarMode: "rail",
-      sidebarWidth: 80,
+      sidebarWidth: 48,
       sidebarOver: false,
       listShown: true,
-      listLeft: 96,
+      listLeft: 64,
       list: 300,
-      detailLeft: 396,
+      detailLeft: 364,
     });
-    expect(900 - at.detailLeft).toBe(504);
+    expect(900 - at.detailLeft).toBe(536);
   });
   test("with a browser's clearance of 52 at 700, even the rail hides, the list stays at 260 and only the detail gives way", () => {
     const at = columnsLayout(DEFAULTS, { windowWidth: 700, inset: 8, clearance: 52, hasList: true, peek: false });
@@ -146,6 +157,11 @@ describe("columns: where they go", () => {
     expect(sidebarLeadRoom(true, "windows")).toBe(0);
     expect(paneTop(true, "windows")).toBe(32);
     expect(paneTop(false, "macos")).toBe(0);
+    expect(railTop(true, "macos")).toBe(GLASS_INSET + GLASS_HEAD);
+    expect(railTop(true, "windows")).toBe(GLASS_INSET);
+    expect(64 + LIST_BAR.padding + railLeadRoom(64, true, "macos") + LIST_BAR.gap).toBe(GLASS_LIGHTS.right + 18);
+    expect(railLeadRoom(64, true, "windows")).toBe(0);
+    expect(railLeadRoom(64, false, "macos")).toBe(0);
   });
   test("hasSidebar: false hides even the rail and leaves the list at the clearance", () => {
     expect(columnsLayout(DEFAULTS, mac(1440, { hasSidebar: false }))).toEqual({
@@ -172,9 +188,9 @@ describe("columns: the toggle", () => {
       sidebarWidth: 220,
       sidebarOver: true,
       listShown: true,
-      listLeft: 96,
+      listLeft: 64,
       list: 300,
-      detailLeft: 396,
+      detailLeft: 364,
     });
   });
   test("a peek lasts only while the sidebar does not fit: widened to fit, it is spent, so narrowing again does not bring it back", () => {
@@ -210,7 +226,7 @@ describe("columns: Hide List", () => {
     });
     expect(sidebarFits(FULL, mac(900))).toBe(false);
     expect(sidebarFits(hidden, mac(900))).toBe(true);
-    expect(columnsLayout({ ...hidden, rail: true }, mac(1440)).detailLeft).toBe(96);
+    expect(columnsLayout({ ...hidden, rail: true }, mac(1440)).detailLeft).toBe(64);
   });
   test("Hide List flips only the list, and showing it again restores its width", () => {
     const wide = { ...DEFAULTS, list: 380 };

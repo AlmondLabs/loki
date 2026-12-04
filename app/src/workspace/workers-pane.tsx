@@ -96,6 +96,7 @@ export function WorkersPanel({
   focusTick = 0,
   findTick = 0,
   modelPickerTick = 0,
+  composer = true,
 }: {
   catchUp: ReturnType<typeof useAttention>;
   agentId: string;
@@ -108,6 +109,7 @@ export function WorkersPanel({
   focusTick?: number;
   findTick?: number;
   modelPickerTick?: number;
+  composer?: boolean;
 }) {
   const activeChat = activeWorkerChat(subagents, selectedChat);
   const activeIndex = activeChat ? subagents.findIndex((s) => s.chat_id === activeChat) : -1;
@@ -213,6 +215,7 @@ export function WorkersPanel({
           focusTick={focusTick}
           findTick={findTick}
           modelPickerTick={modelPickerTick}
+          composer={composer}
         />
       </div>
     </div>
@@ -228,6 +231,7 @@ function WorkerThread({
   focusTick,
   findTick,
   modelPickerTick,
+  composer,
 }: {
   catchUp: ReturnType<typeof useAttention>;
   agentId: string;
@@ -237,8 +241,9 @@ function WorkerThread({
   focusTick: number;
   findTick: number;
   modelPickerTick: number;
+  composer: boolean;
 }) {
-  const chat = useWorkspaceChat({ agentId, conversationId: worker.chat_id, showing: true, catchUp });
+  const chat = useWorkspaceChat({ agentId, conversationId: worker.chat_id, showing: composer, catchUp });
   const rows = useThreadRows(catchUp, agentId, worker.chat_id);
   const [draftValue, setDraft] = useDraft(draftKey(agentId, worker.chat_id));
   const workerName = worker.name || subagentDisplayName(worker.id);
@@ -265,6 +270,7 @@ function WorkerThread({
         focusTick={focusTick}
         findTick={findTick}
         modelPickerTick={modelPickerTick}
+        composer={composer}
       />
     </OpenDocument.Provider>
   );

@@ -149,7 +149,7 @@ describe("one sidebar in place of the rail (U12)", () => {
     expect(SEGMENTS.map((s) => s.label)).toEqual(["Chats", "Flow", "Goals", "Agents", "Learn", "Preferences"]);
   });
 
-  test("the compact rail renders all five places as icon+label buttons with counts, live dot, and Expand sidebar toggle", async () => {
+  test("the compact rail renders all five places as icon-only buttons with tooltips, counts, live dot, and Expand sidebar toggle", async () => {
     const { createElement } = await import("react");
     const { renderToStaticMarkup } = await import("react-dom/server");
     const { ColumnToggle, Places } = await import("../app/src/shell/sidebar.tsx");
@@ -170,13 +170,9 @@ describe("one sidebar in place of the rail (U12)", () => {
         },
       }),
     );
-    expect([...out.matchAll(/<span class="max-w-full truncate text-xs leading-none">([^<]+)</g)].map((m) => m[1])).toEqual([
-      "Chats",
-      "Flow",
-      "Goals",
-      "Agents",
-      "Learn",
-    ]);
+    expect([...out.matchAll(/title="([^"]+)"/g)].map((m) => m[1])).toEqual(["Chats (⌘1)", "Flow (⌘2)", "Goals (⌘3)", "Agents (⌘4)", "Learn (⌘5)"]);
+    expect(out).not.toContain(">Chats<");
+    expect(out).not.toContain(">Flow<");
     expect(out).toContain('aria-current="page"');
     expect(out).toContain('aria-label="Flow, 4 waiting"');
     expect(out).toContain('aria-label="Agents, working"');
