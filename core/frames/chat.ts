@@ -110,7 +110,13 @@ export const chatFrames = {
     "chat_accepted",
     withChat((m) =>
       str(m.approval_id) && typeof m.allow === "boolean"
-        ? { approval_id: m.approval_id, allow: m.allow, message: strOr(m.message, null), always: m.always === true }
+        ? {
+            approval_id: m.approval_id,
+            allow: m.allow,
+            message: strOr(m.message, null),
+            always: m.always === true,
+            ...(typeof m.option_id === "string" && m.option_id ? { option_id: m.option_id } : {}),
+          }
         : "approval_id and allow required",
     ),
     PHONE,

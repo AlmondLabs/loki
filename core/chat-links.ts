@@ -172,7 +172,7 @@ const ACP_MODES: Record<string, PermissionMode> = {
   acceptEdits: "acceptEdits",
   "full-access": "unrestricted",
   bypassPermissions: "unrestricted",
-  dontAsk: "unrestricted",
+  dontAsk: "strict",
   yolo: "unrestricted",
   denyUnmatched: "strict",
   onRequest: "standard",
@@ -198,10 +198,10 @@ export function effectivePermissionMode(mode: string | null | undefined, acp: bo
 }
 
 const PREFERRED_ACP_MODES: Record<PermissionMode, readonly string[]> = {
-  strict: ["plan", "ask", "read-only", "denyUnmatched"],
+  strict: ["plan", "ask", "read-only", "denyUnmatched", "dontAsk"],
   standard: ["default", "agent", "promptUnmatched", "onRequest"],
   acceptEdits: ["acceptEdits", "accept-edits", "auto"],
-  unrestricted: ["bypassPermissions", "allowAll", "full-access", "yolo", "dontAsk"],
+  unrestricted: ["bypassPermissions", "allowAll", "full-access", "yolo"],
 };
 
 function pickPreferred(candidates: ReadonlyArray<{ id: string }>, level: PermissionMode): string {

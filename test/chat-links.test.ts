@@ -73,7 +73,7 @@ describe("the link rules", () => {
     expect(lokiModeOf(undefined, false)).toBe("unrestricted");
     expect(lokiModeOf("bypassPermissions", true)).toBe("unrestricted");
     expect(lokiModeOf("yolo", true)).toBe("unrestricted");
-    expect(lokiModeOf("dontAsk", true)).toBe("unrestricted");
+    expect(lokiModeOf("dontAsk", true)).toBe("strict");
     expect(lokiModeOf("accept-edits", true)).toBe("acceptEdits");
     expect(lokiModeOf("ask", true)).toBe("strict");
     expect(lokiModeOf("agent", true)).toBe("standard");
@@ -109,6 +109,7 @@ describe("the link rules", () => {
     expect(effectivePermissionMode("default", true)).toBe("standard");
     expect(effectivePermissionMode("accept-edits", true)).toBe("acceptEdits");
     expect(effectivePermissionMode("allowAll", true)).toBe("unrestricted");
+    expect(effectivePermissionMode("dontAsk", true)).toBe("strict");
     expect(effectivePermissionMode(null, true)).toBe("strict");
     expect(effectivePermissionMode("custom-unknown", true)).toBe("strict");
   });
@@ -119,6 +120,8 @@ describe("the link rules", () => {
     expect(acpModeFor("standard", claude)).toBe("default");
     expect(acpModeFor("acceptEdits", claude)).toBe("acceptEdits");
     expect(acpModeFor("unrestricted", claude)).toBe("bypassPermissions");
+    expect(acpModeFor("unrestricted", [{ id: "default" }, { id: "dontAsk" }])).toBe("default");
+    expect(acpModeFor("strict", [{ id: "dontAsk" }, { id: "default" }])).toBe("dontAsk");
 
     const muse = [{ id: "allowAll" }, { id: "promptUnmatched" }, { id: "onRequest" }, { id: "denyUnmatched" }];
     expect(acpModeFor("strict", muse)).toBe("denyUnmatched");

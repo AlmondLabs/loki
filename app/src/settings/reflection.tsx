@@ -78,14 +78,14 @@ export function ReflectionSettings({ reflect }: { reflect: ReflectionControls })
       <Block title="Without a provider" help="Used when an agent's model has no connected provider in loki for reflection, Learn and /doctor.">
         <Setting
           label="Fallback engine"
-          help="Runs background passes on the agent's latest Claude Code or Cursor chat, or waits until a provider is connected."
+          help="Runs background passes on the agent's latest ACP chat (Claude Code, Cursor, Antigravity or Muse Code), or waits until a provider is connected."
         >
           <PopUp<FallbackChoice>
             label="Without a provider"
             options={["acp", "wait"]}
             value={settings.value.acp.enabled ? "acp" : "wait"}
             onPick={(v) => void pickFallback(v)}
-            labels={{ acp: "Claude Code or Cursor", wait: "Wait" }}
+            labels={{ acp: "ACP engine", wait: "Wait" }}
           />
         </Setting>
       </Block>

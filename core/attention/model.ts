@@ -12,11 +12,18 @@ import { scored, type AskedBy, type Reason, type Unscored } from "./priority.ts"
 
 export type AttentionStatus = "approval" | "question" | "done" | "failed" | "running" | "idle";
 
+export interface ApprovalOption {
+  id: string;
+  label: string;
+  kind: "allow_once" | "allow_always" | "reject_once" | "reject_always";
+}
+
 export interface PendingApproval {
   requestId: string;
   toolName: string;
   input: unknown;
   allowAlways?: boolean;
+  options?: ApprovalOption[];
   at: string;
 }
 
@@ -209,7 +216,7 @@ export function cancelQueued(l: Live, text: string): boolean {
 
 export type ChatEvent =
   /** The agent asks to run a tool. */
-  | { kind: "approval"; request_id: string; tool_name: string; input: unknown; allow_always?: boolean }
+  | { kind: "approval"; request_id: string; tool_name: string; input: unknown; allow_always?: boolean; options?: ApprovalOption[] }
   /** The agent asks you questions (a question card), answered with the input filled in. */
   | { kind: "question"; request_id: string; input: unknown }
   /** The chat's permission mode, folder, engine or pending harness switch, as the backend has them now. */
@@ -245,6 +252,7 @@ export function applyChatEvent(l: Live, e: ChatEvent, now = new Date().toISOStri
         toolName: e.tool_name,
         input: e.input,
         ...(e.allow_always !== undefined ? { allowAlways: e.allow_always } : {}),
+        ...(e.options !== undefined ? { options: e.options } : {}),
         at: now,
       };
       l.pendingAsk = null;

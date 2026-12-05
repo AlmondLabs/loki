@@ -47,7 +47,7 @@ export interface DeckMoveApi {
   unsendOutside?: (item: AttentionItem, outboxId: string) => Promise<boolean>;
   seen: (item: AttentionItem, via: "approve" | "deny") => void;
   unread: (item: AttentionItem) => void;
-  approve: (item: AttentionItem, requestId: string, behavior: "allow" | "deny" | "always") => void;
+  approve: (item: AttentionItem, requestId: string, behavior: "allow" | "deny" | "always", optionId?: string) => void;
 }
 
 export function rowAfter(rows: readonly AttentionItem[], id: string): string | null {
@@ -339,11 +339,11 @@ export function createDeckMoves(host: DeckMovesHost) {
     });
   };
 
-  const approve = (behavior: "allow" | "deny" | "always") => {
+  const approve = (behavior: "allow" | "deny" | "always", optionId?: string) => {
     const item = host.selected();
     if (!item?.pendingApproval) return;
     const via = behavior !== "deny" ? "approve" : "deny";
-    moves.approve(item, item.pendingApproval.requestId, behavior);
+    moves.approve(item, item.pendingApproval.requestId, behavior, optionId);
     moves.seen(item, via);
     host.setDir("next");
     host.setDecided((d) => [...d, { item, action: "seen", via, stamp: stampOf(item), at: rowOf(item) }]);

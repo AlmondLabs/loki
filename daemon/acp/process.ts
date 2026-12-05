@@ -2,7 +2,7 @@ import { client, methods, ndJsonStream, PROTOCOL_VERSION, type ClientConnection 
 import type * as acp from "@agentclientprotocol/sdk";
 import { spawn } from "node:child_process";
 import { Readable, Writable } from "node:stream";
-import type { AcpAgentConfig } from "./agents.ts";
+import { commandPath, type AcpAgentConfig } from "./agents.ts";
 import { messageOf } from "../../core/errors.ts";
 import { killTree } from "../tree-kill.ts";
 
@@ -24,11 +24,24 @@ interface Running {
 
 export const START_TIMEOUT_MS = 180_000;
 
+function quoteWinArg(arg: string): string {
+  if (!arg.length) return '""';
+  if (!/[\s"&|<>()^%!]/.test(arg)) return arg;
+  const escaped = arg.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, "$1$1");
+  return `"${escaped}"`;
+}
+
+export function quoteWinCmd(argv: readonly string[]): string {
+  return `"${argv.map(quoteWinArg).join(" ")}"`;
+}
+
 export class AcpProcess {
   readonly config: AcpAgentConfig;
   private readonly handlers: AcpHandlers;
   private running: Promise<Running> | null = null;
   private stderrTail = "";
+  private stderrChunks: Array<{ seq: number; text: string }> = [];
+  private stderrSeq = 0;
   private generation: symbol;
   private kill: (() => void) | null = null;
   private readonly startTimeoutMs: number;
@@ -44,6 +57,22 @@ export class AcpProcess {
 
   stderr(): string {
     return this.stderrTail.trim();
+  }
+
+  stderrCursor(): number {
+    return this.stderrSeq;
+  }
+
+  isAlive(): boolean {
+    return this.running !== null;
+  }
+
+  private stderrSince(sinceCursor: number): string {
+    return this.stderrChunks
+      .filter((c) => c.seq > sinceCursor)
+      .map((c) => c.text)
+      .join("")
+      .trim();
   }
 
   private started(): Promise<Running> {
@@ -62,11 +91,20 @@ export class AcpProcess {
   private async start(): Promise<Running> {
     const generation = (this.generation = Symbol(this.config.name));
     this.stderrTail = "";
-    // Outside (Windows): npx and other .cmd shims run only through a shell; a program named by its .exe runs as it is.
-    const child = spawn(this.config.command, this.config.args, {
-      env: { ...process.env, ...this.config.env },
+    this.stderrChunks = [];
+    const baseEnv = { ...process.env };
+    delete baseEnv.CLAUDECODE;
+    const env = { ...baseEnv, ...this.config.env };
+    // Outside (Windows): .cmd/.bat shims run via ComSpec without Node's shell: true so spaces/metacharacters stay quoted cleanly.
+    const winResolved = process.platform === "win32" ? (commandPath(this.config.command, env) ?? this.config.command) : this.config.command;
+    const winBatch = process.platform === "win32" && /\.(cmd|bat)$/i.test(winResolved);
+    const command = winBatch ? (env.ComSpec ?? "cmd.exe") : winResolved;
+    const args = winBatch ? ["/d", "/s", "/c", quoteWinCmd([winResolved, ...this.config.args])] : this.config.args;
+    const child = spawn(command, args, {
+      env,
       stdio: ["pipe", "pipe", "pipe"],
-      shell: process.platform === "win32" && !/\.exe$/i.test(this.config.command),
+      shell: false,
+      ...(winBatch ? { windowsVerbatimArguments: true } : {}),
       detached: process.platform !== "win32",
       windowsHide: true,
     });
@@ -74,6 +112,12 @@ export class AcpProcess {
     let partial = "";
     child.stderr.on("data", (text: string) => {
       this.stderrTail = (this.stderrTail + text).slice(-STDERR_TAIL);
+      this.stderrChunks.push({ seq: ++this.stderrSeq, text });
+      let total = this.stderrChunks.reduce((n, c) => n + c.text.length, 0);
+      while (total > STDERR_TAIL && this.stderrChunks.length > 1) {
+        const dropped = this.stderrChunks.shift();
+        if (dropped) total -= dropped.text.length;
+      }
       const lines = (partial + text).split("\n");
       partial = lines.pop() ?? "";
       for (const line of lines) if (line.trim()) this.handlers.log?.(line.slice(0, LOG_LINE_MAX));
@@ -82,9 +126,16 @@ export class AcpProcess {
       if (partial.trim()) this.handlers.log?.(partial.slice(0, LOG_LINE_MAX));
       partial = "";
     });
+    let childExited = false;
     const exited = new Promise<Error>((resolve) => {
-      child.once("error", (e) => resolve(e));
-      child.once("exit", (code, signal) => resolve(new Error(`${this.config.name} exited (${signal ?? `code ${code}`})`)));
+      child.once("error", (e) => {
+        childExited = true;
+        resolve(e);
+      });
+      child.once("exit", (code, signal) => {
+        childExited = true;
+        resolve(new Error(`${this.config.name} exited (${signal ?? `code ${code}`})`));
+      });
     });
     const stream = ndJsonStream(Writable.toWeb(child.stdin) as WritableStream<Uint8Array>, Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>);
     const connection = client({ name: "loki" })
@@ -112,6 +163,10 @@ export class AcpProcess {
     void exited.then((error) => connection.close(error));
     // Outside (Node): a child's stdout can end, closing the connection, before the child says it exited.
     void connection.closed.then(() => {
+      if (!childExited) {
+        if (child.pid === undefined) child.kill();
+        else killTree(child.pid);
+      }
       if (this.generation === generation) this.running = null;
     });
     try {
@@ -153,9 +208,9 @@ export class AcpProcess {
     }
   }
 
-  failure(error: unknown): Error {
+  failure(error: unknown, sinceCursor?: number): Error {
     const message = messageOf(error);
-    const tail = this.stderr();
+    const tail = sinceCursor !== undefined && this.running ? this.stderrSince(sinceCursor) : this.stderr();
     return new Error(tail ? `${message}\n${tail.split("\n").slice(-5).join("\n")}` : message);
   }
 

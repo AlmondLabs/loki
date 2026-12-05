@@ -51,7 +51,7 @@ function callKind(name: string, args: Record<string, unknown>): ToolKind | undef
 const scriptCode = (args: Record<string, unknown>): string => (typeof args.code === "string" ? args.code : "");
 
 // oxlint-disable-next-line typescript/consistent-type-definitions -- a tool task's result must be a JsonValue, and an interface with an optional field cannot extend JsonObject
-type Decision = { allow: boolean; message?: string; always?: boolean };
+type Decision = { allow: boolean; message?: string; always?: boolean; option_id?: string };
 interface Pending {
   agentId: string;
   conversationId: string;
@@ -95,11 +95,11 @@ export class Approvals {
     return [...this.pending.values()].filter((p) => p.agentId === agentId && p.conversationId === conversationId).map((p) => p.event);
   }
 
-  decide(requestId: string, allow: boolean, message?: string, always = false): boolean {
+  decide(requestId: string, allow: boolean, message?: string, always = false, optionId?: string): boolean {
     const p = this.pending.get(requestId);
     if (p?.event.kind !== "approval") return false;
     if (allow && always && p.remember && p.event.tool_name) this.setAlways(p.event.tool_name, true);
-    p.settle({ allow, ...(message ? { message } : {}), ...(always ? { always } : {}) });
+    p.settle({ allow, ...(message ? { message } : {}), ...(always ? { always } : {}), ...(optionId ? { option_id: optionId } : {}) });
     return true;
   }
 

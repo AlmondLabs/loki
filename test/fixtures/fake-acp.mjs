@@ -61,7 +61,8 @@ function open(sessionId, params) {
   const prompt = params.systemPrompt?.content?.map((c) => c.text).join("\n") ?? null;
   const servers = (params.mcpServers ?? []).map((m) => `${m.name} ${m.url ?? m.command}`).join(", ") || "none";
   const allowed = params._meta?.claudeCode?.options?.allowedTools?.join(", ") || "none";
-  const s = { mode: MODES.currentModeId, model: "default", effort: "default", systemPrompt: prompt, firstPrompt: null, servers, allowed };
+  const permissionMode = params._meta?.claudeCode?.options?.permissionMode ?? "none";
+  const s = { mode: MODES.currentModeId, model: "default", effort: "default", systemPrompt: prompt, firstPrompt: null, servers, allowed, permissionMode };
   sessions.set(sessionId, s);
   return { modes: { ...MODES }, configOptions: options(s) };
 }
@@ -99,12 +100,89 @@ async function prompt(params) {
     say(id, `mcp: ${s.servers} | allowed: ${s.allowed}`);
     return { stopReason: "end_turn" };
   }
+  if (text.includes("perm-mode?")) {
+    say(id, `permissionMode: ${s.permissionMode}, mode: ${s.mode}`);
+    return { stopReason: "end_turn" };
+  }
   if (text.includes("effort?")) {
     say(id, `model ${s.model}, effort ${s.effort}`);
     return { stopReason: "end_turn" };
   }
   if (text.includes("mode?")) {
     say(id, `mode ${s.mode}, model ${s.model}`);
+    return { stopReason: "end_turn" };
+  }
+  if (text.includes("cancel-rpc-error")) {
+    say(id, "working");
+    return new Promise((resolve) => cancels.set(id, () => resolve({ __rpcError: { code: -32800, message: "Request cancelled" } })));
+  }
+  if (text.includes("transient-error")) {
+    process.stderr.write("transient stderr line\n");
+    return { __rpcError: { code: -32603, message: "temporary error" } };
+  }
+  if (text.includes("parallel-tools")) {
+    say(id, "First text");
+    update(id, { sessionUpdate: "tool_call", toolCallId: "call-a", title: "Tool A", kind: "read", status: "in_progress", rawInput: { path: "a.txt" } });
+    say(id, "Second text");
+    update(id, { sessionUpdate: "tool_call", toolCallId: "call-b", title: "Tool B", kind: "read", status: "in_progress", rawInput: { path: "b.txt" } });
+    update(id, {
+      sessionUpdate: "tool_call_update",
+      toolCallId: "call-b",
+      status: "completed",
+      content: [{ type: "content", content: { type: "text", text: "B done" } }],
+    });
+    update(id, {
+      sessionUpdate: "tool_call_update",
+      toolCallId: "call-a",
+      status: "completed",
+      content: [{ type: "content", content: { type: "text", text: "A done" } }],
+    });
+    say(id, "All done");
+    return { stopReason: "end_turn" };
+  }
+  if (text.includes("zero-arg-tool")) {
+    update(id, { sessionUpdate: "tool_call", toolCallId: "call-z", title: "Zero arg tool", kind: "read", status: "in_progress", rawInput: {} });
+    await new Promise((r) => setTimeout(r, 30));
+    update(id, {
+      sessionUpdate: "tool_call_update",
+      toolCallId: "call-z",
+      status: "completed",
+      content: [{ type: "content", content: { type: "text", text: "ok" } }],
+    });
+    say(id, "zero done");
+    return { stopReason: "end_turn" };
+  }
+  if (text.includes("thought-only")) {
+    update(id, { sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "Silent reasoning." } });
+    return { stopReason: "end_turn" };
+  }
+  if (text.includes("empty-config-update")) {
+    update(id, { sessionUpdate: "config_option_update", configOptions: [] });
+    update(id, { sessionUpdate: "available_commands_update", availableCommands: [] });
+    say(id, "kept cache");
+    return { stopReason: "end_turn" };
+  }
+  if (text.includes("multi-perm")) {
+    const toolCall = { toolCallId: "call-plan", title: "Ready to code?", kind: "switch_mode", status: "pending", rawInput: { plan: "step 1" } };
+    update(id, { sessionUpdate: "tool_call", ...toolCall });
+    const answer = await ask("session/request_permission", {
+      sessionId: id,
+      toolCall,
+      options: [
+        { optionId: "bypass", name: "Yes, bypass permissions", kind: "allow_always" },
+        { optionId: "accept-edits", name: "Yes, auto-accept edits", kind: "allow_always" },
+        { optionId: "manual", name: "Yes, manually approve", kind: "allow_once" },
+        { optionId: "no", name: "No, keep planning", kind: "reject_once" },
+      ],
+    });
+    if (answer.outcome?.outcome === "selected" && answer.outcome.optionId !== "no") {
+      update(id, { sessionUpdate: "tool_call_update", toolCallId: "call-plan", status: "completed", rawOutput: answer.outcome.optionId });
+      say(id, `selected ${answer.outcome.optionId}`);
+    } else {
+      const deny = answer._meta?.claudeCode?.denyMessage ?? "";
+      update(id, { sessionUpdate: "tool_call_update", toolCallId: "call-plan", status: "failed", rawOutput: deny || "denied" });
+      say(id, deny ? `denied: ${deny}` : "denied");
+    }
     return { stopReason: "end_turn" };
   }
   if (text.includes("deaf")) {
@@ -325,6 +403,23 @@ async function handle(msg) {
         if (answer.action !== "accept") return send({ id: msg.id, error: { code: -32000, message: "elicitation declined" } });
       }
       ok({ sessionId, ...open(sessionId, p) });
+      if (process.env.FAKE_ACP_EARLY_CONFIG) {
+        update(sessionId, {
+          sessionUpdate: "config_option_update",
+          configOptions: [
+            ...options({ model: "default", effort: "default" }),
+            {
+              id: "mode",
+              name: "Mode",
+              category: "mode",
+              type: "select",
+              currentValue: MODES.currentModeId,
+              options: MODES.availableModes.map((m) => ({ value: m.id, name: m.name })),
+            },
+          ],
+        });
+        update(sessionId, { sessionUpdate: "current_mode_update", currentModeId: MODES.currentModeId });
+      }
       // Outside (Claude Code): Claude's adapter sends the session's commands after the session.
       update(sessionId, {
         sessionUpdate: "available_commands_update",
@@ -335,7 +430,21 @@ async function handle(msg) {
     case "session/resume": {
       if (!signedIn) return signedOut(msg);
       if (p.sessionId === "gone") return send({ id: msg.id, error: { code: -32002, message: "no such session" } });
+      if (process.env.FAKE_ACP_ELICIT_ON_RESUME) {
+        const answer = await ask("elicitation/create", {
+          mode: "url",
+          sessionId: p.sessionId,
+          message: "Authenticate on resume",
+          url: "https://signin.example.com/resume",
+          elicitationId: "sign-in-resume",
+        });
+        if (answer.action !== "accept") return send({ id: msg.id, error: { code: -32000, message: "elicitation declined" } });
+      }
       if (process.env.FAKE_ACP_RESUMED_COST) costSoFar = Number(process.env.FAKE_ACP_RESUMED_COST);
+      if (process.env.FAKE_ACP_EMIT_BASELINE_COST) {
+        costSoFar = Number(process.env.FAKE_ACP_EMIT_BASELINE_COST);
+        update(p.sessionId, { sessionUpdate: "usage_update", used: 0, size: 200000, cost: { amount: costSoFar, currency: "USD" } });
+      }
       return ok(open(p.sessionId, p));
     }
     case "session/close":
@@ -349,10 +458,13 @@ async function handle(msg) {
       update(p.sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "replayed answer" } });
       return ok(open(p.sessionId, p));
     }
-    case "session/prompt":
+    case "session/prompt": {
       if (p.prompt.some((b) => b.type === "text" && b.text.includes("auth")))
         return send({ id: msg.id, error: { code: -32000, message: "Authentication required" } });
-      return ok(await prompt(p));
+      const result = await prompt(p);
+      if (result?.__rpcError) return send({ id: msg.id, error: result.__rpcError });
+      return ok(result);
+    }
     case "session/cancel":
       cancels.get(p.sessionId)?.();
       cancels.delete(p.sessionId);
@@ -363,6 +475,7 @@ async function handle(msg) {
       update(p.sessionId, { sessionUpdate: "current_mode_update", currentModeId: p.modeId });
       return ok({});
     case "session/set_config_option": {
+      if (process.env.FAKE_ACP_FAIL_SET_CONFIG) return send({ id: msg.id, error: { code: -32000, message: "config change refused" } });
       const s = sessions.get(p.sessionId);
       // Outside (Claude Code): Claude's adapter starts a new model on its default effort.
       if (p.configId === "model") Object.assign(s, { model: p.value, effort: "default" });

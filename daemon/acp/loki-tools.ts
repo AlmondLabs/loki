@@ -4,6 +4,7 @@ import { fromJsonSchema, McpServer, type CallToolResult as ServedResult } from "
 import { randomUUID } from "node:crypto";
 import type { CodemodeSandboxBase } from "@earendil-works/pi-codemode";
 import type { ChatTool, ChatToolResult } from "../chat-tools.ts";
+import { effectivePermissionMode, type PermissionMode } from "../../core/chat-links.ts";
 import { ACP_SCRIPT_TOOL, runAcpScript, scriptToolDescription } from "./scripts.ts";
 import type { StoreManager } from "../kernel/stores.ts";
 import { messageOf } from "../../core/errors.ts";
@@ -132,12 +133,14 @@ export class LokiTools {
         async (args, ctx): Promise<ServedResult> => {
           try {
             const signal = ctx.mcpReq.signal;
+            const mode = await this.scriptMode(chat);
             const out = await runAcpScript(typeof args.code === "string" ? args.code : "", {
               sandbox: scripts.sandbox,
               tools: scriptOnly,
               run: (tool, toolArgs) => this.runAs(chat, tool, toolArgs, signal),
               ask: (input) => scripts.ask(chat.agentId, chat.conversationId, input, signal),
               strangerText: scripts.strangerText,
+              mode,
               signal,
               timeoutMs: scripts.timeoutMs,
             });
@@ -165,6 +168,15 @@ export class LokiTools {
         },
       );
     return server;
+  }
+
+  private async scriptMode(chat: ChatKey): Promise<PermissionMode> {
+    const store = await this.deps.stores.get(chat.agentId);
+    const conversation = await store.chat(chat.conversationId, this.deps.context);
+    if (!conversation) return "standard";
+    const info = await store.chatInfo(conversation.id, this.deps.context);
+    if (!info?.mode) return "standard";
+    return effectivePermissionMode(info.mode, info.engine?.kind === "acp");
   }
 
   private async runAs(chat: ChatKey, tool: ChatTool, args: Record<string, unknown>, signal: AbortSignal): Promise<ChatToolResult> {
