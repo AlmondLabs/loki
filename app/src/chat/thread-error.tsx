@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { ChevronRightIcon } from "lucide-react";
 import { MOVE_OUT_OF_REACH } from "../../../core/frame-client.ts";
 import { Button } from "../components";
 import type { TranscriptRow } from "./transcript";
@@ -14,6 +16,7 @@ export function ThreadError({
   onRetry?: (text: string) => void;
   onKeepHere?: () => Promise<string | null>;
 }) {
+  const [open, setOpen] = useState(false);
   const e = readTurnError(error);
   const retry = onRetry ? retryMessage(rows) : null;
   const moving = onKeepHere && error.includes(MOVE_OUT_OF_REACH);
@@ -31,15 +34,25 @@ export function ThreadError({
         </Button>
       )}
       {e.raw && (
-        <details className="basis-full text-loki-muted">
-          <summary className="w-max cursor-pointer">Details</summary>
-          <pre
-            className="mt-1 overflow-auto whitespace-pre-wrap rounded-lg border border-loki-border bg-loki-panel p-2 font-mono text-xs"
-            style={{ maxHeight: 160 }}
+        <div className="basis-full text-loki-muted">
+          <button
+            type="button"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-1 py-0.5 font-sans text-xs text-loki-muted hover:bg-loki-hover hover:text-loki-fg"
+            aria-expanded={open}
+            onClick={() => setOpen((o) => !o)}
           >
-            {e.raw}
-          </pre>
-        </details>
+            <ChevronRightIcon className={`size-3 transition-transform ${open ? "rotate-90" : ""}`} aria-hidden />
+            <span>Details</span>
+          </button>
+          {open && (
+            <pre
+              className="mt-1 overflow-auto whitespace-pre-wrap rounded-lg border border-loki-border bg-loki-panel p-2 font-mono text-xs"
+              style={{ maxHeight: 160 }}
+            >
+              {e.raw}
+            </pre>
+          )}
+        </div>
       )}
     </div>
   );

@@ -28,7 +28,7 @@ import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
 import { Button as UiButton } from "@/ui/button";
 import { Badge } from "@/ui/badge";
 import { Dialog, DialogOverlay, DialogPopup, DialogPortal, DialogViewport } from "@/ui/dialog";
-import { SearchIcon } from "lucide-react";
+import { CheckIcon, SearchIcon } from "lucide-react";
 
 export type Tone = "quiet" | "paper" | "brass" | "positive" | "negative";
 export type Size = "sm" | "md" | "touch";
@@ -234,14 +234,14 @@ interface FieldMods {
   inline?: boolean;
 }
 const FIELD_BASE =
-  "block w-full box-border min-h-9 px-3 py-1 border border-loki-control-border rounded-md bg-loki-well text-loki-fg font-sans text-sm leading-snug transition-colors placeholder:text-loki-muted placeholder:opacity-100 disabled:opacity-50 aria-[invalid=true]:border-loki-negative";
+  "block w-full box-border min-h-9 px-3 py-1 border border-loki-border rounded-md bg-loki-well text-loki-fg font-sans text-sm leading-snug transition-colors placeholder:text-loki-muted placeholder:opacity-100 disabled:opacity-50 aria-[invalid=true]:border-loki-negative";
 const FIELD_SIZE: Record<Size, string | null> = { sm: "min-h-7 px-3 py-1 text-xs", md: null, touch: "min-h-11 p-3 text-sm" };
 const fieldClass = ({ size = "md", mono, bare, inline }: FieldMods, className?: string) =>
   cx(
     FIELD_BASE,
     !bare &&
       !inline &&
-      "[&:hover:not(:disabled)]:border-loki-muted focus:border-loki-accent aria-[invalid=true]:focus:border-loki-negative [.loki-phone_&]:focus:border-loki-control-border",
+      "[&:hover:not(:disabled)]:border-loki-control-border focus:border-loki-accent aria-[invalid=true]:focus:border-loki-negative [.loki-phone_&]:focus:border-loki-control-border",
     FIELD_SIZE[size],
     mono && "font-mono",
     bare && "min-h-0 px-4 py-3 border-0 border-b border-loki-border rounded-none bg-transparent [&:hover:not(:disabled)]:border-loki-border",
@@ -328,7 +328,7 @@ export interface SheetProps {
   width?: number | string;
   height?: number | string;
   top?: string;
-  placement?: "top" | "bottom";
+  placement?: "top" | "bottom" | "right";
   scroll?: boolean;
   zIndex?: number;
   escape?: boolean;
@@ -354,6 +354,7 @@ function DialogSheet({
   width = 560,
   height,
   top,
+  placement = "top",
   scroll,
   zIndex = LAYER.modal,
   escape = !!onClose,
@@ -365,7 +366,8 @@ function DialogSheet({
 }: SheetProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [grows] = useState(() => lastInput() === "pointer");
-  const viewportStyle = { zIndex, paddingTop: top ?? "6vh", ...(top ? ({ "--sheet-top": top } as CSSProperties) : null) };
+  const sidePeek = placement === "right";
+  const viewportStyle = sidePeek ? { zIndex, padding: 0 } : { zIndex, paddingTop: top ?? "6vh", ...(top ? ({ "--sheet-top": top } as CSSProperties) : null) };
   return (
     <Dialog
       open
@@ -382,8 +384,8 @@ function DialogSheet({
         />
         <DialogViewport
           className={cx(
-            "box-border grid place-items-start justify-center",
-            scroll && "overflow-y-auto [&>.loki-sheet-card]:max-h-none [&>.loki-sheet-card]:overflow-visible [&>.loki-sheet-card]:mb-12",
+            sidePeek ? "fixed inset-0 box-border flex justify-end p-0" : "box-border grid place-items-start justify-center",
+            !sidePeek && scroll && "overflow-y-auto [&>.loki-sheet-card]:max-h-none [&>.loki-sheet-card]:overflow-visible [&>.loki-sheet-card]:mb-12",
           )}
           style={viewportStyle}
         >
@@ -393,11 +395,15 @@ function DialogSheet({
             aria-label={label}
             initialFocus={() => (cardRef.current && firstControl(cardRef.current)) ?? true}
             data-grow={grows || undefined}
-            className={cx("loki-sheet loki-sheet-card surface shadow-sheet border box-border flex flex-col rounded-xl overflow-hidden", className)}
+            className={cx(
+              "loki-sheet loki-sheet-card surface shadow-sheet border box-border flex flex-col overflow-hidden",
+              sidePeek ? "h-full rounded-none border-y-0 border-r-0 border-l-loki-border" : "rounded-xl",
+              className,
+            )}
             style={{
               width,
-              maxWidth: "calc(100% - 48px)",
-              maxHeight: height !== undefined ? "none" : "84vh",
+              maxWidth: sidePeek ? "100%" : "calc(100% - 48px)",
+              maxHeight: sidePeek || height !== undefined ? "none" : "84vh",
               ...(height !== undefined ? { height } : null),
               ...style,
             }}
@@ -746,6 +752,35 @@ export function Switch({
         />
       </SwitchPrimitive.Root>
       {!hideLabel && label}
+    </label>
+  );
+}
+
+export function Checkbox({
+  checked,
+  onChange,
+  label,
+  className,
+  children,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label?: string;
+  className?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <label className={cx("inline-flex cursor-pointer items-center gap-2 select-none", className)}>
+      <span className="relative inline-flex size-4 flex-none items-center justify-center">
+        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-label={label} className="peer sr-only" />
+        <span
+          aria-hidden
+          className="grid size-4 place-items-center rounded-sm border border-loki-border bg-loki-well text-loki-on-affirm transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-loki-accent peer-checked:border-loki-accent peer-checked:bg-loki-accent"
+        >
+          {checked && <CheckIcon className="size-3" />}
+        </span>
+      </span>
+      {children}
     </label>
   );
 }

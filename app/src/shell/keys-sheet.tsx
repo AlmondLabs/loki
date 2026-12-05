@@ -6,10 +6,10 @@ export function KeysSheet({ segment, onClose, onSettings }: { segment: Segment; 
   const groups = keysFor(segment, KEYMAP, keyboard);
   const place = PLACE[segment] ?? sentence(segment);
   return (
-    <Sheet label={`Keys for ${place}`} onClose={onClose} width={620} clear>
+    <Sheet label={`Keys for ${place}`} onClose={onClose} width={640} clear>
       <div
-        className="grid gap-4"
-        style={{ padding: "16px 24px", maxHeight: "inherit", boxSizing: "border-box", overflowY: "auto" }}
+        className="flex flex-col"
+        style={{ maxHeight: "inherit", boxSizing: "border-box" }}
         onKeyDown={(e) => {
           if (e.key === "?" && !(e.target instanceof HTMLInputElement)) {
             e.preventDefault();
@@ -17,35 +17,34 @@ export function KeysSheet({ segment, onClose, onSettings }: { segment: Segment; 
           }
         }}
       >
-        <div className="flex items-baseline gap-3">
-          <span style={{ fontSize: "var(--text-2xl)", fontWeight: 700 }}>Keys</span>
+        <div className="flex flex-none items-baseline gap-3 border-b border-loki-border px-6 py-3">
+          <span className="text-base font-bold text-loki-fg">Keys</span>
           <Meta>{place}</Meta>
-          <span className="flex-1" />
         </div>
-        {groups.map((g) => (
-          <section key={g.where} aria-label={g.title} className="grid gap-1">
-            <div className="loki-label">{g.title}</div>
-            {g.rows.map((b) => (
-              <div key={b.id} className="grid grid-cols-[170px_1fr] items-baseline gap-3" style={{ fontSize: "var(--text-sm)" }}>
-                <span className="inline-flex flex-wrap gap-2">
-                  {b.keys.map((k) => (
-                    <Kbd key={k}>{formatKeys(k)}</Kbd>
-                  ))}
-                </span>
-                <span style={{ color: "var(--loki-fg)" }}>
-                  {sentence(b.label)}
-                  {!b.typing && !b.note && (segment === "flow" || segment === "chats") && (
-                    <span className="loki-meta loki-meta--wrap" style={{ marginLeft: 8 }}>
-                      Not while typing
-                    </span>
-                  )}
-                  {b.was && <span className="loki-meta loki-meta--wrap block">{wasFor(b)}</span>}
-                </span>
-              </div>
-            ))}
-          </section>
-        ))}
-        <div className="flex items-center gap-2">
+        <div className="grid flex-1 gap-5 px-6 py-4" style={{ minHeight: 0, overflowY: "auto" }}>
+          {groups.map((g) => (
+            <section key={g.where} aria-label={g.title} className="grid gap-1">
+              <div className="mb-1 border-b border-loki-border pb-1 text-xs font-semibold text-loki-muted">{g.title}</div>
+              {g.rows.map((b) => (
+                <div key={b.id} className="grid grid-cols-[170px_1fr] items-baseline gap-3 py-0.5 text-sm">
+                  <span className="inline-flex flex-wrap gap-2">
+                    {b.keys.map((k) => (
+                      <Kbd key={k}>{formatKeys(k)}</Kbd>
+                    ))}
+                  </span>
+                  <span className="text-loki-fg">
+                    {sentence(b.label)}
+                    {!b.typing && !b.note && (segment === "flow" || segment === "chats") && (
+                      <span className="loki-meta loki-meta--wrap ml-2">Not while typing</span>
+                    )}
+                    {b.was && <span className="loki-meta loki-meta--wrap block">{wasFor(b)}</span>}
+                  </span>
+                </div>
+              ))}
+            </section>
+          ))}
+        </div>
+        <div className="flex flex-none items-center gap-2 border-t border-loki-border px-6 py-3">
           <Meta wrap>{sentence(keysSheetNote())}</Meta>
           <span className="flex-1" />
           <Button size="sm" onClick={onSettings} title={`Open Keys (${keyFor("segment.settings", keyboard, 1)})`}>

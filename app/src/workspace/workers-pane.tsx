@@ -138,13 +138,13 @@ export function WorkersPanel({
     pillsRef.current?.querySelectorAll<HTMLButtonElement>(".loki-worker-pill")[nextIndex]?.focus();
   };
   const stepBtn =
-    "inline-grid size-6 cursor-pointer place-items-center rounded-full border border-loki-border bg-loki-panel p-0 text-loki-muted hover:bg-loki-hover hover:text-loki-fg";
+    "inline-grid size-6 cursor-pointer place-items-center rounded-md border border-transparent bg-transparent p-0 text-loki-muted hover:bg-loki-hover hover:text-loki-fg";
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="loki-workers-bar flex flex-none items-center gap-2 border-b border-loki-border bg-loki-well px-4 py-2">
+      <div className="loki-workers-bar flex flex-none items-center gap-2 border-b border-loki-border bg-loki-bg px-4 py-2">
         <div
           ref={pillsRef}
-          className="loki-workers-pills flex min-w-0 flex-1 items-center gap-2 overflow-x-auto"
+          className="loki-workers-pills flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
           role="group"
           aria-label="Workers"
           onKeyDown={onPillsKeyDown}
@@ -157,8 +157,8 @@ export function WorkersPanel({
               <button
                 key={s.chat_id}
                 type="button"
-                className={`loki-worker-pill inline-flex flex-none cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border bg-loki-panel px-3 py-1 text-xs hover:bg-loki-hover hover:text-loki-fg ${
-                  selected ? "border-loki-accent font-semibold text-loki-fg" : "border-loki-border text-loki-muted"
+                className={`loki-worker-pill inline-flex flex-none cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border border-transparent px-2 py-1 text-xs hover:bg-loki-hover hover:text-loki-fg ${
+                  selected ? "bg-loki-selection font-semibold text-loki-fg" : "bg-transparent text-loki-muted"
                 }`}
                 data-status={s.status}
                 aria-pressed={selected}

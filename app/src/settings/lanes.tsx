@@ -3,7 +3,7 @@ import { MONDAY_FIRST, timesLabel, weekdayName } from "../../../core/attention/l
 import type { Lane, LaneSide, LaneWindow } from "../../../core/attention/lanes.ts";
 import type { AccountProvider, AccountView } from "../../../core/frame-types.ts";
 import type { MacAccountView } from "../../../core/frames.ts";
-import { Button, Chip, Field, Sheet } from "../components";
+import { Button, Checkbox, Chip, Field, Sheet } from "../components";
 import type { AgentName } from "./accounts";
 import { Block, PopUp, SETTINGS_BLOCK_CLS, Setting } from "./layout";
 
@@ -479,8 +479,7 @@ function Picks({
   return (
     <div role="group" aria-label={label} className="grid gap-1" style={{ paddingBottom: 12 }}>
       {items.map((i) => (
-        <label key={i.id} className="grid grid-cols-[auto_1fr] items-baseline gap-2" style={{ cursor: "pointer" }}>
-          <input type="checkbox" checked={ids.includes(i.id)} onChange={(e) => onTick(i.id, e.target.checked)} aria-label={`Pick ${i.label}`} />
+        <Checkbox key={i.id} checked={ids.includes(i.id)} onChange={(on) => onTick(i.id, on)} label={`Pick ${i.label}`} className="items-baseline">
           <span className="min-w-0" style={{ fontSize: "var(--text-sm)", overflowWrap: "anywhere" }}>
             {i.label}
             {i.detail && (
@@ -489,7 +488,7 @@ function Picks({
               </span>
             )}
           </span>
-        </label>
+        </Checkbox>
       ))}
     </div>
   );

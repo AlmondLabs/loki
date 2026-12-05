@@ -411,14 +411,8 @@ function Deck({
   return (
     <section
       aria-label={`Card ${position} of ${total}`}
-      className="grid gap-4"
-      style={{
-        background: "var(--loki-panel)",
-        border: "1px solid var(--loki-border)",
-        borderRadius: "var(--radius-lg)",
-        padding: "16px 24px",
-        animation: "loki-card-next 200ms ease-out",
-      }}
+      className="grid gap-4 rounded-lg border border-loki-border bg-loki-bg p-6"
+      style={{ animation: "loki-card-next 160ms ease-out" }}
     >
       <div className="flex flex-wrap items-center gap-3">
         <SourceLine c={c} />
@@ -431,35 +425,13 @@ function Deck({
         <CardEditor c={c} onSave={onSave} onCancel={onCancel} />
       ) : (
         <>
-          <div
-            style={{
-              fontSize: "var(--text-2xl)",
-              fontWeight: 600,
-              lineHeight: 1.3,
-              color: "var(--loki-fg)",
-              whiteSpace: "pre-wrap",
-              textWrap: "balance" as never,
-              padding: "12px 0",
-            }}
-          >
+          <div className="py-3 text-2xl font-semibold leading-snug text-loki-fg whitespace-pre-wrap" style={{ textWrap: "balance" as never }}>
             {c.card.front}
           </div>
           {revealed ? (
-            <div
-              style={{
-                borderTop: "1px solid var(--loki-border)",
-                paddingTop: 12,
-                fontSize: "var(--text-sm)",
-                lineHeight: 1.55,
-                color: "var(--loki-fg)",
-                whiteSpace: "pre-wrap",
-                overflowWrap: "anywhere",
-              }}
-            >
-              {c.card.back}
-            </div>
+            <div className="border-t border-loki-border pt-3 text-sm leading-relaxed text-loki-fg whitespace-pre-wrap wrap-anywhere">{c.card.back}</div>
           ) : (
-            <div className="flex justify-center" style={{ padding: "8px 0 2px" }}>
+            <div className="flex justify-center py-2">
               <Button size="md" tone="positive" onClick={onReveal} kbd="space">
                 Show Answer
               </Button>
@@ -478,15 +450,15 @@ function Deck({
         </>
       )}
       {revealed && !editing && (
-        <div className="grid grid-cols-[repeat(2,1fr)] gap-2" style={{ borderTop: "1px solid var(--loki-border)", paddingTop: 12 }}>
+        <div className="grid grid-cols-[repeat(2,1fr)] gap-2 border-t border-loki-border pt-3">
           {ANSWERS.map(({ grade, label, key }) => (
             <Button key={grade} size="md" tone={TONE[grade]} onClick={() => onGrade(grade)} kbd={key} title={`Next in ${gaps[grade]}`}>
-              {label} <span style={{ fontSize: "var(--text-xs)", opacity: 0.75 }}>{gaps[grade]}</span>
+              {label} <span className="text-xs opacity-75">{gaps[grade]}</span>
             </Button>
           ))}
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-2" style={{ borderTop: "1px solid var(--loki-border)", paddingTop: 12 }}>
+      <div className="flex flex-wrap items-center gap-2 border-t border-loki-border pt-3">
         <Button size="sm" onClick={onEdit} kbd="E" disabled={editing}>
           Edit
         </Button>

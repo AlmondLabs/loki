@@ -196,7 +196,7 @@ export const SEARCH_MISS = "m-0 text-sm font-semibold text-loki-fg";
 export const SEARCH_GROUP = "py-1";
 export const SEARCH_GROUP_HEAD = "flex min-h-6 items-baseline gap-2 px-3 pt-1 pb-0.5";
 export const SEARCH_GROUP_TITLE = "text-xs font-semibold text-loki-muted";
-export const searchRowClass = (selected: boolean) => `${LIST_ROW_CLS} min-h-9${selected ? " bg-loki-selection text-loki-fg" : ""}`;
+export const searchRowClass = (selected: boolean) => `${LIST_ROW_CLS} min-h-8${selected ? " bg-loki-selection text-loki-fg" : ""}`;
 
 export function ModelSwitchList({ sw, query }: { sw: ModelSwitch; query: string }) {
   if (!sw.loaded)
@@ -267,7 +267,7 @@ export function ModelSwitchFoot({ sw }: { sw: ModelSwitch }) {
               role="radio"
               aria-checked={e === shownEffort}
               tabIndex={-1}
-              className={`cursor-default rounded-full border-0 px-2 py-0.5 font-sans text-xs ${
+              className={`cursor-default rounded-md border-0 px-2 py-0.5 font-sans text-xs ${
                 e === shownEffort ? "bg-loki-selection font-semibold text-loki-fg" : "bg-transparent text-loki-muted"
               }`}
               onPointerDown={(ev) => ev.preventDefault()}

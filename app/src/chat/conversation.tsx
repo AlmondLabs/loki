@@ -290,41 +290,43 @@ export function Conversation({
   return (
     <>
       {header}
-      {findOpen && (
-        <FindBar
-          fieldRef={findRef}
-          onFind={(query) => threadRef.current?.reveal(query)}
-          onFound={() => threadRef.current?.unpin()}
-          onEscape={() => {
-            setFindOpen(false);
-            inputRef.current?.focus();
-          }}
-          onClose={() => setFindOpen(false)}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        {findOpen && (
+          <FindBar
+            fieldRef={findRef}
+            onFind={(query) => threadRef.current?.reveal(query)}
+            onFound={() => threadRef.current?.unpin()}
+            onEscape={() => {
+              setFindOpen(false);
+              inputRef.current?.focus();
+            }}
+            onClose={() => setFindOpen(false)}
+          />
+        )}
+        <Thread
+          ref={threadRef}
+          phone={touch}
+          rows={view.rows}
+          status={status}
+          error={view.error ?? null}
+          agentName={agentName}
+          waiting={waiting}
+          dim={dim}
+          onCancelQueued={actions.onCancelQueued}
+          onRetry={(text) => actions.onSend(text)}
+          onKeepHere={actions.onKeepHere}
+          older={view.older ?? null}
+          loadFailed={view.loadFailed ?? null}
+          loadStep={view.loadStep}
+          home={view.home ?? null}
+          blank={view.blank}
+          layout={layout}
+          onViewport={setThreadEl}
+          pageHeader={pageHeader}
+          tail={composer && replies && <QuickReplyChips options={replies} onPick={sendReply} touch={touch} />}
+          style={{ padding: `16px calc(20px + ${g.right}) 16px calc(20px + ${g.left})` }}
         />
-      )}
-      <Thread
-        ref={threadRef}
-        phone={touch}
-        rows={view.rows}
-        status={status}
-        error={view.error ?? null}
-        agentName={agentName}
-        waiting={waiting}
-        dim={dim}
-        onCancelQueued={actions.onCancelQueued}
-        onRetry={(text) => actions.onSend(text)}
-        onKeepHere={actions.onKeepHere}
-        older={view.older ?? null}
-        loadFailed={view.loadFailed ?? null}
-        loadStep={view.loadStep}
-        home={view.home ?? null}
-        blank={view.blank}
-        layout={layout}
-        onViewport={setThreadEl}
-        pageHeader={pageHeader}
-        tail={composer && replies && <QuickReplyChips options={replies} onPick={sendReply} touch={touch} />}
-        style={{ padding: `16px calc(20px + ${g.right}) 16px calc(20px + ${g.left})` }}
-      />
+      </div>
 
       {composer && (
         <div

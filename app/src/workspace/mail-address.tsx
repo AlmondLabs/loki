@@ -1,6 +1,7 @@
 import type { MailAddressing, MailCompose, MailMode, MailPerson } from "../../../core/frame-types.ts";
 import { useId, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Chip, Field, Meta, sentence } from "../components";
+import { PopUp } from "../settings/layout";
 import { XIcon } from "lucide-react";
 import { Glyph } from "../shared/icons";
 
@@ -246,36 +247,56 @@ export function MailAddressLine({
   };
   const lead = (
     <>
-      {full && (
-        <select
-          aria-label={word("how it is sent")}
-          value={a.mode}
-          disabled={disabled}
-          onChange={(e) => onChange(addressingFor(compose, e.target.value as MailMode, a))}
-          style={selectStyle}
-        >
-          {MAIL_MODES.map((m) => (
-            <option key={m.mode} value={m.mode}>
-              {control(m.word)}
-            </option>
-          ))}
-        </select>
-      )}
-      {full && compose.from.length > 1 && open && (
-        <select
-          aria-label={word("from")}
-          value={a.from ?? compose.default_from}
-          disabled={disabled}
-          onChange={(e) => set({ from: e.target.value })}
-          style={selectStyle}
-        >
-          {compose.from.map((f) => (
-            <option key={f.address} value={f.address}>
-              {word("from")} {f.address}
-            </option>
-          ))}
-        </select>
-      )}
+      {full &&
+        (touch ? (
+          <select
+            aria-label={word("how it is sent")}
+            value={a.mode}
+            disabled={disabled}
+            onChange={(e) => onChange(addressingFor(compose, e.target.value as MailMode, a))}
+            style={selectStyle}
+          >
+            {MAIL_MODES.map((m) => (
+              <option key={m.mode} value={m.mode}>
+                {control(m.word)}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <PopUp
+            label={word("how it is sent")}
+            options={MAIL_MODES.map((m) => m.mode)}
+            value={a.mode}
+            onPick={(m) => !disabled && onChange(addressingFor(compose, m, a))}
+            labels={Object.fromEntries(MAIL_MODES.map((m) => [m.mode, control(m.word)]))}
+          />
+        ))}
+      {full &&
+        compose.from.length > 1 &&
+        open &&
+        (touch ? (
+          <select
+            aria-label={word("from")}
+            value={a.from ?? compose.default_from}
+            disabled={disabled}
+            onChange={(e) => set({ from: e.target.value })}
+            style={selectStyle}
+          >
+            {compose.from.map((f) => (
+              <option key={f.address} value={f.address}>
+                {word("from")} {f.address}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <PopUp
+            label={word("from")}
+            options={compose.from.map((f) => f.address)}
+            value={a.from ?? compose.default_from}
+            onPick={(addr) => !disabled && set({ from: addr })}
+            labels={Object.fromEntries(compose.from.map((f) => [f.address, `${word("from")} ${f.address}`]))}
+          />
+        ))}
     </>
   );
   if (!open)

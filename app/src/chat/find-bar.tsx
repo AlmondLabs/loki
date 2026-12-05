@@ -34,14 +34,7 @@ export function FindBar({
     fieldRef.current?.focus();
   };
   return (
-    <div
-      className="flex items-center gap-2"
-      style={{
-        padding: "4px 12px",
-        borderBottom: "1px solid var(--loki-border)",
-        background: "var(--loki-panel-header)",
-      }}
-    >
+    <div className="surface absolute top-2 right-4 z-20 flex w-80 max-w-full items-center gap-1 rounded-lg border px-2 py-1 shadow-float">
       <Field
         ref={fieldRef}
         size="sm"

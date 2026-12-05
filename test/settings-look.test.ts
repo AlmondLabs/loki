@@ -32,7 +32,7 @@ describe("Preferences' nav has one text edge", () => {
   });
   test("the search field's text starts there too: its border is the row's, and it takes the row's padding", () => {
     const fieldSrc = /const FIELD_BASE =\s*"([^"]+)"/.exec(components)?.[1] ?? "";
-    expect(fieldSrc).toContain("border border-loki-control-border");
+    expect(fieldSrc).toContain("border border-loki-border");
     expect(NAV_TEXT_INSET - NAV_ROW_PADDING).toBe(1);
     expect(pageList).toContain("style={{ paddingInline: NAV_ROW_PADDING }}");
   });

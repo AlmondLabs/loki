@@ -29,7 +29,7 @@ export function Reactions({
             key={r.name}
             variant="outline"
             size="xs"
-            className="gap-1 rounded-full px-2 tabular-nums data-[mine=true]:border-ring data-[mine=true]:bg-accent aria-disabled:cursor-default"
+            className="gap-1 rounded-md px-2 tabular-nums data-[mine=true]:border-ring data-[mine=true]:bg-accent aria-disabled:cursor-default"
             data-mine={r.mine ? "true" : undefined}
             disabled={!onToggle}
             aria-disabled={kept || undefined}

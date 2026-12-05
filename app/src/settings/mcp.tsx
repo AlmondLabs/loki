@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useId, useState } from "react";
-import { Button, Chip, Dot, Field, Row, TextArea, sentence } from "../components";
+import { Button, Checkbox, Chip, Dot, Field, Row, TextArea, sentence } from "../components";
 import type { McpServerView, McpView } from "../../../core/frame-types.ts";
 import { openExternal } from "../workspace/env";
 import { Block, PopUp, Setting } from "./layout";
@@ -370,12 +370,11 @@ function ServerForm({
         />
       </span>
       {form.kind === "local" ? <LocalFields uid={uid} form={form} set={set} /> : <RemoteFields uid={uid} form={form} set={set} />}
-      <label className="flex items-center gap-2" style={{ cursor: "pointer" }}>
-        <input type="checkbox" checked={keychain} onChange={(e) => setKeychain(e.target.checked)} />
+      <Checkbox checked={keychain} onChange={setKeychain}>
         <span className="loki-meta loki-meta--wrap">
           Keep {form.kind === "local" ? "environment" : "header"} values in this computer's keychain; the file names them instead of holding them
         </span>
-      </label>
+      </Checkbox>
       {error && (
         <div role="alert" className="loki-meta loki-meta--negative loki-meta--wrap">
           {error}

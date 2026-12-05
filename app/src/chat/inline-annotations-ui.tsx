@@ -574,7 +574,7 @@ export function AnnotationTray({
           </span>
         </div>
         {count > 1 && (
-          <Button type="button" variant="plain" size="xs" className="rounded-full" onClick={onClear} title="Remove all inline comments">
+          <Button type="button" variant="plain" size="xs" className="rounded-md" onClick={onClear} title="Remove all inline comments">
             Clear All
           </Button>
         )}
@@ -598,7 +598,7 @@ export function AnnotationTray({
               aria-label={`Remove comment on "${quotePreview(ann.quote, 32)}"`}
               title="Remove"
               onClick={() => onRemove(ann.id)}
-              className="shrink-0 rounded-full opacity-0 group-hover/ann:opacity-100 focus-visible:opacity-100"
+              className="shrink-0 rounded-md opacity-0 group-hover/ann:opacity-100 focus-visible:opacity-100"
             >
               <XIcon />
             </Button>

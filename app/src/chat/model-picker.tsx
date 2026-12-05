@@ -321,7 +321,11 @@ export function ModelChoices({
     content = (
       <>
         {tabs.length > 1 && (
-          <div role="tablist" aria-label="Harness" className="flex gap-0.5 rounded-lg bg-loki-well p-0.5 in-[.loki-phone]:rounded-xl">
+          <div
+            role="tablist"
+            aria-label="Harness"
+            className={touch ? "flex gap-0.5 rounded-xl bg-loki-well p-0.5" : "flex gap-3 border-b border-loki-border px-1"}
+          >
             {tabs.map((t) => {
               const on = t.id === shown.id;
               return (
@@ -334,14 +338,24 @@ export function ModelChoices({
                   tabIndex={on ? 0 : -1}
                   data-harness={t.id ?? "loki"}
                   {...(on ? { "data-model-item": "" } : {})}
-                  className={`min-w-0 flex-1 cursor-pointer truncate rounded-md border-0 px-2 font-sans text-xs font-semibold in-[.loki-phone]:min-h-11 ${
-                    on
-                      ? "bg-loki-panel text-loki-fg"
-                      : t.locked
-                        ? "cursor-default bg-transparent text-loki-muted opacity-45"
-                        : "bg-transparent text-loki-muted hover:text-loki-fg"
-                  }`}
-                  style={{ minHeight: 26, ...(on ? { boxShadow: "var(--loki-shadow-low)" } : null) }}
+                  className={
+                    touch
+                      ? `min-w-0 min-h-11 flex-1 cursor-pointer truncate rounded-md border-0 px-2 font-sans text-xs font-semibold ${
+                          on
+                            ? "bg-loki-panel text-loki-fg"
+                            : t.locked
+                              ? "cursor-default bg-transparent text-loki-muted opacity-45"
+                              : "bg-transparent text-loki-muted hover:text-loki-fg"
+                        }`
+                      : `min-w-0 flex-1 cursor-pointer truncate border-0 border-b-2 bg-transparent px-2 py-1 font-sans text-xs transition-colors ${
+                          on
+                            ? "border-loki-fg font-semibold text-loki-fg"
+                            : t.locked
+                              ? "cursor-default border-transparent text-loki-muted opacity-45"
+                              : "border-transparent text-loki-muted hover:text-loki-fg"
+                        }`
+                  }
+                  style={touch ? { minHeight: 26, ...(on ? { boxShadow: "var(--loki-shadow-low)" } : null) } : undefined}
                   title={t.locked ? "Stop the turn or answer the prompt to switch harnesses" : undefined}
                   onClick={() => !t.locked && onHarness(t.id)}
                 >
@@ -393,7 +407,7 @@ export function ModelChoices({
                   aria-checked={on}
                   data-choice={effort}
                   data-model-item=""
-                  className={`min-h-6 cursor-pointer rounded-full border px-2 font-sans text-xs text-loki-fg in-[.loki-phone]:min-h-11 in-[.loki-phone]:px-4 ${
+                  className={`min-h-6 cursor-pointer rounded-md border px-2 font-sans text-xs text-loki-fg in-[.loki-phone]:min-h-11 in-[.loki-phone]:rounded-full in-[.loki-phone]:px-4 ${
                     on ? "border-loki-accent bg-loki-accent-soft font-semibold" : "border-loki-border bg-loki-panel hover:bg-loki-hover"
                   }`}
                   onClick={() => onPick(selectionOf(entry))}
@@ -413,8 +427,8 @@ export function ModelChoices({
       <div className={touch ? "loki-model-head grid justify-items-center gap-2" : "loki-model-head"}>
         {touch && <span aria-hidden data-model-grip="" className="w-9 h-1 rounded-full bg-loki-control-border" />}
         <div
-          className="grid w-full items-center gap-1 px-2 pt-2 pb-1 in-[.loki-phone]:p-0 in-[.loki-phone]:pb-3"
-          style={{ gridTemplateColumns: touch ? "44px 1fr 44px" : "28px 1fr 28px" }}
+          className={touch ? "grid w-full items-center gap-1 p-0 pb-3" : "flex w-full items-center gap-2 px-3 pt-2 pb-1"}
+          style={touch ? { gridTemplateColumns: "44px 1fr 44px" } : undefined}
         >
           {view !== "models" ? (
             <IconButton
@@ -434,11 +448,15 @@ export function ModelChoices({
             >
               <Icon name="close" size={glyph} />
             </IconButton>
-          ) : (
-            <span aria-hidden className="size-6" />
-          )}
-          <h2 className="m-0 text-center font-sans text-sm font-bold text-loki-fg in-[.loki-phone]:text-base">{title}</h2>
-          <span aria-hidden className={touch ? "size-11" : "size-6"} />
+          ) : null}
+          <h2
+            className={
+              touch ? "m-0 text-center font-sans text-base font-bold text-loki-fg" : "m-0 flex-1 text-left font-sans text-xs font-semibold text-loki-muted"
+            }
+          >
+            {title}
+          </h2>
+          {touch && <span aria-hidden className="size-11" />}
         </div>
       </div>
       <div
