@@ -49,7 +49,7 @@ function QuestionCardFor({
   return (
     <div
       data-question
-      className="grid flex-none gap-2 overflow-y-auto border-t border-loki-accent bg-loki-brass-soft px-5 py-2 in-[.loki-phone]:mx-3 in-[.loki-phone]:mt-2 in-[.loki-phone]:p-3 in-[.loki-phone]:border in-[.loki-phone]:border-loki-border in-[.loki-phone]:rounded-xl in-[.loki-phone]:bg-loki-panel"
+      className="grid flex-none gap-2 overflow-y-auto overflow-x-hidden border-t border-loki-accent bg-loki-brass-soft px-5 py-2 in-[.loki-phone]:mx-3 in-[.loki-phone]:mt-2 in-[.loki-phone]:p-3 in-[.loki-phone]:border in-[.loki-phone]:border-loki-border in-[.loki-phone]:rounded-xl in-[.loki-phone]:bg-loki-panel"
       style={{ maxHeight: touch ? "70%" : "38%" }}
     >
       {question.questions.map((q, qi) => {

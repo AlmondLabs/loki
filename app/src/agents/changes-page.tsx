@@ -91,7 +91,6 @@ export function CommitView({ commit, reading }: { commit: MemoryCommit; reading:
             border: "1px solid var(--loki-border)",
             borderRadius: "var(--radius-xl)",
             padding: 16,
-            overflowX: "auto",
           }}
         >
           <Diff text={content} />

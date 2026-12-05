@@ -78,7 +78,7 @@ export function LabelPicker({
           aria-label="Labels"
           aria-activedescendant={`label-option-${String(hi)}`}
           className="flex flex-col"
-          style={{ maxHeight: 200, overflow: "auto" }}
+          style={{ maxHeight: 200, overflowY: "auto", overflowX: "hidden" }}
         >
           {labels.map((l, i) => (
             <Row

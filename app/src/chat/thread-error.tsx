@@ -46,7 +46,7 @@ export function ThreadError({
           </button>
           {open && (
             <pre
-              className="mt-1 overflow-auto whitespace-pre-wrap rounded-lg border border-loki-border bg-loki-panel p-2 font-mono text-xs"
+              className="mt-1 overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words rounded-lg border border-loki-border bg-loki-panel p-2 font-mono text-xs"
               style={{ maxHeight: 160 }}
             >
               {e.raw}

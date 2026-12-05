@@ -251,7 +251,7 @@ export function Learn({
           style={{
             minHeight: 0,
             overflowY: "auto",
-            scrollbarGutter: "stable",
+            overflowX: "hidden",
             padding: "20px 20px 16px",
             boxSizing: "border-box",
           }}

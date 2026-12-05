@@ -213,7 +213,7 @@ export function SuggestionChip({ source, rt, blocked = null, touch = false, tick
       </Chip>
       {open && (
         <SuggestionPanel touch={touch} count={list.length} onClose={() => setOpen(false)}>
-          <div className="loki-suggestions min-h-0 flex-1 overflow-y-auto py-1" role="region" aria-label="Suggestions for other chats">
+          <div className="loki-suggestions min-h-0 flex-1 overflow-y-auto overflow-x-hidden py-1" role="region" aria-label="Suggestions for other chats">
             {settled.map(([id, t]) => (
               <div
                 key={id}

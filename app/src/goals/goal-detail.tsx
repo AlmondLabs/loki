@@ -130,7 +130,7 @@ export function GoalDetail({
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-6 pb-12">
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 pt-6 pb-12">
         <div className="mx-auto grid w-full max-w-3xl gap-6">
           <header className="border-b border-loki-border pb-5">
             <div className="flex items-center gap-3">
