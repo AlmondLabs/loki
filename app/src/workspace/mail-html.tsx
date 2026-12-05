@@ -5,7 +5,7 @@ import { chatImageUrl, openExternal } from "./env";
 
 export const MAIL_POLICY = "default-src 'none'; img-src https: http: data: cid:; style-src 'unsafe-inline' https:; font-src https: data:";
 export const MAIL_QUOTE_TOGGLE =
-  "self-start cursor-pointer rounded-full border border-loki-border bg-transparent px-2 py-0 font-inherit text-xs leading-4 text-loki-muted hover:bg-loki-hover";
+  "self-start cursor-pointer rounded-md border border-loki-border bg-transparent px-2 py-0 font-inherit text-xs leading-4 text-loki-muted hover:bg-loki-hover";
 export const MAIL_LINK = "text-loki-accent underline underline-offset-2";
 
 const MAIL_STYLE = [

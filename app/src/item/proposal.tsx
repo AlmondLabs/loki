@@ -215,7 +215,7 @@ export function ProposalFrame({
     <section
       data-proposal={kind}
       aria-label={kind === "approval" ? "Needs your approval" : kind === "question" ? "A question for you" : "A reply waiting for you"}
-      className={cn("flex flex-col gap-2 rounded-lg border bg-card p-3 text-sm", kind === "reply" && "border-dashed border-ring", className)}
+      className={cn("flex flex-col gap-2 rounded-lg border bg-card p-3 text-sm", kind === "reply" && "border-loki-border bg-loki-panel", className)}
     >
       <header className="flex min-w-0 items-center gap-2 text-xs">
         {kind !== "reply" && <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-loki-attention" />}
@@ -595,7 +595,7 @@ export function QuickReplyChips({ options, onPick, touch = false }: { options: r
             variant="outline"
             title={touch ? `Send “${option}”` : `Send “${option}” (${i + 1})`}
             onClick={() => onPick(option)}
-            className={cn("cursor-pointer rounded-full px-3", touch && "min-h-11")}
+            className={cn("cursor-pointer px-3", touch ? "min-h-11 rounded-xl" : "rounded-md")}
           >
             {option}
           </Button>

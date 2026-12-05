@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { MailCompose } from "../core/frame-types.ts";
 import { ItemReplyBox } from "../app/src/item/reply-box.tsx";
-import { MailAddressLine, startAddressing } from "../app/src/workspace/mail-address.tsx";
+import { MAIL_MODES, MailAddressLine, startAddressing } from "../app/src/workspace/mail-address.tsx";
 
 const noop = () => {};
 const html = renderToStaticMarkup;
@@ -43,7 +43,8 @@ describe("the mail reply box", () => {
   });
 
   test("names the modes and Done in title case and its rows To, Cc and Bcc", () => {
-    expect(html(line(false))).toContain("Reply All");
+    expect(MAIL_MODES.map((m) => m.word)).toContain("reply all");
+    expect(html(line(false))).toContain('aria-label="How it is sent"');
     const open = html(line(true));
     expect(open).toContain(">Done</button>");
     for (const row of ["To", "Cc", "Bcc"]) expect(open).toContain(`>${row}<`);

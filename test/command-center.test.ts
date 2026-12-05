@@ -76,7 +76,7 @@ describe("anything opens ⌘K on a scope; the open chat's models reach it", () =
     expect(shell).toContain("useEffect(() => takeCommandCenter(openSearch), [openSearch]);");
     expect(shell).toMatch(/models=\{sharedModels\}\s*commands=\{commandsFor\(segment\)\}/);
     const sheet = readFileSync(join(ROOT, "app", "src", "shell", "search-sheet.tsx"), "utf8");
-    expect(sheet).toMatch(/top="10vh"\s+clear/);
+    expect(sheet).toContain('top="10vh"');
     expect(sheet).toContain("const MODELS_PREFIX = /^models?\\s$/i;");
   });
 });

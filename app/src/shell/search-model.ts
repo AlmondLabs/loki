@@ -257,6 +257,15 @@ export function recentPlaceHits(keys: readonly string[], src: SearchSources): Se
   return keys.map((k) => placeHit(k, src)).filter((h): h is SearchHit => h !== null);
 }
 
+export function defaultDeskHits(src: SearchSources, exclude: ReadonlySet<string>, max = 5): SearchHit[] {
+  const name = agentNamer(src);
+  return src.desks
+    .filter((d): d is OpenableDesk => openable(d) && d.status === "live" && !exclude.has(`desk:${d.scope}`))
+    .sort((a, b) => timeOf(b.last_active) - timeOf(a.last_active))
+    .slice(0, max)
+    .map((d) => deskHit(d, name(d.agent_id, d.agent_name)));
+}
+
 export function chatPlace(scope: string): string {
   return `desk:${scope}`;
 }

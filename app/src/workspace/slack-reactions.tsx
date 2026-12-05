@@ -72,7 +72,7 @@ export function Reactions({ reactions, onToggle }: { reactions: readonly SlackRe
         <button
           key={r.name}
           type="button"
-          className={`loki-slack-reaction inline-flex cursor-pointer items-center gap-1 rounded-full border px-2 py-px font-inherit text-xs text-loki-fg disabled:cursor-default ${
+          className={`loki-slack-reaction inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-px font-inherit text-xs text-loki-fg disabled:cursor-default ${
             r.mine ? "border-loki-accent bg-loki-accent-soft" : "border-loki-border bg-loki-hover"
           }`}
           data-mine={r.mine ? "true" : undefined}

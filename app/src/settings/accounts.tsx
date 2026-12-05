@@ -3,7 +3,7 @@ import type { AccountProvider, AccountView, GoogleService, SlackWorkspaceView } 
 import { Button, Dot, Field, sentence } from "../components";
 import { disconnectedText } from "../workspace/outside-words";
 import { notYetOn, openExternal, platform, type Platform } from "../workspace/env";
-import { Block, Fold, Setting } from "./layout";
+import { Block, Fold, PopUp, Setting } from "./layout";
 import { JiraConnectForm, JiraConnectSetting, type JiraConnect, type JiraForm } from "./jira-connect";
 
 export interface AccountsApi {
@@ -147,25 +147,13 @@ export function AgentPicker({
   label: string;
   placeholder?: string;
 }) {
-  return (
-    <select
-      aria-label={label}
-      value={value ?? ""}
-      onChange={(e) => e.target.value && onPick(e.target.value)}
-      style={{ font: "inherit", color: "var(--loki-fg)" }}
-    >
-      {placeholder !== undefined && (
-        <option value="" disabled>
-          {placeholder}
-        </option>
-      )}
-      {agents.map((g) => (
-        <option key={g.id} value={g.id}>
-          {g.name}
-        </option>
-      ))}
-    </select>
-  );
+  const needsPlaceholder = placeholder !== undefined && !value;
+  const options = [...(needsPlaceholder ? [""] : []), ...agents.map((g) => g.id)];
+  const labels = {
+    ...(needsPlaceholder ? { "": placeholder } : {}),
+    ...Object.fromEntries(agents.map((g) => [g.id, g.name])),
+  };
+  return <PopUp label={label} options={options} value={value ?? ""} onPick={(v) => v && onPick(v)} labels={labels} />;
 }
 
 function useAccounts(api: AccountsApi) {

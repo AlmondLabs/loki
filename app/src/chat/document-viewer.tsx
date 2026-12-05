@@ -115,10 +115,9 @@ export function DocumentViewerSheet(props: DocumentViewerSheetProps) {
     <Sheet
       label={fallbackName}
       onClose={props.onClose}
-      placement={props.touch ? "bottom" : "top"}
-      width={props.touch ? undefined : "min(960px, calc(100vw - 64px))"}
-      height={props.touch ? undefined : "86vh"}
-      top={props.touch ? undefined : "5vh"}
+      placement={props.touch ? "bottom" : "right"}
+      width={props.touch ? undefined : "min(760px, 56vw)"}
+      height={props.touch ? undefined : "100vh"}
       style={props.touch ? { height: "88vh" } : undefined}
     >
       <DocumentViewerContent key={`${props.agentId}:${props.conversationId}:${props.target.path}`} {...props} fallbackName={fallbackName} />

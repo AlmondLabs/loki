@@ -406,7 +406,7 @@ body,
   [role="button"]:focus-visible,
   [tabindex]:focus-visible,
   a:focus-visible {
-    outline: 3px solid var(--loki-accent);
+    outline: 2px solid var(--loki-accent);
     outline-offset: 1px;
     animation: none;
   }

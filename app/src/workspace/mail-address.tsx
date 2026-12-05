@@ -1,6 +1,7 @@
 import type { MailAddressing, MailCompose, MailMode, MailPerson } from "../../../core/frame-types.ts";
 import { useId, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Chip, Field, Meta, sentence } from "../components";
+import { PopUp } from "../settings/layout";
 import { XIcon } from "lucide-react";
 import { Glyph } from "../shared/icons";
 
@@ -210,6 +211,111 @@ function RecipientRow({
   );
 }
 
+function formatMailControl(s: string, touch: boolean): string {
+  return touch ? sentence(s) : s.replace(/(^|\s)([a-z])/g, (_, lead: string, c: string) => lead + c.toUpperCase());
+}
+
+function MailLeadPicker<T extends string>({
+  label,
+  options,
+  value,
+  labels,
+  touch,
+  disabled,
+  onPick,
+}: {
+  label: string;
+  options: readonly T[];
+  value: T;
+  labels: Partial<Record<T, string>>;
+  touch: boolean;
+  disabled: boolean;
+  onPick: (v: T) => void;
+}) {
+  if (!touch) {
+    return <PopUp label={label} options={options} value={value} onPick={(v) => !disabled && onPick(v)} labels={labels} />;
+  }
+  return (
+    <select
+      aria-label={label}
+      value={value}
+      disabled={disabled}
+      onChange={(e) => {
+        const picked = options.find((o) => o === e.target.value);
+        if (picked) onPick(picked);
+      }}
+      style={{
+        font: "inherit",
+        fontSize: "var(--phone-text-body)",
+        color: "var(--loki-fg)",
+        background: "transparent",
+        border: "none",
+      }}
+    >
+      {options.map((opt) => (
+        <option key={opt} value={opt}>
+          {labels[opt] ?? opt}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function MailLeadControls({
+  compose,
+  addressing,
+  open,
+  full,
+  touch,
+  disabled,
+  onMode,
+  onFrom,
+}: {
+  compose: MailCompose;
+  addressing: MailAddressing;
+  open: boolean;
+  full: boolean;
+  touch: boolean;
+  disabled: boolean;
+  onMode: (m: MailMode) => void;
+  onFrom: (addr: string) => void;
+}) {
+  if (!full) return null;
+  const modeLabels: Partial<Record<MailMode, string>> = {};
+  for (const m of MAIL_MODES) {
+    modeLabels[m.mode] = formatMailControl(m.word, touch);
+  }
+  const fromOptions = compose.from.map((f) => f.address);
+  const fromLabels: Record<string, string> = {};
+  for (const f of compose.from) {
+    fromLabels[f.address] = `${sentence("from")} ${f.address}`;
+  }
+  return (
+    <>
+      <MailLeadPicker
+        label={sentence("how it is sent")}
+        options={MAIL_MODES.map((m) => m.mode)}
+        value={addressing.mode}
+        labels={modeLabels}
+        touch={touch}
+        disabled={disabled}
+        onPick={onMode}
+      />
+      {compose.from.length > 1 && open && (
+        <MailLeadPicker
+          label={sentence("from")}
+          options={fromOptions}
+          value={addressing.from ?? compose.default_from}
+          labels={fromLabels}
+          touch={touch}
+          disabled={disabled}
+          onPick={onFrom}
+        />
+      )}
+    </>
+  );
+}
+
 export function MailAddressLine({
   compose,
   value,
@@ -235,50 +341,19 @@ export function MailAddressLine({
   const a = value ?? startAddressing(compose);
   const taken = new Set([...a.to, ...a.cc, ...a.bcc].map(addressOf));
   const set = (patch: Partial<MailAddressing>) => onChange({ ...a, ...patch });
-  const word = sentence;
-  const control = (s: string) => (touch ? sentence(s) : s.replace(/(^|\s)([a-z])/g, (_, lead: string, c: string) => lead + c.toUpperCase()));
-  const selectStyle = {
-    font: "inherit",
-    fontSize: touch ? "var(--phone-text-body)" : "var(--text-xs)",
-    color: "var(--loki-fg)",
-    background: "transparent",
-    border: "none",
-  };
   const lead = (
-    <>
-      {full && (
-        <select
-          aria-label={word("how it is sent")}
-          value={a.mode}
-          disabled={disabled}
-          onChange={(e) => onChange(addressingFor(compose, e.target.value as MailMode, a))}
-          style={selectStyle}
-        >
-          {MAIL_MODES.map((m) => (
-            <option key={m.mode} value={m.mode}>
-              {control(m.word)}
-            </option>
-          ))}
-        </select>
-      )}
-      {full && compose.from.length > 1 && open && (
-        <select
-          aria-label={word("from")}
-          value={a.from ?? compose.default_from}
-          disabled={disabled}
-          onChange={(e) => set({ from: e.target.value })}
-          style={selectStyle}
-        >
-          {compose.from.map((f) => (
-            <option key={f.address} value={f.address}>
-              {word("from")} {f.address}
-            </option>
-          ))}
-        </select>
-      )}
-    </>
+    <MailLeadControls
+      compose={compose}
+      addressing={a}
+      open={open}
+      full={full}
+      touch={touch}
+      disabled={disabled}
+      onMode={(m) => onChange(addressingFor(compose, m, a))}
+      onFrom={(addr) => set({ from: addr })}
+    />
   );
-  if (!open)
+  if (!open) {
     return (
       <div className="flex min-w-0 items-baseline gap-2 text-xs">
         {lead}
@@ -289,17 +364,18 @@ export function MailAddressLine({
           onClick={() => onOpen(true)}
           title={touch ? undefined : "Who it goes to: press to change"}
         >
-          {word(addressSummary(a))}
+          {sentence(addressSummary(a))}
         </button>
       </div>
     );
+  }
   return (
     <div className="flex flex-col" style={{ gap: touch ? "var(--phone-space-1)" : 2 }}>
       <div className="flex min-w-0 items-baseline gap-2 text-xs">
         {lead}
         <span className="flex-1" />
         <button type="button" className={`${MAIL_WHO_BTN} flex-none`} onClick={() => onOpen(false)}>
-          {control("done")}
+          {formatMailControl("done", touch)}
         </button>
       </div>
       <RecipientRow row="to" list={a.to} people={compose.people} taken={taken} onChange={(to) => set({ to })} onTyping={onTyping} touch={touch} autoFocus />
