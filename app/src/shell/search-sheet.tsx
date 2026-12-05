@@ -681,6 +681,82 @@ function HitRow({
   );
 }
 
+const PREVIEW_ASIDE_CLS = "hidden w-72 flex-none flex-col gap-3 overflow-y-auto border-l border-loki-border bg-loki-bg p-4 sm:flex";
+const PREVIEW_BADGE_CLS = "w-fit rounded-sm bg-loki-selection px-2 py-0.5 text-xs font-semibold text-loki-muted";
+const PREVIEW_ACTION_BTN_CLS =
+  "inline-flex h-7 cursor-pointer items-center rounded-md border border-loki-border bg-transparent px-3 font-sans text-xs font-semibold text-loki-fg hover:bg-loki-hover";
+
+function PreviewShell({ badge, actionLabel, onAction, children }: { badge: string; actionLabel: string; onAction: () => void; children: ReactNode }) {
+  return (
+    <aside className={PREVIEW_ASIDE_CLS}>
+      <span className={PREVIEW_BADGE_CLS}>{badge}</span>
+      {children}
+      <div className="mt-auto border-t border-loki-border pt-3">
+        <button type="button" className={PREVIEW_ACTION_BTN_CLS} onPointerDown={keepFocusInField} onClick={onAction}>
+          {actionLabel}
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+function DeskPreviewDetails({ desk }: { desk: SearchSources["desks"][number] }) {
+  return (
+    <div className="grid gap-1 border-t border-loki-border pt-3 text-xs text-loki-muted">
+      {desk.purpose && <p className="m-0 pb-1 text-loki-fg">{desk.purpose}</p>}
+      <div>Status: {desk.active ? "Running" : desk.status}</div>
+      {desk.last_active && <div>Updated {ago(desk.last_active)}</div>}
+      {desk.cwd && <div className="truncate font-mono">{desk.cwd}</div>}
+    </div>
+  );
+}
+
+function GoalPreviewDetails({ goal }: { goal: NonNullable<SearchSources["goals"]>[number] }) {
+  return (
+    <div className="grid gap-2 border-t border-loki-border pt-3 text-xs">
+      <div className="text-loki-muted">
+        {HORIZON_LABEL[goal.horizon]} · {STATUS_LABEL[goal.status]}
+      </div>
+      {goal.why && <p className="m-0 leading-relaxed text-loki-fg">{goal.why}</p>}
+      {goal.next_step && <p className="m-0 text-loki-muted">Next: {goal.next_step}</p>}
+    </div>
+  );
+}
+
+function HitPreviewPane({
+  hit,
+  sources,
+  avatar,
+  onOpen,
+}: {
+  hit: SearchHit;
+  sources: SearchSources;
+  avatar: (agentId: string) => string | null;
+  onOpen: () => void;
+}) {
+  const target = hit.target;
+  const lead = "agent" in hit.lead ? <AgentFace name={hit.lead.agent.name} src={avatar(hit.lead.agent.id)} /> : <ListIcon name={hit.lead.icon} />;
+  const desk = target.kind === "desk" ? sources.desks.find((d) => d.agent_id === target.agentId && d.conversation_id === target.conversationId) : null;
+  const goal = target.kind === "goal" ? sources.goals?.find((g) => g.id === target.goalId) : null;
+  const agentChats = target.kind === "agent" ? sources.desks.filter((d) => d.agent_id === target.agentId && d.status === "live").length : 0;
+  return (
+    <PreviewShell badge={GROUP_BADGE[hit.group]} actionLabel="Open" onAction={onOpen}>
+      <div className="flex items-start gap-2">
+        <span className="relative mt-0.5 inline-flex flex-none">{lead}</span>
+        <h3 className="m-0 min-w-0 flex-1 text-base font-bold leading-snug text-loki-fg wrap-anywhere">{hit.title}</h3>
+      </div>
+      {hit.preview && <p className="m-0 text-xs text-loki-muted">{hit.preview}</p>}
+      {desk && <DeskPreviewDetails desk={desk} />}
+      {goal && <GoalPreviewDetails goal={goal} />}
+      {target.kind === "agent" && (
+        <div className="border-t border-loki-border pt-3 text-xs text-loki-muted">
+          {agentChats} active {agentChats === 1 ? "chat" : "chats"}
+        </div>
+      )}
+    </PreviewShell>
+  );
+}
+
 function SearchPreviewPane({
   current,
   sources,
@@ -702,8 +778,7 @@ function SearchPreviewPane({
   }
   if (current.kind === "command") {
     return (
-      <aside className="hidden w-72 flex-none flex-col gap-3 overflow-y-auto border-l border-loki-border bg-loki-bg p-4 sm:flex">
-        <span className="w-fit rounded-sm bg-loki-selection px-2 py-0.5 text-xs font-semibold text-loki-muted">Command</span>
+      <PreviewShell badge="Command" actionLabel="Run Command" onAction={() => onTake(current)}>
         <div className="flex items-center gap-2">
           <ListIcon name="menu" />
           <h3 className="m-0 min-w-0 flex-1 truncate text-base font-bold text-loki-fg">{current.command.label}</h3>
@@ -714,103 +789,24 @@ function SearchPreviewPane({
             <Kbd>{current.command.keys}</Kbd>
           </div>
         )}
-        <div className="mt-auto border-t border-loki-border pt-3">
-          <button
-            type="button"
-            className="inline-flex h-7 cursor-pointer items-center rounded-md border border-loki-border bg-transparent px-3 font-sans text-xs font-semibold text-loki-fg hover:bg-loki-hover"
-            onPointerDown={keepFocusInField}
-            onClick={() => onTake(current)}
-          >
-            Run Command
-          </button>
-        </div>
-      </aside>
+      </PreviewShell>
     );
   }
   if (current.kind === "mode") {
     return (
-      <aside className="hidden w-72 flex-none flex-col gap-3 overflow-y-auto border-l border-loki-border bg-loki-bg p-4 sm:flex">
-        <span className="w-fit rounded-sm bg-loki-selection px-2 py-0.5 text-xs font-semibold text-loki-muted">Permission</span>
+      <PreviewShell badge="Permission" actionLabel="Apply Mode" onAction={() => onTake(current)}>
         <h3 className="m-0 text-base font-bold text-loki-fg">{current.mode.label}</h3>
         {current.mode.description && <p className="m-0 text-xs leading-relaxed text-loki-muted">{current.mode.description}</p>}
-        <div className="mt-auto border-t border-loki-border pt-3">
-          <button
-            type="button"
-            className="inline-flex h-7 cursor-pointer items-center rounded-md border border-loki-border bg-transparent px-3 font-sans text-xs font-semibold text-loki-fg hover:bg-loki-hover"
-            onPointerDown={keepFocusInField}
-            onClick={() => onTake(current)}
-          >
-            Apply Mode
-          </button>
-        </div>
-      </aside>
+      </PreviewShell>
     );
   }
   if (current.kind === "model") {
     return (
-      <aside className="hidden w-72 flex-none flex-col gap-3 overflow-y-auto border-l border-loki-border bg-loki-bg p-4 sm:flex">
-        <span className="w-fit rounded-sm bg-loki-selection px-2 py-0.5 text-xs font-semibold text-loki-muted">Model</span>
+      <PreviewShell badge="Model" actionLabel="Switch Model" onAction={() => onTake(current)}>
         <h3 className="m-0 text-base font-bold text-loki-fg">{current.model.name}</h3>
         {current.model.line && <p className="m-0 text-xs text-loki-muted">{current.model.line}</p>}
-        <div className="mt-auto border-t border-loki-border pt-3">
-          <button
-            type="button"
-            className="inline-flex h-7 cursor-pointer items-center rounded-md border border-loki-border bg-transparent px-3 font-sans text-xs font-semibold text-loki-fg hover:bg-loki-hover"
-            onPointerDown={keepFocusInField}
-            onClick={() => onTake(current)}
-          >
-            Switch Model
-          </button>
-        </div>
-      </aside>
+      </PreviewShell>
     );
   }
-  const hit = current.hit;
-  const target = hit.target;
-  const lead = "agent" in hit.lead ? <AgentFace name={hit.lead.agent.name} src={avatar(hit.lead.agent.id)} /> : <ListIcon name={hit.lead.icon} />;
-  const desk = target.kind === "desk" ? sources.desks.find((d) => d.agent_id === target.agentId && d.conversation_id === target.conversationId) : null;
-  const goal = target.kind === "goal" ? sources.goals?.find((g) => g.id === target.goalId) : null;
-  const agentChats = target.kind === "agent" ? sources.desks.filter((d) => d.agent_id === target.agentId && d.status === "live").length : 0;
-  return (
-    <aside className="hidden w-72 flex-none flex-col gap-3 overflow-y-auto border-l border-loki-border bg-loki-bg p-4 sm:flex">
-      <span className="w-fit rounded-sm bg-loki-selection px-2 py-0.5 text-xs font-semibold text-loki-muted">{GROUP_BADGE[hit.group]}</span>
-      <div className="flex items-start gap-2">
-        <span className="relative mt-0.5 inline-flex flex-none">{lead}</span>
-        <h3 className="m-0 min-w-0 flex-1 text-base font-bold leading-snug text-loki-fg wrap-anywhere">{hit.title}</h3>
-      </div>
-      {hit.preview && <p className="m-0 text-xs text-loki-muted">{hit.preview}</p>}
-      {desk && (
-        <div className="grid gap-1 border-t border-loki-border pt-3 text-xs text-loki-muted">
-          {desk.purpose && <p className="m-0 pb-1 text-loki-fg">{desk.purpose}</p>}
-          <div>Status: {desk.active ? "Running" : desk.status}</div>
-          {desk.last_active && <div>Updated {ago(desk.last_active)}</div>}
-          {desk.cwd && <div className="truncate font-mono">{desk.cwd}</div>}
-        </div>
-      )}
-      {goal && (
-        <div className="grid gap-2 border-t border-loki-border pt-3 text-xs">
-          <div className="text-loki-muted">
-            {HORIZON_LABEL[goal.horizon]} · {STATUS_LABEL[goal.status]}
-          </div>
-          {goal.why && <p className="m-0 leading-relaxed text-loki-fg">{goal.why}</p>}
-          {goal.next_step && <p className="m-0 text-loki-muted">Next: {goal.next_step}</p>}
-        </div>
-      )}
-      {hit.target.kind === "agent" && (
-        <div className="border-t border-loki-border pt-3 text-xs text-loki-muted">
-          {agentChats} active {agentChats === 1 ? "chat" : "chats"}
-        </div>
-      )}
-      <div className="mt-auto border-t border-loki-border pt-3">
-        <button
-          type="button"
-          className="inline-flex h-7 cursor-pointer items-center rounded-md border border-loki-border bg-transparent px-3 font-sans text-xs font-semibold text-loki-fg hover:bg-loki-hover"
-          onPointerDown={keepFocusInField}
-          onClick={() => onTake(current)}
-        >
-          Open
-        </button>
-      </div>
-    </aside>
-  );
+  return <HitPreviewPane hit={current.hit} sources={sources} avatar={avatar} onOpen={() => onTake(current)} />;
 }
