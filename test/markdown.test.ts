@@ -101,13 +101,13 @@ describe("LokiMarkdown", () => {
   });
 
   test("only app/src/chat/markdown.tsx imports streamdown and nothing imports react-markdown or remark-gfm", () => {
-    const appSrc = resolve(import.meta.dirname, "..", "app", "src");
-    const files = listAppSources(appSrc);
+    const root = resolve(import.meta.dirname, "..");
+    const files = [...listAppSources(resolve(root, "app", "src")), ...listAppSources(resolve(root, "site", "src"))];
     const streamdownImporters: string[] = [];
     const forbiddenImporters: string[] = [];
     for (const file of files) {
       const text = readFileSync(file, "utf8");
-      const rel = relative(resolve(import.meta.dirname, ".."), file).replaceAll("\\", "/");
+      const rel = relative(root, file).replaceAll("\\", "/");
       if (/from\s+["']streamdown["']/.test(text)) streamdownImporters.push(rel);
       if (/from\s+["'](?:react-markdown|remark-gfm)["']/.test(text)) forbiddenImporters.push(rel);
     }
