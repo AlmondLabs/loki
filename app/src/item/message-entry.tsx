@@ -298,7 +298,7 @@ function UserContent({ row: m }: { row: TranscriptRow }) {
       {m.files && m.files.length > 0 && (
         <div
           data-slot="attachment-group"
-          className="flex min-w-0 scroll-fade-x snap-x snap-mandatory scroll-px-1 scrollbar-none gap-3 overflow-x-auto overscroll-x-contain py-1"
+          className="flex min-w-0 scroll-fade-x snap-x snap-mandatory scroll-px-1 no-scrollbar overflow-y-hidden gap-3 overflow-x-auto overscroll-x-contain py-1"
         >
           {m.files.map((f) => (
             <FileAttachment key={f.path} file={f} />

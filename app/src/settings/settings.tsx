@@ -217,7 +217,11 @@ export function Settings({
             </IconButton>
           )}
         </div>
-        <div key={page} className="grid content-start gap-6 flex-1" style={{ minHeight: 0, overflowY: "auto", padding: `24px ${PANE_INSET}px 48px` }}>
+        <div
+          key={page}
+          className="grid content-start gap-6 flex-1"
+          style={{ minHeight: 0, overflowY: "auto", overflowX: "hidden", padding: `24px ${PANE_INSET}px 48px` }}
+        >
           <div className="grid w-full max-w-2xl gap-6">{pageBody[page]()}</div>
         </div>
       </div>

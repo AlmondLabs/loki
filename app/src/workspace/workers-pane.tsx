@@ -144,7 +144,7 @@ export function WorkersPanel({
       <div className="loki-workers-bar flex flex-none items-center gap-2 border-b border-loki-border bg-loki-bg px-4 py-2">
         <div
           ref={pillsRef}
-          className="loki-workers-pills flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+          className="loki-workers-pills flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overflow-y-hidden no-scrollbar"
           role="group"
           aria-label="Workers"
           onKeyDown={onPillsKeyDown}

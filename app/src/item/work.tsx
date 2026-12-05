@@ -61,7 +61,7 @@ export function EventDetail({ row }: { row: TranscriptRow }) {
       </p>
     );
   return whole?.detail ? (
-    <pre className="mt-2 ml-3 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-md border border-loki-border bg-loki-well p-2 text-xs text-loki-fg">
+    <pre className="mt-2 ml-3 max-h-56 overflow-y-auto overflow-x-hidden whitespace-pre-wrap break-words rounded-md border border-loki-border bg-loki-well p-2 text-xs text-loki-fg">
       {whole.detail}
     </pre>
   ) : null;
@@ -372,16 +372,16 @@ export function StepOpened({ row, running }: { row: TranscriptRow; running: bool
       {t?.input && (
         <div className="space-y-2 overflow-hidden p-4">
           <h4 className="font-semibold text-muted-foreground text-xs">{shell ? "Command" : "Input"}</h4>
-          <pre className="overflow-x-auto rounded-md bg-muted/50 p-3 font-mono text-xs whitespace-pre-wrap">{t.input}</pre>
+          <pre className="overflow-hidden break-words rounded-md bg-muted/50 p-3 font-mono text-xs whitespace-pre-wrap">{t.input}</pre>
         </div>
       )}
       {t?.output ? (
         <div className="space-y-2 p-4">
           <h4 className="font-semibold text-muted-foreground text-xs">{failed ? "output · failed" : "output"}</h4>
           <div
-            className={cn("overflow-x-auto rounded-md text-xs [&_table]:w-full", failed ? "bg-destructive/10 text-destructive" : "bg-muted/50 text-foreground")}
+            className={cn("overflow-hidden rounded-md text-xs [&_table]:w-full", failed ? "bg-destructive/10 text-destructive" : "bg-muted/50 text-foreground")}
           >
-            <pre className="p-3 font-mono whitespace-pre-wrap">{t.output}</pre>
+            <pre className="p-3 font-mono whitespace-pre-wrap break-words">{t.output}</pre>
           </div>
         </div>
       ) : (

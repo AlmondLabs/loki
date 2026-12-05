@@ -23,19 +23,14 @@ function LinkCardFor({ ask, onAnswer }: { ask: LinkAsk; onAnswer: (answers: Reco
   return (
     <div
       data-link
-      className="grid flex-none gap-2 overflow-y-auto border-t border-loki-accent bg-loki-brass-soft px-5 py-2 in-[.loki-phone]:mx-3 in-[.loki-phone]:mt-2 in-[.loki-phone]:p-3 in-[.loki-phone]:border in-[.loki-phone]:border-loki-border in-[.loki-phone]:rounded-xl in-[.loki-phone]:bg-loki-panel"
+      className="grid flex-none gap-2 overflow-y-auto overflow-x-hidden border-t border-loki-accent bg-loki-brass-soft px-5 py-2 in-[.loki-phone]:mx-3 in-[.loki-phone]:mt-2 in-[.loki-phone]:p-3 in-[.loki-phone]:border in-[.loki-phone]:border-loki-border in-[.loki-phone]:rounded-xl in-[.loki-phone]:bg-loki-panel"
       style={{ maxHeight: "38%" }}
     >
       <div className="flex flex-wrap items-baseline gap-2">
         <span className="loki-label text-loki-accent in-[.loki-phone]:text-loki-fg">Wants to message another chat</span>
         <span className="font-sans text-sm font-semibold text-loki-fg in-[.loki-phone]:font-bold">{to}</span>
       </div>
-      <pre
-        className="m-0 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-loki-border bg-loki-well p-3 text-xs text-loki-fg in-[.loki-phone]:max-h-[15vh]"
-        style={{ maxHeight: 140 }}
-      >
-        {ask.text}
-      </pre>
+      <pre className="m-0 whitespace-pre-wrap break-words rounded-lg border border-loki-border bg-loki-well p-3 text-xs text-loki-fg">{ask.text}</pre>
       <div className="grid gap-2">
         <div role="radiogroup" aria-label="Direction" className="flex flex-wrap items-center gap-2">
           <span className="loki-label">Direction</span>

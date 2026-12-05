@@ -238,7 +238,7 @@ function ThreadBody({
         onTouchMove={rest.moved}
         data-thread-scroll
         // Outside (Chrome): its scroll anchoring would move the row being read a second time, after the thread's own.
-        className="size-full min-h-0 min-w-0 scroll-fade-b scrollbar-thin scrollbar-gutter-stable overflow-y-auto overscroll-contain contain-content [overflow-anchor:none] data-autoscrolling:scrollbar-thumb-transparent data-autoscrolling:scrollbar-track-transparent data-pending-scroll:invisible"
+        className="size-full min-h-0 min-w-0 scroll-fade-b overflow-x-hidden overflow-y-auto overscroll-contain contain-content [overflow-anchor:none] data-pending-scroll:invisible"
         style={style}
       >
         <MS.Content

@@ -421,7 +421,7 @@ function QueuedList({ queued, onCancelQueued }: { queued: readonly TranscriptRow
   if (queued.length === 0) return null;
   return (
     <div aria-label="Queued messages" className="flex flex-col gap-2 rounded-lg border border-border bg-card px-1 py-1 shadow-low">
-      <div className="mt-2 -mb-1 max-h-40 overflow-y-auto pr-4">
+      <div className="mt-2 -mb-1 max-h-40 overflow-y-auto overflow-x-hidden pr-4">
         <ul>
           {queued.map((row, k) => (
             <li key={`${k}-${row.text}`} className="group flex flex-row items-center gap-2 rounded-md px-3 py-1 text-sm hover:bg-muted">

@@ -210,7 +210,7 @@ export function Places({
   if (compact) {
     const anyLive = sources.agents?.items.some((it) => it.live) ?? false;
     return (
-      <div className="flex min-h-0 flex-1 shrink flex-col items-center gap-1 overflow-y-auto px-1 py-2">
+      <div className="flex min-h-0 flex-1 shrink flex-col items-center gap-1 overflow-y-auto overflow-x-hidden no-scrollbar px-1 py-2">
         {onSearch && (
           <button
             type="button"
@@ -255,7 +255,7 @@ export function Places({
     );
   }
   return (
-    <div className="flex min-h-0 flex-1 shrink flex-col gap-px overflow-y-auto px-2 pb-3">
+    <div className="flex min-h-0 flex-1 shrink flex-col gap-px overflow-y-auto overflow-x-hidden px-2 pb-3">
       {(onNewChat ?? onSearch) && (
         <div className="mb-2 flex flex-col gap-1">
           {onSearch && (

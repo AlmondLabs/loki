@@ -99,7 +99,7 @@ export function HandoffPicker({
           aria-label="Chats"
           aria-activedescendant={`handoff-option-${String(hi)}`}
           className="flex flex-col"
-          style={{ maxHeight: 200, overflow: "auto" }}
+          style={{ maxHeight: 200, overflowY: "auto", overflowX: "hidden" }}
         >
           {options.map((o, i) => (
             <Row

@@ -460,7 +460,7 @@ export function ModelChoices({
         </div>
       </div>
       <div
-        className="grid min-h-0 auto-rows-max gap-2 overflow-y-auto px-2 pt-1 pb-2 in-[.loki-phone]:gap-3 in-[.loki-phone]:p-0"
+        className="grid min-h-0 auto-rows-max gap-2 overflow-y-auto overflow-x-hidden px-2 pt-1 pb-2 in-[.loki-phone]:gap-3 in-[.loki-phone]:p-0"
         role="menu"
         aria-label={title}
       >

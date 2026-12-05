@@ -21,7 +21,7 @@ export function KeysSheet({ segment, onClose, onSettings }: { segment: Segment; 
           <span className="text-base font-bold text-loki-fg">Keys</span>
           <Meta>{place}</Meta>
         </div>
-        <div className="grid flex-1 gap-5 px-6 py-4" style={{ minHeight: 0, overflowY: "auto" }}>
+        <div className="grid flex-1 gap-5 px-6 py-4" style={{ minHeight: 0, overflowY: "auto", overflowX: "hidden" }}>
           {groups.map((g) => (
             <section key={g.where} aria-label={g.title} className="grid gap-1">
               <div className="mb-1 border-b border-loki-border pb-1 text-xs font-semibold text-loki-muted">{g.title}</div>

@@ -9,11 +9,15 @@ export const MAIL_QUOTE_TOGGLE =
 export const MAIL_LINK = "text-loki-accent underline underline-offset-2";
 
 const MAIL_STYLE = [
-  "html{color-scheme:light}",
-  "body{margin:0;padding:12px 14px;background:Canvas;color:CanvasText;font:14px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;overflow-wrap:anywhere}",
+  "html{color-scheme:light;overflow-y:hidden}",
+  "body{margin:0;padding:12px 14px;background:Canvas;color:CanvasText;font:14px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;overflow-wrap:anywhere;overflow-y:hidden}",
   "img{max-width:100%;height:auto}",
   "table{max-width:100%}",
   "a{color:LinkText}",
+  "::-webkit-scrollbar{width:6px;height:6px}",
+  "::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}",
+  "::-webkit-scrollbar-thumb{background:color-mix(in srgb,CanvasText 22%,transparent);border-radius:4px}",
+  "::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,CanvasText 40%,transparent)}",
 ].join("");
 
 const QUOTE_HIDDEN = ".gmail_quote,blockquote[type=cite],.yahoo_quoted{display:none}";

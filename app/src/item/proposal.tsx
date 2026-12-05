@@ -603,7 +603,7 @@ export function QuickReplyChips({ options, onPick, touch = false }: { options: r
     <div
       role="group"
       aria-label="Quick replies"
-      className="w-full overflow-x-auto whitespace-nowrap py-1"
+      className="w-full overflow-x-auto overflow-y-hidden no-scrollbar whitespace-nowrap py-1"
       onKeyDown={touch ? undefined : replyKeyDown(options, onPick)}
     >
       <div className="flex w-max flex-nowrap items-center gap-2">

@@ -144,7 +144,7 @@ export function ContentList({
       <ListBar title={title} count={count} line={line} newAction={newAction} hasScope={!!scope} />
       {scope && <div className="flex-none">{scope}</div>}
       {onQuery && <ListSearch label={label} query={query} onQuery={onQuery} />}
-      <div ref={rowsRef} className="loki-content-list-rows min-h-0 flex-1 overflow-y-auto px-2 pt-2 pb-2" data-divided={divided || undefined}>
+      <div ref={rowsRef} className="loki-content-list-rows min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2 pt-2 pb-2" data-divided={divided || undefined}>
         {shown.length === 0 ? (
           <ListEmpty searching={searching} empty={empty} newAction={emptyAction ? newAction : undefined} />
         ) : (
