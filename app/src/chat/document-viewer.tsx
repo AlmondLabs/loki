@@ -10,8 +10,6 @@ import {
   type HTMLAttributes,
   type ReactNode,
 } from "react";
-import Markdown, { type Components } from "react-markdown";
-import remarkGfm from "remark-gfm";
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon, CopyIcon, FileTextIcon, FolderOpenIcon, RefreshCwIcon, XIcon } from "lucide-react";
 import { parseDocumentAnchor, parseDocumentHref, resolveRelativeDocumentLink, slugifyHeading, type DocumentAnchor } from "../../../core/document-links.ts";
 import type { Replies } from "../../../core/frames.ts";
@@ -21,7 +19,7 @@ import { revealItemInDir } from "../shell/desktop";
 import { inDesktop } from "../workspace/env";
 import { fileSize } from "./attachments";
 import { OpenDocument, type ChatFileResult, type DocumentTarget } from "./document-context";
-import { lokiUrlTransform, MarkdownImage } from "./markdown-image";
+import { LokiMarkdown, type LokiMarkdownProps } from "./markdown";
 
 type ViewMode = "preview" | "source";
 
@@ -29,8 +27,6 @@ const VIEW_TABS: ReadonlyArray<Tab<ViewMode>> = [
   { id: "preview", label: "Preview" },
   { id: "source", label: "Source" },
 ];
-
-const REMARK_PLUGINS = [remarkGfm];
 
 function textOfChildren(children: ReactNode): string {
   if (typeof children === "string" || typeof children === "number") return String(children);
@@ -75,6 +71,9 @@ function ViewerLink({ href, children, title, className }: AnchorHTMLAttributes<H
       );
     }
   }
+  if (!href) {
+    return <span className={className}>{children}</span>;
+  }
   return (
     <a href={href} title={title} className={className} target="_blank" rel="noopener noreferrer">
       {children}
@@ -82,8 +81,7 @@ function ViewerLink({ href, children, title, className }: AnchorHTMLAttributes<H
   );
 }
 
-const VIEWER_COMPONENTS: Components = {
-  img: MarkdownImage,
+const VIEWER_COMPONENTS: LokiMarkdownProps["components"] = {
   a: ViewerLink,
   h1: makeHeading("h1"),
   h2: makeHeading("h2"),
@@ -338,9 +336,7 @@ function DocumentViewerContent({
             {mode === "preview" && file.kind === "markdown" ? (
               <OpenDocument.Provider value={openFromViewer}>
                 <div className="loki-md mx-auto max-w-3xl">
-                  <Markdown remarkPlugins={REMARK_PLUGINS} urlTransform={lokiUrlTransform} components={VIEWER_COMPONENTS}>
-                    {stripFrontmatter(file.content)}
-                  </Markdown>
+                  <LokiMarkdown components={VIEWER_COMPONENTS}>{stripFrontmatter(file.content)}</LokiMarkdown>
                 </div>
               </OpenDocument.Provider>
             ) : (

@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 vi.mock("../app/src/ui/dialog.tsx", () => import("./fixtures/inline-dialog.ts"));
 
 const { OpenDocument } = await import("../app/src/chat/document-context.ts");
-const { MarkdownLink } = await import("../app/src/chat/markdown-image.tsx");
+const { MarkdownLink } = await import("../app/src/chat/markdown.tsx");
 const { DocumentViewerSheet } = await import("../app/src/chat/document-viewer.tsx");
 
 const noop = () => {};

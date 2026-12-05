@@ -1,8 +1,5 @@
 import { memo, useContext, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
-import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import { CheckIcon, CopyIcon, FileIcon } from "lucide-react";
-import { Streamdown } from "streamdown";
 import type { FileRef, TranscriptRow } from "../../../core/attention/transcript.ts";
 import type { SlackReaction } from "../../../core/frame-types.ts";
 import { Button } from "@/ui/button";
@@ -12,7 +9,7 @@ import { revealItemInDir } from "../shell/desktop";
 import { clockLabel } from "../shared/thread";
 import { fileSize } from "../chat/attachments";
 import { OpenDocument } from "../chat/document-context";
-import { lokiUrlTransform, MARKDOWN_COMPONENTS, STREAMDOWN_REHYPE_PLUGINS } from "../chat/markdown-image";
+import { LokiMarkdown } from "../chat/markdown";
 import { MessageHold, shownText } from "../chat/transcript";
 import { ContentParts } from "./content-parts";
 import type { ItemEntry, ItemSource } from "./item-view";
@@ -55,8 +52,6 @@ function useMessageHold(row: TranscriptRow) {
     },
   };
 }
-
-const REMARK_PLUGINS = [remarkGfm];
 
 export function MessageEntry({
   entry: m,
@@ -175,15 +170,9 @@ function Face({ who, src }: { who: string; src: string | null }) {
 
 const AssistantMarkdown = memo(
   ({ text, animating }: { text: string; animating: boolean }) => (
-    <Streamdown
-      className="loki-md size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0"
-      isAnimating={animating}
-      animated
-      rehypePlugins={STREAMDOWN_REHYPE_PLUGINS}
-      components={MARKDOWN_COMPONENTS}
-    >
+    <LokiMarkdown mode="streaming" animating={animating} animated className="loki-md size-full">
       {text}
-    </Streamdown>
+    </LokiMarkdown>
   ),
   (prev, next) => prev.text === next.text && prev.animating === next.animating,
 );
@@ -291,9 +280,7 @@ function CopyAsMarkdown({ text }: { text: string }) {
 const UserMarkdown = memo(function UserMarkdown({ text }: { text: string }) {
   return (
     <div className="loki-md">
-      <Markdown remarkPlugins={REMARK_PLUGINS} urlTransform={lokiUrlTransform} components={MARKDOWN_COMPONENTS}>
-        {text}
-      </Markdown>
+      <LokiMarkdown>{text}</LokiMarkdown>
     </div>
   );
 });

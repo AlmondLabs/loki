@@ -1,8 +1,6 @@
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import Markdown from "react-markdown";
 import { formatKeys } from "../shell/keymap";
-import remarkGfm from "remark-gfm";
 import type { Runtime } from "../../../core/attention/protocol.ts";
 import type { ConversationInfo } from "../../../core/attention/model.ts";
 import type { ChatFace } from "../../../core/attention/use-attention.ts";
@@ -12,7 +10,7 @@ import type { Suggestion, SuggestionTarget } from "../../../core/frame-types.ts"
 import { Button, Chip, Field, IconButton, Meta, Row, Sheet, sentence } from "../components";
 import { Icon } from "../shared/icons";
 import { PHONE_SOLID_SHEET, PHONE_SOLID_SHEET_STYLE } from "../phone/ui";
-import { MARKDOWN_COMPONENTS } from "./markdown-image";
+import { LokiMarkdown } from "./markdown";
 import { buildSearchIndex, rankHits, type Indexed } from "../shared/search";
 import { isMainChat } from "../../../core/chat-scope.ts";
 
@@ -33,8 +31,6 @@ export interface SuggestionsProps {
   rt: Runtime;
   blocked?: string | null;
 }
-
-const REMARK_PLUGINS = [remarkGfm];
 
 const isOpen = (s: Suggestion) => s.status === "pending" || s.status === "sending";
 
@@ -351,9 +347,7 @@ export function SuggestionCardView({
       {open && (
         <div className="grid gap-2 py-1">
           <div className="loki-md rounded-lg border border-loki-border bg-loki-well p-3 wrap-anywhere">
-            <Markdown remarkPlugins={REMARK_PLUGINS} components={MARKDOWN_COMPONENTS}>
-              {s.text}
-            </Markdown>
+            <LokiMarkdown>{s.text}</LokiMarkdown>
           </div>
           <SuggestionNotes sending={sending} reason={reason} blocked={blocked} />
           {!sending && !picking && <SuggestionActions gone={target.gone} off={off} touch={touch} onDecide={onDecide} onPicking={onPicking} />}

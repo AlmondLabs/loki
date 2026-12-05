@@ -151,8 +151,8 @@ describe("where suggestions show", () => {
   test("the message renders as markdown; the title stays the words it is", () => {
     const md = suggestion({ title: "Fix **the** test", text: "Two steps:\n\n- pin the `clock`\n- rerun it\n\nSee [the log](https://example.com/log)." });
     const html = card({ suggestion: md });
-    expect(html).toContain("<ul>");
-    expect(html).toContain("<code>clock</code>");
+    expect(html).toMatch(/<ul[\s>]/);
+    expect(html).toMatch(/<code\b[^>]*>clock<\/code>/);
     expect(html).toContain('href="https://example.com/log"');
     expect(html).toContain("Fix **the** test");
   });
