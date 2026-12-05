@@ -101,7 +101,7 @@ function dispatchCardAct({
   via: Via;
   how: "swipe" | "tap";
   moves: FlowMoves;
-  onApprove: (item: AttentionItem, requestId: string, behavior: "allow" | "deny" | "always") => void;
+  onApprove: (item: AttentionItem, requestId: string, behavior: "allow" | "deny" | "always", optionId?: string) => void;
   commit: (item: AttentionItem, via: Via, how?: "swipe" | "tap", opts?: { until?: string; done?: boolean; from?: "gesture" | "menu" }) => void;
   clearSwipe: () => void;
   askReturn: (ask: { item: AttentionItem; how: "swipe" | "tap" }) => void;
@@ -137,7 +137,7 @@ function dispatchCardPick({
   setMenuFor: (id: string | null) => void;
   setLabelling: (item: AttentionItem | null) => void;
   setHandingOff: (item: AttentionItem | null) => void;
-  onApprove: (item: AttentionItem, requestId: string, behavior: "allow" | "deny" | "always") => void;
+  onApprove: (item: AttentionItem, requestId: string, behavior: "allow" | "deny" | "always", optionId?: string) => void;
   commit: (item: AttentionItem, via: Via, how?: "swipe" | "tap", opts?: { until?: string; done?: boolean; from?: "gesture" | "menu" }) => void;
   act: (item: AttentionItem, via: Via, how: "swipe" | "tap") => void;
 }) {
@@ -173,7 +173,7 @@ function useFlowGestures({
   reduced: boolean;
   moves: FlowMoves;
   onNote: (text: string) => void;
-  onApprove: (item: AttentionItem, requestId: string, behavior: "allow" | "deny" | "always") => void;
+  onApprove: (item: AttentionItem, requestId: string, behavior: "allow" | "deny" | "always", optionId?: string) => void;
   current: AttentionItem | undefined;
   width: number;
   typed: boolean;
@@ -440,7 +440,7 @@ export function Flow({
   onClose: () => void;
   onOpen: (item: AttentionItem) => void;
   onConnection: () => void;
-  onApprove: (item: AttentionItem, requestId: string, behavior: "allow" | "deny" | "always") => void;
+  onApprove: (item: AttentionItem, requestId: string, behavior: "allow" | "deny" | "always", optionId?: string) => void;
   onShown?: (item: AttentionItem) => void;
   moves: FlowMoves;
   onNote: (text: string) => void;

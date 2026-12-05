@@ -619,7 +619,8 @@ export function useAttention(opts: UseAttentionOptions) {
     [store],
   );
   const approve = useCallback(
-    (item: AttentionItem, requestId: string, behavior: "allow" | "deny" | "always") => store.decide(item.runtime, requestId, behavior),
+    (item: AttentionItem, requestId: string, behavior: "allow" | "deny" | "always", optionId?: string) =>
+      store.decide(item.runtime, requestId, behavior, optionId),
     [store],
   );
   const reply = useCallback(

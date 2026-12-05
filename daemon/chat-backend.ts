@@ -168,7 +168,7 @@ export class DaemonChats implements ChatBackend {
   }
 
   approve(p: PayloadOf<"chat_approve">): Promise<boolean> {
-    return Promise.resolve(this.deps.approvals.decide(p.approval_id, p.allow, p.message ?? undefined, p.always));
+    return Promise.resolve(this.deps.approvals.decide(p.approval_id, p.allow, p.message ?? undefined, p.always, p.option_id));
   }
 
   approvals(): { always: string[] } {

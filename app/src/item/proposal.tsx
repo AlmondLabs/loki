@@ -241,7 +241,7 @@ export function ApprovalProposal({
   touch = false,
 }: {
   approval: PendingApproval;
-  onApprove: (behavior: "allow" | "deny" | "always") => void;
+  onApprove: (behavior: "allow" | "deny" | "always", optionId?: string) => void;
   hints?: { approve?: string; deny?: string };
   who?: string;
   touch?: boolean;
@@ -251,7 +251,27 @@ export function ApprovalProposal({
   const line = inputLine(approval.input);
   const tip = (word: string, key: string | undefined) => (key ? `${word} (${key})` : word);
   const touchCls = touch ? "min-h-11 rounded-xl px-4" : "rounded-md";
-  const buttons = (
+  const buttons = approval.options?.length ? (
+    <div className={cn("flex items-center gap-2", touch && "w-full flex-wrap justify-end")}>
+      {approval.options.map((opt) => {
+        const behavior = opt.kind.startsWith("reject") ? "deny" : opt.kind === "allow_always" ? "always" : "allow";
+        const variant = opt.kind.startsWith("reject") ? "ghost" : opt.kind === "allow_always" ? "secondary" : "default";
+        return (
+          <Button
+            key={opt.id}
+            size="sm"
+            variant={variant}
+            className={touchCls}
+            onClick={() => onApprove(behavior, opt.id)}
+            data-action={behavior === "allow" ? "approve" : behavior}
+            data-option-id={opt.id}
+          >
+            {opt.label}
+          </Button>
+        );
+      })}
+    </div>
+  ) : (
     <div className={cn("flex items-center gap-2", touch && "w-full flex-wrap justify-end")}>
       <Button size="sm" variant="ghost" className={touchCls} onClick={() => onApprove("deny")} data-action="deny" title={tip("Deny", hints?.deny)}>
         Deny

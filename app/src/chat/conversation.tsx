@@ -69,7 +69,7 @@ export interface ConversationView {
 export interface ConversationActions {
   onSend: (text: string, images?: Attachment[]) => void;
   onAnswer?: (answers: Record<string, string | string[]>) => void;
-  onApprove?: (behavior: "allow" | "deny" | "always") => void;
+  onApprove?: (behavior: "allow" | "deny" | "always", optionId?: string) => void;
   commands?: SlashCommand[];
   onCommand?: (id: string, args: string) => void;
   onPickModel?: (selection: ModelSelection) => Promise<void>;

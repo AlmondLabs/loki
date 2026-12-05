@@ -42,7 +42,19 @@ export class AcpEngine implements Engine {
   }
 
   async folder(c: EngineChat, cwd: string): Promise<ChatState> {
-    if (engineOf(c).session_id) throw new Error("this chat runs on an ACP agent in the folder it started in; start a new chat for another folder");
+    const engine = engineOf(c);
+    if (engine.session_id) {
+      const page = await c.chat.entries({ order: "ascending" }, 50, undefined, this.deps.context);
+      const started = page.items.some((e) => e.kind === "pi.user" || e.kind === "pi.assistant");
+      if (started) throw new Error("this chat runs on an ACP agent in the folder it started in; start a new chat for another folder");
+      await this.deps.acp.leave(c.agentId, c.conversationId);
+      const cleared: ChatEngine = { ...engine, session_id: null };
+      await c.store.updateChat(c.conversationId, { engine: cleared }, this.deps.context);
+      await c.chat.configure({ cwd }, this.deps.context);
+      this.deps.push(c.agentId, c.conversationId, [{ kind: "device", cwd }]);
+      this.deps.acp.warm(c.agentId, c.conversationId, cleared);
+      return this.deps.acp.state(c.agentId, c.conversationId);
+    }
     await c.chat.configure({ cwd }, this.deps.context);
     this.deps.push(c.agentId, c.conversationId, [{ kind: "device", cwd }]);
     return this.deps.acp.state(c.agentId, c.conversationId);
@@ -60,8 +72,8 @@ export class AcpEngine implements Engine {
       session_id: sameAgent ? (c.engine?.session_id ?? null) : null,
       ...(sameAgent && c.engine?.cost_so_far !== undefined ? { cost_so_far: c.engine.cost_so_far } : {}),
     };
-    await c.store.updateChat(c.conversationId, { engine: next }, this.deps.context);
     if (sameAgent) await this.deps.acp.setModel(c.agentId, c.conversationId, wanted.model, p.reasoning_effort);
+    await c.store.updateChat(c.conversationId, { engine: next }, this.deps.context);
     const view = this.deps.acp.view(next);
     this.deps.push(c.agentId, c.conversationId, [{ kind: "device", engine: view }]);
     if (!started) this.deps.acp.warm(c.agentId, c.conversationId, next);

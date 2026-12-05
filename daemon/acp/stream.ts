@@ -15,6 +15,8 @@ export interface Call {
   output: string;
   done: boolean;
   failed?: boolean;
+  persisted: boolean;
+  completedAt: string | null;
 }
 
 export interface Turn {
@@ -43,6 +45,8 @@ export interface Live {
   epoch: symbol | null;
   withLokiTools?: boolean;
   loading: boolean;
+  configuring: boolean;
+  pendingModelSync?: boolean;
   preamble: string | null;
   turn: Turn | null;
   stop: AbortController | null;
@@ -67,6 +71,7 @@ export interface StreamHost {
   view: (engine: Pick<ChatEngine, "agent" | "model">) => ChatEngineView;
   chat: (agentId: string, conversationId: string) => Promise<{ store: AgentStore; chat: Conversation }>;
   saveMode: (agentId: string, conversationId: string, modeId: string, acpAgent?: string) => Promise<void>;
+  saveEngineModel?: (agentId: string, conversationId: string, model: string, effort: string | null, acpAgent?: string) => Promise<void>;
   saveCost?: (agentId: string, conversationId: string, costSoFar: number, acpAgent?: string) => Promise<void>;
   remember: (live: Live) => void;
 }
@@ -164,17 +169,31 @@ export async function writeCall(
   );
 }
 
+function flushCompletedCalls(host: StreamHost, live: Live, turn: Turn): void {
+  for (const [id, call] of turn.calls.entries()) {
+    if (!call.done) break;
+    if (call.persisted) continue;
+    call.persisted = true;
+    const at = call.completedAt ?? host.now();
+    queueWrite(turn, () =>
+      host.chat(live.agentId, live.conversationId).then(({ store, chat }) => writeCall(host, store, chat, id, call, call.failed === true, call.output, at)),
+    );
+  }
+}
+
 export function completeCall(host: StreamHost, live: Live, turn: Turn, id: string, call: Call, failed: boolean, raw: string): void {
   call.done = true;
   call.failed = failed;
   const output = call.output || raw || (failed ? "the tool failed" : "done");
+  call.output = output;
   const at = host.now();
+  call.completedAt = at;
   const result = [{ type: "text", text: output }];
   host.push(live.agentId, live.conversationId, [
     { kind: "step", step: { kind: "call", name: call.name, args: call.args, id, at, ...kindOf(call) } },
     { kind: "step", step: { kind: "result", id, output: result, failed } },
   ]);
-  queueWrite(turn, () => host.chat(live.agentId, live.conversationId).then(({ store, chat }) => writeCall(host, store, chat, id, call, failed, output, at)));
+  flushCompletedCalls(host, live, turn);
 }
 
 export async function finishTurn(
@@ -188,16 +207,19 @@ export async function finishTurn(
 ): Promise<string> {
   await turn.writeChain;
   for (const [id, call] of turn.calls.entries()) {
-    if (call.done) continue;
-    call.done = true;
-    call.failed = true;
-    const output = call.output || "the tool did not finish";
-    const at = host.now();
-    host.push(live.agentId, live.conversationId, [
-      { kind: "step", step: { kind: "call", name: call.name, args: call.args, id, at, ...kindOf(call) } },
-      { kind: "step", step: { kind: "result", id, output: [{ type: "text", text: output }], failed: true } },
-    ]);
-    await writeCall(host, store, chat, id, call, true, output, at);
+    if (call.persisted) continue;
+    if (!call.done) {
+      call.done = true;
+      call.failed = true;
+      call.output = call.output || "the tool did not finish";
+      call.completedAt = host.now();
+      host.push(live.agentId, live.conversationId, [
+        { kind: "step", step: { kind: "call", name: call.name, args: call.args, id, at: call.completedAt, ...kindOf(call) } },
+        { kind: "step", step: { kind: "result", id, output: [{ type: "text", text: call.output }], failed: true } },
+      ]);
+    }
+    call.persisted = true;
+    await writeCall(host, store, chat, id, call, call.failed === true, call.output, call.completedAt ?? host.now());
   }
   const at = host.now();
   const entries: Array<{ kind: "pi.assistant" | "pi.tool-result"; message: Record<string, unknown> }> = [];
@@ -222,8 +244,8 @@ export async function finishTurn(
   const thought = turn.thought;
   turn.text = "";
   turn.thought = "";
-  if (words) {
-    const content = [...(thought ? [{ type: "thinking", thinking: thought }] : []), { type: "text", text: words }];
+  if (words || thought) {
+    const content = [...(thought ? [{ type: "thinking", thinking: thought }] : []), ...(words ? [{ type: "text", text: words }] : [])];
     const message = { role: "assistant", content, timestamp: Date.parse(turn.at ?? at) };
     entries.push({ kind: "pi.assistant", message });
     host.push(
@@ -253,14 +275,21 @@ function configValue(options: acp.SessionConfigOption[], category: string): stri
   return option?.type === "select" ? option.currentValue : null;
 }
 
+function syncModeOption(options: acp.SessionConfigOption[], modeId: string): acp.SessionConfigOption[] {
+  return options.map((o) => (o.category === "mode" && o.type === "select" ? { ...o, currentValue: modeId } : o));
+}
+
 export function applySessionNotification(host: StreamHost, live: Live, n: acp.SessionNotification): void {
   const u = n.update;
   const push = (events: ChatEvent[]) => host.push(live.agentId, live.conversationId, events);
   switch (u.sessionUpdate) {
     case "current_mode_update":
       if (live.modes) live.modes = { ...live.modes, currentModeId: u.currentModeId };
-      void host.saveMode(live.agentId, live.conversationId, u.currentModeId, live.agent).catch(() => {});
-      push([{ kind: "device", mode: u.currentModeId }]);
+      live.configOptions = syncModeOption(live.configOptions, u.currentModeId);
+      if (!live.configuring) {
+        void host.saveMode(live.agentId, live.conversationId, u.currentModeId, live.agent).catch(() => {});
+        push([{ kind: "device", mode: u.currentModeId }]);
+      }
       return;
     case "available_commands_update":
       live.commands = u.availableCommands;
@@ -269,14 +298,28 @@ export function applySessionNotification(host: StreamHost, live: Live, n: acp.Se
       return;
     case "config_option_update": {
       live.configOptions = u.configOptions;
-      const model = configValue(u.configOptions, "model");
-      if (model) live.model = model;
       const mode = configValue(u.configOptions, "mode");
-      if (mode) void host.saveMode(live.agentId, live.conversationId, mode, live.agent).catch(() => {});
+      if (mode && live.modes) live.modes = { ...live.modes, currentModeId: mode };
+      if (!live.configuring) {
+        const model = configValue(u.configOptions, "model");
+        const effortRaw = configValue(u.configOptions, "thought_level");
+        const nextEffort = effortRaw === "default" ? null : (effortRaw ?? live.effort);
+        const nextModel = model ?? live.model;
+        if (nextModel !== live.model || nextEffort !== live.effort) {
+          live.model = nextModel;
+          live.effort = nextEffort;
+          void host.saveEngineModel?.(live.agentId, live.conversationId, live.model, live.effort, live.agent).catch(() => {});
+        }
+        if (mode) void host.saveMode(live.agentId, live.conversationId, mode, live.agent).catch(() => {});
+      }
       host.remember(live);
-      push([{ kind: "device", ...(mode ? { mode } : {}), engine: host.view({ agent: live.agent, model: live.model }) }]);
+      push([{ kind: "device", ...(mode && !live.configuring ? { mode } : {}), engine: host.view({ agent: live.agent, model: live.model }) }]);
       return;
     }
+  }
+  if (u.sessionUpdate === "usage_update" && (live.loading || !live.turn)) {
+    if (u.cost?.currency === "USD") live.costSoFar = u.cost.amount;
+    return;
   }
   // Outside (ACP): loading a session replays its history as updates, and loki has it already.
   if (live.loading) return;
@@ -304,6 +347,8 @@ export function applySessionNotification(host: StreamHost, live: Live, n: acp.Se
         thoughtBefore: turn.thought,
         output: contentOutput(u.content),
         done: false,
+        persisted: false,
+        completedAt: null,
       };
       if (turn.text) push([{ kind: "step", step: { kind: "assistant", text: turn.text, at: turn.at ?? now } }]);
       turn.text = "";
@@ -311,7 +356,7 @@ export function applySessionNotification(host: StreamHost, live: Live, n: acp.Se
       turn.at = null;
       turn.calls.set(u.toolCallId, call);
       if (u.status === "completed" || u.status === "failed") completeCall(host, live, turn, u.toolCallId, call, u.status === "failed", rawText(u.rawOutput));
-      else if (hasArgs(call.args)) {
+      else if (u.status === "in_progress" || hasArgs(call.args)) {
         push([{ kind: "step", step: { kind: "call", name: call.name, args: call.args, id: u.toolCallId, at: now, ...kindOf(call) } }]);
       }
       return;
@@ -325,7 +370,7 @@ export function applySessionNotification(host: StreamHost, live: Live, n: acp.Se
       const output = contentOutput(u.content);
       if (output) call.output = output;
       if (u.status === "completed" || u.status === "failed") completeCall(host, live, turn, u.toolCallId, call, u.status === "failed", rawText(u.rawOutput));
-      else if ((u.title || u.rawInput !== undefined) && hasArgs(call.args)) {
+      else if (u.status === "in_progress" || ((u.title || u.rawInput !== undefined) && hasArgs(call.args))) {
         push([{ kind: "step", step: { kind: "call", name: call.name, args: call.args, id: u.toolCallId, at: now, ...kindOf(call) } }]);
       }
       return;

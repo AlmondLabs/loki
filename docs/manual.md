@@ -380,8 +380,8 @@ are on is read.
         calendar day; once it is reached nothing more is read until tomorrow), run now (every conversation with
         something new, at once), the last run, and Export for Anki (every card, in Anki's plain-text import format).
      3. **Reflection**: the global switch for background memory reflection across every agent, and whether reflection,
-        Learn and `/doctor` fall back to the agent's newest Claude Code or Cursor chat when no provider is connected
-        for its model.
+        Learn and `/doctor` fall back to the agent's newest ACP engine (Claude Code, Cursor, Antigravity or Muse Code)
+        chat when no provider is connected for its model.
      4. **Goals**: Goal Pulse (the periodic check-in that surfaces a daily focus or weekly review card in Flow when a
         goal slips or a habit falls behind), daily focus time and weekly review day/time, quiet hours, short-term
         active WIP cap guidance, and **Run Check-In Now**.
@@ -792,7 +792,7 @@ signed in (`claude /login` in a terminal). In such a chat:
 - the picker's effort row offers the levels Claude Code gives the model you're on (low to max, depending on the
   model). loki starts Claude Code as soon as you pick it, so they show a moment later, before you send anything,
   and they're kept for next time;
-- Stop cancels the turn, or the session Claude Code is still opening. If Claude Code doesn't answer within three
+- Stop cancels the turn, or the session Claude Code is still opening. If Claude Code doesn't answer within ten
   seconds, loki ends the turn anyway and says so, and the messages queued behind it go. What Claude Code writes to
   its error output goes to `~/.loki/logs/daemon.log`. After loki restarts, the chat picks up the same Claude Code
   session;
@@ -800,11 +800,11 @@ signed in (`claude /login` in a terminal). In such a chat:
   removes it: Claude Code takes one message at a time;
 - the agent stays itself: loki adds its persona, its memory and its skills to Claude Code's prompt when the session
   starts, beside Claude Code's own `CLAUDE.md`. Reflection, Learn and /doctor keep the memory up to date from these
-  chats as from any other, on the agent's own model in loki. With no provider set up in loki, they run on the agent
-  its newest Claude Code or Cursor chat uses instead, in hidden chats of their own with only the memory tools (Learn
-  with none), in the agent's memory folder, and with every permission Claude Code asks for refused; each run spends
-  a little of that allowance. **Agents › Reflection › Without a provider** turns this off (**wait**), and they then
-  wait until a provider is set up;
+  chats as from any other, on the agent's own model in loki. With no provider set up in loki, they run on the agent's
+  newest ACP engine (Claude Code, Cursor, Antigravity or Muse Code) chat instead, in hidden chats of their own with
+  only the memory tools (Learn with none), in the agent's memory folder, and with every permission the agent asks for
+  refused; each run spends a little of that allowance. **Agents › Reflection › Without a provider** turns this off
+  (**wait**), and they then wait until a provider is set up;
 - the agent has loki's own tools, as the **loki** MCP server: its memory (read, search, write, edit and delete via `null` content, each change
   committed as in loki's chats), questions in loki's card, the suggestion tools, any your mods add, and loki's
   `script` tool, through which it reaches its schedules, `chat_list` and its history (see

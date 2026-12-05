@@ -59,8 +59,8 @@ export function workerConversation(
     onAnswer: (answers) => {
       if (deskRuntime && pendingQuestion) catchUp.answer(deskRuntime, pendingQuestion.requestId, answers);
     },
-    onApprove: (behavior) => {
-      if (deskRuntime && pendingApproval) catchUp.decide(deskRuntime, pendingApproval.requestId, behavior);
+    onApprove: (behavior, optionId) => {
+      if (deskRuntime && pendingApproval) catchUp.decide(deskRuntime, pendingApproval.requestId, behavior, optionId);
     },
     commands: catchUp.commands.filter((c) => c.id === "compact" || c.id === "stop"),
     onCommand: (id, args) => {

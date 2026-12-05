@@ -387,7 +387,7 @@ export class ChatStore {
     await client.runtimeStart(rt).catch((err: unknown) => console.warn("loki: subscribe", err));
   };
 
-  decide = (rt: Runtime, requestId: string, behavior: "allow" | "deny" | "always"): void => {
+  decide = (rt: Runtime, requestId: string, behavior: "allow" | "deny" | "always", optionId?: string): void => {
     const key = keyOf(rt.agent_id, rt.conversation_id);
     const l = this.liveMap.get(key);
     const was = l?.pending?.requestId === requestId ? l.pending : null;
@@ -397,7 +397,7 @@ export class ChatStore {
     host.engage?.(rt.agent_id, rt.conversation_id, "decide");
     this.bump(key);
     void this.client
-      ?.respondApproval(rt, requestId, behavior)
+      ?.respondApproval(rt, requestId, behavior, optionId)
       .catch(() => false)
       .then((ok) => {
         if (ok || !l || !was) return;

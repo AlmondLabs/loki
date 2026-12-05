@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AcpProcess } from "../daemon/acp/process.ts";
+import { AcpProcess, quoteWinCmd } from "../daemon/acp/process.ts";
 import { commandPath, type AcpAgentConfig } from "../daemon/acp/agents.ts";
 
 const FAKE: AcpAgentConfig = { id: "fake", name: "Fake", command: process.execPath, args: [join(import.meta.dirname, "fixtures", "fake-acp.mjs")] };
@@ -92,6 +92,47 @@ describe("an ACP agent's process", () => {
     } finally {
       await badProto.close();
       await badAuth.close();
+    }
+  });
+
+  test("strips inherited CLAUDECODE from child env unless explicitly configured", async () => {
+    process.env.CLAUDECODE = "1";
+    const envScript = "process.stdout.write(JSON.stringify({ id: 0, jsonrpc: '2.0', result: { protocolVersion: 1, agentCapabilities: {} } }) + '\\n')";
+    const inspect: AcpAgentConfig = {
+      id: "env",
+      name: "Env",
+      command: process.execPath,
+      args: ["-e", `process.stderr.write('CLAUDECODE=' + (process.env.CLAUDECODE ?? 'unset') + '\\n'); process.stdin.once('data', () => { ${envScript} });`],
+    };
+    const stripped = new AcpProcess(inspect, handlers);
+    const explicit = new AcpProcess({ ...inspect, env: { CLAUDECODE: "custom" } }, handlers);
+    try {
+      await stripped.capabilities();
+      expect(stripped.stderr()).toContain("CLAUDECODE=unset");
+      await explicit.capabilities();
+      expect(explicit.stderr()).toContain("CLAUDECODE=custom");
+    } finally {
+      await stripped.close();
+      await explicit.close();
+    }
+  });
+
+  test("quoteWinCmd safely quotes spaces, empty args, and cmd metacharacters", () => {
+    expect(quoteWinCmd(["C:\\Program Files\\node\\npx.cmd", "-y", "pkg", "", "a&b", 'say "hi"'])).toBe(
+      '""C:\\Program Files\\node\\npx.cmd" -y pkg "" "a&b" "say \\"hi\\"""',
+    );
+  });
+
+  test("failure with a stderr cursor omits earlier stderr while live, and keeps full stderr after crash", async () => {
+    const proc = new AcpProcess(FAKE, handlers);
+    try {
+      await proc.capabilities();
+      const cursor = proc.stderrCursor();
+      expect(proc.failure(new Error("rpc failed"), cursor).message).toBe("rpc failed");
+      await proc.close();
+      expect(proc.failure(new Error("crashed"), cursor).message).toContain("fake-acp: ready");
+    } finally {
+      await proc.close();
     }
   });
 });

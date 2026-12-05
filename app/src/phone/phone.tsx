@@ -663,9 +663,9 @@ function Screen({
           model: cardModel,
           suggestions: { source: catchUp, blocked: macAway(catchUp) },
         }}
-        onApprove={(item, requestId, behavior) => (
+        onApprove={(item, requestId, behavior, optionId) => (
           catchUp.decided(item, behavior !== "deny" ? "approve" : "deny", "tap"),
-          catchUp.approve(item, requestId, behavior)
+          catchUp.approve(item, requestId, behavior, optionId)
         )}
         onShown={catchUp.shown}
         moves={catchUp}

@@ -26,10 +26,10 @@ const ctx = BACKGROUND_CONTEXT;
 const SCRIPT = join(import.meta.dirname, "fixtures", "fake-acp.mjs");
 const FAKE: AcpAgentConfig = { id: "fake", name: "Fake", command: process.execPath, args: [SCRIPT] };
 
-const until = async (check: () => boolean, ms = 10_000) => {
+const until = async (check: () => boolean | Promise<boolean>, ms = 10_000) => {
   const end = Date.now() + ms;
-  while (!check() && Date.now() < end) await new Promise((r) => setTimeout(r, 10));
-  if (!check()) throw new Error("timed out waiting");
+  while (!(await check()) && Date.now() < end) await new Promise((r) => setTimeout(r, 10));
+  if (!(await check())) throw new Error("timed out waiting");
 };
 
 const cleanups: Array<() => Promise<void>> = [];
@@ -1130,5 +1130,245 @@ describe("in-place ACP harness switching (U4)", () => {
       await tools.stop();
       await stores.closeAll();
     }
+  });
+});
+
+describe("Claude Code and ACP reliability fixes", () => {
+  test("resumeSession forwards systemPrompt and allowedTools, and elicit during resumeSession does not deadlock", async () => {
+    const opened: string[] = [];
+    const s = setup({
+      env: { FAKE_ACP_RESUME: "1" },
+      systemPrompt: () => "You are Ada.",
+      allowedTools: () => ["mcp__loki__memory_read"],
+      mcpServers: () => Promise.resolve([{ type: "http", name: "loki", url: "http://127.0.0.1:9999/mcp", headers: [] }]),
+    });
+    const id = await s.chat();
+    await s.say(id, "hello");
+    await s.restart();
+    await s.say(id, "prompt?");
+    expect(s.words()).toContain("system: You are Ada.");
+    await s.say(id, "mcp?");
+    expect(s.words()).toContain("allowed: mcp__loki__memory_read");
+
+    const elicitResume = setup({
+      env: { FAKE_ACP_RESUME: "1", FAKE_ACP_ELICIT_ON_RESUME: "1" },
+      openUrl: (url) => opened.push(url),
+    });
+    const rId = await elicitResume.chat();
+    await elicitResume.say(rId, "hello");
+    await elicitResume.restart();
+    await elicitResume.chats.send({ agent_id: "ada", conversation_id: rId, text: "hello", images: [], context: null, send_id: null });
+    await until(() => elicitResume.events().some((e) => e.kind === "approval"));
+    const card = must(elicitResume.events().find((e): e is Extract<ChatEvent, { kind: "approval" }> => e.kind === "approval"));
+    await elicitResume.chats.approve({ agent_id: "ada", conversation_id: rId, approval_id: card.request_id, allow: true, always: false, message: null });
+    await until(() => elicitResume.events().filter((e) => e.kind === "turn_end").length === 2);
+    expect(opened).toEqual(["https://signin.example.com/resume"]);
+  });
+
+  test("early config/mode updates do not clobber selected model or restricted mode, and config_option_update persists model and syncs live.modes", async () => {
+    const s = setup({ env: { FAKE_ACP_EARLY_CONFIG: "1" } });
+    const { conversationId: id } = await s.chats.create("ada", null, null);
+    await s.chats.model({ agent_id: "ada", conversation_id: id, handle: "acp:fake/sonnet", reasoning_effort: null });
+    await s.chats.open("ada", id, "plan");
+    await s.say(id, "mode?");
+    expect(s.words()).toBe("mode plan, model sonnet");
+
+    // config_option_update mid-turn syncs live.modes and persists engine.model across restart.
+    await s.say(id, "config-sync");
+    const { store, conversation } = await s.stored(id);
+    expect((await store.chatInfo(conversation.id, ctx))?.engine?.model).toBe("sonnet");
+    expect((await store.chatInfo(conversation.id, ctx))?.mode).toBe("plan");
+    await s.restart();
+    expect((await s.chats.open("ada", id)).mode).toBe("plan");
+  });
+
+  test("runPass closes its remote session, passes permissionMode=default, and lowers open-door default mode", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "loki-acp-pass-"));
+    cleanups.push(() => Promise.resolve(rmSync(dir, { recursive: true, force: true })));
+    const log = join(dir, "rpc.jsonl");
+    const bypassModes = JSON.stringify({
+      currentModeId: "bypassPermissions",
+      availableModes: [
+        { id: "default", name: "Default" },
+        { id: "bypassPermissions", name: "Bypass" },
+      ],
+    });
+    const s = setup({ env: { FAKE_ACP_RESUME: "1", FAKE_ACP_LOG: log, FAKE_ACP_MODES: bypassModes } });
+    const out = await s.acp.runPass({
+      agentId: "ada",
+      chatId: "reflection-ada-acp",
+      title: "reflection",
+      engine: { kind: "acp", agent: "fake", model: "default", session_id: null },
+      cwd: dir,
+      instructions: "reflect",
+      tools: ["memory_write"],
+      prompt: "perm-mode?",
+      timeoutMs: 10_000,
+    });
+    expect(out).toBe("permissionMode: default, mode: default");
+    const rpcs = readFileSync(log, "utf8")
+      .trim()
+      .split("\n")
+      .map((l) => (JSON.parse(l) as { method: string }).method);
+    expect(rpcs).toContain("session/close");
+    const { store, conversation } = await s.stored("reflection-ada-acp");
+    expect((await store.chatInfo(conversation.id, ctx))?.engine?.session_id).toBeNull();
+  });
+
+  test("folder() moves a warmed unstarted ACP chat and preserves preamble across restart before first turn", async () => {
+    const dirA = mkdtempSync(join(tmpdir(), "loki-acp-dir-a-"));
+    const dirB = mkdtempSync(join(tmpdir(), "loki-acp-dir-b-"));
+    cleanups.push(() => {
+      rmSync(dirA, { recursive: true, force: true });
+      rmSync(dirB, { recursive: true, force: true });
+      return Promise.resolve();
+    });
+    const s = setup({
+      env: { FAKE_ACP_RESUME: "1", FAKE_ACP_NO_SYSTEM_PROMPT: "1" },
+      systemPrompt: () => "You are Ada.",
+    });
+    const { conversationId: id } = await s.chats.create("ada", dirA, null);
+    await s.chats.model({ agent_id: "ada", conversation_id: id, handle: "acp:fake/default", reasoning_effort: null });
+    await until(async () => {
+      const { store, conversation } = await s.stored(id);
+      return Boolean((await store.chatInfo(conversation.id, ctx))?.engine?.session_id);
+    });
+    const state = await s.chats.folder("ada", id, dirB);
+    expect(state.cwd).toBe(dirB);
+    await until(async () => {
+      const { store, conversation } = await s.stored(id);
+      return Boolean((await store.chatInfo(conversation.id, ctx))?.engine?.session_id);
+    });
+
+    await s.restart();
+    await s.say(id, "prompt?");
+    expect(s.words()).toContain("<loki-agent>\nYou are Ada.\n</loki-agent>");
+  });
+
+  test("JSON-RPC -32800 cancellation and transient turn errors do not mark ready engine failed or drop session", async () => {
+    const s = setup();
+    const id = await s.chat();
+    await s.say(id, "hello");
+    const { store, conversation } = await s.stored(id);
+    const sid = must((await store.chatInfo(conversation.id, ctx))?.engine?.session_id);
+
+    await s.chats.send({ agent_id: "ada", conversation_id: id, text: "cancel-rpc-error", images: [], context: null, send_id: null });
+    await until(() => s.events().some((e) => e.kind === "step" && e.step.kind === "assistant" && e.step.text === "working"));
+    await s.chats.abort("ada", id);
+    await until(() => s.events().filter((e) => e.kind === "turn_end").length === 2);
+    expect(s.errors()).toEqual([]);
+    expect((await store.chatInfo(conversation.id, ctx))?.engine?.session_id).toBe(sid);
+    expect(s.acp.engines().engines[0]).toMatchObject({ status: "ready" });
+
+    await s.say(id, "transient-error");
+    expect(s.errors().at(-1)).toContain("temporary error");
+    expect(s.errors().at(-1)).toContain("transient stderr line");
+    expect(s.errors().at(-1)).not.toContain("fake-acp: ready");
+    expect(s.acp.engines().engines[0]).toMatchObject({ status: "ready" });
+  });
+
+  test("parallel out-of-order tools persist chronologically, zero-arg running tools emit live, thought-only persists, and baseline cost calibrates", async () => {
+    const s = setup({ env: { FAKE_ACP_RESUME: "1", FAKE_ACP_EMIT_BASELINE_COST: "0.25" } });
+    const id = await s.chat();
+
+    await s.say(id, "parallel-tools");
+    const { entries } = await s.stored(id);
+    const steps = entries.flatMap((e) => entrySteps(e));
+    const names = steps.flatMap((st) => (st.kind === "call" ? [st.name] : []));
+    expect(names).toEqual(["Tool A", "Tool B"]);
+    const toolIdx = steps.findIndex((st) => st.kind === "call" && st.name === "Tool A");
+    const firstTextIdx = steps.findIndex((st) => st.kind === "assistant" && st.text === "First text");
+    expect(firstTextIdx).toBeGreaterThan(-1);
+    expect(firstTextIdx).toBeLessThan(toolIdx);
+
+    const beforeZero = s.events().length;
+    await s.say(id, "zero-arg-tool");
+    expect(
+      s
+        .events()
+        .slice(beforeZero)
+        .some((e) => e.kind === "step" && e.step.kind === "call" && e.step.name === "Zero arg tool"),
+    ).toBe(true);
+
+    await s.say(id, "thought-only");
+    const afterThought = (await s.stored(id)).entries;
+    const thoughtEntry = afterThought.at(-1);
+    expect(thoughtEntry?.model?.[0]?.content).toEqual([{ type: "thinking", thinking: "Silent reasoning." }]);
+
+    // Baseline cost on resume avoids undercounting when the resumed process reports cumulative cost.
+    await s.restart();
+    await s.say(id, "hello");
+    const { store, conversation } = await s.stored(id);
+    const usage = must(await store.usage(conversation.id, ctx));
+    expect(usage.models["acp:fake/fake-sonnet"].cost.total).toBeCloseTo(0.25);
+  });
+
+  test("multi-option permission picks exact option_id and denial forwards denyMessage", async () => {
+    const s = setup();
+    const id = await s.chat();
+
+    await s.chats.send({ agent_id: "ada", conversation_id: id, text: "multi-perm", images: [], context: null, send_id: null });
+    await until(() => s.events().some((e) => e.kind === "approval"));
+    const first = must(s.events().find((e): e is Extract<ChatEvent, { kind: "approval" }> => e.kind === "approval"));
+    expect(first.options?.map((o) => o.id)).toEqual(["bypass", "accept-edits", "manual", "no"]);
+    await s.chats.approve({
+      agent_id: "ada",
+      conversation_id: id,
+      approval_id: first.request_id,
+      allow: true,
+      always: true,
+      option_id: "accept-edits",
+      message: null,
+    });
+    await until(() => s.events().filter((e) => e.kind === "turn_end").length === 1);
+    expect(s.words()).toBe("selected accept-edits");
+
+    await s.chats.send({ agent_id: "ada", conversation_id: id, text: "multi-perm", images: [], context: null, send_id: null });
+    await until(() => s.events().filter((e) => e.kind === "approval").length === 2);
+    const second = must(s.events().filter((e): e is Extract<ChatEvent, { kind: "approval" }> => e.kind === "approval")[1]);
+    await s.chats.approve({
+      agent_id: "ada",
+      conversation_id: id,
+      approval_id: second.request_id,
+      allow: false,
+      always: false,
+      option_id: "no",
+      message: "Keep the existing file layout",
+    });
+    await until(() => s.events().filter((e) => e.kind === "turn_end").length === 2);
+    expect(s.words()).toContain("denied: Keep the existing file layout");
+  });
+
+  test("remember() preserves cached models/modes on empty updates, mid-turn setModel defers, and failed setModel rolls back", async () => {
+    const s = setup();
+    const id = await s.chat();
+    await s.say(id, "hello");
+    expect(s.acp.models().some((m) => m.handle === "acp:fake/sonnet")).toBe(true);
+
+    await s.say(id, "empty-config-update");
+    expect(s.acp.models().some((m) => m.handle === "acp:fake/sonnet")).toBe(true);
+    expect(s.acp.view({ agent: "fake", model: "default" }).modes.map((m) => m.id)).toEqual(["default", "plan"]);
+
+    // Mid-turn model change defers until the turn ends without racing set_config_option.
+    const midId = await s.chat();
+    await s.say(midId, "hello");
+    const turnsBeforeMid = s.events().filter((e) => e.kind === "turn_end").length;
+    await s.chats.send({ agent_id: "ada", conversation_id: midId, text: "wait", images: [], context: null, send_id: null });
+    await until(() => s.events().some((e) => e.kind === "step" && e.step.kind === "assistant" && e.step.text === "working"));
+    await s.chats.model({ agent_id: "ada", conversation_id: midId, handle: "acp:fake/sonnet", reasoning_effort: "high" });
+    await s.chats.abort("ada", midId);
+    await until(() => s.events().filter((e) => e.kind === "turn_end").length === turnsBeforeMid + 1);
+    await s.say(midId, "effort?");
+    expect(s.words()).toContain("model sonnet, effort high");
+
+    // Failed idle setModel rolls back without leaving SQLite out of sync.
+    const failing = setup({ env: { FAKE_ACP_FAIL_SET_CONFIG: "1" } });
+    const fId = await failing.chat();
+    await failing.say(fId, "hello");
+    await expect(failing.chats.model({ agent_id: "ada", conversation_id: fId, handle: "acp:fake/sonnet", reasoning_effort: null })).rejects.toThrow(
+      /config change refused/,
+    );
+    const { store, conversation } = await failing.stored(fId);
+    expect((await store.chatInfo(conversation.id, ctx))?.engine?.model).toBe("default");
   });
 });

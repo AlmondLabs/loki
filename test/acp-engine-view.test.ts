@@ -1,9 +1,12 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, test } from "vitest";
 import { harnessOf, harnesses, type ChatEngineView, type ModelEntry } from "../core/models.ts";
 import { engineCommands, LOKI_COMMANDS } from "../core/attention/commands.ts";
 import { applyChatEvent, emptyLive } from "../core/attention/model.ts";
 import { agentModes } from "../app/src/chat/permission-mode.tsx";
 import { engineControls } from "../app/src/chat/engine-controls.ts";
+import { ApprovalProposal } from "../app/src/item/proposal.tsx";
 
 const CLAUDE: ChatEngineView = {
   agent: "claude-code",
@@ -12,6 +15,7 @@ const CLAUDE: ChatEngineView = {
   modes: [
     { id: "default", name: "Default", description: "asks before edits" },
     { id: "plan", name: "Plan", description: null },
+    { id: "dontAsk", name: "Don't Ask", description: null },
     { id: "bypassPermissions", name: "Bypass Permissions", description: null },
   ],
   commands: [
@@ -58,6 +62,7 @@ describe("a chat's engine in the app (plan 020)", () => {
     expect(modes.map((m) => [m.id, m.short, m.fill])).toEqual([
       ["default", "default", 0.5],
       ["plan", "plan", 0.5],
+      ["dontAsk", "don't ask", 0.5],
       ["bypassPermissions", "bypass permissions", 0],
     ]);
     expect(modes[1].description).toBe("Claude Code's plan mode");
@@ -129,5 +134,29 @@ describe("a chat's engine in the app (plan 020)", () => {
     ).toBe(true);
     // Unmapped ACP mode string on loki is filtered out rather than passed through raw.
     expect(engineControls({ status: "idle", approval: null, question: null, engine: null, mode: "plan" }, undefined).mode).toBeNull();
+  });
+
+  test("ApprovalProposal renders labeled buttons when ACP offers multiple options per kind", () => {
+    const html = renderToStaticMarkup(
+      createElement(ApprovalProposal, {
+        approval: {
+          requestId: "r1",
+          toolName: "Ready to code?",
+          input: {},
+          at: "2026-12-05T00:00:00.000Z",
+          options: [
+            { id: "bypass", label: "Yes, bypass permissions", kind: "allow_always" },
+            { id: "accept-edits", label: "Yes, auto-accept edits", kind: "allow_always" },
+            { id: "no", label: "No, keep planning", kind: "reject_once" },
+          ],
+        },
+        onApprove: () => {},
+      }),
+    );
+    expect(html).toContain("Yes, bypass permissions");
+    expect(html).toContain("Yes, auto-accept edits");
+    expect(html).toContain("No, keep planning");
+    expect(html).toContain('data-option-id="accept-edits"');
+    expect(html).not.toContain("Always Allow…");
   });
 });

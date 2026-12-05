@@ -321,10 +321,15 @@ export class FrameChatClient {
 
   deleteAgent = (agentId: string): Promise<void> => this.run("chat_agent_delete", { agent_id: agentId }, 30_000);
 
-  respondApproval = (rt: Runtime, requestId: string, behavior: "allow" | "deny" | "always"): Promise<boolean> =>
-    this.call("chat_approve", { ...this.rt(rt), approval_id: requestId, allow: behavior !== "deny", always: behavior === "always", message: null }).then(
-      (r) => r.accepted,
-    );
+  respondApproval = (rt: Runtime, requestId: string, behavior: "allow" | "deny" | "always", optionId?: string): Promise<boolean> =>
+    this.call("chat_approve", {
+      ...this.rt(rt),
+      approval_id: requestId,
+      allow: behavior !== "deny",
+      always: behavior === "always",
+      message: null,
+      ...(optionId ? { option_id: optionId } : {}),
+    }).then((r) => r.accepted);
 
   answerQuestion = (rt: Runtime, requestId: string, updatedInput: Record<string, unknown>): Promise<boolean> =>
     this.call("chat_answer", { ...this.rt(rt), question_id: requestId, input: updatedInput }).then((r) => r.accepted);

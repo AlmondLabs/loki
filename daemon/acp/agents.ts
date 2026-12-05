@@ -19,7 +19,7 @@ export interface AcpAgentConfig {
   login?: string;
 }
 
-export const CLAUDE_ADAPTER_VERSION = "0.93.0";
+export const CLAUDE_ADAPTER_VERSION = "0.114.0";
 
 export const CLAUDE_CODE: AcpAgentConfig = {
   id: "claude-code",

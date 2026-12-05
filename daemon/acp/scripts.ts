@@ -1,5 +1,6 @@
 import { randomInt } from "node:crypto";
 import { renderToolSignature, type CodemodeHostCall, type CodemodeOutcome, type CodemodeSandboxBase } from "@earendil-works/pi-codemode";
+import type { PermissionMode } from "../../core/chat-links.ts";
 import { messageOf } from "../../core/errors.ts";
 import { SCRIPT_DESCRIPTION_PREFIX } from "../../core/harness.ts";
 import { fenceScriptAnswer } from "../../mod/account-ops/fence.ts";
@@ -15,6 +16,7 @@ export interface AcpScriptRun {
   run: (tool: ChatTool, args: Record<string, unknown>) => Promise<ChatToolResult>;
   ask: (input: { code: string; first_call: { tool: string; input: unknown } }) => Promise<{ allow: boolean; message?: string }>;
   strangerText: (tool: string) => boolean;
+  mode?: PermissionMode;
   signal: AbortSignal;
   timeoutMs: number;
 }
@@ -56,7 +58,8 @@ export async function runAcpScript(code: string, deps: AcpScriptRun): Promise<{ 
     const tool = byName.get(call.name);
     if (!tool) return { ok: false, message: `a script may not call ${call.name}` };
     const args = typeof call.args === "object" && call.args !== null && !Array.isArray(call.args) ? (call.args as Record<string, unknown>) : {};
-    if (tool.kind !== "read") {
+    const needsAsk = deps.mode === "unrestricted" ? false : deps.mode === "strict" ? true : tool.kind !== "read";
+    if (needsAsk) {
       answer ??= deps.ask({ code, first_call: { tool: tool.name, input: args } });
       const decided = await answer.catch(() => ({ allow: false, message: "the turn was stopped" }));
       if (!decided.allow) return { ok: false, message: decided.message || "The person declined this script's changes." };

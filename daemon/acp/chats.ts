@@ -18,13 +18,18 @@ import type { StoreManager } from "../kernel/stores.ts";
 import type { EnginesView } from "../../core/frame-types.ts";
 import { LOKI_TOOLS_SERVER, LokiTools } from "./loki-tools.ts";
 import type { AcpAgentConfig } from "./agents.ts";
-import { AcpCatalog, selectOptions } from "./catalog.ts";
+import { AcpCatalog, selectOptions, SIGNED_OUT } from "./catalog.ts";
 import { AcpProcess } from "./process.ts";
 import type { ModRegistry } from "../mods/registry.ts";
 import { Stopped, applySessionNotification, finishTurn, stopNote, unlessStopped, type Live, type StreamHost, type Turn, type TurnOutcome } from "./stream.ts";
 
 const SIGN_IN_WAIT_MS = 10 * 60_000;
-const STOP_WAIT_MS = 3_000;
+const STOP_WAIT_MS = 10_000;
+
+function isCancelledError(error: unknown): boolean {
+  if (error instanceof Error && error.name === "AbortError") return true;
+  return typeof error === "object" && error !== null && "code" in error && error.code === -32800;
+}
 
 export interface AcpChatsDeps {
   stores: StoreManager;
@@ -100,6 +105,12 @@ export class AcpChats {
         if (info.engine?.kind !== "acp" || (acpAgent && info.engine.agent !== acpAgent)) return;
         await store.updateChat(conversationId, { mode: modeId }, this.deps.context);
       },
+      saveEngineModel: async (agentId, conversationId, model, effort, acpAgent) => {
+        const { store, info } = await this.chat(agentId, conversationId);
+        if (info.engine?.kind === "acp" && (!acpAgent || info.engine.agent === acpAgent)) {
+          await store.updateChat(conversationId, { engine: { ...info.engine, model, effort } }, this.deps.context);
+        }
+      },
       saveCost: async (agentId, conversationId, costSoFar, acpAgent) => {
         const { store, info } = await this.chat(agentId, conversationId);
         if (info.engine?.kind === "acp" && (!acpAgent || info.engine.agent === acpAgent)) {
@@ -122,11 +133,13 @@ export class AcpChats {
         .filter((v) => v !== "default");
       for (const model of new Set([modelOption?.type === "select" ? modelOption.currentValue : null, live.model])) if (model) efforts[model] = levels;
     }
+    const models = selectOptions(modelOption);
+    const modes = live.modes
+      ? live.modes.availableModes.map((m) => ({ id: m.id, name: m.name, description: m.description ?? null }))
+      : selectOptions(modeOption).map((o) => ({ id: o.value, name: o.name, description: o.description }));
     this.catalog.offer(live.agent, {
-      models: selectOptions(modelOption),
-      modes: live.modes
-        ? live.modes.availableModes.map((m) => ({ id: m.id, name: m.name, description: m.description ?? null }))
-        : selectOptions(modeOption).map((o) => ({ id: o.value, name: o.name, description: o.description })),
+      models: models.length ? models : (known?.models ?? []),
+      modes: modes.length ? modes : (known?.modes ?? []),
       commands: live.commands.length
         ? live.commands.map((c) => ({ name: c.name, description: c.description, hint: c.input?.hint ?? null }))
         : (known?.commands ?? []),
@@ -354,6 +367,7 @@ export class AcpChats {
         sessionId: null,
         epoch: null,
         loading: false,
+        configuring: false,
         preamble: null,
         turn: null,
         stop: null,
@@ -454,13 +468,17 @@ export class AcpChats {
   async runPass(p: PassRun): Promise<string> {
     const { context } = this.deps;
     const store = await this.deps.stores.get(p.agentId);
-    if (!(await store.chat(p.chatId, context))) await store.createChat(p.chatId, { title: p.title, hidden: true, agent: { cwd: p.cwd } }, context);
+    const chat = (await store.chat(p.chatId, context)) ?? (await store.createChat(p.chatId, { title: p.title, hidden: true, agent: { cwd: p.cwd } }, context));
     const engine: ChatEngine = { ...p.engine, session_id: null };
     await store.updateChat(p.chatId, { engine }, context);
     const live = this.liveOf(p.agentId, p.chatId, engine);
     const ran = live.queue.then(async () => {
-      if (live.sessionId) this.bySession.delete(live.sessionId);
-      live.sessionId = null;
+      if (live.sessionId) {
+        const prev = live.sessionId;
+        this.bySession.delete(prev);
+        live.sessionId = null;
+        await this.closeRemoteSession(live.agent, prev, live.epoch);
+      }
       live.agent = engine.agent;
       live.model = engine.model;
       live.effort = engine.effort ?? null;
@@ -469,6 +487,16 @@ export class AcpChats {
         return await this.run(live, p.prompt, []);
       } finally {
         live.pass = null;
+        const sid = live.sessionId;
+        live.sessionId = null;
+        if (sid) {
+          this.bySession.delete(sid);
+          await this.closeRemoteSession(live.agent, sid, live.epoch);
+        }
+        const cur = (await store.chatInfo(chat.id, context).catch(() => null))?.engine;
+        if (cur?.kind === "acp" && cur.session_id) {
+          await store.updateChat(p.chatId, { engine: { ...cur, session_id: null } }, context).catch(() => {});
+        }
       }
     });
     live.queue = ran.then(
@@ -515,12 +543,25 @@ export class AcpChats {
     const { info } = await this.chat(agentId, conversationId);
     const live = this.live.get(key(agentId, conversationId));
     if (!live || info.engine?.kind !== "acp" || live.agent !== info.engine.agent) return;
+    const prevModel = live.model;
+    const prevEffort = live.effort;
     live.model = model;
     live.effort = effort;
+    if (live.turn) {
+      live.pendingModelSync = true;
+      this.pushView(live, { agent: live.agent, model });
+      return;
+    }
     if (live.sessionId && live.epoch === this.process(live.agent).epoch()) {
-      await this.applyModel(live, model);
-      await this.applyEffort(live, effort);
-      this.remember(live);
+      try {
+        await this.applyModel(live, model);
+        await this.applyEffort(live, effort);
+        this.remember(live);
+      } catch (error) {
+        live.model = prevModel;
+        live.effort = prevEffort;
+        throw error;
+      }
     }
     this.pushView(live, { agent: live.agent, model });
   }
@@ -536,15 +577,21 @@ export class AcpChats {
   private async applyMode(live: Live, modeId: string): Promise<void> {
     if (!live.sessionId) return;
     const proc = this.process(live.agent);
+    const syncLocal = () => {
+      if (live.modes) live.modes = { ...live.modes, currentModeId: modeId };
+      live.configOptions = live.configOptions.map((o) => (o.category === "mode" && o.type === "select" ? { ...o, currentValue: modeId } : o));
+    };
     if (live.modes?.availableModes.some((m) => m.id === modeId)) {
       if (live.modes.currentModeId === modeId) return;
       await proc.setMode(live.sessionId, modeId);
-      live.modes = { ...live.modes, currentModeId: modeId };
+      syncLocal();
       return;
     }
     const option = live.configOptions.find((o) => o.category === "mode" && o.type === "select");
-    if (option?.type === "select" && option.currentValue !== modeId)
+    if (option?.type === "select" && option.currentValue !== modeId) {
       live.configOptions = (await proc.setConfigOption(live.sessionId, option.id, modeId)).configOptions;
+      if (live.modes) live.modes = { ...live.modes, currentModeId: modeId };
+    }
   }
 
   private async applyModel(live: Live, model: string): Promise<void> {
@@ -571,6 +618,7 @@ export class AcpChats {
     info: Readonly<ChatInfo>,
     engine: ChatEngine,
     signal?: AbortSignal,
+    needsPreamble = false,
   ): Promise<{ sessionId: string; withLokiTools: boolean }> {
     const proc = this.process(live.agent);
     const caps = await proc.capabilities();
@@ -603,17 +651,30 @@ export class AcpChats {
           .join("\n\n") || null;
     const systemPrompt = prompt && takesPrompt ? { systemPrompt: { mode: "append" as const, content: [{ type: "text" as const, text: prompt }] } } : {};
     const allowedTools = pass ? LokiTools.named(pass.tools) : (this.deps.allowedTools?.(live.agentId) ?? []);
-    // Outside (Claude Code): its ACP adapter takes the tools it may run without asking as one of its options; another agent ignores it.
-    const meta = allowedTools.length ? { _meta: { claudeCode: { options: { allowedTools } } } } : {};
+    // Outside (Claude Code): its ACP adapter takes the tools it may run without asking and its permissionMode in options; other agents ignore it.
+    const claudeOptions = pass
+      ? { ...(allowedTools.length ? { allowedTools } : {}), permissionMode: "default" }
+      : allowedTools.length
+        ? { allowedTools }
+        : null;
+    const meta = claudeOptions ? { _meta: { claudeCode: { options: claudeOptions } } } : {};
     const opening = { cwd, mcpServers, ...systemPrompt, ...meta };
     if (live.sessionId) this.bySession.delete(live.sessionId);
+    live.costSoFar = engine.cost_so_far ?? live.costSoFar;
     let opened: { sessionId: string; modes?: acp.SessionModeState | null; configOptions?: acp.SessionConfigOption[] | null } | null = null;
     if (engine.session_id) {
       if (caps.sessionCapabilities?.resume) {
+        live.sessionId = engine.session_id;
+        this.bySession.set(engine.session_id, live);
+        live.loading = true;
         try {
-          opened = { sessionId: engine.session_id, ...(await proc.resumeSession({ sessionId: engine.session_id, cwd, mcpServers }, signal)) };
+          opened = { sessionId: engine.session_id, ...(await proc.resumeSession({ sessionId: engine.session_id, ...opening }, signal)) };
         } catch {
+          this.bySession.delete(engine.session_id);
+          live.sessionId = null;
           opened = null;
+        } finally {
+          live.loading = false;
         }
       } else if (caps.loadSession) {
         live.sessionId = engine.session_id;
@@ -622,6 +683,8 @@ export class AcpChats {
         try {
           opened = { sessionId: engine.session_id, ...(await proc.loadSession({ sessionId: engine.session_id, ...opening }, signal)) };
         } catch {
+          this.bySession.delete(engine.session_id);
+          live.sessionId = null;
           opened = null;
         } finally {
           live.loading = false;
@@ -647,6 +710,7 @@ export class AcpChats {
     const resumed = opened !== null;
     if (resumed && opened) await assertActive(opened.sessionId);
     if (!opened) {
+      if (signal?.aborted) await assertActive();
       if (engine.session_id) {
         const note = "the agent could not pick up where this chat left off, so it starts afresh; it does not remember the messages above";
         this.push(live.agentId, live.conversationId, [{ kind: "error", message: note }]);
@@ -663,6 +727,10 @@ export class AcpChats {
         await store.updateChat(live.conversationId, { engine: { ...now, session_id: opened.sessionId, cost_so_far: 0 } }, this.deps.context);
     }
     await assertActive(opened.sessionId);
+    const latestBeforeRegister = (await store.chatInfo(chat.id, this.deps.context)) ?? info;
+    const wantedModel = latestBeforeRegister.engine?.kind === "acp" ? latestBeforeRegister.engine.model : live.model;
+    const wantedEffort = latestBeforeRegister.engine?.kind === "acp" ? (latestBeforeRegister.engine.effort ?? null) : live.effort;
+    let wanted = latestBeforeRegister.mode;
     live.sessionId = opened.sessionId;
     live.epoch = proc.epoch();
     live.withLokiTools = withLokiTools;
@@ -674,67 +742,90 @@ export class AcpChats {
       const effortOpt = live.configOptions.find((o) => o.category === "thought_level");
       live.defaultEffort = effortOpt?.type === "select" ? effortOpt.currentValue : null;
     }
-    live.preamble = !resumed && prompt && !takesPrompt ? prompt : null;
-    live.costSoFar = resumed ? (engine.cost_so_far ?? live.costSoFar) : 0;
-    // Outside (ACP): the agent sends its commands right after opening, so all live state is in place before register() replays early updates.
-    this.register(opened.sessionId, live);
-    await this.applyModel(live, live.model);
-    await this.applyEffort(live, live.effort);
-    this.remember(live);
+    live.preamble = (!resumed || needsPreamble) && prompt && !takesPrompt ? prompt : null;
+    if (!resumed) live.costSoFar = 0;
+    live.configuring = true;
+    try {
+      // Outside (ACP): the agent sends its commands right after opening, so all live state is in place before register() replays early updates.
+      this.register(opened.sessionId, live);
+      live.model = wantedModel;
+      live.effort = wantedEffort;
+      await this.applyModel(live, live.model);
+      await this.applyEffort(live, live.effort);
+      this.remember(live);
 
-    const latestInfo = (await store.chatInfo(chat.id, this.deps.context)) ?? info;
-    const wanted = latestInfo.mode;
-    const offered = this.catalog.offeredBy(live.agent)?.modes ?? [];
-    const targetLevel = !resumed ? (latestInfo.pending_switch?.mode_level ?? (wanted ? effectivePermissionMode(wanted, true) : null)) : null;
-    const restricted = targetLevel !== null && targetLevel !== "unrestricted";
-    const failClose = async (reason: string): Promise<never> => {
-      const sid = opened.sessionId;
-      live.sessionId = null;
-      this.bySession.delete(sid);
-      await this.closeRemoteSession(live.agent, sid);
-      this.deps.forgetChatAgent?.(live.agentId, live.conversationId, live.agent);
-      const cur = (await store.chatInfo(chat.id, this.deps.context))?.engine;
-      if (cur?.kind === "acp" && cur.agent === engine.agent && cur.session_id === sid) {
-        await store.updateChat(live.conversationId, { engine: { ...cur, session_id: null } }, this.deps.context).catch(() => {});
-      }
-      throw new Error(reason);
-    };
-
-    let desiredMode: string | null = null;
-    if (wanted && offered.some((m) => m.id === wanted)) {
-      desiredMode = wanted;
-    } else if (targetLevel !== null) {
-      desiredMode = acpModeFor(targetLevel, offered);
-      if (restricted && !desiredMode) {
-        return failClose(`${this.catalog.view(engine).name} offers no safe mode matching this chat's ${targetLevel} permission level`);
-      }
-    }
-
-    if (desiredMode) {
-      if (restricted) {
-        try {
-          await this.applyMode(live, desiredMode);
-        } catch (err: unknown) {
-          return failClose(`could not apply ${desiredMode} mode on ${this.catalog.view(engine).name}: ${messageOf(err)}`);
+      const latestInfo = (await store.chatInfo(chat.id, this.deps.context)) ?? latestBeforeRegister;
+      wanted = latestInfo.mode;
+      const offered = this.catalog.offeredBy(live.agent)?.modes ?? [];
+      const targetLevel = pass
+        ? lokiModeOf(this.currentMode(live), true) === "unrestricted"
+          ? "standard"
+          : null
+        : (latestInfo.pending_switch?.mode_level ?? (wanted ? effectivePermissionMode(wanted, true) : null));
+      const restricted = targetLevel !== null && targetLevel !== "unrestricted";
+      const failClose = async (reason: string): Promise<never> => {
+        const sid = opened.sessionId;
+        live.sessionId = null;
+        this.bySession.delete(sid);
+        await this.closeRemoteSession(live.agent, sid);
+        this.deps.forgetChatAgent?.(live.agentId, live.conversationId, live.agent);
+        const cur = (await store.chatInfo(chat.id, this.deps.context))?.engine;
+        if (cur?.kind === "acp" && cur.agent === engine.agent && cur.session_id === sid) {
+          await store.updateChat(live.conversationId, { engine: { ...cur, session_id: null } }, this.deps.context).catch(() => {});
         }
-      } else {
-        await this.applyMode(live, desiredMode).catch(() => {});
-      }
-    }
+        throw new Error(reason);
+      };
 
-    const mode = this.currentMode(live);
-    if (restricted) {
-      const actualLevel = lokiModeOf(mode, true);
-      const ceiling = targetLevel === "strict" ? "standard" : targetLevel;
-      if ((desiredMode && mode !== desiredMode) || actualLevel === null || actualLevel === "unrestricted" || looserThan(actualLevel, ceiling)) {
-        return failClose(`${this.catalog.view(engine).name} stayed in an unsafe permission mode (${mode ?? "unknown"})`);
+      let desiredMode: string | null = null;
+      if (wanted && offered.some((m) => m.id === wanted)) {
+        desiredMode = wanted;
+      } else if (targetLevel !== null) {
+        desiredMode = acpModeFor(targetLevel, offered);
+        if (restricted && !desiredMode) {
+          return await failClose(`${this.catalog.view(engine).name} offers no safe mode matching this chat's ${targetLevel} permission level`);
+        }
       }
-    }
-    await assertActive(opened.sessionId);
-    const afterInfo = await store.chatInfo(chat.id, this.deps.context);
-    if (afterInfo?.engine?.kind === "acp" && afterInfo.engine.agent === engine.agent) {
-      if (mode && mode !== afterInfo.mode) await store.updateChat(live.conversationId, { mode }, this.deps.context);
-      this.pushView(live, engine, mode ?? undefined);
+
+      if (desiredMode) {
+        if (restricted) {
+          try {
+            await this.applyMode(live, desiredMode);
+          } catch (err: unknown) {
+            return await failClose(`could not apply ${desiredMode} mode on ${this.catalog.view(engine).name}: ${messageOf(err)}`);
+          }
+        } else {
+          await this.applyMode(live, desiredMode).catch(() => {});
+        }
+      }
+
+      let mode = this.currentMode(live);
+      if (restricted) {
+        const actualLevel = lokiModeOf(mode, true);
+        const ceiling = targetLevel === "strict" ? "standard" : targetLevel;
+        if ((desiredMode && mode !== desiredMode) || actualLevel === null || actualLevel === "unrestricted" || looserThan(actualLevel, ceiling)) {
+          return await failClose(`${this.catalog.view(engine).name} stayed in an unsafe permission mode (${mode ?? "unknown"})`);
+        }
+      }
+      await assertActive(opened.sessionId);
+      const afterInfo = await store.chatInfo(chat.id, this.deps.context);
+      if (afterInfo?.engine?.kind === "acp" && afterInfo.engine.agent === engine.agent) {
+        if (afterInfo.engine.model !== live.model || (afterInfo.engine.effort ?? null) !== live.effort) {
+          live.model = afterInfo.engine.model;
+          live.effort = afterInfo.engine.effort ?? null;
+          await this.applyModel(live, live.model).catch(() => {});
+          await this.applyEffort(live, live.effort).catch(() => {});
+          this.remember(live);
+        }
+        if (afterInfo.mode && afterInfo.mode !== wanted) {
+          await this.applyMode(live, afterInfo.mode).catch(() => {});
+          mode = this.currentMode(live) ?? afterInfo.mode;
+        } else if (mode && mode !== afterInfo.mode) {
+          await store.updateChat(live.conversationId, { mode }, this.deps.context);
+        }
+        this.pushView(live, { agent: engine.agent, model: live.model }, mode ?? undefined);
+      }
+    } finally {
+      live.configuring = false;
     }
     return { sessionId: opened.sessionId, withLokiTools };
   }
@@ -767,6 +858,7 @@ export class AcpChats {
     if (info.engine?.kind !== "acp" || info.engine.agent !== live.agent) return { text: "", error: "the chat is not on this ACP agent" };
     const text = person ? await this.transformed(live, store, sent, person.typed) : sent;
     const proc = this.process(live.agent);
+    const stderrCursor = proc.stderrCursor();
     const turn: Turn = {
       id: `acp-${randomUUID()}`,
       abort: new AbortController(),
@@ -826,11 +918,17 @@ export class AcpChats {
         ]);
         switchNote = acpSwitchReminder(ps.from_name, ps.to_name, ps.divider_committed ? Math.max(0, priorCount - 1) : priorCount, opened.withLokiTools);
       } else {
+        const needsPreamble =
+          !live.pass &&
+          !live.sessionId &&
+          !(await chat.entries({ order: "ascending" }, 10, undefined, this.deps.context)).items.some((e) => e.kind === "pi.user");
         await store.appendEntries(chat, [{ kind: "pi.user", message: { role: "user", content, timestamp: Date.parse(at) } }], null, this.deps.context);
         this.push(live.agentId, live.conversationId, [
           { kind: "step", step: { kind: "user", raw: contentText(content), at, ...(stepImages.length ? { images: stepImages } : {}) } },
         ]);
-        sessionId = (await unlessStopped(this.session(live, store, chat, info, info.engine, turn.abort.signal), turn.abort.signal, this.stopWaitMs)).sessionId;
+        sessionId = (
+          await unlessStopped(this.session(live, store, chat, info, info.engine, turn.abort.signal, needsPreamble), turn.abort.signal, this.stopWaitMs)
+        ).sessionId;
       }
       const moved = live.pass ? null : await this.movedNote(store, chat, info);
       const caps = await proc.capabilities();
@@ -852,7 +950,7 @@ export class AcpChats {
         ...(moved ? [{ type: "text" as const, text: moved }] : []),
         ...userBlocks,
       ];
-      const response = await unlessStopped(proc.prompt({ sessionId, prompt }, turn.abort.signal), turn.abort.signal, this.stopWaitMs);
+      const response = await unlessStopped(proc.prompt({ sessionId, prompt }), turn.abort.signal, this.stopWaitMs);
       live.preamble = null;
       if (ps || moved) {
         await store.updateChat(
@@ -870,6 +968,10 @@ export class AcpChats {
       if (note) this.push(live.agentId, live.conversationId, [{ kind: "error", message: note }]);
     } catch (error) {
       await finishTurn(this.streamHost(), live, store, chat, turn, null, info.engine).catch(() => {});
+      if (turn.abort.signal.aborted && isCancelledError(error)) {
+        outcome.error = "the turn was stopped";
+        return outcome;
+      }
       if (error instanceof Stopped) {
         const sid = live.sessionId;
         live.sessionId = null;
@@ -885,13 +987,25 @@ export class AcpChats {
         this.push(live.agentId, live.conversationId, [{ kind: "error", message: "the agent did not answer the stop, so loki ended the turn without it" }]);
         return outcome;
       }
-      const message = proc.failure(error).message;
+      const message = proc.failure(error, stderrCursor).message;
       outcome.error = message;
-      this.catalog.went(live.agent, { status: "failed", detail: message.split("\n")[0] });
+      const firstLine = message.split("\n")[0];
+      const authError = (typeof error === "object" && error !== null && "code" in error && error.code === -32000) || SIGNED_OUT.test(firstLine);
+      if (!proc.isAlive() || authError || this.catalog.healthOf(live.agent)?.status !== "ready") {
+        this.catalog.went(live.agent, { status: "failed", detail: firstLine });
+      }
       this.push(live.agentId, live.conversationId, [{ kind: "error", message }]);
     } finally {
       live.turn = null;
       if (live.stop === turn.abort) live.stop = null;
+      if (live.pendingModelSync) {
+        live.pendingModelSync = false;
+        if (live.sessionId && live.epoch === proc.epoch()) {
+          await this.applyModel(live, live.model).catch(() => {});
+          await this.applyEffort(live, live.effort).catch(() => {});
+          this.remember(live);
+        }
+      }
       this.push(live.agentId, live.conversationId, [{ kind: "settle" }, { kind: "loop", state: "idle" }, { kind: "turn_end" }]);
     }
     return outcome;
@@ -982,20 +1096,34 @@ export class AcpChats {
       return reject ? { outcome: { outcome: "selected", optionId: reject.optionId } } : { outcome: { outcome: "cancelled" } };
     }
     const call = live.turn.calls.get(r.toolCall.toolCallId);
+    const hasMultiChoice = new Set(r.options.map((o) => o.kind)).size < r.options.length;
+    const options = hasMultiChoice ? r.options.map((o) => ({ id: o.optionId, label: o.name, kind: o.kind })) : undefined;
     const event = {
       kind: "approval" as const,
       request_id: `acp-${randomUUID()}`,
       tool_name: r.toolCall.title || call?.name || r.toolCall.name || "tool",
       input: r.toolCall.rawInput ?? call?.args ?? {},
       allow_always: r.options.some((o) => o.kind === "allow_always"),
+      ...(options ? { options } : {}),
     };
     try {
-      const d = await this.deps.approvals.ask<{ allow: boolean; always?: boolean }>(live.agentId, live.conversationId, event, live.turn.abort.signal, {
-        remember: false,
-      });
+      const d = await this.deps.approvals.ask<{ allow: boolean; always?: boolean; message?: string; option_id?: string }>(
+        live.agentId,
+        live.conversationId,
+        event,
+        live.turn.abort.signal,
+        { remember: false },
+      );
       const pick = (...kinds: acp.PermissionOptionKind[]) => kinds.map((k) => r.options.find((o) => o.kind === k)).find((o) => o !== undefined);
-      const option = d.allow ? (d.always ? pick("allow_always", "allow_once") : pick("allow_once", "allow_always")) : pick("reject_once", "reject_always");
-      return option ? { outcome: { outcome: "selected", optionId: option.optionId } } : { outcome: { outcome: "cancelled" } };
+      const exact = d.option_id ? r.options.find((o) => o.optionId === d.option_id) : undefined;
+      const option =
+        exact ?? (d.allow ? (d.always ? pick("allow_always", "allow_once") : pick("allow_once", "allow_always")) : pick("reject_once", "reject_always"));
+      if (!option) return { outcome: { outcome: "cancelled" } };
+      const denyMessage = !d.allow ? d.message?.trim() : "";
+      return {
+        outcome: { outcome: "selected", optionId: option.optionId },
+        ...(denyMessage ? { _meta: { claudeCode: { denyMessage } } } : {}),
+      };
     } catch {
       return { outcome: { outcome: "cancelled" } };
     }

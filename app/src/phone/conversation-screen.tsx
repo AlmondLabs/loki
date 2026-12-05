@@ -118,7 +118,7 @@ export function ConversationScreen({
   folder?: { load: () => Promise<{ current: string | null; choices: string[] }>; onMove: (folder: string) => Promise<string | null> } | null;
   onBack: () => void;
   onLoad: (rt: Runtime) => void;
-  onDecide: (rt: Runtime, requestId: string, behavior: "allow" | "deny" | "always") => void;
+  onDecide: (rt: Runtime, requestId: string, behavior: "allow" | "deny" | "always", optionId?: string) => void;
   onStop?: (rt: Runtime) => Promise<string | null>;
   onAnswer: (rt: Runtime, requestId: string, answers: Record<string, string | string[]>) => void;
   onSend: (rt: Runtime, text: string, images: Attachment[], desk: string | null) => void;
@@ -218,7 +218,7 @@ export function ConversationScreen({
                 else onSend(rt, text, images, thread.title);
               },
               onAnswer: asked ? (answers) => onAnswer(rt, asked.requestId, answers) : undefined,
-              onApprove: approval ? (behavior) => onDecide(rt, approval.requestId, behavior) : undefined,
+              onApprove: approval ? (behavior, optionId) => onDecide(rt, approval.requestId, behavior, optionId) : undefined,
               onStop: onStop ? () => onStop(rt) : undefined,
             }}
             agentName={agentName}

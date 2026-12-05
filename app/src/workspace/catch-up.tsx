@@ -56,7 +56,7 @@ interface FlowPlaceProps {
   loadHistory: (item: AttentionItem) => void;
   onSeen: (item: AttentionItem, via: "approve" | "deny") => void;
   onUnread: (item: AttentionItem) => void;
-  onApprove: (item: AttentionItem, requestId: string, behavior: "allow" | "deny" | "always") => void;
+  onApprove: (item: AttentionItem, requestId: string, behavior: "allow" | "deny" | "always", optionId?: string) => void;
   onReply: (item: AttentionItem, text: string, images?: Attachment[]) => void;
   onStop?: (item: AttentionItem) => Promise<string | null>;
   onAnswer: (item: AttentionItem, requestId: string, answers: Record<string, string | string[]>) => void;
@@ -121,7 +121,7 @@ export function FlowPlace(props: FlowPlaceProps) {
   const later = () => onSelected(actions.later);
   const archive = () => onSelected(actions.archive);
   const label = () => onSelected(actions.label);
-  const approve = (behavior: "allow" | "deny" | "always") => onSelected(() => actions.approve(behavior));
+  const approve = (behavior: "allow" | "deny" | "always", optionId?: string) => onSelected(() => actions.approve(behavior, optionId));
 
   const runCommand = (item: AttentionItem, id: string, args: string) => {
     if (id === "model" && props.onPickModel) setModelTick((t) => t + 1);

@@ -397,4 +397,110 @@ describe("loki's tools for a chat on an ACP agent (plan 044)", () => {
     const rejected = await claude.callTool({ name: "whoami", arguments: {} });
     expect(rejected.isError).toBe(true);
   });
+
+  function slowWaitHarness(): { tool: ChatTool; entered: Promise<void>; isAborted: () => boolean } {
+    let signalAborted = false;
+    let enteredResolve: (() => void) | undefined;
+    const entered = new Promise<void>((resolve) => {
+      enteredResolve = resolve;
+    });
+    const tool: ChatTool = {
+      name: "slow_wait",
+      description: "Waits until aborted.",
+      parameters: { type: "object", properties: {} },
+      kind: "read",
+      run: (_args, call) =>
+        new Promise((resolve) => {
+          enteredResolve?.();
+          call.signal.addEventListener("abort", () => {
+            signalAborted = true;
+            resolve({ output: [{ type: "text", text: "aborted" }] });
+          });
+        }),
+    };
+    return { tool, entered, isAborted: () => signalAborted };
+  }
+
+  test("aborting an in-flight HTTP MCP request propagates to ctx.mcpReq.signal", async () => {
+    const slow = slowWaitHarness();
+    const { tools, conversationId } = await setup(() => Promise.resolve([slow.tool]));
+    const server = http(tools.serverFor("ada", conversationId) ?? undefined);
+    const ac = new AbortController();
+    const client = new Client({ name: "test", version: "1" });
+    const headers = Object.fromEntries(server.headers.map((h) => [h.name, h.value]));
+    await client.connect(new StreamableHTTPClientTransport(new URL(server.url), { requestInit: { headers } }));
+    cleanups.push(() => client.close().catch(() => {}));
+
+    const calling = client.callTool({ name: "slow_wait", arguments: {} }, { signal: ac.signal }).catch(() => {});
+    await slow.entered;
+    ac.abort();
+    await calling;
+    await expect.poll(slow.isAborted).toBe(true);
+  });
+
+  test("disconnecting a raw HTTP POST aborts the in-flight MCP tool call", async () => {
+    const slow = slowWaitHarness();
+    const { tools, conversationId } = await setup(() => Promise.resolve([slow.tool]));
+    const server = http(tools.serverFor("ada", conversationId) ?? undefined);
+    const ac = new AbortController();
+    const headers = Object.fromEntries(server.headers.map((h) => [h.name, h.value]));
+
+    const calling = fetch(server.url, {
+      method: "POST",
+      headers: {
+        ...headers,
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "slow_wait", arguments: {} } }),
+      signal: ac.signal,
+    }).catch(() => {});
+    await slow.entered;
+    ac.abort();
+    await calling;
+    await expect.poll(slow.isAborted).toBe(true);
+  });
+
+  test("ACP script approvals follow the chat permission mode (unrestricted skips, strict asks on reads)", async () => {
+    const readTool: ChatTool = {
+      name: "read_note",
+      description: "Reads a note.",
+      parameters: { type: "object", properties: {} },
+      kind: "read",
+      callers: ["tools"],
+      run: () => Promise.resolve({ output: [{ type: "text", text: "note" }] }),
+    };
+    const writeTool: ChatTool = {
+      name: "write_note",
+      description: "Writes a note.",
+      parameters: { type: "object", properties: {} },
+      kind: "command",
+      callers: ["tools"],
+      run: () => Promise.resolve({ output: [{ type: "text", text: "written" }] }),
+    };
+    const asked: string[] = [];
+    const scripts: AcpScripts = {
+      sandbox: scriptSandbox(),
+      timeoutMs: 30_000,
+      strangerText: () => false,
+      ask: (_agent, _conversation, input) => {
+        asked.push(input.first_call.tool);
+        return Promise.resolve({ allow: true });
+      },
+    };
+    const { tools, store, conversationId } = await setup(() => Promise.resolve([readTool, writeTool]), scripts);
+    const loki = await connect(http(tools.serverFor("ada", conversationId) ?? undefined));
+
+    await store.updateChat(
+      conversationId,
+      { engine: { kind: "acp", agent: "claude-code", model: "default", session_id: null }, mode: "bypassPermissions" },
+      ctx,
+    );
+    await loki.callTool({ name: "script", arguments: { code: "return await tools.write_note({})" } });
+    expect(asked).toEqual([]);
+
+    await store.updateChat(conversationId, { mode: "plan" }, ctx);
+    await loki.callTool({ name: "script", arguments: { code: "return await tools.read_note({})" } });
+    expect(asked).toEqual(["read_note"]);
+  });
 });
