@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import Markdown from "react-markdown";
+import { LokiMarkdown } from "../../app/src/chat/markdown";
 import { chatChoices, SuggestionCard, targetOf, type SuggestionSource } from "../../app/src/chat/suggestion-card";
 import { Button } from "../../app/src/components";
 import type { Suggestion } from "../../core/frame-types.ts";
@@ -139,7 +139,7 @@ function Bubble({ row, who }: { row: TranscriptRow; who: string }) {
     <div className="site-bubble" data-mine={mine || undefined}>
       <span className="site-bubble-who">{mine ? "you" : who}</span>
       <div className="loki-md">
-        <Markdown>{row.text}</Markdown>
+        <LokiMarkdown>{row.text}</LokiMarkdown>
       </div>
     </div>
   );

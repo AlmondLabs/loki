@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { isRemoteImage } from "../app/src/chat/markdown-image.tsx";
+import { isRemoteImage } from "../app/src/chat/markdown.tsx";
 
 describe("markdown images", () => {
   const app = "loki://app/index.html";

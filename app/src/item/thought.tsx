@@ -1,7 +1,7 @@
 import { Collapsible } from "@base-ui/react/collapsible";
 import { BrainIcon, ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
-import { Streamdown } from "streamdown";
+import { LokiMarkdown } from "../chat/markdown";
 import type { TranscriptRow } from "../../../core/attention/transcript.ts";
 
 export function thoughtOf(rows: readonly TranscriptRow[]): { text: string; seconds: number | undefined } | null {
@@ -27,7 +27,9 @@ export function Thought({ rows }: { rows: readonly TranscriptRow[] }) {
         <span>{thoughtWords(t.seconds)}</span>
       </Collapsible.Trigger>
       <Collapsible.Panel className="mt-1 ml-2 border-l border-loki-border pl-4 text-xs text-muted-foreground outline-hidden">
-        <Streamdown className="size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">{t.text}</Streamdown>
+        <LokiMarkdown mode="streaming" className="size-full">
+          {t.text}
+        </LokiMarkdown>
       </Collapsible.Panel>
     </Collapsible.Root>
   );

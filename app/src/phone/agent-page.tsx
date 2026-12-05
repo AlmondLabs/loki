@@ -1,7 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useState, type ReactNode } from "react";
-import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import { MARKDOWN_COMPONENTS } from "../chat/markdown-image";
+import { LokiMarkdown, type LokiMarkdownProps } from "../chat/markdown";
 import type { AttentionItem } from "../../../core/attention/model.ts";
 
 import type { AgentDetails } from "../agents/agents";
@@ -301,7 +299,7 @@ function Changes({ log }: { log: ReturnType<typeof useMemoryLog> }) {
   );
 }
 
-const SHIFTED_HEADINGS = { ...MARKDOWN_COMPONENTS, h1: "h2", h2: "h3", h3: "h4", h4: "h5", h5: "h6" } as const;
+const SHIFTED_HEADINGS = { h1: "h2", h2: "h3", h3: "h4", h4: "h5", h5: "h6" } satisfies LokiMarkdownProps["components"];
 
 export function FilePage({
   agentId,
@@ -377,9 +375,7 @@ export function FilePage({
         )}
         {content.kind === "read" && markdown && (
           <div className="loki-md" style={PHONE_TYPE.body}>
-            <Markdown remarkPlugins={[remarkGfm]} components={SHIFTED_HEADINGS}>
-              {stripFrontmatter(content.value)}
-            </Markdown>
+            <LokiMarkdown components={SHIFTED_HEADINGS}>{stripFrontmatter(content.value)}</LokiMarkdown>
           </div>
         )}
         {content.kind === "read" && !markdown && (

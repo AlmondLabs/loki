@@ -53,7 +53,7 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (/\/node_modules\/(?:react|react-dom|scheduler)\//.test(id)) return "react";
-          if (/\/node_modules\/(?:react-markdown|remark-|micromark|mdast-|unist-|hast-|vfile)/.test(id)) return "markdown";
+          if (/\/node_modules\/(?:streamdown|remend|marked|remark-|rehype-|micromark|mdast-|unist-|hast-|vfile)/.test(id)) return "markdown";
           if (id.includes("/node_modules/lucide-react/")) return "icons";
         },
       },
