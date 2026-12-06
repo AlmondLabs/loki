@@ -104,7 +104,7 @@ export function OutsideCard({
   return (
     <div className="flex flex-1 flex-col" style={{ minHeight: 0 }}>
       <OutsideItemHeader facts={facts} unread={current.unread} flash={flash} went={went} cameBack={cameBack} thread={thread} actions={actions} />
-      <div data-thread-scroll className="flex-1" style={{ minHeight: 0, overflow: "auto" }}>
+      <div data-thread-scroll className="flex-1" style={{ minHeight: 0, overflowY: "auto", overflowX: "hidden" }}>
         <div className="mx-auto w-full max-w-3xl" style={{ padding: facts.provider === "slack" ? "8px 20px 16px" : "16px 20px" }}>
           {facts.disconnected && <Disconnected facts={facts} cause={facts.disconnected} />}
           <OutsideThread facts={facts} state={thread} own={own} />

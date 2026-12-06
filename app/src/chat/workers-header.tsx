@@ -60,7 +60,11 @@ export function WorkersHeader({
   const open = useContext(OpenWorker);
   if (activeChat && subagents && subagents.length > 1) {
     return (
-      <span className="loki-workers-strip--switcher flex max-w-full flex-nowrap gap-1 overflow-x-auto" role="group" aria-label="Workers">
+      <span
+        className="loki-workers-strip--switcher flex max-w-full flex-nowrap gap-1 overflow-x-auto overflow-y-hidden no-scrollbar"
+        role="group"
+        aria-label="Workers"
+      >
         {subagents.map((w) => {
           const Icon = STATUS_ICONS[w.status];
           const label = w.name || subagentDisplayName(w.id);

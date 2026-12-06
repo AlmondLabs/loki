@@ -48,7 +48,7 @@ export function PageList({ page, onPick, extra }: { page: SettingsPage; onPick: 
         aria-label="Preferences sections"
         aria-orientation="vertical"
         className="grid content-start gap-0.5 flex-1"
-        style={{ minHeight: 0, overflowY: "auto", scrollbarGutter: "stable", paddingBottom: 16 }}
+        style={{ minHeight: 0, overflowY: "auto", overflowX: "hidden", paddingBottom: 16 }}
         onKeyDown={(e) => {
           if (e.altKey || e.metaKey || e.ctrlKey || e.shiftKey) return;
           const next = pageAfterKey(page, e.key, shown);

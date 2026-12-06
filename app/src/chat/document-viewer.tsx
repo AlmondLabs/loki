@@ -299,7 +299,7 @@ function DocumentViewerContent({
         </div>
       </header>
 
-      <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto bg-loki-bg px-6 py-5">
+      <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-loki-bg px-6 py-5">
         {loaded.loading && !file && (
           <div className="mx-auto max-w-3xl py-6">
             <Meta>Loading…</Meta>

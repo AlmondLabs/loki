@@ -384,7 +384,7 @@ export function SearchSheet({
           </button>
         )}
       </form>
-      <div className="flex flex-none items-center gap-1 overflow-x-auto border-b border-loki-border px-3 py-1">
+      <div className="flex flex-none items-center gap-1 overflow-x-auto overflow-y-hidden no-scrollbar border-b border-loki-border px-3 py-1">
         <button type="button" className={filterChipCls(!scoped && filter === "all")} onPointerDown={keepFocusInField} onClick={() => pickFilter("all")}>
           All
         </button>
@@ -422,7 +422,7 @@ export function SearchSheet({
         {!inModels && typed ? (found ? `${found} ${found === 1 ? "result" : "results"}` : "No results") : ""}
       </p>
       <div className="flex min-h-0 flex-1">
-        <div ref={scroller} className="min-w-0 flex-1 overflow-y-auto p-2">
+        <div ref={scroller} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-2">
           {inModels ? (
             models ? (
               <ModelSwitchList sw={modelSwitch} query={typed} />
@@ -681,7 +681,7 @@ function HitRow({
   );
 }
 
-const PREVIEW_ASIDE_CLS = "hidden w-72 flex-none flex-col gap-3 overflow-y-auto border-l border-loki-border bg-loki-bg p-4 sm:flex";
+const PREVIEW_ASIDE_CLS = "hidden w-72 flex-none flex-col gap-3 overflow-y-auto overflow-x-hidden border-l border-loki-border bg-loki-bg p-4 sm:flex";
 const PREVIEW_BADGE_CLS = "w-fit rounded-sm bg-loki-selection px-2 py-0.5 text-xs font-semibold text-loki-muted";
 const PREVIEW_ACTION_BTN_CLS =
   "inline-flex h-7 cursor-pointer items-center rounded-md border border-loki-border bg-transparent px-3 font-sans text-xs font-semibold text-loki-fg hover:bg-loki-hover";

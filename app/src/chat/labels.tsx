@@ -173,7 +173,12 @@ export function LabelEditor({
         }}
         onKeyDown={onKeyDown}
       />
-      <div role="group" aria-label="Labels" className="grid overflow-y-auto rounded-lg border border-loki-border bg-loki-panel" style={{ maxHeight: 260 }}>
+      <div
+        role="group"
+        aria-label="Labels"
+        className="grid overflow-y-auto overflow-x-hidden rounded-lg border border-loki-border bg-loki-panel"
+        style={{ maxHeight: 260 }}
+      >
         {matches.map((name) => {
           const on = labels.includes(name);
           return (

@@ -18,7 +18,7 @@ export function FilterPills<V extends string>({ pills, value, onValue }: { pills
         const next = pills.find((p) => p.value === v[0]);
         if (next) onValue(next.value);
       }}
-      className="flex w-full flex-row items-center gap-0.5 overflow-x-auto border-b border-loki-border px-2"
+      className="flex w-full flex-row items-center gap-0.5 overflow-x-auto overflow-y-hidden no-scrollbar border-b border-loki-border px-2"
     >
       {pills.map(({ value: v, label, icon: Mark }) => {
         const on = v === value;
@@ -29,7 +29,7 @@ export function FilterPills<V extends string>({ pills, value, onValue }: { pills
             aria-label={label}
             title={label}
             className={cn(
-              "-mb-px inline-flex h-8 shrink-0 cursor-default items-center justify-center gap-1 border-0 border-b-2 px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors",
+              "inline-flex h-8 shrink-0 cursor-default items-center justify-center gap-1 border-0 border-b-2 px-2 py-1 text-xs font-semibold whitespace-nowrap transition-colors",
               on ? "border-loki-fg bg-transparent text-loki-fg" : "border-transparent bg-transparent text-loki-muted hover:bg-loki-hover hover:text-loki-fg",
             )}
           >

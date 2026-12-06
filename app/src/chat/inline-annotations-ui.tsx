@@ -579,7 +579,7 @@ export function AnnotationTray({
           </Button>
         )}
       </div>
-      <div className="flex max-h-36 flex-col gap-2 overflow-y-auto">
+      <div className="flex max-h-36 flex-col gap-2 overflow-y-auto overflow-x-hidden">
         {annotations.map((ann) => (
           <div key={ann.id} className="loki-annotate-row group/ann flex items-center gap-2">
             <button
