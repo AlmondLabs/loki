@@ -138,7 +138,18 @@ export function askQuestions(input: unknown): AskQuestion[] {
 export function buildQuestionAnswer(input: unknown, answers: Record<string, string | string[]>): Record<string, unknown> {
   const base = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
   const prev = (base.answers as Record<string, string> | undefined) ?? {};
+  const prevLists = (base.answer_lists as Record<string, string[]> | undefined) ?? {};
   const flat: Record<string, string> = { ...prev };
-  for (const [q, a] of Object.entries(answers)) flat[q] = Array.isArray(a) ? a.join(", ") : a;
-  return { ...base, answers: flat };
+  const lists: Record<string, string[]> = { ...prevLists };
+  let hasList = Object.keys(prevLists).length > 0;
+  for (const [q, a] of Object.entries(answers)) {
+    if (Array.isArray(a)) {
+      flat[q] = a.join(", ");
+      lists[q] = [...a];
+      hasList = true;
+    } else {
+      flat[q] = a;
+    }
+  }
+  return { ...base, answers: flat, ...(hasList ? { answer_lists: lists } : {}) };
 }

@@ -231,8 +231,8 @@ const argsOf = (input: unknown): Record<string, unknown> | null => {
   }
 };
 
-const ARG_KEYS = ["command", "file_path", "path", "pattern", "query", "url", "skill", "prompt"];
-const PATH_KEYS: ReadonlySet<string> = new Set(["file_path", "path"]);
+const ARG_KEYS = ["command", "CommandLine", "file_path", "path", "Path", "TargetFile", "pattern", "query", "url", "skill", "prompt", "Prompt"];
+const PATH_KEYS: ReadonlySet<string> = new Set(["file_path", "path", "Path", "TargetFile"]);
 const argKey = (args: Record<string, unknown>): string | undefined => ARG_KEYS.find((k) => typeof args[k] === "string" && args[k].trim());
 const argOf = (args: Record<string, unknown>): string | undefined => {
   const key = argKey(args);
@@ -251,14 +251,24 @@ const TITLED_BY: Partial<Record<string, readonly string[]>> = {
   reply_propose: ["text"],
   message_propose: ["subject", "text"],
   SendAgentMessage: ["message"],
+  send_message: ["Message", "message"],
+  invoke_subagent: ["Role", "Prompt"],
+  run_workflow: ["Description", "ScriptPath"],
 };
 
 const PATCH_FILE = /^\*\*\* (?:Add|Update|Delete) File: (.+)$/m;
 
 const unprefixLoki = (name: string): string => (name.startsWith("mcp__loki__") ? name.slice("mcp__loki__".length) : name);
 
+const RUN_TOOL_NAME = /^Run ((?:[a-z][a-z0-9]*_[a-z0-9_]+)|(?:[A-Z][a-z0-9]+[A-Z][A-Za-z0-9]*))$/;
+
+export function canonicalToolName(name: string): string {
+  const unprefixed = unprefixLoki(name);
+  return RUN_TOOL_NAME.exec(unprefixed)?.[1] ?? unprefixed;
+}
+
 const titleOf = (name: string, args: Record<string, unknown>): string | undefined => {
-  const key = TITLED_BY[unprefixLoki(name)]?.find((k) => typeof args[k] === "string" && args[k].trim());
+  const key = TITLED_BY[canonicalToolName(name)]?.find((k) => typeof args[k] === "string" && args[k].trim());
   if (key) return (args[key] as string).trim();
   for (const v of Object.values(args)) {
     const file = typeof v === "string" ? PATCH_FILE.exec(v)?.[1]?.trim() : undefined;
@@ -267,7 +277,8 @@ const titleOf = (name: string, args: Record<string, unknown>): string | undefine
   return undefined;
 };
 
-const isQuestionTool = (name: string): boolean => unprefixLoki(name) === "user_ask";
+const QUESTION_TOOLS: ReadonlySet<string> = new Set(["user_ask", "AskUserQuestion", "ask_question"]);
+const isQuestionTool = (name: string): boolean => QUESTION_TOOLS.has(canonicalToolName(name));
 
 const NAMED_BY_INSTEAD_OF_DESCRIPTION: Partial<Record<string, string>> = { ticket_propose: "title" };
 
@@ -280,12 +291,23 @@ export const isScriptDescriptionLine = (line: string): boolean => line.trimStart
 const scriptDescriptionOf = (code: string): string | undefined =>
   code.split("\n").find(isScriptDescriptionLine)?.trimStart().slice(SCRIPT_DESCRIPTION_PREFIX.length);
 
-const saidIn = (args: Record<string, unknown>, name: string): unknown =>
-  SCRIPT_TOOL_NAMES.has(unprefixLoki(name)) && typeof args.code === "string" ? scriptDescriptionOf(args.code) : args.description;
+const DESCRIPTION_KEYS = ["description", "toolSummary", "Description"] as const;
+
+const descriptionKeyOf = (name: string, args: Record<string, unknown>): (typeof DESCRIPTION_KEYS)[number] | undefined => {
+  const canonical = canonicalToolName(name);
+  if (NAMED_BY_INSTEAD_OF_DESCRIPTION[canonical] || SCRIPT_TOOL_NAMES.has(canonical)) return undefined;
+  return DESCRIPTION_KEYS.find((k) => typeof args[k] === "string" && args[k].trim());
+};
+
+const saidIn = (args: Record<string, unknown>, name: string): { text: unknown; key?: (typeof DESCRIPTION_KEYS)[number] } => {
+  if (SCRIPT_TOOL_NAMES.has(canonicalToolName(name)) && typeof args.code === "string") return { text: scriptDescriptionOf(args.code) };
+  const key = descriptionKeyOf(name, args);
+  return key ? { text: args[key], key } : { text: undefined };
+};
 
 const descriptionOf = (name: string, args: Record<string, unknown>): string | undefined => {
-  if (NAMED_BY_INSTEAD_OF_DESCRIPTION[unprefixLoki(name)]) return undefined;
-  const said = saidIn(args, name);
+  if (NAMED_BY_INSTEAD_OF_DESCRIPTION[canonicalToolName(name)]) return undefined;
+  const { text: said } = saidIn(args, name);
   return typeof said === "string" && said.trim() ? said.trim() : undefined;
 };
 
@@ -297,14 +319,15 @@ function toolInputOf(name: string, args: Record<string, unknown> | null): string
   if (!args) return undefined;
   const pick = isQuestionTool(name) ? undefined : argOf(args);
   if (pick) return cap(pick);
-  const said = descriptionOf(name, args);
-  const rest = said && isWholeTitle(said) ? Object.fromEntries(Object.entries(args).filter(([k]) => k !== "description")) : args;
+  const { text, key } = saidIn(args, name);
+  const said = typeof text === "string" && text.trim() ? text.trim() : undefined;
+  const rest = said && key && isWholeTitle(said) ? Object.fromEntries(Object.entries(args).filter(([k]) => k !== key)) : args;
   const json = JSON.stringify(rest, null, 2);
   return json === "{}" ? undefined : cap(json);
 }
 
-export function toolInput(name: string, input: unknown): string | undefined {
-  return toolInputOf(name, argsOf(input));
+export function toolInput(name: string, input: unknown, toolName?: string): string | undefined {
+  return toolInputOf(toolName ?? name, argsOf(input));
 }
 
 function toolText(raw: unknown): string | undefined {
@@ -326,19 +349,25 @@ export function toolOutput(raw: unknown): string | undefined {
   return text ? cap(text) : undefined;
 }
 
-function toolStepOf(name: string, args: Record<string, unknown> | null, id?: string | null, kind?: string): ToolStep {
+function toolStepOf(name: string, args: Record<string, unknown> | null, id?: string | null, kind?: string, toolName?: string): ToolStep {
+  const effective = toolName ?? name;
   const step: ToolStep = { name };
   if (id) step.id = id;
   if (kind) step.acp_kind = kind;
-  const given = toolInputOf(name, args);
+  if (toolName) step.acp_tool = toolName;
+  const given = toolInputOf(effective, args);
   if (given !== undefined) step.input = given;
-  const said = args && descriptionOf(name, args);
+  const said = args && descriptionOf(effective, args);
   if (said && said !== given) step.description = said.split("\n")[0].slice(0, DESCRIPTION_MAX);
+  if (isPlanTool(effective)) {
+    const plan = planItemsFromInput(args);
+    if (plan) step.plan = plan;
+  }
   return step;
 }
 
-export function toolStep(name: string, input: unknown, id?: string | null, kind?: string): ToolStep {
-  return toolStepOf(name, argsOf(input), id, kind);
+export function toolStep(name: string, input: unknown, id?: string | null, kind?: string, toolName?: string): ToolStep {
+  return toolStepOf(name, argsOf(input), id, kind, toolName);
 }
 
 const lastLine = (text: string) =>
@@ -363,9 +392,11 @@ export function errorOf(output: string): string {
 export function withResult(step: ToolStep, raw: unknown, failed: boolean): ToolStep {
   const output = toolOutput(raw);
   const error = failed ? errorOf(toolText(raw) ?? "") : "";
-  const plan = step.name === PLAN_TOOL && !failed ? planItems(toolText(raw) ?? "") : null;
+  const effective = step.acp_tool ?? step.name;
+  const plan = !failed && isPlanTool(effective) ? (planItems(toolText(raw) ?? "") ?? step.plan ?? planItemsFromInput(step.input)) : null;
+  const { plan: _dropped, ...base } = step;
   return {
-    ...step,
+    ...base,
     ...(output !== undefined ? { output } : {}),
     ...(failed ? { failed: true } : {}),
     ...(error ? { error } : {}),
@@ -375,7 +406,16 @@ export function withResult(step: ToolStep, raw: unknown, failed: boolean): ToolS
 
 export const PLAN_TOOL = "plan";
 
-const PLAN_MARK: Partial<Record<string, PlanItem["status"]>> = { "[x]": "completed", "[~]": "in_progress", "[ ]": "pending" };
+const PLAN_TOOLS: ReadonlySet<string> = new Set([PLAN_TOOL, "update_steps", "TodoWrite", "UpdatePlan", "update_plan"]);
+export const isPlanTool = (name: string): boolean => PLAN_TOOLS.has(canonicalToolName(name));
+
+const PLAN_MARK: Partial<Record<string, PlanItem["status"]>> = {
+  "[x]": "completed",
+  "[~]": "in_progress",
+  "[ ]": "pending",
+  "[-]": "skipped",
+  "[!]": "failed",
+};
 
 export function planItems(text: string): PlanItem[] | null {
   const lines = text.split("\n").filter((l) => l.trim());
@@ -389,11 +429,44 @@ export function planItems(text: string): PlanItem[] | null {
   return items;
 }
 
-function toolLabelOf(name: string, args: Record<string, unknown> | null): string {
+function normalizePlanStatus(raw: unknown): PlanItem["status"] | null {
+  if (raw === "completed" || raw === "done") return "completed";
+  if (raw === "in_progress") return "in_progress";
+  if (raw === "pending" || raw === "not_started") return "pending";
+  if (raw === "skipped" || raw === "cancelled" || raw === "canceled") return "skipped";
+  if (raw === "failed") return "failed";
+  return null;
+}
+
+export function planItemsFromInput(input: unknown): PlanItem[] | null {
+  const args = argsOf(input);
+  if (!args) return null;
+  const list = [args.steps, args.todos, args.plan].find((v) => Array.isArray(v));
+  if (!Array.isArray(list) || !list.length) return null;
+  const items: PlanItem[] = [];
+  for (const raw of list) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const entry = raw as { title?: unknown; content?: unknown; step?: unknown; status?: unknown };
+    const text = [entry.title, entry.content, entry.step].find((v): v is string => typeof v === "string" && v.trim() !== "");
+    const status = normalizePlanStatus(entry.status);
+    if (!text || !status) return null;
+    items.push({ content: text.replace(/\s+/g, " ").trim(), status });
+  }
+  return items;
+}
+
+function toolLabelOf(name: string, args: Record<string, unknown> | null, toolName?: string): string {
   if (!args) return name;
-  const question = isQuestionTool(name) ? (args.questions as Array<{ question?: string }> | undefined)?.[0]?.question?.trim() : undefined;
-  const arg = typeof args.command === "string" && args.command.trim() ? shellTitle(args.command.trim()) : (argOf(args) ?? titleOf(name, args));
-  const namedBy = NAMED_BY_INSTEAD_OF_DESCRIPTION[unprefixLoki(name)];
+  const effective = toolName ?? name;
+  const question = isQuestionTool(effective) ? (args.questions as Array<{ question?: string }> | undefined)?.[0]?.question?.trim() : undefined;
+  const cmd =
+    typeof args.command === "string" && args.command.trim()
+      ? args.command.trim()
+      : typeof args.CommandLine === "string" && args.CommandLine.trim()
+        ? args.CommandLine.trim()
+        : undefined;
+  const arg = cmd ? shellTitle(cmd) : (argOf(args) ?? titleOf(effective, args));
+  const namedBy = NAMED_BY_INSTEAD_OF_DESCRIPTION[canonicalToolName(effective)];
   const ownName = namedBy && typeof args[namedBy] === "string" ? args[namedBy].trim() : undefined;
   const target = question || (arg ?? ownName)?.split("\n")[0];
   if (!target) return name;
@@ -402,13 +475,13 @@ function toolLabelOf(name: string, args: Record<string, unknown> | null): string
   return `${name} · ${capLabel(target, isPath)}`;
 }
 
-export function toolLabel(name: string, input: unknown): string {
-  return toolLabelOf(name, argsOf(input));
+export function toolLabel(name: string, input: unknown, toolName?: string): string {
+  return toolLabelOf(name, argsOf(input), toolName);
 }
 
-export function toolCall(name: string, input: unknown, id?: string | null, kind?: string): { text: string; step: ToolStep } {
+export function toolCall(name: string, input: unknown, id?: string | null, kind?: string, toolName?: string): { text: string; step: ToolStep } {
   const args = argsOf(input);
-  return { text: toolLabelOf(name, args), step: toolStepOf(name, args, id, kind) };
+  return { text: toolLabelOf(name, args, toolName), step: toolStepOf(name, args, id, kind, toolName) };
 }
 
 export const NO_HISTORY_TOOLS_NOTE = "Earlier turns are not searchable by this harness";

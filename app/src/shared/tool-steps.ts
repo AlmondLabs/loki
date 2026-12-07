@@ -1,4 +1,5 @@
 import type { TranscriptRow } from "../../../core/attention/transcript.ts";
+import { canonicalToolName } from "../../../core/harness.ts";
 import type { IconName } from "./icons";
 
 export type StepKind = "background" | "command" | "agent" | "skill" | "read" | "edit" | "search" | "web" | "plan" | "tool";
@@ -89,9 +90,24 @@ const CATALOGUE: Readonly<Partial<Record<string, Entry>>> = {
   ticket_propose: entry("Proposed a ticket", "Ticket", "ticket", "tool"),
   mcp_search: entry("Loaded MCP tools", "Tools", "wrench", "tool"),
   plan: PLAN,
+  update_steps: PLAN,
   TodoWrite: PLAN,
   UpdatePlan: PLAN,
   update_plan: PLAN,
+  ask_question: ASKED,
+  read_file: entry("Read", "Read", "file", "read", { path: true }),
+  write_file: entry("Wrote", "Wrote", "file", "edit", { path: true }),
+  edit_file: EDITED,
+  search_web: entry("Searched the web", "Web", "globe", "web"),
+  invoke_subagent: AGENT,
+  define_subagent: entry("Defined an agent", "Agent", "bot", "agent"),
+  manage_subagents: entry("Managed agents", "Agent", "bot", "agent", { untitled: "Subagents" }),
+  send_message: entry("Messaged an agent", "Agent", "bot", "agent"),
+  manage_task: entry("Managed a task", "Task", "terminal", "tool", { untitled: "A task" }),
+  schedule: entry("Scheduled a task", "Schedule", "clock", "tool", { untitled: "A schedule" }),
+  run_workflow: entry("Ran a workflow", "Workflow", "code", "tool", { untitled: "A workflow" }),
+  exit_plan_mode: entry("Switched mode", "Mode", "checklist", "plan", { untitled: "Exit plan mode" }),
+  ExitPlanMode: entry("Switched mode", "Mode", "checklist", "plan", { untitled: "Exit plan mode" }),
 };
 
 const ACP_KINDS: Readonly<Partial<Record<string, Entry>>> = {
@@ -103,6 +119,7 @@ const ACP_KINDS: Readonly<Partial<Record<string, Entry>>> = {
   search: entry("Searched", "Searched", "search", "search"),
   fetch: entry("Fetched", "Fetched", "globe", "web", { url: true }),
   think: entry("Thought", "Thought", "brain", "tool"),
+  switch_mode: entry("Switched mode", "Mode", "checklist", "tool"),
 };
 
 const MCP = /^mcp__([^_]+(?:_[^_]+)*?)__(.+)$/;
@@ -114,14 +131,16 @@ export const nameAsWords = (name: string): string => {
 
 const isAgentTitle = (name: string): boolean => name.includes(" ");
 
-const unprefixLoki = (name: string): string => (name.startsWith("mcp__loki__") ? name.slice("mcp__loki__".length) : name);
-
-function entryOf(name: string, acpKind?: string): Entry {
-  const listed = CATALOGUE[name] ?? CATALOGUE[unprefixLoki(name)];
+function entryOf(name: string, acpKind?: string, acpTool?: string): Entry {
+  if (acpTool) {
+    const byTool = CATALOGUE[acpTool] ?? CATALOGUE[canonicalToolName(acpTool)];
+    if (byTool) return byTool;
+  }
+  const listed = CATALOGUE[name] ?? CATALOGUE[canonicalToolName(name)];
   if (listed) return listed;
   const acp = acpKind ? ACP_KINDS[acpKind] : undefined;
   if (acp) return acp;
-  const mcp = MCP.exec(name);
+  const mcp = MCP.exec(acpTool ?? name);
   if (mcp) return entry(`Used ${mcp[1]}.${mcp[2]}`, nameAsWords(mcp[1]), "wrench", "tool");
   if (isAgentTitle(name)) return entry(name, "Tool", "wrench", "tool");
   return entry(`Used ${nameAsWords(name).toLowerCase()}`, "Tool", "wrench", "tool");
@@ -135,11 +154,11 @@ function skillOf(row: TranscriptRow): string | null {
   const name = stepName(row);
   const acp = ACP_SKILL.exec(name);
   if (acp) return acp[1].trim();
-  if (entryOf(name, row.tool?.acp_kind).kind !== "read") return null;
+  if (entryOf(name, row.tool?.acp_kind, row.tool?.acp_tool).kind !== "read") return null;
   return SKILL_FILE.exec(plainTarget(row) ?? "")?.[1] ?? null;
 }
 
-const entryOfRow = (row: TranscriptRow): Entry => (skillOf(row) ? SKILL : entryOf(stepName(row), row.tool?.acp_kind));
+const entryOfRow = (row: TranscriptRow): Entry => (skillOf(row) ? SKILL : entryOf(stepName(row), row.tool?.acp_kind, row.tool?.acp_tool));
 
 export function stepTitle(name: string): string {
   const mcp = MCP.exec(name);

@@ -297,6 +297,147 @@ async function prompt(params) {
     say(id, "grouped");
     return { stopReason: "end_turn" };
   }
+  if (text.includes("update-steps-tool")) {
+    update(id, {
+      sessionUpdate: "tool_call",
+      toolCallId: "call-steps",
+      title: "Run update_steps",
+      name: "update_steps",
+      kind: "other",
+      status: "in_progress",
+      rawInput: {
+        steps: [
+          { title: "Verify PR #2575", status: "done" },
+          { title: "Deploy hotfix", status: "in_progress" },
+          { title: "Check logs", status: "skipped" },
+          { title: "Smoke test", status: "failed" },
+          { title: "Promote to prod", status: "pending" },
+        ],
+      },
+    });
+    update(id, {
+      sessionUpdate: "tool_call_update",
+      toolCallId: "call-steps",
+      status: "completed",
+      rawInput: null,
+      rawOutput: "done",
+    });
+    say(id, "steps updated");
+    return { stopReason: "end_turn" };
+  }
+  if (text.includes("plan-quirks")) {
+    say(id, "Before plan.");
+    update(id, { sessionUpdate: "plan", entries: [] });
+    update(id, {
+      sessionUpdate: "plan",
+      entries: [
+        { content: "Line one\nLine two", priority: "high", status: "completed" },
+        { content: "Wait step", priority: "low", status: "pending" },
+      ],
+    });
+    say(id, "After first plan.");
+    update(id, {
+      sessionUpdate: "plan_update",
+      plan: {
+        type: "items",
+        planId: "p1",
+        entries: [{ content: "Updated item", priority: "medium", status: "in_progress" }],
+      },
+    });
+    update(id, { sessionUpdate: "plan_removed", planId: "p1" });
+    say(id, "Done planning.");
+    return { stopReason: "end_turn" };
+  }
+  if (text.includes("tool-edge-cases")) {
+    update(id, {
+      sessionUpdate: "tool_call",
+      toolCallId: "call-null",
+      title: "Run read_file",
+      name: "read_file",
+      kind: "read",
+      status: "in_progress",
+      rawInput: { Path: "/tmp/a.txt" },
+      content: [{ type: "content", content: { type: "text", text: "interim output" } }],
+    });
+    update(id, {
+      sessionUpdate: "tool_call_update",
+      toolCallId: "call-null",
+      status: "completed",
+      rawInput: null,
+      rawOutput: "final raw output",
+    });
+    update(id, {
+      sessionUpdate: "tool_call",
+      toolCallId: "call-loc",
+      title: "Read via location",
+      kind: "read",
+      status: "completed",
+      locations: [{ path: "/tmp/loc.txt" }],
+      rawInput: {},
+    });
+    update(id, {
+      sessionUpdate: "tool_call",
+      toolCallId: "call-unfinished",
+      title: "Interrupted step",
+      kind: "execute",
+      status: "in_progress",
+      rawInput: { command: "sleep 10" },
+    });
+    say(id, "edges done");
+    return { stopReason: "end_turn" };
+  }
+  if (text.includes("text-thought-tool")) {
+    say(id, "Intro words.");
+    update(id, { sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "Need to check file." } });
+    update(id, {
+      sessionUpdate: "tool_call",
+      toolCallId: "call-tt",
+      title: "Read file",
+      name: "read_file",
+      kind: "read",
+      status: "completed",
+      rawInput: { Path: "b.txt" },
+      content: [{ type: "content", content: { type: "text", text: "ok" } }],
+    });
+    say(id, "Finished.");
+    return { stopReason: "end_turn" };
+  }
+  if (text.includes("form-elicit")) {
+    const answer = await ask("elicitation/create", {
+      mode: "form",
+      sessionId: id,
+      message: "Configure deployment",
+      requestedSchema: {
+        type: "object",
+        properties: {
+          env: {
+            type: "string",
+            title: "Environment",
+            oneOf: [
+              { const: "stg", title: "Staging" },
+              { const: "prod", title: "Production" },
+            ],
+          },
+          targets: {
+            type: "array",
+            title: "Regions",
+            items: {
+              anyOf: [
+                { const: "us-east", title: "US East" },
+                { const: "eu-west", title: "EU West" },
+              ],
+            },
+          },
+          confirm: { type: "boolean", title: "Proceed?" },
+          retries: { type: "integer", title: "Retries" },
+          note: { type: "string", title: "Release note" },
+        },
+        required: ["env"],
+      },
+    });
+    say(id, `form ${answer.action}: ${JSON.stringify(answer.content ?? {})}`);
+    return { stopReason: "end_turn" };
+  }
   if (text.includes("plan")) {
     update(id, {
       sessionUpdate: "plan",

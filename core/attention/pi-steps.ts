@@ -36,7 +36,7 @@ export function messageSteps(m: PiMessage, at: string | null, nameImage?: ImageN
   const thought = thinkingText(m.content);
   const out: StoredStep[] = [...(thought ? [{ kind: "thinking" as const, text: thought, at }] : []), { kind: "assistant", text, at }];
   for (const part of Array.isArray(m.content) ? m.content : []) {
-    const p = part as { type?: string; name?: string; arguments?: unknown; id?: unknown; tool_kind?: unknown } | null;
+    const p = part as { type?: string; name?: string; arguments?: unknown; id?: unknown; tool_kind?: unknown; tool_name?: unknown } | null;
     if (p?.type === "toolCall" && p.name)
       out.push(
         shownStep({
@@ -46,6 +46,7 @@ export function messageSteps(m: PiMessage, at: string | null, nameImage?: ImageN
           id: typeof p.id === "string" ? p.id : null,
           at,
           ...(typeof p.tool_kind === "string" ? { tool_kind: p.tool_kind } : {}),
+          ...(typeof p.tool_name === "string" ? { tool_name: p.tool_name } : {}),
         }),
       );
   }
