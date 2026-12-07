@@ -174,9 +174,9 @@ export const stepIcon = (name: string): IconName => entryOf(name).icon;
 
 export const stepIconOf = (row: TranscriptRow): IconName => entryOfRow(row).icon;
 
-const untitledOf = (name: string, e: Entry): string => {
+const untitledOf = (name: string, e: Entry, acpTool?: string): string => {
   if (e.untitled) return e.untitled;
-  const mcp = MCP.exec(name);
+  const mcp = MCP.exec(acpTool ?? name);
   if (mcp) return nameAsWords(mcp[2]);
   return isAgentTitle(name) ? name : nameAsWords(name);
 };
@@ -210,7 +210,7 @@ function lineOf(row: TranscriptRow): StepLine & { path: string | null } {
   const target = stepTarget(row);
   const described = row.role === "tool" && !!row.tool?.description;
   if (!target) {
-    const title = untitledOf(name, e);
+    const title = untitledOf(name, e, row.role === "tool" ? row.tool?.acp_tool : undefined);
     return { title, tag, icon, full: title, path: null };
   }
   const oneLine = target.split("\n")[0];

@@ -258,13 +258,27 @@ const TITLED_BY: Partial<Record<string, readonly string[]>> = {
 
 const PATCH_FILE = /^\*\*\* (?:Add|Update|Delete) File: (.+)$/m;
 
-const unprefixLoki = (name: string): string => (name.startsWith("mcp__loki__") ? name.slice("mcp__loki__".length) : name);
+const unprefixLoki = (name: string): string => {
+  if (name.startsWith("mcp__loki__")) return name.slice("mcp__loki__".length);
+  if (name.startsWith("mcp_loki_")) return name.slice("mcp_loki_".length);
+  return name;
+};
 
-const RUN_TOOL_NAME = /^Run ((?:[a-z][a-z0-9]*_[a-z0-9_]+)|(?:[A-Z][a-z0-9]+[A-Z][A-Za-z0-9]*))$/;
+const PROGRAMMATIC_ID = /^(?:[a-z][a-z0-9_-]*_[a-z0-9_-]+|[A-Z][a-z0-9]+[A-Z][A-Za-z0-9]*)$/;
+const RUN_TOOL_NAME = /^Run ((?:[a-z][a-z0-9_-]*_[a-z0-9_-]+)|(?:[A-Z][a-z0-9]+[A-Z][A-Za-z0-9]*))$/;
+
+export function extractProgrammaticTitle(title: string | null | undefined): string | undefined {
+  if (typeof title !== "string") return undefined;
+  const trimmed = title.trim();
+  if (!trimmed) return undefined;
+  const runMatch = RUN_TOOL_NAME.exec(trimmed)?.[1];
+  if (runMatch) return runMatch;
+  return PROGRAMMATIC_ID.test(trimmed) ? trimmed : undefined;
+}
 
 export function canonicalToolName(name: string): string {
-  const unprefixed = unprefixLoki(name);
-  return RUN_TOOL_NAME.exec(unprefixed)?.[1] ?? unprefixed;
+  const stripped = RUN_TOOL_NAME.exec(name)?.[1] ?? name;
+  return unprefixLoki(stripped);
 }
 
 const titleOf = (name: string, args: Record<string, unknown>): string | undefined => {

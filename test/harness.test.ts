@@ -1,8 +1,10 @@
 import { describe, expect, test } from "vitest";
 import {
+  canonicalToolName,
   chatMessageBlock,
   decodeEntities,
   extractHarnessEvents,
+  extractProgrammaticTitle,
   movedMark,
   NO_HISTORY_TOOLS_NOTE,
   ownText,
@@ -172,5 +174,16 @@ describe("quick replies (plan 066)", () => {
       },
     ]);
     expect(stripHarnessMarkup("<loki-advisor-answer>legacy</loki-advisor-answer>\nKept.")).toBe("\nKept.");
+  });
+
+  test("canonicalToolName and extractProgrammaticTitle normalize ACP and loki MCP prefixes without stripping prose", () => {
+    expect(canonicalToolName("Run mcp__loki__memory_read")).toBe("memory_read");
+    expect(canonicalToolName("Run mcp_loki_memory_read")).toBe("memory_read");
+    expect(canonicalToolName("mcp_loki_suggestion_create")).toBe("suggestion_create");
+    expect(canonicalToolName("Run mcp_fmt-outline_list_documents")).toBe("mcp_fmt-outline_list_documents");
+    expect(canonicalToolName("Run tests")).toBe("Run tests");
+    expect(extractProgrammaticTitle("Run mcp_fmt-outline_list_documents")).toBe("mcp_fmt-outline_list_documents");
+    expect(extractProgrammaticTitle("update_steps")).toBe("update_steps");
+    expect(extractProgrammaticTitle("Run tests")).toBeUndefined();
   });
 });

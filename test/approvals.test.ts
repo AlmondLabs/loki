@@ -532,6 +532,9 @@ describe("approvals for scripts", () => {
 
   test("a script's card offers no always-allow; a command's does unless allowAlways is false", () => {
     expect(offersAlways({ toolName: "codemode" })).toBe(false);
+    expect(offersAlways({ toolName: "script" })).toBe(false);
+    expect(offersAlways({ toolName: "mcp__loki__script" })).toBe(false);
+    expect(offersAlways({ toolName: "Run mcp_loki_script" })).toBe(false);
     expect(offersAlways({ toolName: "write" })).toBe(true);
     expect(offersAlways({ toolName: "write", allowAlways: false })).toBe(false);
     expect(offersAlways({ toolName: "write", allowAlways: true })).toBe(true);

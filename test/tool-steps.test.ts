@@ -506,5 +506,13 @@ describe("core titles the tools whose few words live in their own argument", () 
 
     expect(line(tool("Invoke subagent", "", { acp_tool: "invoke_subagent" }))).toEqual(["Invoke subagent", "Agent", "bot"]);
     expect(line(tool("Search web", "bun 1.4", { acp_tool: "search_web" }))).toEqual(["bun 1.4", "Web", "globe"]);
+
+    expect(
+      line({
+        role: "tool",
+        text: "Run mcp_fmt-outline_list_documents",
+        tool: { name: "Run mcp_fmt-outline_list_documents", acp_tool: "mcp__fmt-outline__list_documents" },
+      }),
+    ).toEqual(["List documents", "Fmt-outline", "wrench"]);
   });
 });
