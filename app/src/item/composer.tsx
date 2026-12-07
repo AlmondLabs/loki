@@ -49,6 +49,7 @@ export interface MessageBoxProps {
   onStop?: () => void;
   stopping?: boolean;
   folded?: boolean;
+  tall?: boolean;
   "aria-describedby"?: string;
   "aria-controls"?: string;
   "aria-activedescendant"?: string;
@@ -288,6 +289,7 @@ function MessagesBox({
   onStop,
   stopping = false,
   folded = false,
+  tall = false,
   extras,
   ...props
 }: ComposerProps & { box: ReturnType<typeof useMessageBox> }) {
@@ -347,7 +349,7 @@ function MessagesBox({
     </button>
   ) : null;
   return (
-    <div data-composer="messages" className="mx-auto flex w-full max-w-3xl flex-col gap-2 pb-3">
+    <div data-composer="messages" className={tall ? "mx-auto flex w-full max-w-3xl flex-col gap-2" : "mx-auto flex w-full max-w-3xl flex-col gap-2 pb-3"}>
       {extras && <div className="flex justify-end">{extras}</div>}
       {annotations}
       <QueuedList queued={queued} onCancelQueued={onCancelQueued} />
@@ -362,7 +364,7 @@ function MessagesBox({
         <div className="flex items-end">
           <textarea
             data-slot="input-group-control"
-            rows={1}
+            rows={tall ? 2 : 1}
             name="message"
             // Outside (macOS): iCloud Passwords ignores autocomplete=off but skips a textarea that calls itself a search
             // field; `type` is inert on a textarea, so it costs nothing and stops the password popup on a chat box.
@@ -382,7 +384,9 @@ function MessagesBox({
             aria-controls={props["aria-controls"]}
             aria-activedescendant={props["aria-activedescendant"]}
             aria-expanded={props["aria-expanded"]}
-            className="loki-composer-field flex field-sizing-content max-h-36 min-h-8 w-full min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-1 text-sm shadow-none ring-0 placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            className={`loki-composer-field flex field-sizing-content max-h-36 ${
+              tall ? "min-h-16" : "min-h-8"
+            } w-full min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-1 text-sm shadow-none ring-0 placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50`}
           />
           {folded && stopBtn && (
             <span data-composer-end="" className="flex flex-none p-1">
