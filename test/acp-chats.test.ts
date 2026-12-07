@@ -1055,6 +1055,26 @@ describe("in-place ACP harness switching (U4)", () => {
     expect(divider).toMatchObject({ text: "Switched from Claude Code to Muse Code", summary: NO_HISTORY_TOOLS_NOTE });
   });
 
+  test("switching to Antigravity attaches loki's HTTP MCP server and omits the no-history-tools warning even when initialize omits mcpCapabilities", async () => {
+    const fakeLoki = { type: "http" as const, name: "loki", url: "http://127.0.0.1:9999/mcp", headers: [] };
+    const s = setup({
+      agents: twoAgents({}, {}, { FAKE_ACP_ANTIGRAVITY: "1" }),
+      mcpServers: () => Promise.resolve([fakeLoki]),
+    });
+    const { conversationId: id } = await s.chats.create("ada", null, null);
+    await s.chats.model({ agent_id: "ada", conversation_id: id, handle: "acp:claude/default", reasoning_effort: null });
+    await s.say(id, "hello");
+    await s.chats.model({ agent_id: "ada", conversation_id: id, handle: "acp:agy/default", reasoning_effort: null });
+    await s.say(id, "prompt?");
+    expect(s.words()).toContain("mcp__loki__script");
+    expect(s.words()).not.toContain("not searchable by this harness");
+    await s.say(id, "mcp?");
+    expect(s.words()).toContain("loki http://127.0.0.1:9999/mcp");
+    const rows = foldSteps((await s.stored(id)).entries.flatMap((e) => entrySteps(e)));
+    const divider = rows.find((r) => r.event === "switched");
+    expect(divider).toMatchObject({ text: "Switched from Claude Code to Antigravity", summary: null });
+  });
+
   test("prompt failure preserves pending_switch without double-appending loki.branch on retry, and switch survives daemon restart", async () => {
     const fakeLoki = { type: "http" as const, name: "loki", url: "http://127.0.0.1:9999/mcp", headers: [] };
     const s = setup({

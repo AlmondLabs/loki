@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AcpProcess, quoteWinCmd } from "../daemon/acp/process.ts";
+import { AcpProcess, effectiveCapabilities, quoteWinCmd } from "../daemon/acp/process.ts";
 import { commandPath, type AcpAgentConfig } from "../daemon/acp/agents.ts";
 
 const FAKE: AcpAgentConfig = { id: "fake", name: "Fake", command: process.execPath, args: [join(import.meta.dirname, "fixtures", "fake-acp.mjs")] };
@@ -133,6 +133,33 @@ describe("an ACP agent's process", () => {
       expect(proc.failure(new Error("crashed"), cursor).message).toContain("fake-acp: ready");
     } finally {
       await proc.close();
+    }
+  });
+
+  test("effectiveCapabilities enables HTTP MCP for Antigravity when omitted, respects explicit false, and leaves other agents alone", async () => {
+    expect(effectiveCapabilities({ protocolVersion: 1, agentCapabilities: { _meta: { antigravity: { tier: true } } } }).mcpCapabilities?.http).toBe(true);
+    expect(effectiveCapabilities({ protocolVersion: 1, agentInfo: { name: "Antigravity ACP Server", version: "1.5.25" } }).mcpCapabilities?.http).toBe(true);
+    expect(
+      effectiveCapabilities({
+        protocolVersion: 1,
+        agentCapabilities: { mcpCapabilities: { http: false }, _meta: { antigravity: { tier: true } } },
+      }).mcpCapabilities?.http,
+    ).toBe(false);
+    expect(
+      effectiveCapabilities({ protocolVersion: 1, agentCapabilities: {}, agentInfo: { name: "other", version: "1" } }).mcpCapabilities?.http,
+    ).toBeUndefined();
+
+    const agyProc = new AcpProcess({ ...FAKE, env: { FAKE_ACP_ANTIGRAVITY: "1" } }, handlers);
+    const agyExplicitFalse = new AcpProcess({ ...FAKE, env: { FAKE_ACP_ANTIGRAVITY: "1", FAKE_ACP_EXPLICIT_NO_HTTP_MCP: "1" } }, handlers);
+    const otherProc = new AcpProcess({ ...FAKE, env: { FAKE_ACP_NO_HTTP_MCP: "1" } }, handlers);
+    try {
+      expect((await agyProc.capabilities()).mcpCapabilities?.http).toBe(true);
+      expect((await agyExplicitFalse.capabilities()).mcpCapabilities?.http).toBe(false);
+      expect((await otherProc.capabilities()).mcpCapabilities?.http).toBeUndefined();
+    } finally {
+      await agyProc.close();
+      await agyExplicitFalse.close();
+      await otherProc.close();
     }
   });
 });

@@ -508,21 +508,31 @@ async function handle(msg) {
   const p = msg.params ?? {};
   logRpc(msg);
   switch (msg.method) {
-    case "initialize":
+    case "initialize": {
+      const antigravity = Boolean(process.env.FAKE_ACP_ANTIGRAVITY);
+      const mcpCapabilities = antigravity
+        ? process.env.FAKE_ACP_EXPLICIT_NO_HTTP_MCP
+          ? { http: false }
+          : undefined
+        : process.env.FAKE_ACP_NO_HTTP_MCP
+          ? {}
+          : { http: true };
       return ok({
         protocolVersion: process.env.FAKE_ACP_PROTOCOL_VERSION ? Number(process.env.FAKE_ACP_PROTOCOL_VERSION) : 1,
         agentCapabilities: {
           loadSession: true,
           promptCapabilities: process.env.FAKE_ACP_NO_IMAGE ? {} : { image: true },
-          mcpCapabilities: process.env.FAKE_ACP_NO_HTTP_MCP ? {} : { http: true },
+          ...(mcpCapabilities ? { mcpCapabilities } : {}),
+          ...(antigravity ? { _meta: { antigravity: { tier: true, systemPrompt: { append: true }, autoReview: true } } } : {}),
           sessionCapabilities: {
             ...(process.env.FAKE_ACP_NO_SYSTEM_PROMPT ? {} : { systemPrompt: { mode: { append: {} } } }),
             ...(process.env.FAKE_ACP_RESUME ? { resume: {}, close: {} } : {}),
           },
         },
-        agentInfo: { name: "fake-acp", version: "1" },
+        agentInfo: antigravity ? { name: "Antigravity ACP Server", version: "1.5.25" } : { name: "fake-acp", version: "1" },
         authMethods: process.env.FAKE_ACP_AUTH ? [{ id: process.env.FAKE_ACP_AUTH, name: "Fake login" }] : [],
       });
+    }
     case "authenticate":
       if (p.methodId !== process.env.FAKE_ACP_AUTH) return send({ id: msg.id, error: { code: -32602, message: `no sign-in method ${p.methodId}` } });
       signedIn = true;

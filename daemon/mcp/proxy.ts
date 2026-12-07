@@ -7,6 +7,10 @@ import type { McpServers } from "./servers.ts";
 
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 
+const isClosed = (res: ServerResponse): boolean => res.destroyed || res.writableEnded;
+
+const isAborted = (signal: AbortSignal): boolean => signal.aborted;
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -148,9 +152,32 @@ export class LoopbackMcpHttp<T> {
     const handler = createMcpHandler(() => this.opts.server(target), { responseMode: "json" });
     try {
       const response = await handler.fetch(request);
+      if (isClosed(res)) return;
+      if (isAborted(abort.signal)) {
+        res.writeHead(202).end();
+        return;
+      }
+      if (response.body && response.headers.get("content-type")?.includes("text/event-stream")) {
+        res.writeHead(response.status, Object.fromEntries(response.headers));
+        res.flushHeaders();
+        const reader = response.body.getReader();
+        try {
+          while (!isClosed(res)) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            res.write(value);
+          }
+        } catch (err) {
+          if (!isAborted(abort.signal)) throw err;
+        } finally {
+          await reader.cancel().catch(() => {});
+          if (!isClosed(res)) res.end();
+        }
+        return;
+      }
       const out = Buffer.from(await response.arrayBuffer());
-      if (res.destroyed || res.writableEnded) return;
-      if (abort.signal.aborted) {
+      if (isClosed(res)) return;
+      if (isAborted(abort.signal)) {
         res.writeHead(202).end();
         return;
       }
