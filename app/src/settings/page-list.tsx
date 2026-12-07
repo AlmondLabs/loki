@@ -65,7 +65,7 @@ export function PageList({ page, onPick, extra }: { page: SettingsPage; onPick: 
             </div>
             {pages.map((p) => {
               const on = p === page;
-              const mark = PAGE_ICON[p];
+              const icon = PAGE_ICON[p];
               return (
                 <NavButton
                   key={p}
@@ -81,7 +81,7 @@ export function PageList({ page, onPick, extra }: { page: SettingsPage; onPick: 
                     aria-hidden
                     className={on ? "grid size-5 flex-none place-items-center text-loki-fg" : "grid size-5 flex-none place-items-center text-loki-muted"}
                   >
-                    <Icon name={mark.icon} size={16} />
+                    <Icon name={icon} size={16} />
                   </span>
                   {pageTitle(p)}
                   {extra?.(p)}

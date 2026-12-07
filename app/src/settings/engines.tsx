@@ -1,5 +1,7 @@
 import { useEffect, useEffectEvent, useId, useState } from "react";
-import { Button, Dot, Field, TextArea, sentence } from "../components";
+import { ChevronRightIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Button, Dot, Field, Sheet, SheetFooter, SheetHeader, TextArea, sentence } from "../components";
 import { Block, Setting } from "./layout";
 import type { EnginesView, EngineView } from "../../../core/frame-types.ts";
 
@@ -86,8 +88,15 @@ export function Engines({ api }: { api: EnginesApi }) {
           />
         ))}
       </Block>
-      <Block title={editing && editing !== "new" ? `Edit ${editing.name}` : "Add an engine"}>
-        {editing ? (
+      <Block title="Add an engine">
+        <Setting label="Any agent that speaks ACP" help="Added by the command that starts it, such as Gemini CLI or Codex.">
+          <Button tone="positive" onClick={() => setEditing("new")}>
+            Add Engine…
+          </Button>
+        </Setting>
+      </Block>
+      {editing && (
+        <Sheet label={editing === "new" ? "Add an engine" : `Edit ${editing.name}`} onClose={() => setEditing(null)} width={520} top="8vh" scroll>
           <EngineForm
             key={editing === "new" ? "new" : editing.id}
             engine={editing === "new" ? null : editing}
@@ -99,14 +108,8 @@ export function Engines({ api }: { api: EnginesApi }) {
               setEditing(null);
             }}
           />
-        ) : (
-          <Setting label="Any agent that speaks ACP" help="Added by the command that starts it, such as Gemini CLI or Codex.">
-            <Button tone="positive" onClick={() => setEditing("new")}>
-              Add Engine…
-            </Button>
-          </Setting>
-        )}
-      </Block>
+        </Sheet>
+      )}
     </>
   );
 }
@@ -139,9 +142,16 @@ function EngineRow({
           </>
         }
       >
-        <Button size="sm" bare onClick={() => setDetails(!details)} aria-expanded={details}>
-          Details
-        </Button>
+        <button
+          type="button"
+          onClick={() => setDetails(!details)}
+          aria-expanded={details}
+          aria-label={details ? `Hide ${e.name} details` : `Show ${e.name} details`}
+          title={details ? "Hide Details" : "Details"}
+          className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-loki-muted hover:bg-loki-hover hover:text-loki-fg"
+        >
+          <ChevronRightIcon aria-hidden className={cn("size-3.5 transition-transform", details && "rotate-90")} />
+        </button>
         <Button size="sm" onClick={onTry} disabled={trying !== null} aria-label={trying === e.id ? `Starting ${e.name}…` : `Try ${e.name}`}>
           {trying === e.id ? "Starting…" : "Try"}
         </Button>
@@ -240,81 +250,84 @@ function EngineForm({
     setBusy(false);
   };
   return (
-    <div className="grid gap-2" style={{ padding: 12, marginTop: 12, border: "1px solid var(--loki-border)", borderRadius: "var(--radius-xl)" }}>
-      <label htmlFor={`${uid}-name`} className="loki-label">
-        Name
-      </label>
-      <Field id={`${uid}-name`} size="sm" value={name} onChange={(e) => setName(e.target.value)} placeholder="Gemini CLI" />
-      <label htmlFor={`${uid}-command`} className="loki-label">
-        Command
-      </label>
-      <Field id={`${uid}-command`} size="sm" mono value={command} onChange={(e) => setCommand(e.target.value)} placeholder="npx" spellCheck={false} />
-      <label htmlFor={`${uid}-args`} className="loki-label">
-        Arguments, one per line
-      </label>
-      <TextArea
-        id={`${uid}-args`}
-        size="sm"
-        mono
-        rows={3}
-        value={args}
-        onChange={(e) => setArgs(e.target.value)}
-        placeholder={"-y\n@google/gemini-cli\n--experimental-acp"}
-        spellCheck={false}
+    <>
+      <SheetHeader
+        title={engine ? `Edit ${engine.name}` : "Add an engine"}
+        note={
+          <>
+            Kept in <span className="loki-mono">{configPath}</span>.
+          </>
+        }
+        onClose={() => onDone(null)}
       />
-      <label htmlFor={`${uid}-env`} className="loki-label">
-        Environment variables, one KEY=value per line
-      </label>
-      <TextArea
-        id={`${uid}-env`}
-        size="sm"
-        mono
-        rows={2}
-        value={envText}
-        onChange={(e) => setEnvText(e.target.value)}
-        placeholder="KEY=value"
-        spellCheck={false}
-      />
-      <label htmlFor={`${uid}-login`} className="loki-label">
-        Sign-in command
-      </label>
-      <Field
-        id={`${uid}-login`}
-        size="sm"
-        mono
-        value={login}
-        onChange={(e) => setLogin(e.target.value)}
-        placeholder="Command to run in a terminal"
-        spellCheck={false}
-      />
-      <label htmlFor={`${uid}-auth`} className="loki-label">
-        Sign-in method
-      </label>
-      <Field
-        id={`${uid}-auth`}
-        size="sm"
-        mono
-        value={authMethod}
-        onChange={(e) => setAuthMethod(e.target.value)}
-        placeholder="Method id when the agent asks"
-        spellCheck={false}
-      />
-      {error && (
-        <div role="alert" className="loki-meta loki-meta--negative loki-meta--wrap">
-          {error}
-        </div>
-      )}
-      <div className="flex gap-2">
-        <Button size="sm" tone="positive" onClick={() => void save()} disabled={busy}>
-          {busy ? "Saving…" : "Save"}
-        </Button>
+      <div className="grid gap-2 px-5 py-4">
+        <label htmlFor={`${uid}-name`} className="loki-label">
+          Name
+        </label>
+        <Field id={`${uid}-name`} size="sm" value={name} onChange={(e) => setName(e.target.value)} placeholder="Gemini CLI" />
+        <label htmlFor={`${uid}-command`} className="loki-label">
+          Command
+        </label>
+        <Field id={`${uid}-command`} size="sm" mono value={command} onChange={(e) => setCommand(e.target.value)} placeholder="npx" spellCheck={false} />
+        <label htmlFor={`${uid}-args`} className="loki-label">
+          Arguments, one per line
+        </label>
+        <TextArea
+          id={`${uid}-args`}
+          size="sm"
+          mono
+          rows={3}
+          value={args}
+          onChange={(e) => setArgs(e.target.value)}
+          placeholder={"-y\n@google/gemini-cli\n--experimental-acp"}
+          spellCheck={false}
+        />
+        <label htmlFor={`${uid}-env`} className="loki-label">
+          Environment variables, one KEY=value per line
+        </label>
+        <TextArea
+          id={`${uid}-env`}
+          size="sm"
+          mono
+          rows={2}
+          value={envText}
+          onChange={(e) => setEnvText(e.target.value)}
+          placeholder="KEY=value"
+          spellCheck={false}
+        />
+        <label htmlFor={`${uid}-login`} className="loki-label">
+          Sign-in command
+        </label>
+        <Field
+          id={`${uid}-login`}
+          size="sm"
+          mono
+          value={login}
+          onChange={(e) => setLogin(e.target.value)}
+          placeholder="Command to run in a terminal"
+          spellCheck={false}
+        />
+        <label htmlFor={`${uid}-auth`} className="loki-label">
+          Sign-in method
+        </label>
+        <Field
+          id={`${uid}-auth`}
+          size="sm"
+          mono
+          value={authMethod}
+          onChange={(e) => setAuthMethod(e.target.value)}
+          placeholder="Method id when the agent asks"
+          spellCheck={false}
+        />
+      </div>
+      <SheetFooter error={error}>
         <Button size="sm" onClick={() => onDone(null)}>
           Cancel
         </Button>
-      </div>
-      <div className="loki-meta loki-meta--wrap">
-        Kept in <span className="loki-mono">{configPath}</span>.
-      </div>
-    </div>
+        <Button size="sm" tone="positive" onClick={() => void save()} disabled={busy}>
+          {busy ? "Saving…" : "Save"}
+        </Button>
+      </SheetFooter>
+    </>
   );
 }

@@ -20,7 +20,7 @@ export function useThreadLayout(
 export function ThreadNotice({ text, status = false }: { text: string; status?: boolean }) {
   return (
     <div
-      className="loki-phone-notice flex-none flex items-center min-w-0 mx-3 mt-1 py-1 px-3 border border-loki-border rounded-full text-loki-muted"
+      className="loki-phone-notice flex-none flex items-center min-w-0 mx-3 mt-1 py-1 px-3 border border-loki-border rounded-md text-loki-muted"
       style={{ fontSize: PHONE_TYPE.meta.fontSize, lineHeight: "var(--phone-leading)" }}
       role={status ? "status" : undefined}
     >

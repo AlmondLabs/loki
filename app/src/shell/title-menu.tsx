@@ -98,7 +98,7 @@ export function TitleMenu({ os = keyboard, labels = {}, className }: { os?: Plat
           render={
             <button
               type="button"
-              className="grid h-full w-12 cursor-default place-items-center rounded-none border-0 bg-transparent p-0 text-loki-muted aria-expanded:bg-loki-hover aria-expanded:text-loki-fg hover:bg-loki-hover hover:text-loki-fg focus-visible:outline-2 focus-visible:outline-loki-accent focus-visible:-outline-offset-2 [.loki-browser-menu_&]:size-7 [.loki-browser-menu_&]:rounded-lg"
+              className="grid h-full w-12 cursor-default place-items-center rounded-none border-0 bg-transparent p-0 text-loki-muted aria-expanded:bg-loki-hover aria-expanded:text-loki-fg hover:bg-loki-hover hover:text-loki-fg focus-visible:outline-2 focus-visible:outline-loki-accent focus-visible:-outline-offset-2 [.loki-browser-menu_&]:size-7 [.loki-browser-menu_&]:rounded-md"
               aria-label="Menu"
               title="Menu"
             >

@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import type { AccountProvider, AccountView, GoogleService, SlackWorkspaceView } from "../../../core/frame-types.ts";
-import { Button, Dot, Field, sentence } from "../components";
+import { Button, Dot, Field, Sheet, SheetFooter, SheetHeader, sentence } from "../components";
 import { disconnectedText } from "../workspace/outside-words";
 import { notYetOn, openExternal, platform, type Platform } from "../workspace/env";
 import { Block, Fold, PopUp, Setting } from "./layout";
@@ -275,16 +275,18 @@ export function Accounts({ api, agents, os = platform }: { api: AccountsApi; age
           label="Client id and secret"
           help="An OAuth client of your own for a desktop app, which Connect Gmail then signs in with instead of loki's shared app."
         />
-        <Field value={clientId} onChange={(e) => setClientId(e.target.value)} aria-label="Client ID" placeholder="Client ID" mono />
-        <Field
-          value={clientSecret}
-          onChange={(e) => setClientSecret(e.target.value)}
-          aria-label="Client secret"
-          placeholder="Client secret"
-          type="password"
-          mono
-          style={{ marginTop: 8 }}
-        />
+        <div className="grid gap-2">
+          <Field size="sm" value={clientId} onChange={(e) => setClientId(e.target.value)} aria-label="Client ID" placeholder="Client ID" mono />
+          <Field
+            size="sm"
+            value={clientSecret}
+            onChange={(e) => setClientSecret(e.target.value)}
+            aria-label="Client secret"
+            placeholder="Client secret"
+            type="password"
+            mono
+          />
+        </div>
       </Fold>
     </>
   );
@@ -320,12 +322,12 @@ function AccountLine({
       {row.people && <div className="loki-meta loki-meta--wrap">{row.people}</div>}
       <div className="flex flex-wrap items-center gap-2">
         {reconnect && (
-          <Button tone="positive" onClick={() => onReconnect(reconnect)}>
+          <Button size="sm" tone="positive" onClick={() => onReconnect(reconnect)}>
             {`Reconnect ${row.service}`}
           </Button>
         )}
         {more && (
-          <Button tone="positive" onClick={() => onReconnect(more.reconnect)}>
+          <Button size="sm" tone="positive" onClick={() => onReconnect(more.reconnect)}>
             {`Sign In Again for ${more.services}`}
           </Button>
         )}
@@ -339,17 +341,33 @@ function AccountLine({
             placeholder="Choose an agent"
           />
         </label>
-        {confirm ? (
-          <>
-            <Button tone="negative" onClick={() => void api.disconnect(row.account_id).then(apply)}>
+        <Button size="sm" onClick={() => setConfirm(true)}>
+          Disconnect…
+        </Button>
+      </div>
+      {confirm && (
+        <Sheet label={`Disconnect ${row.label}`} onClose={() => setConfirm(false)} width={420}>
+          <SheetHeader title={`Disconnect ${row.label}?`} onClose={() => setConfirm(false)} />
+          <div className="px-5 py-4 text-sm text-loki-muted">
+            {row.owner} will stop checking or acting with this {row.service} account until you connect it again.
+          </div>
+          <SheetFooter>
+            <Button size="sm" onClick={() => setConfirm(false)}>
+              Keep
+            </Button>
+            <Button
+              size="sm"
+              tone="negative"
+              onClick={() => {
+                setConfirm(false);
+                void api.disconnect(row.account_id).then(apply);
+              }}
+            >
               Disconnect {row.label}
             </Button>
-            <Button onClick={() => setConfirm(false)}>Keep</Button>
-          </>
-        ) : (
-          <Button onClick={() => setConfirm(true)}>Disconnect…</Button>
-        )}
-      </div>
+          </SheetFooter>
+        </Sheet>
+      )}
     </div>
   );
 }

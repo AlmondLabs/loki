@@ -24,7 +24,7 @@ import {
   type Goal,
   type GoalDescendant,
 } from "../../../core/goals.ts";
-import { Button, Chip, Field, Meta, PANE_LINE_CLS, PANE_TRAILING_CLS } from "../components";
+import { Button, Chip, Field, Meta, PaneHeader } from "../components";
 import { useNow } from "../components/use-now";
 import { ToolbarGroup, ToolbarTitle, type ToolbarMove } from "../item/toolbar";
 import { ago } from "../shared/ago";
@@ -121,14 +121,11 @@ export function GoalDetail({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-loki-bg">
-      <header className="loki-pane-header">
-        <div className={PANE_LINE_CLS} style={{ gridArea: "line" }} data-drag-region="">
-          <ToolbarTitle title={goal.title} breadcrumb={breadcrumb} facts={[]} titleAs="h1" />
-        </div>
-        <div className={PANE_TRAILING_CLS} style={{ gridArea: "tools" }}>
-          <ToolbarGroup label="Goal actions" moves={goalMoves(goal, { onWork, onEdit, onToggleStatus, onAdopt, onDelete })} />
-        </div>
-      </header>
+      <PaneHeader
+        title={goal.title}
+        line={<ToolbarTitle title={goal.title} breadcrumb={breadcrumb} facts={[]} titleAs="h1" />}
+        trailing={<ToolbarGroup label="Goal actions" moves={goalMoves(goal, { onWork, onEdit, onToggleStatus, onAdopt, onDelete })} />}
+      />
 
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 pt-6 pb-12">
         <div className="mx-auto grid w-full max-w-3xl gap-6">
@@ -235,15 +232,14 @@ export function GoalDetail({
   );
 }
 
-const GOAL_CARD = "rounded-lg border border-loki-border bg-loki-panel p-4";
 const GOAL_SECTION = "border-t border-loki-border pt-5";
 const GOAL_BODY = "m-0 text-sm leading-normal text-loki-fg whitespace-pre-wrap wrap-anywhere";
 export const GOAL_SUBROW =
-  "flex cursor-pointer items-center justify-between gap-2 rounded-md border border-loki-border bg-loki-well px-3 py-2 text-left text-sm text-loki-fg transition-colors hover:bg-loki-hover";
+  "flex cursor-pointer items-center justify-between gap-2 rounded-md border-0 bg-transparent px-2 py-2 text-left text-sm text-loki-fg transition-colors hover:bg-loki-hover";
 
 function GoalSuggestedBanner({ onDelete, onAdopt }: { onDelete: () => void; onAdopt: () => void }) {
   return (
-    <div className={`${GOAL_CARD} flex flex-wrap items-center justify-between gap-3`}>
+    <div className={`${GOAL_SECTION} flex flex-wrap items-center justify-between gap-3`}>
       <div className="grid gap-1 min-w-0 flex-1">
         <div className="loki-label">Suggested from your recent conversations</div>
         <Meta wrap>Adopt this candidate to track it and let loki proactively help, or dismiss it if it is not a priority.</Meta>
@@ -304,7 +300,7 @@ export function GoalHabitCard({
   touch?: boolean;
 }) {
   return (
-    <div className={`${GOAL_CARD} grid gap-3`}>
+    <div className={`${GOAL_SECTION} grid gap-3`}>
       <div className="flex items-center justify-between gap-2">
         <div className="grid gap-0.5">
           <span className="loki-label">{label}</span>

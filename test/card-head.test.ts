@@ -43,6 +43,6 @@ describe("the face", () => {
     const html = renderToStaticMarkup(createElement(CardFace, { name: "Grace Hopper", src: null, mark: "jira" }));
     expect(html).toContain("text-loki-mark-jira");
     expect(html).toContain('aria-label="From Jira"');
-    expect(html).toContain("◆");
+    expect(html).toContain("lucide-diamond");
   });
 });

@@ -3,7 +3,7 @@ import { MONDAY_FIRST, timesLabel, weekdayName } from "../../../core/attention/l
 import type { Lane, LaneSide, LaneWindow } from "../../../core/attention/lanes.ts";
 import type { AccountProvider, AccountView } from "../../../core/frame-types.ts";
 import type { MacAccountView } from "../../../core/frames.ts";
-import { Button, Checkbox, Chip, Field, Sheet } from "../components";
+import { Button, Checkbox, Chip, Field, Sheet, SheetFooter, SheetHeader } from "../components";
 import type { AgentName } from "./accounts";
 import { Block, PopUp, SETTINGS_BLOCK_CLS, Setting } from "./layout";
 
@@ -283,95 +283,91 @@ export function LaneEditor({
   return (
     <form
       aria-label={saved ? `Edit ${saved}` : "New lane"}
-      className="grid gap-3"
-      style={{ padding: 16 }}
       onSubmit={(e) => {
         e.preventDefault();
         onSave();
       }}
     >
-      <div style={{ fontSize: "var(--text-base)", fontWeight: 700, color: "var(--loki-fg)" }}>{saved ? `Edit ${saved}` : "New lane"}</div>
-      <Field
-        size="sm"
-        name="lane-name"
-        aria-label="Lane name"
-        placeholder="Name, like Work"
-        autoComplete="off"
-        value={draft.name}
-        aria-invalid={nameError ? true : undefined}
-        onChange={(e) => onDraft({ ...draft, name: e.target.value })}
-      />
-      {nameError && (
-        <div role="alert" className="loki-meta loki-meta--negative loki-meta--wrap">
-          {nameError}
-        </div>
-      )}
-      <div className={SETTINGS_BLOCK_CLS}>
-        <Setting label="Chats" help="All takes in agents added later.">
-          <PopUp
-            label={`Chats in ${title}`}
-            options={SIDE_CHOICES}
-            value={draft.chats}
-            onPick={(chats) => onDraft({ ...draft, chats })}
-            labels={{ all: "All Agents", pick: "Pick", none: "None" }}
-          />
-        </Setting>
-        {draft.chats === "pick" && (
-          <Picks
-            label={`Agents in ${title}`}
-            items={agents.map((g) => ({ id: g.id, label: g.name, detail: null }))}
-            ids={draft.chatIds}
-            onTick={(id, on) => onDraft({ ...draft, chatIds: ticked(draft.chatIds, id, on) })}
-            empty="No agents yet."
-          />
+      <SheetHeader title={saved ? `Edit ${saved}` : "New lane"} onClose={onCancel} />
+      <div className="grid gap-3 px-5 py-4">
+        <Field
+          size="sm"
+          name="lane-name"
+          aria-label="Lane name"
+          placeholder="Name, like Work"
+          autoComplete="off"
+          value={draft.name}
+          aria-invalid={nameError ? true : undefined}
+          onChange={(e) => onDraft({ ...draft, name: e.target.value })}
+        />
+        {nameError && (
+          <div role="alert" className="loki-meta loki-meta--negative loki-meta--wrap">
+            {nameError}
+          </div>
         )}
-        <Setting label="Mail and Slack" help="All takes in accounts connected later, on every Mac.">
-          <PopUp
-            label={`Mail and Slack in ${title}`}
-            options={SIDE_CHOICES}
-            value={draft.accounts}
-            onPick={(side) => onDraft({ ...draft, accounts: side })}
-            labels={{ all: "All Accounts", pick: "Pick", none: "None" }}
-          />
-        </Setting>
-        {draft.accounts === "pick" &&
-          (typeof accounts === "string" ? (
-            <div className="loki-meta loki-meta--negative loki-meta--wrap" style={{ paddingBottom: 12 }}>
-              {accounts}
-            </div>
-          ) : accounts === null ? (
-            <span className="loki-meta" style={{ paddingBottom: 12 }}>
-              Asking loki…
-            </span>
-          ) : (
+        <div className={SETTINGS_BLOCK_CLS}>
+          <Setting label="Chats" help="All takes in agents added later.">
+            <PopUp
+              label={`Chats in ${title}`}
+              options={SIDE_CHOICES}
+              value={draft.chats}
+              onPick={(chats) => onDraft({ ...draft, chats })}
+              labels={{ all: "All Agents", pick: "Pick", none: "None" }}
+            />
+          </Setting>
+          {draft.chats === "pick" && (
             <Picks
-              label={`Accounts in ${title}`}
-              items={accounts.map((a) => ({ id: a.account_id, label: a.label, detail: [a.service, a.owner, a.mac].filter(Boolean).join(" · ") }))}
-              ids={draft.accountIds}
-              onTick={(id, on) => onDraft({ ...draft, accountIds: ticked(draft.accountIds, id, on) })}
-              empty="No accounts yet: connect one in Preferences › Accounts."
+              label={`Agents in ${title}`}
+              items={agents.map((g) => ({ id: g.id, label: g.name, detail: null }))}
+              ids={draft.chatIds}
+              onTick={(id, on) => onDraft({ ...draft, chatIds: ticked(draft.chatIds, id, on) })}
+              empty="No agents yet."
+            />
+          )}
+          <Setting label="Mail and Slack" help="All takes in accounts connected later, on every Mac.">
+            <PopUp
+              label={`Mail and Slack in ${title}`}
+              options={SIDE_CHOICES}
+              value={draft.accounts}
+              onPick={(side) => onDraft({ ...draft, accounts: side })}
+              labels={{ all: "All Accounts", pick: "Pick", none: "None" }}
+            />
+          </Setting>
+          {draft.accounts === "pick" &&
+            (typeof accounts === "string" ? (
+              <div className="loki-meta loki-meta--negative loki-meta--wrap pb-3">{accounts}</div>
+            ) : accounts === null ? (
+              <span className="loki-meta pb-3">Asking loki…</span>
+            ) : (
+              <Picks
+                label={`Accounts in ${title}`}
+                items={accounts.map((a) => ({ id: a.account_id, label: a.label, detail: [a.service, a.owner, a.mac].filter(Boolean).join(" · ") }))}
+                ids={draft.accountIds}
+                onTick={(id, on) => onDraft({ ...draft, accountIds: ticked(draft.accountIds, id, on) })}
+                empty="No accounts yet: connect one in Preferences › Accounts."
+              />
+            ))}
+        </div>
+        <div className={SETTINGS_BLOCK_CLS}>
+          <Setting label="Schedule" help="Every Mac and your phone switch to this lane at these times, from the first start or end after you save." />
+          {draft.times.map((t, i) => (
+            <TimeRow
+              key={t.key}
+              n={i + 1}
+              time={t}
+              error={error?.time === i ? error.message : null}
+              onChange={(change) => setTime(i, change)}
+              onRemove={() => onDraft({ ...draft, times: draft.times.filter((_, j) => j !== i) })}
             />
           ))}
-      </div>
-      <div className={SETTINGS_BLOCK_CLS}>
-        <Setting label="Schedule" help="Every Mac and your phone switch to this lane at these times, from the first start or end after you save." />
-        {draft.times.map((t, i) => (
-          <TimeRow
-            key={t.key}
-            n={i + 1}
-            time={t}
-            error={error?.time === i ? error.message : null}
-            onChange={(change) => setTime(i, change)}
-            onRemove={() => onDraft({ ...draft, times: draft.times.filter((_, j) => j !== i) })}
-          />
-        ))}
-        <div className="flex justify-end" style={{ padding: "12px 0" }}>
-          <Button size="sm" onClick={() => onDraft(withNewTime(draft))}>
-            Add Time
-          </Button>
+          <div className="flex justify-end py-3">
+            <Button size="sm" onClick={() => onDraft(withNewTime(draft))}>
+              Add Time
+            </Button>
+          </div>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2" style={{ paddingTop: 4 }}>
+      <SheetFooter>
         {onDelete &&
           (confirm ? (
             <>
@@ -394,7 +390,7 @@ export function LaneEditor({
         <Button size="sm" tone="positive" type="submit">
           Save
         </Button>
-      </div>
+      </SheetFooter>
     </form>
   );
 }

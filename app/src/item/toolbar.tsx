@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { cx } from "../components/parts";
 import type { ItemProperty } from "./item-view";
 
-export const CARD_TOOLBAR_CLS = "loki-card-toolbar relative flex min-h-11 items-center gap-3 bg-loki-bg py-1 pr-3 pl-4 [&>.loki-toolbar-title]:flex-1";
+export const CARD_TOOLBAR_CLS =
+  "loki-card-toolbar relative flex min-h-11 items-center gap-3 border-b border-loki-border bg-loki-bg py-1 pr-3 pl-4 [&>.loki-toolbar-title]:flex-1";
 
 export function ToolbarTitle({
   title,

@@ -1,6 +1,7 @@
+import { FolderIcon, UserIcon } from "lucide-react";
 import { useState } from "react";
 
-import { Button, Field, Meta, Sheet, TextArea } from "../components";
+import { Button, Field, Meta, Sheet, SheetFooter, SheetHeader, TextArea } from "../components";
 import type { ContentRow } from "../shell/content-list";
 import { Pane, Prose } from "./bits";
 import type { AgentDetails, AgentSkill } from "./types";
@@ -66,15 +67,17 @@ export function SkillsPage({
         </Sheet>
       )}
       {confirmRemove && (
-        <ConfirmRemoveSkill
-          skill={confirmRemove}
-          agentName={d.agent.name}
-          onConfirm={async () => {
-            await store.removeSkill(confirmRemove);
-            setConfirmRemove(null);
-          }}
-          onCancel={() => setConfirmRemove(null)}
-        />
+        <Sheet label={`Remove ${confirmRemove.name}`} onClose={() => setConfirmRemove(null)} width={440} top="14vh">
+          <ConfirmRemoveSkill
+            skill={confirmRemove}
+            agentName={d.agent.name}
+            onConfirm={async () => {
+              await store.removeSkill(confirmRemove);
+              setConfirmRemove(null);
+            }}
+            onCancel={() => setConfirmRemove(null)}
+          />
+        </Sheet>
       )}
     </Pane>
   );
@@ -93,29 +96,38 @@ function SkillView({
 }) {
   const { content, loadingView } = reading;
   return (
-    <div className="grid gap-4" style={{ maxWidth: 760 }}>
+    <div className="grid gap-6">
       {!viewSkill ? (
         <Meta wrap>{d.agent.name} has no skills in memory yet.</Meta>
       ) : (
         <>
-          <div className="grid gap-1">
-            <div style={{ fontSize: "var(--text-base)", fontWeight: 600, color: "var(--loki-fg)" }}>{viewSkill.name}</div>
-            <div className="loki-meta loki-meta--wrap flex flex-wrap items-center gap-2">
-              <SkillOrigin skill={viewSkill} agentName={d.agent.name} />
-              <span className="loki-mono">· {viewSkill.path}</span>
-              {loadingView && <span>· Loading…</span>}
+          <header className="border-b border-loki-border pb-4">
+            <h2 className="m-0 wrap-anywhere text-2xl font-bold text-loki-fg">{viewSkill.name}</h2>
+            {viewSkill.description && <p className="mt-1 mb-0 text-sm leading-normal text-loki-muted">{viewSkill.description}</p>}
+            <div className="mt-4 grid grid-cols-[112px_minmax(0,1fr)] items-center gap-x-3 gap-y-1 text-xs">
+              <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
+                <UserIcon className="size-3.5" aria-hidden />
+                <span>Origin</span>
+              </span>
+              <span className="rounded-sm px-1 py-0.5 text-loki-fg">
+                <SkillOrigin skill={viewSkill} agentName={d.agent.name} />
+              </span>
+              <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
+                <FolderIcon className="size-3.5" aria-hidden />
+                <span>File</span>
+              </span>
+              <span className="loki-mono truncate rounded-sm px-1 py-0.5 text-loki-fg" title={viewSkill.path}>
+                {loadingView ? `${viewSkill.path} · Loading…` : viewSkill.path}
+              </span>
             </div>
-            {viewSkill.description && (
-              <div style={{ fontSize: "var(--text-sm)", color: "var(--loki-muted)", lineHeight: 1.5, marginTop: 4 }}>{viewSkill.description}</div>
-            )}
-          </div>
+          </header>
           <Prose content={content} loadingView={loadingView} empty="Nothing to show here" />
         </>
       )}
-      <div className="loki-meta loki-meta--wrap flex items-center gap-1" style={{ paddingTop: 12, borderTop: "1px solid var(--loki-border)" }}>
+      <div className="loki-meta loki-meta--wrap flex items-center gap-1 border-t border-loki-border pt-3">
         <span>Skills every agent reads are in</span>
         {onOpenGlobalSkills ? (
-          <Button bare size="sm" tone="brass" onClick={onOpenGlobalSkills} style={{ minHeight: 0, padding: "0 4px", fontSize: "var(--text-xs)" }}>
+          <Button bare size="sm" tone="brass" onClick={onOpenGlobalSkills}>
             Preferences › Skills
           </Button>
         ) : (
@@ -186,71 +198,67 @@ function SkillAdd({
     onClose();
   };
   return (
-    <div className="grid gap-4" style={{ padding: 20 }}>
-      <div style={{ fontSize: "var(--text-base)", fontWeight: 700, color: "var(--loki-fg)" }}>{mode === "write" ? "Write skill" : "Install skill"}</div>
-      {mode === "write" ? (
-        <div className="grid gap-3">
-          <label className="grid gap-1">
-            <span className="loki-label">Name</span>
-            <Field
-              size="sm"
-              mono
-              autoFocus
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="skills/<name>/SKILL.md"
-              aria-label="Skill name"
-              autoComplete="off"
-              data-form-type="other"
-            />
-          </label>
-          <label className="grid gap-1">
-            <span className="loki-label">Instructions</span>
-            <TextArea
-              size="sm"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              rows={7}
-              aria-label="What the skill says"
-              placeholder={`# When to use\n\nWhat ${agentName} should do, step by step. The first line becomes the description.`}
-              style={{ lineHeight: 1.5 }}
-            />
-          </label>
-        </div>
-      ) : (
-        <div className="grid gap-2">
-          <label className="grid gap-1">
-            <span className="loki-label">Source</span>
-            <Field
-              size="sm"
-              mono
-              autoFocus
-              value={source}
-              onChange={(e) => setSource(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && void go()}
-              placeholder="owner/repo/path · a GitHub or git URL · a folder"
-              aria-label="Where the skill comes from"
-              autoComplete="off"
-              data-form-type="other"
-            />
-          </label>
-          <Meta wrap>Copies it into {agentName}'s memory; can take a minute.</Meta>
-        </div>
-      )}
-      <div className="flex items-center gap-2">
-        {error && (
-          <Meta role="alert" negative wrap>
-            {error}
-          </Meta>
+    <div>
+      <SheetHeader title={mode === "write" ? "Write skill" : "Install skill"} onClose={onClose} />
+      <div className="grid gap-3 px-5 py-4">
+        {mode === "write" ? (
+          <>
+            <label className="grid gap-1">
+              <span className="loki-label">Name</span>
+              <Field
+                size="sm"
+                mono
+                autoFocus
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="skills/<name>/SKILL.md"
+                aria-label="Skill name"
+                autoComplete="off"
+                data-form-type="other"
+              />
+            </label>
+            <label className="grid gap-1">
+              <span className="loki-label">Instructions</span>
+              <TextArea
+                size="sm"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                rows={7}
+                aria-label="What the skill says"
+                placeholder={`# When to use\n\nWhat ${agentName} should do, step by step. The first line becomes the description.`}
+                style={{ lineHeight: 1.5 }}
+              />
+            </label>
+          </>
+        ) : (
+          <div className="grid gap-2">
+            <label className="grid gap-1">
+              <span className="loki-label">Source</span>
+              <Field
+                size="sm"
+                mono
+                autoFocus
+                value={source}
+                onChange={(e) => setSource(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && void go()}
+                placeholder="owner/repo/path · a GitHub or git URL · a folder"
+                aria-label="Where the skill comes from"
+                autoComplete="off"
+                data-form-type="other"
+              />
+            </label>
+            <Meta wrap>Copies it into {agentName}'s memory; can take a minute.</Meta>
+          </div>
         )}
-        <span className="flex-1" />
+      </div>
+      <SheetFooter error={error}>
         <Button size="sm" onClick={onClose}>
           Cancel
         </Button>
         <Button size="sm" tone="positive" onClick={() => void go()} disabled={busy}>
           {busy ? (mode === "install" ? "Installing…" : "Writing…") : mode === "install" ? "Install Skill" : "Add Skill"}
         </Button>
-      </div>
+      </SheetFooter>
     </div>
   );
 }
@@ -273,37 +281,30 @@ function SourceAsk({ name, onGo, onCancel }: { name: string; onGo: (source: stri
     setBusy(false);
   };
   return (
-    <div className="grid gap-4" style={{ padding: 20 }}>
-      <div className="grid gap-1">
-        <div style={{ fontSize: "var(--text-base)", fontWeight: 700, color: "var(--loki-fg)" }}>{`Source for ${name}`}</div>
-        <Meta wrap>Nobody wrote down where {name} came from. Say once; it is remembered.</Meta>
+    <div>
+      <SheetHeader title={`Source for ${name}`} note={`Nobody wrote down where ${name} came from. Say once; it is remembered.`} onClose={onCancel} />
+      <div className="px-5 py-4">
+        <Field
+          size="sm"
+          mono
+          autoFocus
+          value={source}
+          onChange={(e) => setSource(e.target.value)}
+          onKeyDown={(e) => (e.key === "Enter" ? void go() : e.key === "Escape" ? onCancel() : undefined)}
+          placeholder="https://github.com/owner/repo/tree/main/skills/name · owner/repo/path · ~/a/folder"
+          aria-label={`Where ${name} came from`}
+          autoComplete="off"
+          data-form-type="other"
+        />
       </div>
-      <Field
-        size="sm"
-        mono
-        autoFocus
-        value={source}
-        onChange={(e) => setSource(e.target.value)}
-        onKeyDown={(e) => (e.key === "Enter" ? void go() : e.key === "Escape" ? onCancel() : undefined)}
-        placeholder="https://github.com/owner/repo/tree/main/skills/name · owner/repo/path · ~/a/folder"
-        aria-label={`Where ${name} came from`}
-        autoComplete="off"
-        data-form-type="other"
-      />
-      <div className="flex items-center gap-2">
-        {error && (
-          <Meta role="alert" negative wrap>
-            {error}
-          </Meta>
-        )}
-        <span className="flex-1" />
+      <SheetFooter error={error}>
         <Button size="sm" onClick={onCancel}>
           Cancel
         </Button>
         <Button size="sm" tone="positive" onClick={() => void go()} disabled={busy || !source.trim()}>
           {busy ? "Refreshing…" : "Refresh"}
         </Button>
-      </div>
+      </SheetFooter>
     </div>
   );
 }
@@ -330,21 +331,19 @@ function ConfirmRemoveSkill({
     }
   };
   return (
-    <div className="grid gap-4" style={{ padding: 20 }}>
-      <div className="grid gap-2">
-        <div style={{ fontSize: "var(--text-base)", fontWeight: 700, color: "var(--loki-fg)" }}>{`Remove ${skill.name}?`}</div>
-        <div style={{ fontSize: "var(--text-sm)", color: "var(--loki-muted)", lineHeight: 1.5 }}>
-          Removes <span className="loki-mono">{skill.path}</span> from {agentName}'s memory with a git commit.
-        </div>
+    <div>
+      <SheetHeader title={`Remove ${skill.name}?`} onClose={onCancel} />
+      <div className="px-5 py-4 text-sm leading-normal text-loki-muted">
+        Removes <span className="loki-mono">{skill.path}</span> from {agentName}'s memory with a git commit.
       </div>
-      <div className="flex justify-end gap-2">
+      <SheetFooter>
         <Button size="sm" onClick={onCancel}>
           Cancel
         </Button>
         <Button size="sm" tone="negative" disabled={busy} onClick={() => void run()}>
           {busy ? "Removing…" : "Remove Skill"}
         </Button>
-      </div>
+      </SheetFooter>
     </div>
   );
 }

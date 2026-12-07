@@ -1,8 +1,8 @@
 import { useState } from "react";
+import { ChevronDownIcon } from "lucide-react";
 import { harnessOf, type ModelEntry } from "../../../core/models.ts";
 import { ModelChoices, modelName, type PickerView } from "../chat/model-picker";
 import { Button, Popover } from "../components";
-import { Icon } from "../shared/icons";
 
 export function ModelSelect({
   value,
@@ -47,9 +47,16 @@ export function ModelSelect({
       anchor={anchor}
       width={340}
       trigger={
-        <Button size="sm" tone="paper" aria-label={ariaLabel} aria-expanded={open} style={{ maxWidth: 260 }}>
+        <Button
+          size="sm"
+          tone="paper"
+          aria-label={ariaLabel}
+          aria-expanded={open}
+          className="justify-between bg-loki-well px-2 text-xs font-normal hover:bg-loki-hover"
+          style={{ maxWidth: 260 }}
+        >
           <span className="loki-truncate">{label}</span>
-          <Icon name="chevron-down" size={12} />
+          <ChevronDownIcon className="pointer-events-none size-4 text-muted-foreground" aria-hidden />
         </Button>
       }
     >

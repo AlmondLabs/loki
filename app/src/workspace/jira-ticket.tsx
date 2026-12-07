@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from "react";
+import { DiamondIcon } from "lucide-react";
 import type { JiraCardFields, JiraCardTicket, JiraFieldChange, JiraOtherChange } from "../../../core/frame-types.ts";
 import { Button, Chip, Meta, sentence } from "../components";
+import { Glyph } from "../shared/icons";
 import { ago } from "./catch-up-parts";
 import { LinkedText } from "./mail-html";
 
@@ -58,8 +60,8 @@ export function JiraTicketHead({ ticket, touch = false, line, right }: { ticket:
         className="flex min-w-0 items-baseline gap-2 whitespace-nowrap text-xs text-loki-muted"
         style={touch ? { fontSize: "var(--phone-text-meta)" } : undefined}
       >
-        <span className="text-xs font-bold text-loki-mark-jira" aria-label="From Jira">
-          ◆
+        <span className="inline-flex items-center text-loki-mark-jira" aria-label="From Jira">
+          <Glyph icon={DiamondIcon} size={12} />
         </span>
         <span className="loki-mono font-semibold text-loki-fg">{ticket.key}</span>
         {kind && <span className="min-w-0 truncate">· {kind}</span>}

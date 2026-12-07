@@ -143,7 +143,7 @@ function Hero({
         </div>
       )}
       <div className="flex gap-2 mt-3">
-        <Button size="touch" tone="paper" className="gap-2 rounded-lg" onClick={() => mainChat(agentId)}>
+        <Button size="touch" tone="positive" className="gap-2 rounded-lg" onClick={() => mainChat(agentId)}>
           <Icon name="compose" size={18} />
           Message
         </Button>

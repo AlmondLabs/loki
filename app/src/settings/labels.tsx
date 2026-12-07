@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Field } from "../components";
+import { Button, Field, Sheet, SheetFooter, SheetHeader } from "../components";
 import { labelColor, paletteColor } from "../chat/labels";
 import { keyFor } from "../shell/keymap";
 import { LABEL_COLORS, LABEL_MAX, labelName, type LabelView } from "../../../core/labels.ts";
@@ -104,8 +104,8 @@ function LabelRow({ label, list, api, onError }: { label: LabelView; list: Label
               role="radio"
               aria-checked={color === label.color}
               aria-label={`Colour ${color + 1}`}
-              className={`cursor-pointer rounded-full border-0 p-0 ${color === label.color ? "outline-2 outline-loki-fg outline-offset-2" : ""}`}
-              style={{ width: 18, height: 18, background: paletteColor(color) }}
+              className={`size-4 cursor-pointer rounded-sm border-0 p-0 ${color === label.color ? "outline-2 outline-loki-fg outline-offset-2" : ""}`}
+              style={{ background: paletteColor(color) }}
               disabled={busy}
               onClick={() => void run({ name: label.name, color })}
             />
@@ -113,17 +113,20 @@ function LabelRow({ label, list, api, onError }: { label: LabelView; list: Label
         </div>
       )}
       {mode === "remove" && (
-        <div className="flex items-center gap-2">
-          <span className="loki-meta loki-meta--wrap">
+        <Sheet label={`Delete ${label.name}`} onClose={() => setMode("show")} width={420}>
+          <SheetHeader title={`Delete ${label.name}?`} onClose={() => setMode("show")} />
+          <div className="px-5 py-4 text-sm text-loki-muted">
             Take {label.name} off {chats}? The chats stay.
-          </span>
-          <Button size="sm" tone="negative" disabled={busy} onClick={() => void run({ name: label.name, remove: true })}>
-            {busy ? "Deleting…" : "Delete"}
-          </Button>
-          <Button size="sm" onClick={() => setMode("show")}>
-            Cancel
-          </Button>
-        </div>
+          </div>
+          <SheetFooter>
+            <Button size="sm" onClick={() => setMode("show")}>
+              Cancel
+            </Button>
+            <Button size="sm" tone="negative" disabled={busy} onClick={() => void run({ name: label.name, remove: true })}>
+              {busy ? "Deleting…" : "Delete"}
+            </Button>
+          </SheetFooter>
+        </Sheet>
       )}
     </div>
   );

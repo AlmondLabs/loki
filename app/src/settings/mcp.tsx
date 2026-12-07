@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useId, useState } from "react";
-import { Button, Checkbox, Chip, Dot, Field, Row, TextArea, sentence } from "../components";
+import { Button, Checkbox, Chip, Dot, Field, Row, Sheet, SheetFooter, SheetHeader, TextArea, sentence } from "../components";
 import type { McpServerView, McpView } from "../../../core/frame-types.ts";
 import { openExternal } from "../workspace/env";
 import { Block, PopUp, Setting } from "./layout";
@@ -92,8 +92,15 @@ export function Mcp({ api }: { api: McpApi }) {
         ))}
         {view.servers.length === 0 && <Setting label="None yet" help="Add one below: GitHub, Linear, a database, anything that speaks MCP." />}
       </Block>
-      <Block title={editing && editing !== "new" ? `Edit ${editing.entry}` : "Add a server"}>
-        {editing ? (
+      <Block title="Add a server">
+        <Setting label="Local or remote" help="A command loki starts on this computer, or a server's URL.">
+          <Button tone="positive" onClick={() => setEditing("new")}>
+            Add Server…
+          </Button>
+        </Setting>
+      </Block>
+      {editing && (
+        <Sheet label={editing === "new" ? "Add a server" : `Edit ${editing.entry}`} onClose={() => setEditing(null)} width={520} top="8vh" scroll>
           <ServerForm
             key={editing === "new" ? "new" : editing.name}
             server={editing === "new" ? null : editing}
@@ -104,14 +111,8 @@ export function Mcp({ api }: { api: McpApi }) {
               setEditing(null);
             }}
           />
-        ) : (
-          <Setting label="Local or remote" help="A command loki starts on this computer, or a server's URL.">
-            <Button tone="positive" onClick={() => setEditing("new")}>
-              Add Server…
-            </Button>
-          </Setting>
-        )}
-      </Block>
+        </Sheet>
+      )}
     </>
   );
 }
@@ -164,13 +165,8 @@ function ServerRow({
           {s.tools.length > 0 && (
             <div role="group" aria-label={`${s.name} tools`} className="grid gap-1">
               {s.tools.map((t) => (
-                <label key={t.name} className="grid grid-cols-[auto_1fr_auto] items-start gap-2" style={{ cursor: "pointer" }}>
-                  <input
-                    type="checkbox"
-                    checked={t.always_load}
-                    onChange={(e) => toggleAlways(t.name, e.target.checked)}
-                    aria-label={`Always load ${t.name}`}
-                  />
+                <div key={t.name} className="grid grid-cols-[auto_1fr_auto] items-start gap-2">
+                  <Checkbox checked={t.always_load} onChange={(on) => toggleAlways(t.name, on)} aria-label={`Always load ${t.name}`} />
                   <span className="min-w-0">
                     <span className="loki-mono" style={{ fontSize: "var(--text-xs)" }}>
                       {t.name}
@@ -188,7 +184,7 @@ function ServerRow({
                     {t.description && <span className="loki-meta loki-meta--wrap block">{t.description.split("\n")[0]}</span>}
                   </span>
                   <span className="loki-meta">{tokenLabel(t.tokens)}</span>
-                </label>
+                </div>
               ))}
               <span className="loki-meta loki-meta--wrap">Checked: always loaded, skipping the search (keep it to the few used all the time)</span>
             </div>
@@ -200,21 +196,31 @@ function ServerRow({
             <Button size="sm" onClick={onEdit}>
               Edit
             </Button>
-            {confirm ? (
-              <>
-                <Button size="sm" tone="negative" onClick={() => void api.server(s.entry, null).then(apply)}>
-                  Remove {s.entry}
-                </Button>
+            <Button size="sm" onClick={() => setConfirm(true)}>
+              Remove…
+            </Button>
+          </div>
+          {confirm && (
+            <Sheet label={`Remove ${s.entry}`} onClose={() => setConfirm(false)} width={420}>
+              <SheetHeader title={`Remove ${s.entry}?`} onClose={() => setConfirm(false)} />
+              <div className="px-5 py-4 text-sm text-loki-muted">Agents will no longer be able to call tools from {s.entry}.</div>
+              <SheetFooter>
                 <Button size="sm" onClick={() => setConfirm(false)}>
                   Keep
                 </Button>
-              </>
-            ) : (
-              <Button size="sm" onClick={() => setConfirm(true)}>
-                Remove…
-              </Button>
-            )}
-          </div>
+                <Button
+                  size="sm"
+                  tone="negative"
+                  onClick={() => {
+                    setConfirm(false);
+                    void api.server(s.entry, null).then(apply);
+                  }}
+                >
+                  Remove {s.entry}
+                </Button>
+              </SheetFooter>
+            </Sheet>
+          )}
         </div>
       )}
     </div>
@@ -347,51 +353,54 @@ function ServerForm({
   };
 
   return (
-    <div className="grid gap-2" style={{ padding: 12, marginTop: 12, border: "1px solid var(--loki-border)", borderRadius: "var(--radius-xl)" }}>
-      <label htmlFor={`${uid}-name`} className="loki-label">
-        Name
-      </label>
-      <Field
-        id={`${uid}-name`}
-        size="sm"
-        value={form.name}
-        onChange={(e) => set("name", e.target.value)}
-        placeholder="github"
-        autoComplete="off"
-        data-1p-ignore
+    <>
+      <SheetHeader
+        title={server ? `Edit ${server.entry}` : "Add a server"}
+        note={
+          <>
+            Written to <span className="loki-mono">{configPath}</span>, which loki's daemon follows.
+          </>
+        }
+        onClose={() => onDone(null)}
       />
-      <span>
+      <div className="grid gap-2 px-5 py-4">
+        <label htmlFor={`${uid}-name`} className="loki-label">
+          Name
+        </label>
+        <Field
+          id={`${uid}-name`}
+          size="sm"
+          value={form.name}
+          onChange={(e) => set("name", e.target.value)}
+          placeholder="github"
+          autoComplete="off"
+          data-1p-ignore
+        />
+        <span className="loki-label">Kind</span>
         <PopUp
           label="Kind"
+          fullWidth
           options={["local", "remote"] as const}
           value={form.kind}
           onPick={(k) => set("kind", k)}
           labels={{ local: "Local (a Command)", remote: "Remote (a URL)" }}
         />
-      </span>
-      {form.kind === "local" ? <LocalFields uid={uid} form={form} set={set} /> : <RemoteFields uid={uid} form={form} set={set} />}
-      <Checkbox checked={keychain} onChange={setKeychain}>
-        <span className="loki-meta loki-meta--wrap">
-          Keep {form.kind === "local" ? "environment" : "header"} values in this computer's keychain; the file names them instead of holding them
-        </span>
-      </Checkbox>
-      {error && (
-        <div role="alert" className="loki-meta loki-meta--negative loki-meta--wrap">
-          {error}
-        </div>
-      )}
-      <div className="flex gap-2">
-        <Button size="sm" tone="positive" disabled={busy} onClick={() => void save()}>
-          {busy ? "Saving…" : "Save"}
-        </Button>
+        {form.kind === "local" ? <LocalFields uid={uid} form={form} set={set} /> : <RemoteFields uid={uid} form={form} set={set} />}
+        <Checkbox checked={keychain} onChange={setKeychain}>
+          <span className="loki-meta loki-meta--wrap">
+            Keep {form.kind === "local" ? "environment" : "header"} values in this computer's keychain; the file names them instead of holding them
+          </span>
+        </Checkbox>
+      </div>
+      <SheetFooter error={error}>
         <Button size="sm" disabled={busy} onClick={() => onDone(null)}>
           Cancel
         </Button>
-      </div>
-      <div className="loki-meta loki-meta--wrap">
-        Written to <span className="loki-mono">{configPath}</span>, which loki's daemon follows.
-      </div>
-    </div>
+        <Button size="sm" tone="positive" disabled={busy} onClick={() => void save()}>
+          {busy ? "Saving…" : "Save"}
+        </Button>
+      </SheetFooter>
+    </>
   );
 }
 
@@ -416,6 +425,7 @@ function LocalFields({ uid, form, set }: { uid: string; form: Form; set: SetFiel
       </label>
       <TextArea
         id={`${uid}-args`}
+        size="sm"
         mono
         rows={3}
         value={form.args}
@@ -425,7 +435,15 @@ function LocalFields({ uid, form, set }: { uid: string; form: Form; set: SetFiel
       <label htmlFor={`${uid}-env`} className="loki-label">
         Environment, NAME=value a line
       </label>
-      <TextArea id={`${uid}-env`} mono rows={3} value={form.env} onChange={(e) => set("env", e.target.value)} placeholder="GITHUB_PERSONAL_ACCESS_TOKEN=…" />
+      <TextArea
+        id={`${uid}-env`}
+        size="sm"
+        mono
+        rows={3}
+        value={form.env}
+        onChange={(e) => set("env", e.target.value)}
+        placeholder="GITHUB_PERSONAL_ACCESS_TOKEN=…"
+      />
       <label htmlFor={`${uid}-cwd`} className="loki-label">
         Folder (optional)
       </label>
@@ -455,6 +473,7 @@ function RemoteFields({ uid, form, set }: { uid: string; form: Form; set: SetFie
       </label>
       <TextArea
         id={`${uid}-headers`}
+        size="sm"
         mono
         rows={3}
         value={form.headers}

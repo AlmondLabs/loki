@@ -1,8 +1,7 @@
-import { useCallback, useRef, type CSSProperties, type ReactNode } from "react";
+import { useRef, type CSSProperties, type ReactNode } from "react";
 import { useFlip } from "../kit/use-flip";
 import { Button, Sheet } from "../components";
 import { Icon, type IconName } from "./icons";
-import { useHeightVar } from "../shared/use-height-var";
 import { useScrollMemory } from "./session";
 
 export const safeX = (px = "var(--phone-gutter)"): CSSProperties => ({
@@ -23,20 +22,18 @@ export const PHONE_TYPE = {
 export const PHONE_PAGE = "loki-phone-page relative flex-1 min-h-0 flex flex-col";
 export const PHONE_SCROLL = "loki-phone-scroll relative flex-1 min-h-0 overflow-y-auto overscroll-contain";
 export const PHONE_ICON_BTN =
-  "inline-grid place-items-center flex-none min-w-11 min-h-11 p-0 border-0 rounded-lg bg-transparent text-loki-fg cursor-pointer transition active:scale-95 active:not-disabled:bg-loki-hover disabled:opacity-50 disabled:cursor-default";
-export const PHONE_CAPSULE = "flex-none flex items-center rounded-xl border surface shadow-low";
-export const PHONE_CIRCLE =
-  "inline-grid place-items-center flex-none w-11 h-11 p-0 rounded-xl border surface shadow-low text-loki-fg cursor-pointer transition active:scale-95 active:bg-loki-hover";
+  "inline-grid place-items-center flex-none min-w-11 min-h-11 p-0 border-0 rounded-md bg-transparent text-loki-fg cursor-pointer transition active:scale-95 active:not-disabled:bg-loki-hover disabled:opacity-50 disabled:cursor-default";
 export const PHONE_TITLE = "font-bold leading-tight text-loki-fg";
 export const PHONE_META = "text-loki-muted [overflow-wrap:anywhere]";
 export const PHONE_ERROR = "m-0 text-loki-negative [overflow-wrap:anywhere]";
 export const PHONE_EMPTY = "loki-phone-empty grid justify-items-center gap-3 m-0 text-loki-muted text-center";
 export const PHONE_LIST = "list-none m-0 p-0";
 export const PHONE_GROUP = "py-2 border-t border-loki-border";
-export const PHONE_GROUP_TITLE = "m-0 pt-3 pb-1 font-bold text-loki-muted";
+export const PHONE_GROUP_TITLE = "m-0 pt-3 pb-2 border-b border-loki-border font-bold text-loki-muted";
 export const PHONE_GROUP_NOTE = "m-0 pb-4 text-loki-muted";
 export const PHONE_FACT = "flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 min-h-11 py-3";
-export const PHONE_SHEET = "loki-phone-sheet grid border-t surface shadow-sheet grid-cols-[minmax(0,1fr)] gap-3 rounded-t-xl rounded-b-none overflow-y-auto";
+export const PHONE_SHEET =
+  "loki-phone-sheet grid border-t border-loki-border bg-loki-bg [backdrop-filter:none] shadow-sheet grid-cols-[minmax(0,1fr)] gap-3 rounded-t-xl rounded-b-none overflow-y-auto";
 export const PHONE_SOLID_SHEET =
   "loki-phone-sheet grid !border-0 bg-loki-bg [backdrop-filter:none] shadow-sheet grid-cols-[minmax(0,1fr)] gap-0 rounded-t-xl rounded-b-none overflow-y-auto";
 export const PHONE_SHEET_STYLE: CSSProperties = {
@@ -47,15 +44,6 @@ export const PHONE_SOLID_SHEET_STYLE: CSSProperties = {
   ...PHONE_SHEET_STYLE,
   paddingTop: "var(--phone-space-2)",
 };
-
-export function useTopClearance<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  useHeightVar(
-    useCallback(() => ref.current, []),
-    "--phone-top-clearance",
-  );
-  return ref;
-}
 
 export function TopBar({
   left,
@@ -76,15 +64,12 @@ export function TopBar({
   progress?: number | null;
   height?: number;
 }) {
-  const ref = useTopClearance<HTMLElement>();
   return (
     <header
-      ref={ref}
-      className="absolute top-0 inset-x-0 pb-3 pointer-events-none [&>*]:pointer-events-auto"
+      className="flex-none border-b border-loki-border bg-loki-bg"
       style={{
         zIndex: "var(--phone-layer-bar)",
         paddingTop: "var(--phone-safe-top)",
-        background: "linear-gradient(var(--loki-bg) 75%, transparent)",
       }}
     >
       <div
@@ -95,7 +80,7 @@ export function TopBar({
           paddingRight: "calc(var(--phone-space-3) + var(--phone-safe-right))",
         }}
       >
-        {left && <div className={PHONE_CAPSULE}>{left}</div>}
+        {left && <div className="flex flex-none items-center gap-1">{left}</div>}
         <div className={inline ? "flex-1 min-w-0 first:pl-2 flex items-baseline gap-2" : "flex-1 min-w-0 first:pl-2"}>
           <h1 className={`${PHONE_TITLE} m-0 truncate`} style={PHONE_TYPE.emph} data-phone-heading tabIndex={-1}>
             {title}
@@ -113,7 +98,7 @@ export function TopBar({
             </div>
           )}
         </div>
-        {right && <div className={`${PHONE_CAPSULE} gap-1`}>{right}</div>}
+        {right && <div className="flex flex-none items-center gap-1">{right}</div>}
       </div>
       {banner}
       {progress !== null && (
@@ -153,9 +138,8 @@ export function Scroll({
       className={PHONE_SCROLL}
       style={{
         ...safeX(),
-        paddingTop: flush ? "var(--phone-top-clearance)" : "calc(var(--phone-top-clearance) + var(--phone-space-3))",
+        paddingTop: flush ? 0 : "var(--phone-space-3)",
         paddingBottom: "var(--phone-space-6)",
-        scrollPaddingTop: "var(--phone-top-clearance)",
         ...style,
       }}
     >
@@ -187,7 +171,7 @@ export function ConfirmSheet({
   children: ReactNode;
   action: string;
   busyAction?: string;
-  tone?: "negative" | "brass";
+  tone?: "negative" | "positive" | "brass";
   busy?: boolean;
   error?: string | null;
   onConfirm: () => void;
@@ -357,7 +341,7 @@ export function PhoneSheet({
                 {cancelLabel}
               </Button>
             )}
-            <Button size="touch" tone={primary.tone ?? "brass"} disabled={busy || primary.disabled} onClick={primary.onClick} className="justify-center">
+            <Button size="touch" tone={primary.tone ?? "positive"} disabled={busy || primary.disabled} onClick={primary.onClick} className="justify-center">
               {primary.label}
             </Button>
           </div>

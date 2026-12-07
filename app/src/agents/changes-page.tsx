@@ -1,4 +1,4 @@
-import { BrainIcon, HistoryIcon, WrenchIcon } from "lucide-react";
+import { BrainIcon, ClockIcon, FilesIcon, GitCommitHorizontalIcon, HistoryIcon, UserIcon, WrenchIcon } from "lucide-react";
 import type { MemoryCommit } from "../../../core/frame-types.ts";
 import { Chip, Meta, sentence } from "../components";
 import { ago } from "../shared/ago";
@@ -64,35 +64,49 @@ export function CommitView({ commit, reading }: { commit: MemoryCommit; reading:
   const { content, loadingView } = reading;
   const pass = passAuthor(commit.author);
   return (
-    <div className="grid gap-4" style={{ maxWidth: 760 }}>
-      <div className="grid gap-2">
-        <div style={{ fontSize: "var(--text-base)", fontWeight: 600, color: "var(--loki-fg)", lineHeight: 1.4, overflowWrap: "anywhere" }}>
-          {commit.message}
-        </div>
-        <div className="loki-meta loki-meta--wrap flex flex-wrap items-center gap-2">
-          <span className="loki-mono">{commit.sha.slice(0, 8)}</span>
-          {pass ? (
-            <Chip static tag>
-              {sentence(pass)}
-            </Chip>
-          ) : (
-            commit.author && <span>· {commit.author}</span>
+    <div className="grid gap-6">
+      <header className="border-b border-loki-border pb-4">
+        <h2 className="m-0 wrap-anywhere text-2xl font-bold leading-snug text-loki-fg">{commit.message}</h2>
+        <div className="mt-4 grid grid-cols-[112px_minmax(0,1fr)] items-center gap-x-3 gap-y-1 text-xs">
+          <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
+            <GitCommitHorizontalIcon className="size-3.5" aria-hidden />
+            <span>Commit</span>
+          </span>
+          <span className="loki-mono rounded-sm px-1 py-0.5 text-loki-fg">{commit.sha.slice(0, 8)}</span>
+          {(pass || commit.author) && (
+            <>
+              <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
+                <UserIcon className="size-3.5" aria-hidden />
+                <span>Author</span>
+              </span>
+              <span className="inline-flex items-center gap-2 rounded-sm px-1 py-0.5 text-loki-fg">
+                {pass ? (
+                  <Chip static tag>
+                    {sentence(pass)}
+                  </Chip>
+                ) : (
+                  commit.author
+                )}
+              </span>
+            </>
           )}
-          <span title={new Date(commit.at).toLocaleString()}>· {ago(commit.at)}</span>
-          <span>· {filesSaid(commit.files)}</span>
-          {loadingView && <span>· Loading…</span>}
+          <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
+            <ClockIcon className="size-3.5" aria-hidden />
+            <span>Committed</span>
+          </span>
+          <span className="rounded-sm px-1 py-0.5 text-loki-fg" title={new Date(commit.at).toLocaleString()}>
+            {ago(commit.at)}
+          </span>
+          <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
+            <FilesIcon className="size-3.5" aria-hidden />
+            <span>Changed</span>
+          </span>
+          <span className="rounded-sm px-1 py-0.5 text-loki-fg">{loadingView ? `${filesSaid(commit.files)} · Loading…` : filesSaid(commit.files)}</span>
         </div>
-      </div>
+      </header>
       {content === null && !loadingView && <Meta wrap>Nothing to show here</Meta>}
       {content !== null && (
-        <div
-          style={{
-            background: "var(--loki-panel)",
-            border: "1px solid var(--loki-border)",
-            borderRadius: "var(--radius-xl)",
-            padding: 16,
-          }}
-        >
+        <div className="rounded-md border border-loki-border bg-loki-panel px-4 py-3">
           <Diff text={content} />
         </div>
       )}

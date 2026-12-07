@@ -321,11 +321,7 @@ export function ModelChoices({
     content = (
       <>
         {tabs.length > 1 && (
-          <div
-            role="tablist"
-            aria-label="Harness"
-            className={touch ? "flex gap-0.5 rounded-xl bg-loki-well p-0.5" : "flex gap-3 border-b border-loki-border px-1"}
-          >
+          <div role="tablist" aria-label="Harness" className="flex gap-3 border-b border-loki-border px-1">
             {tabs.map((t) => {
               const on = t.id === shown.id;
               return (
@@ -338,24 +334,13 @@ export function ModelChoices({
                   tabIndex={on ? 0 : -1}
                   data-harness={t.id ?? "loki"}
                   {...(on ? { "data-model-item": "" } : {})}
-                  className={
-                    touch
-                      ? `min-w-0 min-h-11 flex-1 cursor-pointer truncate rounded-md border-0 px-2 font-sans text-xs font-semibold ${
-                          on
-                            ? "bg-loki-panel text-loki-fg"
-                            : t.locked
-                              ? "cursor-default bg-transparent text-loki-muted opacity-45"
-                              : "bg-transparent text-loki-muted hover:text-loki-fg"
-                        }`
-                      : `min-w-0 flex-1 cursor-pointer truncate border-0 border-b-2 bg-transparent px-2 py-1 font-sans text-xs transition-colors ${
-                          on
-                            ? "border-loki-fg font-semibold text-loki-fg"
-                            : t.locked
-                              ? "cursor-default border-transparent text-loki-muted opacity-45"
-                              : "border-transparent text-loki-muted hover:text-loki-fg"
-                        }`
-                  }
-                  style={touch ? { minHeight: 26, ...(on ? { boxShadow: "var(--loki-shadow-low)" } : null) } : undefined}
+                  className={`min-w-0 flex-1 cursor-pointer truncate border-0 border-b-2 bg-transparent px-2 py-1 font-sans text-xs transition-colors in-[.loki-phone]:min-h-11 ${
+                    on
+                      ? "border-loki-fg font-semibold text-loki-fg"
+                      : t.locked
+                        ? "cursor-default border-transparent text-loki-muted opacity-45"
+                        : "border-transparent text-loki-muted hover:text-loki-fg"
+                  }`}
                   title={t.locked ? "Stop the turn or answer the prompt to switch harnesses" : undefined}
                   onClick={() => !t.locked && onHarness(t.id)}
                 >
@@ -407,7 +392,7 @@ export function ModelChoices({
                   aria-checked={on}
                   data-choice={effort}
                   data-model-item=""
-                  className={`min-h-6 cursor-pointer rounded-md border px-2 font-sans text-xs text-loki-fg in-[.loki-phone]:min-h-11 in-[.loki-phone]:rounded-full in-[.loki-phone]:px-4 ${
+                  className={`min-h-6 cursor-pointer rounded-md border px-2 font-sans text-xs text-loki-fg in-[.loki-phone]:min-h-11 in-[.loki-phone]:rounded-md in-[.loki-phone]:px-4 ${
                     on ? "border-loki-accent bg-loki-accent-soft font-semibold" : "border-loki-border bg-loki-panel hover:bg-loki-hover"
                   }`}
                   onClick={() => onPick(selectionOf(entry))}
@@ -434,7 +419,7 @@ export function ModelChoices({
             <IconButton
               size={touch ? 36 : 24}
               label="Back to models"
-              className="loki-model-close relative justify-self-start in-[.loki-phone]:rounded-full in-[.loki-phone]:bg-loki-hover in-[.loki-phone]:text-loki-fg"
+              className="loki-model-close relative justify-self-start in-[.loki-phone]:rounded-md in-[.loki-phone]:bg-loki-hover in-[.loki-phone]:text-loki-fg"
               onClick={() => onView("models")}
             >
               <Icon name="back" size={glyph} />
@@ -443,7 +428,7 @@ export function ModelChoices({
             <IconButton
               size={36}
               label="Close"
-              className="loki-model-close relative justify-self-start rounded-full bg-loki-hover text-loki-fg"
+              className="loki-model-close relative justify-self-start rounded-md bg-loki-hover text-loki-fg"
               onClick={onClose}
             >
               <Icon name="close" size={glyph} />

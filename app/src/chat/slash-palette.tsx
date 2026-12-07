@@ -41,24 +41,16 @@ export function SlashPalette({
             onClick={() => onPick(c)}
             style={{ alignItems: "baseline", gap: 8 }}
           >
-            <span
-              style={{
-                fontSize: "var(--text-sm)",
-                color: "var(--loki-fg)",
-                whiteSpace: "nowrap",
-              }}
-            >
+            <span className="text-sm whitespace-nowrap text-loki-fg">
               /{c.id}
-              {c.args && <span style={{ color: "var(--loki-muted)", marginLeft: 4 }}>{c.args}</span>}
+              {c.args && <span className="ml-1 text-loki-muted">{c.args}</span>}
             </span>
             <span className="loki-meta loki-truncate">{sentence(commandText(c))}</span>
-            <span className="loki-meta shrink-0" style={{ marginLeft: "auto" }}>
-              {c.where === "loki" ? "loki" : "agent"}
-            </span>
+            <span className="loki-meta ml-auto shrink-0">{c.where === "loki" ? "loki" : "agent"}</span>
           </Row>
         ))}
         {matches.length === 0 && (
-          <div role="status" className="loki-meta loki-meta--wrap" style={{ padding: 8 }}>
+          <div role="status" className="loki-meta loki-meta--wrap p-2">
             {`No command matches. ${formatKeys("enter")} sends it as a message.`}
           </div>
         )}

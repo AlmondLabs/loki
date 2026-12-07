@@ -17,7 +17,6 @@ import {
 } from "react";
 import { lastInput, prefersReducedMotion } from "../kit/motion";
 import { PaneHeader, type Tab } from "../components";
-import { Icon } from "../shared/icons";
 import { draftKey, useDraft } from "../shared/drafts";
 import { dayLabel, unreadBoundary } from "../shared/thread";
 import { Conversation } from "../chat/conversation";
@@ -26,7 +25,6 @@ import { OpenWorker, OpenChat, type MessageLayout, type TranscriptRow } from "..
 import type { ModelEntry } from "../chat/model-picker";
 import { keyFor, registerActions } from "../shell/keymap";
 import { useThreadRows, type useAttention } from "../../../core/attention/use-attention.ts";
-import { AgentFace } from "./agent-chip";
 import { avatarUrl } from "./env";
 import type { useWorkspace } from "./use-workspace";
 import { useWorkspaceChat } from "./use-workspace-chat";
@@ -39,7 +37,7 @@ import { keyOf, type AttentionItem } from "../../../core/attention/model.ts";
 import { ToolbarGroup, ToolbarTitle } from "../item/toolbar";
 import { ArchiveIcon, FileTextIcon, MailOpenIcon, TagIcon } from "lucide-react";
 import { chatItem } from "../item/item-view";
-import { EMPTY_ROUTE, agentState, paneView, routeTick, tickFor, type CanvasTab, type PaneView, type TickRoute } from "./pane";
+import { EMPTY_ROUTE, paneView, routeTick, tickFor, type CanvasTab, type PaneView, type TickRoute } from "./pane";
 import { isMainChat } from "../../../core/chat-scope.ts";
 
 export const paneTabs = (subagents: readonly SubagentView[] | null | undefined): ReadonlyArray<Tab<CanvasTab>> =>
@@ -135,7 +133,6 @@ export function CanvasPane(props: DeskPaneProps) {
   const threadFocus = useRef<HTMLElement | null>(null);
   useTabFocus(visible, paneRef, threadFocus);
   useSwitchFade(paneRef, scope);
-  const live = agentState({ status: view.status, approval: view.approval, question: view.question });
   const name = title ?? agentName ?? "Chat";
   const links = view.links?.length ? (
     <span className="loki-chat-strips flex min-w-0 flex-wrap items-center gap-2">
@@ -197,34 +194,6 @@ export function CanvasPane(props: DeskPaneProps) {
       <div className="absolute inset-0 flex flex-col bg-loki-bg" ref={paneRef}>
         <PaneHeader
           title={name}
-          subtitle={purpose}
-          lead={<Icon name="desk" size={18} />}
-          aside={
-            <span className="inline-flex min-w-0 items-center gap-2 whitespace-nowrap">
-              <AgentFace name={agentName} src={agentId ? avatarUrl(agentId) : null} size={18} />
-              <span>{agentName ?? "no agent"}</span>
-              {live && (
-                <>
-                  <span className="size-2 flex-none rounded-full bg-loki-positive" aria-hidden />
-                  <span>{live}</span>
-                </>
-              )}
-              {runtime && (
-                <span className="inline-flex min-w-0 items-center gap-2">
-                  <LabelChips labels={chatLabels} list={catchUp.labels.list} onPick={props.onShowLabel} />
-                  <button
-                    type="button"
-                    className="cursor-pointer whitespace-nowrap rounded-md border-0 bg-transparent p-0 text-xs text-loki-muted hover:text-loki-fg focus-visible:outline-2 focus-visible:outline-offset-2"
-                    onClick={() => setLabeling(true)}
-                    title="Label this chat (/label)"
-                  >
-                    {chatLabels.length ? "Edit Labels" : "Add Label"}
-                  </button>
-                </span>
-              )}
-              {links}
-            </span>
-          }
           line={itemLine}
           trailing={toolbarItems}
           tabs={paneTabs(subagents)}

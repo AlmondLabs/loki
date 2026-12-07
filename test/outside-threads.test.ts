@@ -1441,7 +1441,7 @@ describe("a Jira card (plan 2026-11-10-1451, U5)", () => {
   test("its header shows the Jira mark, the key and title, and names the site; its moves link to the ticket", () => {
     const html = itemHeader(JIRA_FACTS, read());
     expect(html).toContain('aria-label="From Jira"');
-    expect(html).toContain("◆");
+    expect(html).toContain("lucide-diamond");
     expect(html).toContain("OPS-7 · Rotate the keys");
     expect(html).toContain('title="The site it came from"');
     expect(html).not.toContain("workspace");

@@ -34,74 +34,71 @@ describe("the phone's Notion surfaces (U1)", () => {
     expect(media).toMatch(/--loki-surface-edge:\s*var\(--loki-control-border\);/);
   });
 
-  test("the tab bar, Search and compose draw from the surface utility, never a blur of their own", () => {
-    expect(readPhone("tab-bar.tsx")).toContain("surface shadow-float");
-    expect(readPhone("home.tsx")).toContain("loki-phone-compose");
-    expect(readPhone("home.tsx")).toContain("surface shadow-float");
+  test("the tab bar is a flush 5-column Notion dock and Search/Home use matte surfaces with zero blur", () => {
+    const tabBar = readPhone("tab-bar.tsx");
+    expect(tabBar).toContain("grid-cols-5 border-t border-loki-border bg-loki-panel");
+    expect(tabBar).toContain('"Search"');
+    const home = readPhone("home.tsx");
+    expect(home).not.toContain("loki-phone-compose");
+    expect(home).toContain('aria-label="New chat"');
     expect(styles).not.toMatch(/loki-phone[^\n]*backdrop-filter:\s*blur\(/);
   });
 
   test("covers U2: bottom sheets and the phone's popover use solid surface cards", () => {
-    expect(readPhone("ui.tsx")).toContain("loki-phone-sheet grid border-t surface");
+    expect(readPhone("ui.tsx")).toContain("loki-phone-sheet grid border-t border-loki-border bg-loki-bg [backdrop-filter:none]");
     expect(ruleOf(styles, '.loki-phone .loki-dock [data-slot="input-group"],\n.loki-phone .loki-popover')).toContain("background: var(--loki-surface);");
   });
 
-  test("covers U2: the sheets that fill the screen stay solid, as full sheets are", () => {
+  test("covers U2: full sheets stay solid as well", () => {
     const ui = readPhone("ui.tsx");
     expect(ui).toContain("PHONE_SOLID_SHEET");
     expect(ui).toContain("bg-loki-bg [backdrop-filter:none]");
   });
 
-  test("covers U3: the top bar floats over its screen on a fade of the ground, with no blur of its own", () => {
+  test("top bars are flush solid Notion headers with zero floating gradients or scroll-under clearance", () => {
     const ui = readPhone("ui.tsx");
-    expect(ui).toContain("absolute top-0 inset-x-0");
-    expect(ui).toContain("linear-gradient(var(--loki-bg) 75%, transparent)");
+    expect(ui).toContain("flex-none border-b border-loki-border bg-loki-bg");
+    expect(ui).not.toContain("absolute top-0 inset-x-0");
+    expect(ui).not.toContain("linear-gradient");
     expect(ui).not.toContain("backdropFilter");
+    expect(ui).not.toContain("PHONE_CAPSULE");
+    expect(ui).not.toContain("PHONE_CIRCLE");
+    expect(ui).not.toContain("useTopClearance");
+    expect(blockOf(tokens, ".loki-phone")).not.toContain("--phone-top-clearance");
   });
 
-  test("covers U3: the bar's back and actions are solid surface capsules drawn from the utility", () => {
-    expect(readPhone("ui.tsx")).toContain('PHONE_CAPSULE = "flex-none flex items-center rounded-xl border surface shadow-low"');
-  });
-
-  test("covers U3: each screen's scroller starts below its own bar, and every page starts with none", () => {
+  test("each phone scroller starts directly below its normal-flow header", () => {
     const ui = readPhone("ui.tsx");
-    expect(ui).toContain('flush ? "var(--phone-top-clearance)" : "calc(var(--phone-top-clearance) + var(--phone-space-3))"');
-    expect(readPhone("flow.tsx")).toContain("calc(var(--phone-top-clearance) + var(--phone-space-1))");
-    expect(blockOf(tokens, ".loki-phone")).toContain("--phone-top-clearance: 0px;");
+    expect(ui).not.toContain("--phone-top-clearance");
+    expect(readPhone("flow.tsx")).not.toContain("--phone-top-clearance");
+    expect(readPhone("flow-card.tsx")).not.toContain("--phone-top-clearance");
+    expect(readPhone("search.tsx")).not.toContain("--phone-top-clearance");
+    expect(readPhone("home.tsx")).not.toContain("useTopClearance");
   });
 
-  test("covers U3: Home's header and Search's bar float the same way, each measuring itself", () => {
+  test("Home's header and Search's bar are flush solid bars with matte search fields", () => {
     const home = readPhone("home.tsx");
     const search = readPhone("search.tsx");
-    expect(home).toContain("<header\n      ref={top}");
-    expect(search).toContain("<header\n        ref={top}");
-    for (const source of [home, search]) expect(source).toContain("const top = useTopClearance<HTMLElement>();");
+    expect(home).toContain("flex-none border-b border-loki-border bg-loki-bg");
+    expect(search).toContain("flex-none flex items-center gap-1 border-b border-loki-border bg-loki-bg");
+    expect(search).toContain("loki-phone-search-field");
+    expect(search).toContain("surface text-loki-muted");
   });
 
-  test("covers U3: Home's menu pill and the search field sit on Notion surfaces", () => {
-    expect(readPhone("home.tsx")).toContain("flex items-center flex-none pr-1 rounded-xl border surface shadow-low");
-    expect(readPhone("search.tsx")).toContain("loki-phone-search-field");
-    expect(readPhone("search.tsx")).toContain("surface text-loki-muted");
-  });
-
-  test("covers U4: the conversation's header floats like a top bar, its links row riding inside it", () => {
+  test("the conversation header is a flush solid bar carrying links and bare icon buttons", () => {
     const screen = readPhone("conversation-screen.tsx");
-    expect(screen).toContain("<header\n      ref={top}");
-    const header = must(/<header\s+ref=\{top\}[\s\S]*?<\/header>/.exec(screen), "the header")[0];
+    expect(screen).toContain("flex-none border-b border-loki-border bg-loki-bg");
+    expect(screen).not.toContain("PHONE_CIRCLE");
+    expect(screen).not.toContain("useTopClearance");
+    const header = must(/<header[\s\S]*?<\/header>/.exec(screen), "the header")[0];
     expect(header).toContain("{links}");
     expect(screen).toMatch(/links=\{\s*view\.links\?\.length \|\| view\.subagents\?\.length \? \(\s*<div className="pt-2 loki-chat-strips">/);
+    expect(screen).toContain("border-0 rounded-md bg-transparent");
   });
 
-  test("covers U4: back and actions are solid surface buttons; the agent's name is bare between them", () => {
-    expect(readPhone("ui.tsx")).toContain("PHONE_CIRCLE");
-    expect(readPhone("ui.tsx")).toContain("border surface shadow-low");
-    const screen = readPhone("conversation-screen.tsx");
-    expect(screen).toContain("border-0 rounded-full bg-transparent");
-  });
-
-  test("covers U4: the thread runs under the header and the dock, padded by both their heights", () => {
+  test("the thread ends above the dock without top scroll-under !important padding", () => {
     const thread = ruleOf(styles, ".loki-phone-convo-body [data-thread-scroll]");
-    expect(thread).toMatch(/padding-top: calc\(var\(--phone-top-clearance\) \+ var\(--phone-space-4\)\) !important;/);
+    expect(thread).not.toContain("padding-top");
     expect(thread).toMatch(/padding-bottom: calc\(var\(--loki-dock-height\) \+ var\(--phone-space-4\)\) !important;/);
     expect(readPhone("conversation-screen.tsx")).toContain("loki-phone-convo-body relative");
   });

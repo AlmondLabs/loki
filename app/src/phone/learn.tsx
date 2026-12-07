@@ -18,7 +18,6 @@ import { navigate, type LearnPage } from "./router";
 import { BackButton, EmptyState, PHONE_LIST, PHONE_TYPE, PageShell } from "./ui";
 
 const LEARN_CARD_CLS = "grid gap-4 p-4 border border-loki-border rounded-xl bg-loki-panel";
-const LEARN_ROW_ACTION = "flex-none self-center min-h-11 px-3 border border-loki-border rounded-lg bg-transparent text-loki-fg font-bold cursor-pointer";
 
 export type DeckPass = ReturnType<typeof useDeckPass>;
 
@@ -221,14 +220,15 @@ function Lessons({
               onClick={() => onOpen(s.agent_id, s.conversation_id)}
               trailing={
                 s.empty && (
-                  <button
-                    type="button"
-                    className={LEARN_ROW_ACTION}
+                  <Button
+                    size="sm"
+                    tone="paper"
+                    className="min-h-11 flex-none self-center font-semibold text-loki-fg"
                     style={{ marginRight: "calc(var(--phone-gutter) + var(--phone-safe-right))" }}
                     onClick={() => onBegin(s.agent_id, s.conversation_id, lessonBrief(s.lead), learnTitle(s.lead.title))}
                   >
-                    Send the brief
-                  </button>
+                    Send the Brief
+                  </Button>
                 )
               }
             />
@@ -244,15 +244,16 @@ function Deleted({ recall, banner, back }: { recall: LearnModel; banner: ReactNo
   const cards = snap?.rejected ?? [];
   const leads = snap?.dismissed_leads ?? [];
   const restoreBtn = (title: string, onRestore: () => void) => (
-    <button
-      type="button"
-      className={LEARN_ROW_ACTION}
+    <Button
+      size="sm"
+      tone="paper"
+      className="min-h-11 flex-none self-center font-semibold text-loki-fg"
       style={{ marginRight: "calc(var(--phone-gutter) + var(--phone-safe-right))" }}
       onClick={onRestore}
       aria-label={`Restore ${title}`}
     >
       Restore
-    </button>
+    </Button>
   );
   return (
     <PageShell left={back} title="Deleted" banner={banner} flush>
@@ -416,8 +417,8 @@ function PhoneCard({
               type="button"
               className={
                 grade >= 3
-                  ? "min-h-13 px-3 border border-phone-affirm rounded-xl bg-phone-affirm text-phone-on-affirm font-bold cursor-pointer grid place-content-center gap-0.5 transition active:scale-95"
-                  : "min-h-13 px-3 border border-loki-border rounded-xl bg-loki-hover text-loki-fg font-bold cursor-pointer grid place-content-center gap-0.5 transition active:scale-95 active:bg-loki-selection"
+                  ? "min-h-13 px-3 border border-phone-affirm rounded-lg bg-phone-affirm text-phone-on-affirm font-bold cursor-pointer grid place-content-center gap-0.5 transition active:scale-95"
+                  : "min-h-13 px-3 border border-loki-border rounded-lg bg-loki-hover text-loki-fg font-bold cursor-pointer grid place-content-center gap-0.5 transition active:scale-95 active:bg-loki-selection"
               }
               aria-label={`${label}, next in ${gaps[grade]}`}
               onClick={() => leave(THROW(grade >= 3 ? 1 : -1), () => onAnswer(grade))}

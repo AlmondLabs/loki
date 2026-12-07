@@ -336,8 +336,8 @@ export function SkeletonRows({ label, rows = 4 }: { label: string; rows?: number
           <li key={`${title}-${preview}`} className="loki-phone-row flex items-center gap-3 min-h-15 w-full py-2" style={safeX()}>
             <span className="loki-phone-skel flex-none w-9 h-9 rounded-full" />
             <span className="flex-1 min-w-0 grid gap-0.5">
-              <span className="loki-phone-skel rounded-lg h-3" style={{ width: `${title}%` }} />
-              <span className="loki-phone-skel rounded-lg h-2.5 mt-1" style={{ width: `${preview}%` }} />
+              <span className="loki-phone-skel rounded-sm h-3" style={{ width: `${title}%` }} />
+              <span className="loki-phone-skel rounded-sm h-2.5 mt-1" style={{ width: `${preview}%` }} />
             </span>
           </li>
         ))}
@@ -352,7 +352,7 @@ export function SkeletonCard({ label, compact = false }: { label: string; compac
       className={
         compact
           ? "pointer-events-none grid gap-3 m-0 p-4 border border-loki-border rounded-xl bg-loki-panel"
-          : "pointer-events-none grid gap-3 m-3 p-4 border border-loki-border rounded-3xl bg-loki-panel"
+          : "pointer-events-none grid gap-3 m-3 p-4 border border-loki-border rounded-xl bg-loki-panel"
       }
       style={{ animation: "loki-word-in 240ms ease-out 300ms both" }}
       role="status"
@@ -361,12 +361,12 @@ export function SkeletonCard({ label, compact = false }: { label: string; compac
       <div aria-hidden className="flex items-center gap-3 mb-2">
         <span className="loki-phone-skel flex-none w-9 h-9 rounded-full" />
         <span className="flex-1 min-w-0 grid gap-0.5">
-          <span className="loki-phone-skel rounded-lg h-3" style={{ width: "46%" }} />
-          <span className="loki-phone-skel rounded-lg h-2.5 mt-1" style={{ width: "68%" }} />
+          <span className="loki-phone-skel rounded-sm h-3" style={{ width: "46%" }} />
+          <span className="loki-phone-skel rounded-sm h-2.5 mt-1" style={{ width: "68%" }} />
         </span>
       </div>
       {[92, 84, 88, 52].map((w) => (
-        <span key={w} aria-hidden className="loki-phone-skel rounded-lg h-3" style={{ width: `${w}%` }} />
+        <span key={w} aria-hidden className="loki-phone-skel rounded-sm h-3" style={{ width: `${w}%` }} />
       ))}
     </div>
   );

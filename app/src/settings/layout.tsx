@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Select as SelectPrimitive } from "@base-ui/react/select";
-import { CheckIcon, ChevronDownIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button, sentence } from "../components";
+import { sentence } from "../components";
 
 export function Fact({ label, value, mono = false }: { label: string; value: React.ReactNode; mono?: boolean }) {
   return (
@@ -95,7 +95,7 @@ export function PopUp<T extends string>({
       <SelectPrimitive.Trigger
         aria-label={label}
         className={cn(
-          "flex h-7 w-fit max-w-full items-center justify-between gap-2 rounded-md border border-loki-border bg-loki-well py-2 pr-2 pl-2 text-sm whitespace-nowrap hover:bg-loki-hover select-none disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+          "flex h-7 w-fit max-w-full items-center justify-between gap-2 rounded-md border border-loki-border bg-loki-well px-2 text-xs whitespace-nowrap hover:bg-loki-hover select-none disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
           fullWidth ? "w-full min-w-0" : "min-w-24",
         )}
       >
@@ -132,14 +132,15 @@ export function Fold({ title, children }: { title: string; children: React.React
   const [open, setOpen] = useState(false);
   return (
     <section className="grid">
-      <div className="flex items-center gap-2">
-        <h4 className="loki-title flex-1" style={{ margin: 0, fontSize: "var(--text-sm)" }}>
-          {title}
-        </h4>
-        <Button size="sm" bare onClick={() => setOpen(!open)} aria-expanded={open}>
-          {open ? "Hide" : "Show"}
-        </Button>
-      </div>
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        className="flex w-full cursor-pointer items-center gap-1 border-b border-loki-border pb-2 text-left"
+      >
+        <ChevronRightIcon aria-hidden className={cn("size-3.5 text-loki-muted transition-transform", open && "rotate-90")} />
+        <span className="loki-title flex-1 text-sm">{title}</span>
+      </button>
       {open && <div className={SETTINGS_BLOCK_CLS}>{children}</div>}
     </section>
   );

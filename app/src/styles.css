@@ -246,10 +246,8 @@ body,
   align-items: center;
   column-gap: 8px;
   padding-right: 12px;
-  background: var(--loki-bg);
-}
-.loki-pane-header:has(.loki-tabs) {
   border-bottom: 1px solid var(--loki-border);
+  background: var(--loki-bg);
 }
 .loki-pane-header:has(> [data-slot="tabs"] > .loki-tabs) {
   grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
@@ -692,9 +690,6 @@ html:has(.loki-phone-shell) body {
   display: block;
   height: var(--phone-nav-clearance, 0px);
 }
-.loki-phone-page:has(> .loki-phone-compose) .loki-phone-scroll::after {
-  height: calc(max(var(--phone-nav-clearance, 0px), var(--phone-safe-bottom)) + 56px + var(--phone-space-3));
-}
 .loki-phone-rail,
 .loki-phone-chips {
   scrollbar-width: none;
@@ -707,7 +702,6 @@ html:has(.loki-phone-shell) body {
   display: none;
 }
 .loki-phone-convo-body [data-thread-scroll] {
-  padding-top: calc(var(--phone-top-clearance) + var(--phone-space-4)) !important;
   padding-bottom: calc(var(--loki-dock-height) + var(--phone-space-4)) !important;
 }
 .loki-phone-card [data-thread-scroll] {
@@ -867,16 +861,16 @@ html[data-nav="fade"]:has(.loki-phone-shell)::view-transition-new(root) {
 .loki-popover.loki-annotate-pill {
   position: fixed;
   padding: 0;
-  border-radius: var(--loki-radius-pill);
+  border-radius: var(--radius-lg);
 }
 .loki-annotate-pill-btn {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 30px;
+  height: 28px;
   padding: 0 12px;
   border: none;
-  border-radius: var(--loki-radius-pill);
+  border-radius: var(--radius-lg);
   background: transparent;
   color: var(--loki-fg);
   font: inherit;

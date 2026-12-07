@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { Button, Field, Sheet } from "../components";
+import { Button, Field, Sheet, SheetFooter, SheetHeader } from "../components";
 import { DESK_NAME_MAX, cleanDeskName } from "../shell/sidebar-model";
 import type { CatchUp, Workspace } from "../shell/types";
 import type { ChatSummary } from "../../../core/frame-types.ts";
@@ -77,8 +77,8 @@ export function RenameChat(props: RenameDeskProps) {
 
   const sheet = (
     <Sheet label="Rename chat" onClose={onClose} width={440} top="18vh">
-      <div className="grid gap-3" style={{ padding: "16px 16px 4px" }}>
-        <div style={{ fontSize: "var(--text-base)", fontWeight: 700, color: "var(--loki-fg)" }}>Rename chat</div>
+      <SheetHeader title="Rename chat" onClose={onClose} />
+      <div className="grid gap-3 px-5 py-4">
         <Field
           ref={fieldRef}
           name="desk-name"
@@ -118,20 +118,15 @@ export function RenameChat(props: RenameDeskProps) {
             onKeyDown={onEnter}
           />
         )}
-        {error && (
-          <div id="loki-rename-error" role="alert" style={{ color: "var(--loki-negative)", fontSize: "var(--text-xs)" }}>
-            {error}
-          </div>
-        )}
       </div>
-      <div className="flex justify-end gap-2" style={{ padding: "12px 16px 16px" }}>
+      <SheetFooter error={error ? <span id="loki-rename-error">{error}</span> : undefined}>
         <Button size="sm" onClick={onClose}>
           Cancel
         </Button>
         <Button size="sm" tone="positive" onClick={() => void save()} disabled={!canSave}>
           {busy ? "Saving…" : "Save"}
         </Button>
-      </div>
+      </SheetFooter>
     </Sheet>
   );
   return typeof document === "undefined" ? sheet : createPortal(sheet, document.body);

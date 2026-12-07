@@ -293,11 +293,10 @@ describe("one detail inset (plan 2026-11-14-2224, U3)", () => {
     expect(out).toContain('class="mx-auto w-full max-w-3xl" style="padding:12px 20px 16px"');
   });
 
-  test("Learn's review deck stays centred, and All Cards starts at the edge", async () => {
+  test("Learn's detail column centers both review and list detail views in max-w-3xl", async () => {
     const { LearnColumn } = await import("../app/src/learn/learn-parts.tsx");
     const column = (view: "review" | "all") => html(createElement(LearnColumn, { view, children: "body" }));
-    expect(column("review")).toContain("margin:0 auto");
-    expect(column("all")).not.toContain("auto");
-    expect(column("all")).toContain("max-width:100%");
+    expect(column("review")).toContain("mx-auto flex w-full max-w-3xl");
+    expect(column("all")).toContain("mx-auto flex w-full max-w-3xl");
   });
 });

@@ -7,7 +7,7 @@ import { Avatar, PhoneRow, RowIcon, RowSection } from "./rows";
 import { cleanQuery } from "../shared/search";
 import { buildIndex, recentPlaceHits, search, type GroupId, type Hit, type SearchSources } from "./search-index";
 import { recentPlaces, recentSearches, scrollMemory, useScrollMemory } from "./session";
-import { EmptyState, PHONE_ICON_BTN, PHONE_LIST, PHONE_PAGE, PHONE_SCROLL, PHONE_TYPE, safeX, useTopClearance } from "./ui";
+import { EmptyState, PHONE_ICON_BTN, PHONE_LIST, PHONE_PAGE, PHONE_SCROLL, PHONE_TYPE, safeX } from "./ui";
 
 const keepFocusInField = (e: PointerEvent) => e.preventDefault();
 
@@ -35,7 +35,6 @@ export function Search({
   const [recent, setRecent] = useState(() => recentSearches.read());
   const [placeHashes, setPlaceHashes] = useState(() => recentPlaces.read());
   const input = useRef<HTMLInputElement>(null);
-  const top = useTopClearance<HTMLElement>();
   const scroller = useRef<HTMLDivElement>(null);
   useState(() => fresh && scrollMemory.save("search", 0));
   useScrollMemory(scroller, "search");
@@ -80,13 +79,11 @@ export function Search({
   return (
     <div className={PHONE_PAGE}>
       <header
-        ref={top}
-        className="absolute top-0 inset-x-0 flex items-center gap-1 pointer-events-none [&>*]:pointer-events-auto"
+        className="flex-none flex items-center gap-1 border-b border-loki-border bg-loki-bg"
         style={{
           zIndex: "var(--phone-layer-bar)",
           padding:
-            "calc(var(--phone-space-2) + var(--phone-safe-top)) calc(var(--phone-space-3) + var(--phone-safe-right)) var(--phone-space-3) calc(var(--phone-space-1) + var(--phone-safe-left))",
-          background: "linear-gradient(var(--loki-bg) 75%, transparent)",
+            "calc(var(--phone-space-2) + var(--phone-safe-top)) calc(var(--phone-space-3) + var(--phone-safe-right)) var(--phone-space-2) calc(var(--phone-space-1) + var(--phone-safe-left))",
         }}
       >
         <button type="button" className={PHONE_ICON_BTN} aria-label={`Back to ${backLabel}`} onClick={onBack}>
@@ -97,7 +94,7 @@ export function Search({
         </h1>
         <form
           role="search"
-          className="loki-phone-search-field flex-1 min-w-0 flex items-center min-h-11 pl-3 border rounded-lg surface text-loki-muted"
+          className="loki-phone-search-field flex-1 min-w-0 flex items-center min-h-11 pl-3 border rounded-md surface text-loki-muted"
           onSubmit={(e) => {
             e.preventDefault();
             remember();
@@ -129,12 +126,12 @@ export function Search({
           {query && (
             <button
               type="button"
-              className="flex-none grid place-items-center w-11 min-h-11 p-0 border-0 rounded-xl bg-transparent text-loki-muted cursor-pointer"
+              className="flex-none grid place-items-center w-11 min-h-11 p-0 border-0 rounded-md bg-transparent text-loki-muted cursor-pointer"
               aria-label="Clear search"
               onPointerDown={keepFocusInField}
               onClick={clear}
             >
-              <Icon name="close" size={16} className="p-0.5 rounded-full bg-loki-border text-loki-fg" />
+              <Icon name="close" size={16} className="p-0.5 rounded-md bg-loki-border text-loki-fg" />
             </button>
           )}
         </form>
@@ -145,11 +142,7 @@ export function Search({
       <p className="sr-only" aria-live="polite">
         {typed ? (found ? `${found} ${found === 1 ? "result" : "results"}` : "No results") : ""}
       </p>
-      <div
-        ref={scroller}
-        className={PHONE_SCROLL}
-        style={{ padding: "var(--phone-top-clearance) 0 var(--phone-space-6)", scrollPaddingTop: "var(--phone-top-clearance)" }}
-      >
+      <div ref={scroller} className={PHONE_SCROLL} style={{ padding: "var(--phone-space-2) 0 var(--phone-space-6)" }}>
         {link === "offline" && (
           <p className={noteCls} style={{ ...safeX(), ...PHONE_TYPE.meta, lineHeight: "var(--phone-leading)" }}>
             The Mac is unreachable. Searching what this phone already loaded.
