@@ -743,17 +743,17 @@ a proposed reply in the box (it edits in its card), and going back to a compacti
 
 ## New chat
 
-Press ⌘N, or **New Chat** in the Chats list's toolbar (an agent's source starts it with that agent): an empty chat shows
-in place of the open one, as Messages opens a new message, and the list leads with a **New Chat** row while it is open. Its
-**To:** line holds the agent (the one you were talking to, or the one whose "+" you pressed): click it for the list of
-agents, or with the caret on it type the start of a name. The folder the chat will work in is at the end of that line
-(the open chat's folder for its own agent, else the agent's most recent); click it for the folder field (recents, typed
-paths with completion, or **Browse…** for the system's folder dialog; the git branch shows when the folder is a
-checkout). The list opens with nothing chosen: Tab goes on and leaves the folder as it was, unless you typed or chose
-one with ↑↓. The chat runs on the agent's usual model. Nothing is created until you send the first message: Esc in the
-empty box, or opening another chat, leaves nothing behind. An untitled chat is named automatically from your first
-message (using a fast model when a direct provider is configured, or a local fallback otherwise), while pre-titled or
-manually renamed chats keep their title.
+Press ⌘N, or **New Chat** in the Chats list's toolbar (an agent's source starts it with that agent): a centered composer
+opens in place of the open chat, and the sidebar leads with a **New Chat** row while it is open. Its bottom bar holds
+the agent picker (the agent you were talking to, or the one whose "+" you pressed: click it for the list of agents, or
+type the start of a name while focused) beside the folder picker (the open chat's folder for its own agent, else the
+agent's most recent; recent folders also appear as quick-pick pills under the composer). Click the folder picker for
+the folder field (recents, typed paths with completion, or **Browse…** for the system's folder dialog; the git branch
+shows when the folder is a checkout). The list opens with nothing chosen: Tab goes on and leaves the folder as it was,
+unless you typed or chose one with ↑↓. The chat runs on the agent's usual model. Nothing is created until you send the
+first message: Esc in the empty box, the Close button, or opening another chat leaves nothing behind. An untitled chat
+is named automatically from your first message (using a fast model when a direct provider is configured, or a local
+fallback otherwise), while pre-titled or manually renamed chats keep their title.
 
 **Change folder.** A chat can move to another folder later: **Change folder…** in the chat's right-click menu in the sidebar opens
 the same folder field, starting on the chat's folder (recents, completion, **Browse…**); **move** needs a folder that

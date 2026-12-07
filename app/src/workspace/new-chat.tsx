@@ -1,8 +1,10 @@
-import { useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactElement } from "react";
+import { ChevronDownIcon, FolderIcon, GitBranchIcon, XIcon } from "lucide-react";
 import { PaneHeader, Popover } from "../components";
-import { Conversation, type ConversationView } from "../chat/conversation";
+import { Composer } from "../item/composer";
+import { ToolbarGroup, ToolbarTitle } from "../item/toolbar";
 import type { Draft } from "../shared/drafts";
-import { ToolbarTitle } from "../item/toolbar";
+import { formatKeys } from "../shell/keymap";
 import { DrawnMenu } from "../shell/menu-items";
 import { type MenuEntry } from "../shell/native-menu";
 import { osWords } from "../shell/os-words";
@@ -12,9 +14,9 @@ import type { Pushes } from "../../../core/frames.ts";
 import { AgentFace } from "./agent-chip";
 import { FolderPicker, folderLabel, useChatHome, useFolderField, type FolderApi, type NewChatAgent } from "./new-workspace";
 
-const UNSENT: ConversationView = { rows: [], status: "idle", blank: true };
 const NO_DRAFT: Draft = { text: "", images: [] };
 const TYPE_AHEAD_MS = 700;
+const QUICK_FOLDERS_MAX = 4;
 
 export interface NewChatProps {
   agents: NewChatAgent[];
@@ -49,11 +51,27 @@ export function NewChat({
   const where = useChatHome(agents, agentId, macs, requirements);
   const field = useFolderField({ folders, agentId, currentAgentId, currentConversationKey, home: where.remote?.mac_id });
   const [draft, setDraft] = useState<Draft>(NO_DRAFT);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [folderOpen, setFolderOpen] = useState(false);
+  const typed = useRef({ text: "", at: 0 });
   const starting = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
+  const boxRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (focusTick <= 0) return;
+    const t = setTimeout(() => boxRef.current?.focus(), 0);
+    return () => clearTimeout(t);
+  }, [focusTick]);
+
+  const focusBox = () => boxRef.current?.focus();
   const folder = field.folder.trim();
   const badFolder = folder && field.status?.ok === false ? (field.status.reason ?? "that folder cannot be used") : null;
+  const lives = where.remote?.name ?? null;
+  const folderFailed = !!folder && field.status?.ok === false;
+  const branch = !folderFailed && field.status?.ok ? field.status.branch : null;
+  const lacks = where.lacks.length > 0 ? `${where.remote ? where.remote.name : osWords().Machine} needs ${where.lacks.join("; ")}` : null;
+
   const send = (text: string, images: Attachment[] = []) => {
     if (!agentId || starting.current) return;
     if (badFolder) {
@@ -69,11 +87,72 @@ export function NewChat({
     });
   };
 
-  const boxRef = useRef<HTMLTextAreaElement>(null);
-  const lacks = where.lacks.length > 0 ? `${where.remote ? where.remote.name : osWords().Machine} needs ${where.lacks.join("; ")}` : null;
+  const pickAgent = (id: string) => {
+    setPicked(id);
+    focusBox();
+  };
+
+  const typeAhead = (e: KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      return e.currentTarget.click();
+    }
+    if (e.key.length !== 1 || e.key === " " || e.metaKey || e.ctrlKey || e.altKey) return;
+    const now = e.timeStamp;
+    const text = (now - typed.current.at < TYPE_AHEAD_MS ? typed.current.text : "") + e.key.toLowerCase();
+    typed.current = { text, at: now };
+    const hit = agents.find((a) => a.name.toLowerCase().startsWith(text));
+    if (hit && hit.id !== agent?.id) pickAgent(hit.id);
+    e.preventDefault();
+  };
+
+  const entries: MenuEntry[] = agents.map((a) => ({
+    type: "item",
+    id: a.id,
+    label: a.name,
+    checked: a.id === agent?.id,
+    run: () => pickAgent(a.id),
+  }));
+
+  const agentButton = (
+    <button
+      type="button"
+      className="inline-flex h-7 cursor-default items-center gap-1 rounded-md border border-transparent bg-transparent px-2 font-sans text-xs font-semibold text-loki-fg hover:bg-loki-hover disabled:opacity-50"
+      aria-haspopup="menu"
+      title="Choose Agent"
+      disabled={agents.length === 0}
+      onKeyDown={typeAhead}
+    >
+      {agent && <AgentFace name={agent.name} src={avatar(agent.id)} size={16} />}
+      <span>{agent?.name ?? "No Agents"}</span>
+      <ChevronDownIcon className="size-3.5 text-loki-muted" aria-hidden />
+    </button>
+  );
+
+  const folderButton = (
+    <button
+      type="button"
+      className="inline-flex h-7 max-w-64 cursor-default items-center gap-1 rounded-md border border-transparent bg-transparent px-2 font-sans text-xs text-loki-muted hover:bg-loki-hover hover:text-loki-fg data-[failed]:text-loki-negative"
+      data-failed={folderFailed || undefined}
+      title={folder ? `Folder: ${folder}${lives ? `, on ${lives}` : ""}` : "Choose Folder"}
+    >
+      <FolderIcon className="size-3.5 flex-none" aria-hidden />
+      <span className="truncate">{folder ? folderLabel(folder) : "Choose Folder…"}</span>
+      {branch && (
+        <span className="inline-flex min-w-0 items-center gap-1 text-loki-muted">
+          <GitBranchIcon className="size-3 flex-none" aria-hidden />
+          <span className="truncate">{branch}</span>
+        </span>
+      )}
+      {lives && <span className="flex-none">{`· ${lives}`}</span>}
+      <ChevronDownIcon className="size-3.5 flex-none text-loki-muted" aria-hidden />
+    </button>
+  );
+
+  const quickFolders = field.options.slice(0, QUICK_FOLDERS_MAX);
 
   return (
-    <div className="loki-new-chat absolute inset-0 flex flex-col bg-loki-bg">
+    <div className="absolute inset-0 flex flex-col bg-loki-bg">
       <PaneHeader
         title="New Chat"
         line={
@@ -89,127 +168,85 @@ export function NewChat({
             titleAs="h1"
           />
         }
-        subtitle={
-          <ToLine
-            agents={agents}
-            avatar={avatar}
-            agent={agent}
-            onPick={(id) => {
-              setPicked(id);
-              boxRef.current?.focus();
-            }}
-            field={field}
-            lives={where.remote?.name ?? null}
-            onDone={() => boxRef.current?.focus()}
+        trailing={
+          <ToolbarGroup
+            label="New chat actions"
+            moves={[{ label: "Close", icon: <XIcon aria-hidden />, title: `Close (${formatKeys("escape")})`, run: onClose }]}
           />
         }
       />
-      <div className="relative min-h-0 flex-1">
-        <div className="loki-canvas-pane-messages absolute inset-0 flex flex-col" role="region" aria-label="New chat">
-          <Conversation
-            view={UNSENT}
-            actions={{ onSend: send }}
-            agentName={agent?.name ?? null}
-            inputRef={boxRef}
-            draft={{ value: draft, onChange: setDraft }}
-            focusTick={focusTick}
-            onEscapeEmpty={onClose}
-            dim={false}
-            notice={
-              (error ?? lacks) && (
-                <div className="loki-meta loki-meta--negative loki-meta--wrap mx-auto w-full max-w-3xl pb-2" role="status">
-                  {error ?? lacks}
-                </div>
-              )
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center overflow-y-auto px-5 pt-6 pb-12" role="region" aria-label="New chat">
+        <div className="flex w-full max-w-3xl flex-col gap-5">
+          <div className="flex flex-col items-center gap-3 text-center">
+            {agent && <AgentFace name={agent.name} src={avatar(agent.id)} size={36} />}
+            <h2 className="m-0 text-2xl font-bold text-loki-fg">{agent ? `How can ${agent.name} help?` : "No agents available"}</h2>
+          </div>
+
+          <Composer
+            ref={boxRef}
+            tall
+            value={draft.text}
+            onChange={(text) => setDraft((d) => ({ ...d, text }))}
+            images={draft.images}
+            onImages={(images) => setDraft((d) => ({ ...d, images }))}
+            onSubmit={() => send(draft.text, draft.images)}
+            onEscape={() => {
+              boxRef.current?.blur();
+              if (!draft.text.trim() && draft.images.length === 0) onClose();
+            }}
+            placeholder={agent ? `Message ${agent.name}` : "Message the agent"}
+            canSend={!!agentId && (!!draft.text.trim() || draft.images.length > 0)}
+            sendLabel="Send"
+            tools={
+              <>
+                <DrawnMenu label="Agents" entries={entries} open={menuOpen} onOpenChange={setMenuOpen} trigger={agentButton} anchor="left" width={220} />
+                <FolderPopover
+                  field={field}
+                  agentName={agent?.name ?? null}
+                  open={folderOpen}
+                  onOpenChange={setFolderOpen}
+                  onChosen={focusBox}
+                  trigger={folderButton}
+                />
+              </>
             }
           />
+
+          {(error ?? lacks) && (
+            <div className="loki-meta loki-meta--negative loki-meta--wrap text-center" role="status">
+              {error ?? lacks}
+            </div>
+          )}
+
+          {quickFolders.length > 0 && (
+            <div className="flex flex-wrap items-center justify-center gap-2" aria-label="Recent folders">
+              {quickFolders.map((o) => {
+                const active = o.path === folder;
+                return (
+                  <button
+                    key={o.path}
+                    type="button"
+                    aria-pressed={active}
+                    title={o.path}
+                    onClick={() => {
+                      field.choose(o.path);
+                      focusBox();
+                    }}
+                    className={`inline-flex cursor-default items-center gap-1 rounded-md border px-2 py-1 font-sans text-xs transition-colors ${
+                      active
+                        ? "border-loki-control-border bg-loki-panel text-loki-fg"
+                        : "border-loki-border bg-loki-bg text-loki-muted hover:bg-loki-hover hover:text-loki-fg"
+                    }`}
+                  >
+                    <FolderIcon className="size-3 flex-none" aria-hidden />
+                    <span className="truncate">{folderLabel(o.path)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
-    </div>
-  );
-}
-
-function ToLine({
-  agents,
-  avatar,
-  agent,
-  onPick,
-  field,
-  lives,
-  onDone,
-}: {
-  agents: NewChatAgent[];
-  avatar: (agentId: string) => string | null;
-  agent: NewChatAgent | null;
-  onPick: (agentId: string) => void;
-  field: ReturnType<typeof useFolderField>;
-  lives: string | null;
-  onDone: () => void;
-}) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [folderOpen, setFolderOpen] = useState(false);
-  const typed = useRef({ text: "", at: 0 });
-  const entries: MenuEntry[] = agents.map((a) => ({ type: "item", id: a.id, label: a.name, checked: a.id === agent?.id, run: () => onPick(a.id) }));
-
-  const typeAhead = (e: KeyboardEvent<HTMLButtonElement>) => {
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      return e.currentTarget.click();
-    }
-    if (e.key.length !== 1 || e.key === " " || e.metaKey || e.ctrlKey || e.altKey) return;
-    const now = e.timeStamp;
-    const text = (now - typed.current.at < TYPE_AHEAD_MS ? typed.current.text : "") + e.key.toLowerCase();
-    typed.current = { text, at: now };
-    const hit = agents.find((a) => a.name.toLowerCase().startsWith(text));
-    if (hit && hit.id !== agent?.id) onPick(hit.id);
-    e.preventDefault();
-  };
-
-  const token = (
-    <button
-      type="button"
-      className="inline-flex h-6 cursor-default items-center gap-2 rounded-md border border-transparent bg-transparent pr-2 pl-1 font-inherit font-semibold text-loki-fg hover:bg-loki-hover"
-      aria-haspopup="menu"
-      aria-describedby="loki-new-chat-to"
-      title="Choose Agent"
-      disabled={agents.length === 0}
-      onKeyDown={typeAhead}
-    >
-      {agent && <AgentFace name={agent.name} src={avatar(agent.id)} size={16} />}
-      <span>{agent?.name ?? "No Agents"}</span>
-    </button>
-  );
-  const folder = field.folder.trim();
-  const folderFailed = !!folder && field.status?.ok === false;
-  return (
-    <div className="flex min-h-9 items-center gap-2 border-b border-loki-border bg-loki-bg pr-3 pl-4 text-sm text-loki-fg">
-      <span className="text-loki-muted" id="loki-new-chat-to">
-        To:
-      </span>
-      <span className="relative inline-flex">
-        <DrawnMenu label="Agents" entries={entries} open={menuOpen} onOpenChange={setMenuOpen} trigger={token} anchor="left" width={220} />
-      </span>
-      <span className="flex-1" />
-      <span className="relative inline-flex">
-        <FolderPopover
-          field={field}
-          agentName={agent?.name ?? null}
-          open={folderOpen}
-          onOpenChange={setFolderOpen}
-          onChosen={onDone}
-          trigger={
-            <button
-              type="button"
-              className="h-6 max-w-70 cursor-default truncate rounded-md border border-transparent bg-transparent px-2 font-inherit text-xs text-loki-muted hover:bg-loki-hover hover:text-loki-fg data-[failed]:text-loki-negative"
-              data-failed={folderFailed || undefined}
-              title={folder ? `Folder: ${folder}${lives ? `, on ${lives}` : ""}` : "Choose Folder"}
-            >
-              {folder ? folderLabel(folder) : "Choose Folder…"}
-              {lives ? ` · ${lives}` : ""}
-            </button>
-          }
-        />
-      </span>
     </div>
   );
 }
@@ -237,7 +274,7 @@ function FolderPopover({
       onOpenChange={onOpenChange}
       role="dialog"
       aria-label="Folder for the new chat"
-      anchor="right"
+      anchor="left"
       width={440}
       initialFocus={() => {
         input.current?.select();

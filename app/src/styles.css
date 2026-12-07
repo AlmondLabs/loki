@@ -280,18 +280,6 @@ body,
   padding: 0 8px;
   font-size: var(--text-xs);
 }
-.loki-new-chat > .loki-pane-header {
-  position: relative;
-  z-index: 2;
-  grid-template-areas: "line tabs tools" "sub sub sub";
-  padding-right: 0;
-  background: var(--loki-bg);
-}
-.loki-new-chat [data-pane-sub] {
-  padding: 0;
-  white-space: normal;
-  overflow: visible;
-}
 .loki-pane-header:has(.loki-tabs),
 .loki-pane-header:has(.loki-toolbar-title) {
   position: relative;
