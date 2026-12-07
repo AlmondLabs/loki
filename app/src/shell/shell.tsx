@@ -76,7 +76,7 @@ import { agentsHasList, agentsSelection, useAgentsSelection } from "../agents/se
 import { SETTINGS_PAGE_KEY } from "../settings/pages";
 import type { Runtime } from "./types";
 import { effortLabel, modelName } from "../chat/model-picker";
-import { harnessOf, type ModelSelection } from "../../../core/models.ts";
+import { harnessOf, type AppliedModel, type ModelSelection } from "../../../core/models.ts";
 import { useShellAttention } from "./use-shell-attention";
 import { useLaneFollower } from "../shared/lane-follower";
 import { MODELS_CHANGED_KEY, openSettingsWindow, SETTINGS_WINDOW } from "./open-settings";
@@ -231,12 +231,42 @@ export function Shell() {
     setSegment("agents");
     agentsSelection.setCreating(true);
   };
+  const defaultModelFor = (agentId: string): AppliedModel | null => {
+    const top = desk.models.usual[agentId]?.at(0);
+    if (top) return { handle: top.handle, reasoning_effort: top.reasoning_effort };
+    const mainScope = scopeFor(MAIN_CHAT_ID, agentId);
+    const handle = desk.modelOf(mainScope);
+    return handle ? { handle, reasoning_effort: desk.reasoningEffortOf(mainScope) } : null;
+  };
   const queueFirst = useFirstMessage(desk.scope, desk.connection, (m) =>
     catchUp.send(m.runtime, m.text, m.images, { desk: null, labels: null, origin: "chats" }),
   );
-  const startChat = async ({ agentId, folder, home, text, images }: { agentId: string; folder: string; home?: string; text: string; images: Attachment[] }) => {
+  const startChat = async ({
+    agentId,
+    folder,
+    home,
+    text,
+    images,
+    model,
+  }: {
+    agentId: string;
+    folder: string;
+    home?: string;
+    text: string;
+    images: Attachment[];
+    model?: ModelSelection | null;
+  }) => {
     const rt = await catchUp.createDesk(agentId, folder, "", home);
-    queueFirst({ scope: scopeFor(rt.conversation_id, rt.agent_id), runtime: rt, text, images });
+    const scope = scopeFor(rt.conversation_id, rt.agent_id);
+    if (model) {
+      const { applied, error } = await catchUp.updateModel(rt, model);
+      if (error || !applied) notice(`model: ${error ?? "the daemon did not return the applied model"}`);
+      else {
+        desk.setDeskModel(scope, applied.handle, applied.reasoning_effort);
+        desk.models.used(applied.handle);
+      }
+    }
+    queueFirst({ scope, runtime: rt, text, images });
     openChat(rt.agent_id, rt.conversation_id, { chat: true });
   };
 
@@ -575,7 +605,16 @@ export function Shell() {
       "chat.find": () => chatKey("chat.find", () => setFindChat((n) => n + 1)),
       "chat.allow": () => setDecideChat((d) => ({ n: d.n + 1, behavior: "allow" })),
       "chat.deny": () => setDecideChat((d) => ({ n: d.n + 1, behavior: "deny" })),
-      "chat.model": () => chatKey("chat.model", () => setModelPickerTick((n) => n + 1)),
+      "chat.model": () => {
+        if (drafting) {
+          if (catchUp.agents.length > 0) {
+            loadModels();
+            openSearch("models");
+          }
+          return;
+        }
+        chatKey("chat.model", () => setModelPickerTick((n) => n + 1));
+      },
       "chat.mode": () => chatKey("chat.mode", () => setModeMenuTick((n) => n + 1)),
       "chat.suggestions": () => chatKey("chat.suggestions", () => setSuggestionsTick((n) => n + 1)),
       "worker.toggle": () => {
@@ -801,6 +840,10 @@ export function Shell() {
                   folders={desk.attention.folders}
                   macs={desk.macs.view}
                   requirements={desk.attention.requirements}
+                  models={modelList}
+                  onLoadModels={loadModels}
+                  usualModels={desk.models.usual}
+                  defaultModel={defaultModelFor}
                   onStart={startChat}
                   onClose={() => setNewChat(null)}
                   focusTick={newChat.n + focusChat}

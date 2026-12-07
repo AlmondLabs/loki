@@ -8,13 +8,18 @@ import { formatKeys } from "../shell/keymap";
 import { DrawnMenu } from "../shell/menu-items";
 import { type MenuEntry } from "../shell/native-menu";
 import { osWords } from "../shell/os-words";
+import { ModelPill, effortEntriesFor, modelName, type ModelEntry } from "../chat/model-picker";
+import type { UsualChoice } from "../chat/model-switcher";
+import { openCommandCenter, useShareModels } from "../shell/command-center";
 import type { Attachment } from "../../../core/attention/content.ts";
 import { messageOf } from "../../../core/errors.ts";
 import type { Pushes } from "../../../core/frames.ts";
+import type { ModelSelection } from "../../../core/models.ts";
 import { AgentFace } from "./agent-chip";
 import { FolderPicker, folderLabel, useChatHome, useFolderField, type FolderApi, type NewChatAgent } from "./new-workspace";
 
 const NO_DRAFT: Draft = { text: "", images: [] };
+const NO_USUAL: readonly UsualChoice[] = [];
 const TYPE_AHEAD_MS = 700;
 const QUICK_FOLDERS_MAX = 4;
 
@@ -27,7 +32,11 @@ export interface NewChatProps {
   folders: FolderApi;
   macs?: Pushes["peers"] | null;
   requirements?: (agentId: string, home?: string) => Promise<string[]>;
-  onStart: (start: { agentId: string; folder: string; home?: string; text: string; images: Attachment[] }) => Promise<void>;
+  models?: ModelEntry[] | null;
+  onLoadModels?: () => void;
+  usualModels?: Partial<Record<string, readonly UsualChoice[]>>;
+  defaultModel?: (agentId: string) => UsualChoice | null;
+  onStart: (start: { agentId: string; folder: string; home?: string; text: string; images: Attachment[]; model?: ModelSelection | null }) => Promise<void>;
   onClose: () => void;
   focusTick: number;
 }
@@ -41,11 +50,16 @@ export function NewChat({
   folders,
   macs,
   requirements,
+  models,
+  onLoadModels,
+  usualModels,
+  defaultModel,
   onStart,
   onClose,
   focusTick,
 }: NewChatProps) {
   const [picked, setPicked] = useState<string | null>(defaultAgentId);
+  const [pickedModel, setPickedModel] = useState<ModelSelection | null>(null);
   const agent = agents.find((a) => a.id === picked) ?? agents.at(0) ?? null;
   const agentId = agent?.id ?? null;
   const where = useChatHome(agents, agentId, macs, requirements);
@@ -64,7 +78,39 @@ export function NewChat({
     return () => clearTimeout(t);
   }, [focusTick]);
 
+  const hasModelPicker = !!agentId && (models !== undefined || !!onLoadModels);
+  const agentUsual = (agentId ? usualModels?.[agentId] : undefined) ?? NO_USUAL;
+  const inheritedModel = agentId ? (defaultModel?.(agentId) ?? agentUsual.at(0) ?? null) : null;
+  const modelHandle = pickedModel?.handle ?? inheritedModel?.handle ?? null;
+  const modelEffort = pickedModel ? (pickedModel.reasoning_effort ?? null) : (inheritedModel?.reasoning_effort ?? null);
+  const shownEffort = effortEntriesFor(models ?? [], modelHandle).length > 1 ? modelEffort : null;
+
+  useEffect(() => {
+    if (hasModelPicker) onLoadModels?.();
+  }, [hasModelPicker, onLoadModels]);
+
+  useShareModels(
+    hasModelPicker
+      ? {
+          entries: models ?? null,
+          current: modelHandle,
+          currentEffort: modelEffort,
+          busy: false,
+          usual: agentUsual,
+          agentName: agent?.name ?? null,
+          pick: (selection) => {
+            setPickedModel(selection);
+            setTimeout(() => boxRef.current?.focus(), 0);
+          },
+        }
+      : null,
+  );
+
   const focusBox = () => boxRef.current?.focus();
+  const openModelPicker = () => {
+    onLoadModels?.();
+    openCommandCenter("models");
+  };
   const folder = field.folder.trim();
   const badFolder = folder && field.status?.ok === false ? (field.status.reason ?? "that folder cannot be used") : null;
   const lives = where.remote?.name ?? null;
@@ -80,7 +126,7 @@ export function NewChat({
     }
     starting.current = true;
     setError(null);
-    onStart({ agentId, folder, home: where.home, text, images }).catch((err: unknown) => {
+    onStart({ agentId, folder, home: where.home, text, images, ...(pickedModel ? { model: pickedModel } : {}) }).catch((err: unknown) => {
       setDraft({ text, images });
       setError(messageOf(err));
       starting.current = false;
@@ -132,7 +178,7 @@ export function NewChat({
   const folderButton = (
     <button
       type="button"
-      className="inline-flex h-7 max-w-64 cursor-default items-center gap-1 rounded-md border border-transparent bg-transparent px-2 font-sans text-xs text-loki-muted hover:bg-loki-hover hover:text-loki-fg data-[failed]:text-loki-negative"
+      className="inline-flex h-7 min-w-0 max-w-64 cursor-default items-center gap-1 rounded-md border border-transparent bg-transparent px-2 font-sans text-xs text-loki-muted hover:bg-loki-hover hover:text-loki-fg data-[failed]:text-loki-negative"
       data-failed={folderFailed || undefined}
       title={folder ? `Folder: ${folder}${lives ? `, on ${lives}` : ""}` : "Choose Folder"}
     >
@@ -209,6 +255,11 @@ export function NewChat({
                   trigger={folderButton}
                 />
               </>
+            }
+            endTools={
+              hasModelPicker ? (
+                <ModelPill name={modelName(models ?? null, modelHandle)} effort={shownEffort} open={false} onClick={openModelPicker} />
+              ) : undefined
             }
           />
 

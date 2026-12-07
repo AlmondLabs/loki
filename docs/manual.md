@@ -750,8 +750,9 @@ type the start of a name while focused) beside the folder picker (the open chat'
 agent's most recent; recent folders also appear as quick-pick pills under the composer). Click the folder picker for
 the folder field (recents, typed paths with completion, or **Browse…** for the system's folder dialog; the git branch
 shows when the folder is a checkout). The list opens with nothing chosen: Tab goes on and leaves the folder as it was,
-unless you typed or chose one with ↑↓. The chat runs on the agent's usual model. Nothing is created until you send the
-first message: Esc in the empty box, the Close button, or opening another chat leaves nothing behind. An untitled chat
+unless you typed or chose one with ↑↓. The right side of the composer bar shows the model picker, starting on the
+agent's usual or default model; click it or press ⌘⇧M to choose any model, harness, or reasoning effort before sending.
+Nothing is created until you send the first message: Esc in the empty box, the Close button, or opening another chat leaves nothing behind. An untitled chat
 is named automatically from your first message (using a fast model when a direct provider is configured, or a local
 fallback otherwise), while pre-titled or manually renamed chats keep their title.
 
