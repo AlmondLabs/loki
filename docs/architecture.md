@@ -324,8 +324,12 @@ every chat gets, the chats, then the mods.
     the agent reports (`session/update`) becomes chat events and, as each message completes, `pi.user`,
     `pi.assistant`, `pi.tool-result` and `pi.compaction` entries in the chat's own store, written without pi
     (`AgentStore.appendEntries`), so the projection, the Flow, history and the passes read it as any chat; its reported
-    usage (including `thoughtTokens` and running USD cost) goes into `pi.usage` for the ledger. Its permission requests
-    are `Approvals.ask` cards. The agent's persona,
+    usage (including `thoughtTokens` and running USD cost) goes into `pi.usage` for the ledger. Harness-specific wire
+    quirks (`_meta.claudeCode`, `_meta["_claude/model"]`, Antigravity capability normalization, and `mcp_<server>_<tool>`
+    to `mcp__<server>__<tool>` normalization) live behind one adapter boundary (`daemon/acp/adapter.ts`). Its permission
+    requests are filtered on loki's side by `shouldAutoAllow` (`NEVER_ASK`, read-only `allowedTools`, `unrestricted` mode,
+    and `Approvals.isAlways`) before raising `Approvals.ask` cards, with a local `Always Allow` fallback when an ACP
+    agent does not offer `allow_always`. The agent's persona,
     memory and skills go in its system prompt (`prompt.ts`). loki's own tools reach the session through `loki-tools.ts`
     (plan 044): one MCP endpoint on a random loopback port for the whole daemon, with a key per chat, kept in memory,
     that names the chat, running the same tool bodies as on pi-durable (`ChatTool`, `daemon/chat-tools.ts`); every

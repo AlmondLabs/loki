@@ -1,6 +1,7 @@
 import type { Context } from "@earendil-works/chord/context";
 import { AgentDoc as PiAgentDoc, defineExtension, hook, ToolTask, type Extension, type HookApi } from "@earendil-works/pi-durable";
 import { readJsonList, writeJsonAtomic } from "../mod/json-file.ts";
+import { canonicalToolName } from "../core/harness.ts";
 import { NEVER_ALWAYS_TOOLS, type ChatEvent } from "../core/attention/model.ts";
 import { readOnlyRefusal, type ReadOnlyFolders } from "./read-only-gate.ts";
 import { AgentInfoDoc, ChatDoc, type ChatInfo } from "./kernel/index.ts";
@@ -11,7 +12,7 @@ import { CODING_TOOL_KINDS, type ToolKind } from "./tool-kinds.ts";
 
 export type { ToolKind } from "./tool-kinds.ts";
 
-const NEVER_ASK = new Set([
+export const NEVER_ASK = new Set([
   "plan",
   "user_ask",
   "chat_list",
@@ -50,6 +51,8 @@ function callKind(name: string, args: Record<string, unknown>): ToolKind | undef
 
 const scriptCode = (args: Record<string, unknown>): string => (typeof args.code === "string" ? args.code : "");
 
+const isNeverAlways = (name: string): boolean => NEVER_ALWAYS_TOOLS.has(name) || NEVER_ALWAYS_TOOLS.has(canonicalToolName(name));
+
 // oxlint-disable-next-line typescript/consistent-type-definitions -- a tool task's result must be a JsonValue, and an interface with an optional field cannot extend JsonObject
 type Decision = { allow: boolean; message?: string; always?: boolean; option_id?: string };
 interface Pending {
@@ -83,7 +86,7 @@ export class Approvals {
     this.scriptMayCall = opts.scriptMayCall;
     this.alwaysPath = opts.alwaysPath ?? null;
     const stored = this.alwaysPath ? readAlways(this.alwaysPath) : [];
-    this.alwaysAllowed = new Set(stored.filter((name) => !NEVER_ALWAYS_TOOLS.has(name)));
+    this.alwaysAllowed = new Set(stored.filter((name) => !isNeverAlways(name)));
     this.kindOfTool = opts.kindOfTool ?? ((name) => kindOf(name));
   }
 
@@ -103,12 +106,16 @@ export class Approvals {
     return true;
   }
 
+  isAlways(toolName: string): boolean {
+    return this.alwaysAllowed.has(toolName);
+  }
+
   always(): string[] {
     return [...this.alwaysAllowed].sort();
   }
 
   setAlways(toolName: string, on: boolean): string[] {
-    if (on && NEVER_ALWAYS_TOOLS.has(toolName)) return this.always();
+    if (on && isNeverAlways(toolName)) return this.always();
     if (on) this.alwaysAllowed.add(toolName);
     else this.alwaysAllowed.delete(toolName);
     this.saveAlways();

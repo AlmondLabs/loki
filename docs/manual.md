@@ -785,8 +785,9 @@ this loki pins (npx, which comes with the Node loki runs on, fetches it the firs
 signed in (`claude /login` in a terminal). In such a chat:
 
 - the replies, tool calls and their diffs show as in any chat, and stay in loki's history and Flow;
-- when Claude Code asks before a tool, the card is loki's, on the Mac and the phone; **always allow** goes to Claude
-  Code's own list, not loki's;
+- when an ACP engine asks before a tool, the card is loki's, on the Mac and the phone; when the engine offers its own
+  **always allow** option (as Claude Code does), that choice goes to the engine's list; otherwise loki remembers **Always Allow…**
+  for identifiable tools in Preferences › Chat;
 - the mode chip shows Claude Code's own modes (default, accept edits, plan, bypass permissions); switching mid-turn
   applies immediately when the agent answers, or takes effect as soon as the turn finishes;
 - the slash palette offers Claude Code's commands, beside loki's own and **/reflect** and **/doctor**,
@@ -820,8 +821,8 @@ signed in (`claude /login` in a terminal). In such a chat:
   Mac's browser. Claude Code keeps that sign-in for every later chat; loki's own sign-in stays for loki's chats. A
   local server you gave its own folder can't be handed over and stays out (the daemon's log says so). Servers you set
   up in Claude Code itself load as well;
-- tools that only read, and loki's memory, history, question and suggestion tools, run without a card, as they
-  do in loki's own chats; anything else asks as Claude Code's mode says.
+- tools that only read, and loki's memory, history, question and suggestion tools, run without a card across ACP engines
+  (enforced by loki as well as the engine); anything else asks as the chat's mode says.
 
 Whether your Claude plan allows use through another app is between you and Anthropic; read your plan's terms.
 

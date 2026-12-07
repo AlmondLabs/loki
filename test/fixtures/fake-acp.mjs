@@ -457,6 +457,27 @@ async function prompt(params) {
       );
     return { stopReason: "end_turn" };
   }
+  const askOnceTool = async (callId, title, kind, rawInput) => {
+    const toolCall = { toolCallId: callId, title, kind, status: "pending", rawInput };
+    update(id, { sessionUpdate: "tool_call", ...toolCall });
+    const answer = await ask("session/request_permission", {
+      sessionId: id,
+      toolCall,
+      options: [
+        { optionId: "yes", name: "Allow", kind: "allow_once" },
+        { optionId: "no", name: "Deny", kind: "reject_once" },
+      ],
+    });
+    const allowed = answer.outcome?.outcome === "selected" && answer.outcome.optionId === "yes";
+    update(id, { sessionUpdate: "tool_call_update", toolCallId: callId, status: allowed ? "completed" : "failed", rawOutput: allowed ? "ok" : "denied" });
+    say(id, allowed ? `allowed ${title}` : `denied ${title}`);
+    return { stopReason: "end_turn" };
+  };
+  if (text.includes("agy-mcp-read")) return askOnceTool("call-agy-read", "Run mcp_fmt-outline_list_documents", "other", { query: "CRM" });
+  if (text.includes("agy-mcp-create")) return askOnceTool("call-agy-create", "Run mcp_fmt-outline_create_document", "other", { title: "Spec" });
+  if (text.includes("agy-loki-ask")) return askOnceTool("call-agy-ask", "Run mcp_loki_user_ask", "other", { questions: [] });
+  if (text.includes("agy-pass-mem")) return askOnceTool("call-agy-mem", "Run mcp_loki_memory_write", "other", { path: "note.md", content: "hi" });
+  if (text.includes("agy-prose-once")) return askOnceTool("call-agy-prose", "Edit notes.txt", "edit", { path: "notes.txt" });
   if (text.includes("edit")) {
     say(id, "Let me edit it.");
     const toolCall = { toolCallId: "call-1", title: "Edit notes.txt", kind: "edit", status: "pending", rawInput: { path: "notes.txt" } };

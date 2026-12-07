@@ -1625,3 +1625,120 @@ describe("Claude Code and ACP reliability fixes", () => {
     expect(s.words()).toBe('form accept: {"env":"prod","targets":["us-east","eu-west"],"confirm":true,"retries":3,"note":"ship it"}');
   });
 });
+
+describe("Loki-side ACP permission standardization", () => {
+  const AGY_MODES = JSON.stringify({
+    currentModeId: "auto",
+    availableModes: [
+      { id: "ask", name: "Ask" },
+      { id: "auto", name: "Auto" },
+      { id: "plan", name: "Plan" },
+      { id: "yolo", name: "Yolo" },
+    ],
+  });
+
+  const agyAgent = (extraEnv: Record<string, string> = {}): AcpAgentConfig => ({
+    id: "agy",
+    name: "Antigravity",
+    command: process.execPath,
+    args: [SCRIPT],
+    env: { FAKE_ACP_ANTIGRAVITY: "1", FAKE_ACP_MODES: AGY_MODES, ...extraEnv },
+  });
+
+  const agyChat = async (s: ReturnType<typeof setup>) => {
+    const { conversationId } = await s.chats.create("ada", null, null);
+    await s.chats.model({ agent_id: "ada", conversation_id: conversationId, handle: "acp:agy/default", reasoning_effort: null });
+    return conversationId;
+  };
+
+  test("agy omits _meta.claudeCode, auto-approves read-only MCP and NEVER_ASK Loki tools, and obeys ask vs plan modes", async () => {
+    const s = setup({
+      agents: [agyAgent()],
+      mcpServers: () => Promise.resolve([{ type: "http", name: "fmt-outline", url: "http://127.0.0.1:9/outline", headers: [] }]),
+      allowedTools: () => ["mcp__fmt-outline__list_documents"],
+    });
+    const id = await agyChat(s);
+
+    await s.say(id, "mcp?");
+    expect(s.words()).toContain("allowed: none");
+
+    await s.say(id, "agy-mcp-read");
+    expect(s.words()).toContain("allowed Run mcp_fmt-outline_list_documents");
+    expect(s.events().some((e) => e.kind === "approval")).toBe(false);
+
+    const liveRows = foldSteps(s.events().flatMap((e) => (e.kind === "step" ? [e.step] : [])));
+    const mcpRow = liveRows.find((r) => r.tool?.name === "Run mcp_fmt-outline_list_documents");
+    expect(mcpRow?.tool?.acp_tool).toBe("mcp__fmt-outline__list_documents");
+
+    await s.chats.open("ada", id, "ask");
+    await s.say(id, "agy-loki-ask");
+    expect(s.words()).toContain("allowed Run mcp_loki_user_ask");
+    expect(s.events().some((e) => e.kind === "approval")).toBe(false);
+
+    await s.chats.send({ agent_id: "ada", conversation_id: id, text: "agy-mcp-read", images: [], context: null, send_id: null });
+    await until(() => s.events().some((e) => e.kind === "approval"));
+    const askCard = must(s.events().find((e): e is Extract<ChatEvent, { kind: "approval" }> => e.kind === "approval"));
+    await s.chats.approve({ agent_id: "ada", conversation_id: id, approval_id: askCard.request_id, allow: true, always: false, message: null });
+    await until(() => s.events().filter((e) => e.kind === "turn_end").length === 4);
+
+    const approvalsBeforePlan = s.events().filter((e) => e.kind === "approval").length;
+    await s.chats.open("ada", id, "plan");
+    await s.say(id, "agy-mcp-read");
+    expect(s.events().filter((e) => e.kind === "approval")).toHaveLength(approvalsBeforePlan);
+  });
+
+  test("local Always Allow fallback remembers identifiable MCP tools, skips prose tools, and can be taken back", async () => {
+    const s = setup({
+      agents: [agyAgent()],
+      mcpServers: () => Promise.resolve([{ type: "http", name: "fmt-outline", url: "http://127.0.0.1:9/outline", headers: [] }]),
+    });
+    const id = await agyChat(s);
+
+    await s.chats.send({ agent_id: "ada", conversation_id: id, text: "agy-mcp-create", images: [], context: null, send_id: null });
+    await until(() => s.events().some((e) => e.kind === "approval"));
+    const writeCard = must(s.events().find((e): e is Extract<ChatEvent, { kind: "approval" }> => e.kind === "approval"));
+    expect(writeCard.allow_always).toBe(true);
+    await s.chats.approve({ agent_id: "ada", conversation_id: id, approval_id: writeCard.request_id, allow: true, always: true, message: null });
+    await until(() => s.events().filter((e) => e.kind === "turn_end").length === 1);
+    expect(s.approvals.always()).toContain("mcp__fmt-outline__create_document");
+
+    await s.say(id, "agy-mcp-create");
+    expect(s.events().filter((e) => e.kind === "approval")).toHaveLength(1);
+
+    s.approvals.setAlways("mcp__fmt-outline__create_document", false);
+    await s.chats.send({ agent_id: "ada", conversation_id: id, text: "agy-mcp-create", images: [], context: null, send_id: null });
+    await until(() => s.events().filter((e) => e.kind === "approval").length === 2);
+    const secondCard = must(s.events().filter((e): e is Extract<ChatEvent, { kind: "approval" }> => e.kind === "approval")[1]);
+    await s.chats.approve({ agent_id: "ada", conversation_id: id, approval_id: secondCard.request_id, allow: false, always: false, message: null });
+    await until(() => s.events().filter((e) => e.kind === "turn_end").length === 3);
+
+    await s.chats.send({ agent_id: "ada", conversation_id: id, text: "agy-prose-once", images: [], context: null, send_id: null });
+    await until(() => s.events().filter((e) => e.kind === "approval").length === 3);
+    const proseCard = must(s.events().filter((e): e is Extract<ChatEvent, { kind: "approval" }> => e.kind === "approval")[2]);
+    expect(proseCard.allow_always).toBe(false);
+    await s.chats.approve({ agent_id: "ada", conversation_id: id, approval_id: proseCard.request_id, allow: true, always: false, message: null });
+    await until(() => s.events().filter((e) => e.kind === "turn_end").length === 4);
+  });
+
+  test("unrestricted mode auto-approves ACP permission requests and agy passes auto-allow Run mcp_loki_<tool>", async () => {
+    const s = setup({ agents: [agyAgent()] });
+    const id = await agyChat(s);
+    await s.chats.open("ada", id, "yolo");
+    await s.say(id, "agy-mcp-create");
+    expect(s.words()).toContain("allowed Run mcp_fmt-outline_create_document");
+    expect(s.events().some((e) => e.kind === "approval")).toBe(false);
+
+    const out = await s.acp.runPass({
+      agentId: "ada",
+      chatId: "reflection-ada-agy",
+      title: "reflection",
+      engine: { kind: "acp", agent: "agy", model: "default", effort: null, session_id: null },
+      cwd: s.dir,
+      instructions: "keep notes",
+      tools: ["memory_write"],
+      prompt: "agy-pass-mem",
+      timeoutMs: 10_000,
+    });
+    expect(out).toBe("allowed Run mcp_loki_memory_write");
+  });
+});

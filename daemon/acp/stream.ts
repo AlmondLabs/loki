@@ -5,6 +5,7 @@ import type { ChatEvent } from "../../core/attention/model.ts";
 import { messageSteps } from "../../core/attention/pi-steps.ts";
 import type { ChatEngineView } from "../../core/models.ts";
 import type { AgentStore, ChatEngine, UsageAdd } from "../kernel/index.ts";
+import { adapterFor } from "./adapter.ts";
 
 export interface Call {
   name: string;
@@ -47,6 +48,7 @@ export interface Live {
   sessionId: string | null;
   epoch: symbol | null;
   withLokiTools?: boolean;
+  mcpServers?: readonly string[];
   loading: boolean;
   configuring: boolean;
   pendingModelSync?: boolean;
@@ -86,13 +88,6 @@ export const metaOf = (call: Call): { tool_kind?: string; tool_name?: string } =
   ...(call.toolKind ? { tool_kind: call.toolKind } : {}),
   ...(call.toolName ? { tool_name: call.toolName } : {}),
 });
-
-function programmaticNameOf(u: { name?: string | null; _meta?: Record<string, unknown> | null }): string | undefined {
-  if (typeof u.name === "string" && u.name.trim()) return u.name.trim();
-  const meta = u._meta as { claudeCode?: { toolName?: unknown } } | null | undefined;
-  const metaName = meta?.claudeCode?.toolName;
-  return typeof metaName === "string" && metaName.trim() ? metaName.trim() : undefined;
-}
 
 function locationArgsOf(locations: readonly acp.ToolCallLocation[] | null | undefined): Record<string, unknown> | null {
   const path = locations?.find((l) => typeof l.path === "string" && l.path.trim())?.path.trim();
@@ -399,6 +394,7 @@ export function applySessionNotification(host: StreamHost, live: Live, n: acp.Se
   }
   // Outside (ACP): loading a session replays its history as updates, and loki has it already.
   if (live.loading) return;
+  const adapter = adapterFor(live.agent);
   const turn = live.turn;
   if (!turn) return;
   const now = host.now();
@@ -421,7 +417,7 @@ export function applySessionNotification(host: StreamHost, live: Live, n: acp.Se
       push([{ kind: "step", step: { kind: "thinking", text: u.content.text, at: now, chunk: true } }]);
       return;
     case "tool_call": {
-      const toolName = programmaticNameOf(u);
+      const toolName = adapter.toolNameOf(u, live.mcpServers);
       const rawArgs = hasArgs(u.rawInput) ? u.rawInput : (locationArgsOf(u.locations) ?? u.rawInput ?? {});
       const latestContent = contentOutput(u.content);
       const call: Call = {
@@ -454,7 +450,7 @@ export function applySessionNotification(host: StreamHost, live: Live, n: acp.Se
     case "tool_call_update": {
       const call = turn.calls.get(u.toolCallId);
       if (!call || call.done) return;
-      const toolName = programmaticNameOf(u);
+      const toolName = adapter.toolNameOf(u, live.mcpServers);
       if (toolName) call.toolName = toolName;
       if (u.title) call.name = u.title;
       else if (toolName && (call.name === "tool" || call.name === call.toolKind)) call.name = toolName;
@@ -483,8 +479,8 @@ export function applySessionNotification(host: StreamHost, live: Live, n: acp.Se
     case "plan_removed":
       return;
     case "usage_update": {
-      const model = u._meta?.["_claude/model"];
-      if (typeof model === "string" && model) turn.model = model;
+      const model = adapter.usageModelOf(u);
+      if (model) turn.model = model;
       if (u.cost?.currency === "USD") {
         // Outside (ACP): an agent reports its session's running total; a total below the last one is a restarted agent's, all of it new.
         turn.cost += u.cost.amount >= live.costSoFar ? u.cost.amount - live.costSoFar : u.cost.amount;

@@ -1,7 +1,7 @@
 import type { SubagentView } from "../subagents.ts";
 import { isMainChat } from "../chat-scope.ts";
 import { restState, type Rest } from "./rest.ts";
-import { isScheduledPrompt, looksLikeQuestion, stripHarnessMarkup } from "../harness.ts";
+import { canonicalToolName, isScheduledPrompt, looksLikeQuestion, stripHarnessMarkup } from "../harness.ts";
 import { ThreadModel, type Step } from "./thread.ts";
 import type { Runtime } from "./protocol.ts";
 import type { Attachment } from "./content.ts";
@@ -27,10 +27,10 @@ export interface PendingApproval {
   at: string;
 }
 
-export const NEVER_ALWAYS_TOOLS: ReadonlySet<string> = new Set(["codemode"]);
+export const NEVER_ALWAYS_TOOLS: ReadonlySet<string> = new Set(["codemode", "script", "mcp__loki__script"]);
 
 export const offersAlways = (approval: Pick<PendingApproval, "toolName" | "allowAlways">): boolean =>
-  approval.allowAlways !== false && !NEVER_ALWAYS_TOOLS.has(approval.toolName);
+  approval.allowAlways !== false && !NEVER_ALWAYS_TOOLS.has(approval.toolName) && !NEVER_ALWAYS_TOOLS.has(canonicalToolName(approval.toolName));
 
 export interface PendingQuestion {
   requestId: string;

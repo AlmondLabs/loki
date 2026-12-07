@@ -3,19 +3,20 @@ import type { Conversation } from "@earendil-works/pi-durable";
 import type * as acp from "@agentclientprotocol/sdk";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { contentText, switchedMark } from "../../core/harness.ts";
-import type { ChatEvent } from "../../core/attention/model.ts";
+import { canonicalToolName, contentText, switchedMark } from "../../core/harness.ts";
+import { NEVER_ALWAYS_TOOLS, type ChatEvent } from "../../core/attention/model.ts";
 import type { ImageNamer } from "../../core/attention/pi-steps.ts";
 import { acpModeFor, effectivePermissionMode, looserThan, lokiModeOf, type PermissionMode } from "../../core/chat-links.ts";
 import { messageOf } from "../../core/errors.ts";
 import type { ChatState, PayloadOf } from "../../core/frames.ts";
 import type { ChatEngineView, ModelEntry } from "../../core/models.ts";
-import type { Approvals } from "../approvals.ts";
+import { NEVER_ASK, type Approvals } from "../approvals.ts";
 import { acpSwitchReminder, pendingSwitchView, priorThreadRowCount } from "../engine.ts";
 import type { ChatHistory } from "../history-tools.ts";
 import { AgentInfoDoc, type AgentStore, type ChatEngine, type ChatInfo } from "../kernel/index.ts";
 import type { StoreManager } from "../kernel/stores.ts";
 import type { EnginesView } from "../../core/frame-types.ts";
+import { adapterFor, mcpServerFromTool } from "./adapter.ts";
 import { LOKI_TOOLS_SERVER, LokiTools } from "./loki-tools.ts";
 import type { AcpAgentConfig } from "./agents.ts";
 import { AcpCatalog, selectOptions, SIGNED_OUT } from "./catalog.ts";
@@ -704,13 +705,9 @@ export class AcpChats {
           .join("\n\n") || null;
     const systemPrompt = prompt && takesPrompt ? { systemPrompt: { mode: "append" as const, content: [{ type: "text" as const, text: prompt }] } } : {};
     const allowedTools = pass ? LokiTools.named(pass.tools) : (this.deps.allowedTools?.(live.agentId) ?? []);
-    // Outside (Claude Code): its ACP adapter takes the tools it may run without asking and its permissionMode in options; other agents ignore it.
-    const claudeOptions = pass
-      ? { ...(allowedTools.length ? { allowedTools } : {}), permissionMode: "default" }
-      : allowedTools.length
-        ? { allowedTools }
-        : null;
-    const meta = claudeOptions ? { _meta: { claudeCode: { options: claudeOptions } } } : {};
+    const adapter = adapterFor(live.agent);
+    const vendorMeta = adapter.sessionMeta({ allowedTools, pass: Boolean(pass) });
+    const meta = vendorMeta ? { _meta: vendorMeta } : {};
     const opening = { cwd, mcpServers, ...systemPrompt, ...meta };
     if (live.sessionId) this.bySession.delete(live.sessionId);
     live.costSoFar = engine.cost_so_far ?? live.costSoFar;
@@ -787,6 +784,8 @@ export class AcpChats {
     live.sessionId = opened.sessionId;
     live.epoch = proc.epoch();
     live.withLokiTools = withLokiTools;
+    live.mcpServers = mcpServers.map((s) => s.name);
+    live.mcpServers = this.knownMcpServers(live, allowedTools);
     live.modes = opened.modes ?? null;
     live.configOptions = opened.configOptions ?? [];
     if (!resumed || live.defaultModel === undefined) {
@@ -1174,30 +1173,66 @@ export class AcpChats {
     });
   }
 
+  private knownMcpServers(live: Live, allowedTools: readonly string[]): string[] {
+    const derived = allowedTools.flatMap((t) => {
+      const server = mcpServerFromTool(t);
+      return server ? [server] : [];
+    });
+    return [...new Set([LOKI_TOOLS_SERVER, ...(live.mcpServers ?? []), ...derived])];
+  }
+
+  private shouldAutoAllow(canonicalTool: string | undefined, allowedList: readonly string[], rawMode: string | null, level: PermissionMode | null): boolean {
+    if (level === "unrestricted") return true;
+    if (!canonicalTool) return false;
+    if (canonicalTool.startsWith(`mcp__${LOKI_TOOLS_SERVER}__`) && NEVER_ASK.has(canonicalToolName(canonicalTool))) return true;
+    const allowReadOnly = level !== "strict" || rawMode === "plan" || rawMode === "read-only";
+    if (allowReadOnly && allowedList.includes(canonicalTool)) return true;
+    if (level !== "strict" && this.deps.approvals.isAlways(canonicalTool)) return true;
+    return false;
+  }
+
   private async permission(r: acp.RequestPermissionRequest): Promise<acp.RequestPermissionResponse> {
     const live = this.bySession.get(r.sessionId);
     if (!live?.turn) return { outcome: { outcome: "cancelled" } };
+    const adapter = adapterFor(live.agent);
+    const call = live.turn.calls.get(r.toolCall.toolCallId);
+    const pick = (...kinds: acp.PermissionOptionKind[]) => kinds.map((k) => r.options.find((o) => o.kind === k)).find((o) => o !== undefined);
     if (live.pass) {
-      const allowed = new Set(LokiTools.named(live.pass.tools));
-      const meta = r.toolCall._meta as { claudeCode?: { toolName?: string } } | null | undefined;
-      const metaName = typeof meta?.claudeCode?.toolName === "string" ? meta.claudeCode.toolName : "";
-      const names = [r.toolCall.name ?? "", r.toolCall.title ?? "", metaName];
+      const allowedList = LokiTools.named(live.pass.tools);
+      const allowed = new Set(allowedList);
+      const canonical = adapter.toolNameOf(r.toolCall, this.knownMcpServers(live, allowedList)) ?? call?.toolName;
+      const names = [canonical ?? "", r.toolCall.name ?? "", r.toolCall.title ?? ""];
       if (names.some((n) => allowed.has(n))) {
-        const allow = r.options.find((o) => o.kind === "allow_once") ?? r.options.find((o) => o.kind === "allow_always");
+        const allow = pick("allow_once", "allow_always");
         if (allow) return { outcome: { outcome: "selected", optionId: allow.optionId } };
       }
-      const reject = r.options.find((o) => o.kind === "reject_once") ?? r.options.find((o) => o.kind === "reject_always");
+      const reject = pick("reject_once", "reject_always");
       return reject ? { outcome: { outcome: "selected", optionId: reject.optionId } } : { outcome: { outcome: "cancelled" } };
     }
-    const call = live.turn.calls.get(r.toolCall.toolCallId);
+    const allowedList = this.deps.allowedTools?.(live.agentId) ?? [];
+    const canonicalTool = adapter.toolNameOf(r.toolCall, this.knownMcpServers(live, allowedList)) ?? call?.toolName;
     const hasMultiChoice = new Set(r.options.map((o) => o.kind)).size < r.options.length;
+    const rawMode = this.currentMode(live);
+    const level = lokiModeOf(rawMode, true);
+    if (!hasMultiChoice && this.shouldAutoAllow(canonicalTool, allowedList, rawMode, level)) {
+      const allow = pick("allow_once", "allow_always");
+      if (allow) return { outcome: { outcome: "selected", optionId: allow.optionId } };
+    }
+    const agentHasAlways = r.options.some((o) => o.kind === "allow_always");
+    const canRememberLocally =
+      !agentHasAlways &&
+      !hasMultiChoice &&
+      canonicalTool !== undefined &&
+      !NEVER_ALWAYS_TOOLS.has(canonicalTool) &&
+      !NEVER_ALWAYS_TOOLS.has(canonicalToolName(canonicalTool)) &&
+      r.options.some((o) => o.kind === "allow_once");
     const options = hasMultiChoice ? r.options.map((o) => ({ id: o.optionId, label: o.name, kind: o.kind })) : undefined;
     const event = {
       kind: "approval" as const,
       request_id: `acp-${randomUUID()}`,
       tool_name: r.toolCall.title || call?.name || r.toolCall.name || "tool",
       input: r.toolCall.rawInput ?? call?.args ?? {},
-      allow_always: r.options.some((o) => o.kind === "allow_always"),
+      allow_always: agentHasAlways || canRememberLocally,
       ...(options ? { options } : {}),
     };
     try {
@@ -1208,15 +1243,18 @@ export class AcpChats {
         live.turn.abort.signal,
         { remember: false },
       );
-      const pick = (...kinds: acp.PermissionOptionKind[]) => kinds.map((k) => r.options.find((o) => o.kind === k)).find((o) => o !== undefined);
       const exact = d.option_id ? r.options.find((o) => o.optionId === d.option_id) : undefined;
       const option =
         exact ?? (d.allow ? (d.always ? pick("allow_always", "allow_once") : pick("allow_once", "allow_always")) : pick("reject_once", "reject_always"));
       if (!option) return { outcome: { outcome: "cancelled" } };
-      const denyMessage = !d.allow ? d.message?.trim() : "";
+      if (d.allow && d.always && canRememberLocally && canonicalTool) {
+        this.deps.approvals.setAlways(canonicalTool, true);
+      }
+      const denyMessage = !d.allow ? (d.message?.trim() ?? "") : "";
+      const vendorMeta = adapter.permissionMeta({ allow: d.allow, denyMessage });
       return {
         outcome: { outcome: "selected", optionId: option.optionId },
-        ...(denyMessage ? { _meta: { claudeCode: { denyMessage } } } : {}),
+        ...(vendorMeta ? { _meta: vendorMeta } : {}),
       };
     } catch {
       return { outcome: { outcome: "cancelled" } };
