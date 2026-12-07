@@ -55,24 +55,24 @@ const TITLES: Record<SettingsPage, string> = {
 };
 export const pageTitle = (p: SettingsPage): string => TITLES[p];
 
-export const PAGE_ICON: Record<SettingsPage, { icon: IconName; tint: string }> = {
-  appearance: { icon: "palette", tint: "var(--loki-label-5)" },
-  chat: { icon: "desk", tint: "var(--loki-label-3)" },
-  keys: { icon: "keyboard", tint: "var(--loki-label-6)" },
-  providers: { icon: "cpu", tint: "var(--loki-label-5)" },
-  engines: { icon: "terminal", tint: "var(--loki-label-7)" },
-  mcp: { icon: "plug", tint: "var(--loki-label-1)" },
-  skills: { icon: "skill", tint: "var(--loki-label-4)" },
-  macs: { icon: "laptop", tint: "var(--loki-label-5)" },
-  phone: { icon: "phone", tint: "var(--loki-label-3)" },
-  flow: { icon: "inbox", tint: "var(--loki-label-5)" },
-  accounts: { icon: "mail", tint: "var(--loki-label-0)" },
-  goals: { icon: "target", tint: "var(--loki-label-4)" },
-  learn: { icon: "learn", tint: "var(--loki-label-2)" },
-  reflection: { icon: "brain", tint: "var(--loki-label-6)" },
-  labels: { icon: "tag", tint: "var(--loki-label-1)" },
-  loki: { icon: "info", tint: "var(--loki-label-4)" },
-  usage: { icon: "chart", tint: "var(--loki-label-6)" },
+export const PAGE_ICON: Record<SettingsPage, IconName> = {
+  appearance: "palette",
+  chat: "desk",
+  keys: "keyboard",
+  providers: "cpu",
+  engines: "terminal",
+  mcp: "plug",
+  skills: "skill",
+  macs: "laptop",
+  phone: "phone",
+  flow: "inbox",
+  accounts: "mail",
+  goals: "target",
+  learn: "learn",
+  reflection: "brain",
+  labels: "tag",
+  loki: "info",
+  usage: "chart",
 };
 
 export const PAGE_WORDS: Partial<Record<SettingsPage, string[]>> = {

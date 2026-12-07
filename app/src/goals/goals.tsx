@@ -1,7 +1,9 @@
+import { CompassIcon, PlusIcon, RefreshCwIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { SHORT_TERM_WIP_LIMIT, childHorizonFor, goalHealth, type Goal } from "../../../core/goals.ts";
 import { Button, EmptyPane, Meta, PaneHeader } from "../components";
 import { useNow } from "../components/use-now";
+import { ToolbarGroup, ToolbarTitle } from "../item/toolbar";
 import { ContentList, NothingSelected, type ContentRow } from "../shell/content-list";
 import { PlaceColumns } from "../shell/place-columns";
 import { PopUp } from "../settings/layout";
@@ -108,7 +110,7 @@ export function Goals({
 
   const listScope =
     state.allGoals.length > 0 && agents.length > 0 ? (
-      <div className="flex items-center justify-end" style={{ padding: "0 12px 8px" }}>
+      <div className="flex items-center justify-end border-b border-loki-border px-3 pb-2">
         <Button size="sm" onClick={requestDiscover}>
           Discover Goals
         </Button>
@@ -283,21 +285,36 @@ function GoalsDetailPane({
     <>
       <PaneHeader
         title={GOALS_VIEW_LABEL[view]}
-        actions={
-          <div className="flex items-center gap-2">
-            <Button size="sm" onClick={onRequestDiscover} disabled={agents.length === 0}>
-              Discover Goals
-            </Button>
-            <Button size="sm" onClick={() => void goals.runPulse({ kind: "daily" })} disabled={goals.running}>
-              {goals.running ? "Checking In…" : "Check In Now"}
-            </Button>
-            <Button size="sm" tone="positive" onClick={onOpenNew}>
-              New Goal
-            </Button>
-          </div>
+        line={
+          <ToolbarTitle
+            title={GOALS_VIEW_LABEL[view]}
+            breadcrumb={
+              <>
+                <span>Goals</span>
+                <span>/</span>
+              </>
+            }
+            facts={[]}
+            titleAs="h1"
+          />
+        }
+        trailing={
+          <ToolbarGroup
+            label="Goal actions"
+            moves={[
+              { label: "Discover Goals", icon: <CompassIcon aria-hidden />, run: onRequestDiscover, disabled: agents.length === 0 },
+              {
+                label: goals.running ? "Checking In…" : "Check In Now",
+                icon: <RefreshCwIcon aria-hidden />,
+                run: () => void goals.runPulse({ kind: "daily" }),
+                disabled: goals.running,
+              },
+              { label: "New Goal", icon: <PlusIcon aria-hidden />, run: onOpenNew, prominent: true },
+            ]}
+          />
         }
       />
-      <div className="flex-1" style={{ position: "relative" }}>
+      <div className="relative flex-1">
         <NothingSelected noun="Goal" />
       </div>
     </>
@@ -320,7 +337,22 @@ function GoalsEmptyState({
   const agentLabels = Object.fromEntries(agents.map((a) => [a.id, a.name]));
   return (
     <>
-      <PaneHeader title="Goals" />
+      <PaneHeader
+        title="Goals"
+        line={
+          <ToolbarTitle
+            title="Overview"
+            breadcrumb={
+              <>
+                <span>Goals</span>
+                <span>/</span>
+              </>
+            }
+            facts={[]}
+            titleAs="h1"
+          />
+        }
+      />
       <EmptyPane icon="target" title="Set your direction">
         <p className="loki-meta loki-meta--wrap">
           Share your short, medium, and long term goals in a quick conversation with an agent, or add one directly. Every agent will keep them in mind and
@@ -330,10 +362,10 @@ function GoalsEmptyState({
           {agents.length > 1 && discoverAgentId && (
             <PopUp label="Discovery agent" options={agents.map((a) => a.id)} value={discoverAgentId} onPick={onPickDiscoverAgent} labels={agentLabels} />
           )}
-          <Button size="md" tone="positive" onClick={() => onDiscover(discoverAgentId)} disabled={!discoverAgentId}>
+          <Button size="sm" tone="positive" onClick={() => onDiscover(discoverAgentId)} disabled={!discoverAgentId}>
             Discover Goals
           </Button>
-          <Button size="md" onClick={onOpenNew}>
+          <Button size="sm" onClick={onOpenNew}>
             Add a Goal
           </Button>
         </div>

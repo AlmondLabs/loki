@@ -3,7 +3,7 @@ import { createContext, memo, useContext, useEffect, useState, type ReactNode } 
 import { Collapsible } from "@base-ui/react/collapsible";
 import { Toggle } from "@base-ui/react/toggle";
 import { ToggleGroup } from "@base-ui/react/toggle-group";
-import { BrainIcon, CheckCircleIcon, ChevronDownIcon, ChevronRightIcon, ListChecksIcon, WrenchIcon, XCircleIcon, type LucideIcon } from "lucide-react";
+import { BrainIcon, CheckCircleIcon, ChevronRightIcon, ListChecksIcon, WrenchIcon, XCircleIcon, type LucideIcon } from "lucide-react";
 import type { PlanItem, TranscriptRow, WholeRow } from "../../../core/attention/transcript.ts";
 import { isNamedStep, stepFailed, stepKind, stepName, stepTarget, stepTitle, stepIconOf, stepLines, workSummary, type StepLine } from "../shared/tool-steps";
 import { Badge } from "@/ui/badge";
@@ -321,7 +321,7 @@ export function StepOpened({ row, running }: { row: TranscriptRow; running: bool
         <Collapsible.Trigger className="group flex w-full cursor-pointer items-center gap-2 text-left text-sm text-muted-foreground hover:text-foreground">
           <Glyph icon={glyphOf(stepIconOf(row))} size={16} />
           <p className="min-w-0 truncate text-sm">{stepTarget(row) ?? stepName(row)}</p>
-          <ChevronDownIcon className="size-4 shrink-0 transition-transform group-data-[panel-open]:rotate-180" />
+          <ChevronRightIcon className="size-3.5 shrink-0 text-loki-muted transition-transform group-data-[panel-open]:rotate-90" />
         </Collapsible.Trigger>
         <Collapsible.Panel className="text-popover-foreground">
           <div className="mt-4 space-y-2 border-l-2 border-muted pl-4">
@@ -359,7 +359,7 @@ export function StepOpened({ row, running }: { row: TranscriptRow; running: bool
       <div className="flex w-full items-center gap-2 p-3">
         <WrenchIcon className="size-4 text-muted-foreground" />
         <span className="font-semibold text-sm">{stepTitle(stepName(row))}</span>
-        <Badge className="gap-1 rounded-full text-xs" variant="secondary">
+        <Badge className="gap-1 rounded-sm text-xs" variant="secondary">
           {failed ? (
             <XCircleIcon className="size-4 text-loki-negative" />
           ) : (

@@ -19,20 +19,7 @@ import { chatTitle, homeLists, shortcutLine, type HomeAttention, type HomeCounts
 import type { Me } from "./pair";
 import { navigate, openConversation, type Route } from "./router";
 import { PhoneRow, PRESENCE_DOT, RowIcon, RowSection, SkeletonRows } from "./rows";
-import {
-  EmptyState,
-  PHONE_ERROR,
-  PHONE_ICON_BTN,
-  PHONE_LIST,
-  PHONE_META,
-  PHONE_PAGE,
-  PHONE_TITLE,
-  PHONE_TYPE,
-  PhoneSheet,
-  Scroll,
-  safeX,
-  useTopClearance,
-} from "./ui";
+import { EmptyState, PHONE_ERROR, PHONE_ICON_BTN, PHONE_LIST, PHONE_META, PHONE_PAGE, PHONE_TITLE, PHONE_TYPE, PhoneSheet, Scroll, safeX } from "./ui";
 import { RenameSheet } from "./rename-sheet";
 import { chosenFolder, folderName, foldersOf, shownFolders } from "./new-chat-folders";
 import { canRename } from "../shell/sidebar-model";
@@ -120,7 +107,7 @@ export function Home({
 
   return (
     <div className={PHONE_PAGE} hidden={hidden}>
-      <HomeHeader me={me} link={link} filtered={filtered} onMenu={() => setSheet("menu")} banner={banner} />
+      <HomeHeader me={me} link={link} filtered={filtered} onNew={() => setSheet("new")} onMenu={() => setSheet("menu")} banner={banner} />
       <Scroll memory="home" flush flip={filtered ? undefined : homeOrder(attention, more, groups, folded)}>
         <ShortcutRail counts={counts} />
         <FilterPills query={query} labelList={labelList} onQuery={setQuery} />
@@ -141,19 +128,6 @@ export function Home({
           onClearFilters={() => setQuery("")}
         />
       </Scroll>
-      <button
-        type="button"
-        className="loki-phone-compose absolute grid place-items-center w-14 h-14 p-0 border rounded-xl surface shadow-float text-loki-fg cursor-pointer transition active:scale-95 active:bg-loki-hover"
-        style={{
-          zIndex: "var(--phone-layer-bar)",
-          right: "calc(var(--phone-space-4) + var(--phone-safe-right))",
-          bottom: "calc(max(var(--phone-nav-clearance, 0px), var(--phone-safe-bottom)) + var(--phone-space-3))",
-        }}
-        aria-label="New chat"
-        onClick={() => setSheet("new")}
-      >
-        <Icon name="compose" size={24} />
-      </button>
 
       {sheet === "menu" && (
         <HomeMenu query={query} labelList={labelList} onQuery={setQuery} onRefresh={() => (onRefresh(), setSheet(null))} onClose={() => setSheet(null)} />
@@ -352,20 +326,32 @@ function DeskSections({
   );
 }
 
-function HomeHeader({ me, link, filtered, onMenu, banner }: { me: Me; link: LinkState; filtered: boolean; onMenu: () => void; banner?: ReactNode }) {
-  const top = useTopClearance<HTMLElement>();
+function HomeHeader({
+  me,
+  link,
+  filtered,
+  onNew,
+  onMenu,
+  banner,
+}: {
+  me: Me;
+  link: LinkState;
+  filtered: boolean;
+  onNew: () => void;
+  onMenu: () => void;
+  banner?: ReactNode;
+}) {
   return (
-    <header
-      ref={top}
-      className="absolute top-0 inset-x-0 pointer-events-none [&>*]:pointer-events-auto"
-      style={{ zIndex: "var(--phone-layer-bar)", paddingTop: "var(--phone-safe-top)", background: "linear-gradient(var(--loki-bg) 75%, transparent)" }}
-    >
-      <div className="flex items-center gap-3 min-h-16 pt-2 pb-3" style={safeX()}>
-        <img src="/mark.png" alt="" aria-hidden className="block flex-none w-11 h-11 rounded-xl bg-loki-bg" width={44} height={44} />
-        <h1 className={`${PHONE_TITLE} m-0 flex-1 min-w-0 truncate`} style={PHONE_TYPE.large} data-phone-heading tabIndex={-1}>
+    <header className="flex-none border-b border-loki-border bg-loki-bg" style={{ zIndex: "var(--phone-layer-bar)", paddingTop: "var(--phone-safe-top)" }}>
+      <div className="flex items-center gap-2 min-h-13 py-1" style={safeX()}>
+        <img src="/mark.png" alt="" aria-hidden className="block flex-none w-8 h-8 rounded-md bg-loki-bg" width={32} height={32} />
+        <h1 className={`${PHONE_TITLE} m-0 flex-1 min-w-0 truncate`} style={PHONE_TYPE.title} data-phone-heading tabIndex={-1}>
           loki
         </h1>
-        <div className="flex items-center flex-none pr-1 rounded-xl border surface shadow-low">
+        <div className="flex items-center flex-none gap-1">
+          <button type="button" className={PHONE_ICON_BTN} aria-label="New chat" onClick={onNew}>
+            <Icon name="compose" size={20} />
+          </button>
           <button
             type="button"
             className={`${PHONE_ICON_BTN} data-[on]:text-phone-link`}
@@ -378,12 +364,12 @@ function HomeHeader({ me, link, filtered, onMenu, banner }: { me: Me; link: Link
           </button>
           <button
             type="button"
-            className="relative grid place-items-center flex-none w-11 h-11 p-0 border-0 rounded-full bg-transparent cursor-pointer"
+            className="relative grid place-items-center flex-none w-11 h-11 p-0 border-0 rounded-md bg-transparent cursor-pointer"
             aria-label={`More, ${me.name}, ${LINK_WORD[link]}`}
             data-launch="home:profile"
             onClick={() => navigate({ kind: "tab", tab: "more" })}
           >
-            <span aria-hidden className="grid place-items-center w-9 h-9 rounded-full bg-phone-affirm text-phone-on-affirm font-bold" style={PHONE_TYPE.body}>
+            <span aria-hidden className="grid place-items-center w-8 h-8 rounded-full bg-phone-affirm text-phone-on-affirm font-bold" style={PHONE_TYPE.meta}>
               {(me.name || "?").slice(0, 1).toUpperCase()}
             </span>
             <span
@@ -770,7 +756,7 @@ function NewSheet({
       }
       error={error}
       onClose={onClose}
-      primary={{ label: busy ? "Starting…" : "Start", tone: "brass", disabled: !canStart, onClick: () => void start() }}
+      primary={{ label: busy ? "Starting…" : "Start", tone: "positive", disabled: !canStart, onClick: () => void start() }}
     >
       <AgentPicker agents={agents} agentId={agentId} onPick={setAgentId} />
       <Field

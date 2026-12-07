@@ -105,13 +105,7 @@ export function Pair({ onPaired }: { onPaired: (me: Me) => void }) {
               {error}
             </p>
           )}
-          <Button
-            type="submit"
-            size="touch"
-            block
-            className="justify-center border-phone-affirm bg-phone-affirm text-phone-on-affirm disabled:border-loki-border disabled:bg-loki-hover disabled:text-loki-muted"
-            disabled={busy || code.length !== CODE_LENGTH}
-          >
+          <Button type="submit" size="touch" block tone="positive" className="justify-center" disabled={busy || code.length !== CODE_LENGTH}>
             {busy ? "Pairing…" : "Pair"}
           </Button>
         </form>

@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useState } from "react";
+import { CheckIcon } from "lucide-react";
 import QRCode from "qrcode";
-import { Button, Dot, Row as PickRow, Switch, sentence } from "../components";
+import { Button, Row as PickRow, Switch, sentence } from "../components";
 import { Block, Setting } from "./layout";
 import { useNow } from "../components/use-now";
 import { notYetOn, platform, type Platform } from "../workspace/env";
@@ -126,12 +127,7 @@ function Route({ status, onVia, onServe }: { status: PhoneLanStatus; onVia: (via
   const running = !!ts?.running;
   return (
     <div className="grid gap-2">
-      <div
-        role="radiogroup"
-        aria-label="Route"
-        className="grid"
-        style={{ border: "1px solid var(--loki-border)", borderRadius: "var(--radius-lg)", overflow: "hidden" }}
-      >
+      <div role="radiogroup" aria-label="Route" className="grid gap-1">
         {(ts?.installed || running) && (
           <RouteRow
             via="tailscale"
@@ -197,7 +193,7 @@ function RouteRow({
       onClick={() => !disabled && onPick(via)}
       style={{ padding: "8px 12px", cursor: disabled ? "default" : undefined, opacity: disabled ? 0.5 : 1 }}
     >
-      <Dot aria-hidden size={10} color={lit ? "var(--loki-accent)" : "var(--loki-border)"} ring={!lit} style={{ marginTop: 4 }} />
+      <CheckIcon aria-hidden className={lit ? "mt-1 size-3.5 text-loki-fg" : "mt-1 size-3.5 opacity-0"} />
       <span className="grid gap-px min-w-0 flex-1">
         <span className="flex flex-wrap items-baseline gap-2">
           <span style={{ fontSize: "var(--text-sm)", color: lit ? "var(--loki-fg)" : "var(--loki-muted)" }}>{sentence(ROUTE_NAME[via])}</span>

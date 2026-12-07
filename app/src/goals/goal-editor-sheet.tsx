@@ -12,7 +12,7 @@ import {
   type GoalHorizon,
 } from "../../../core/goals.ts";
 import type { InputOf } from "../../../core/frames.ts";
-import { Button, Field, Meta, Sheet, TextArea } from "../components";
+import { Button, Field, Sheet, SheetFooter, SheetHeader, TextArea } from "../components";
 import { PopUp } from "../settings/layout";
 
 export function buildOptionLabels(
@@ -146,14 +146,10 @@ export function GoalEditorSheet({
 
   return (
     <Sheet label={sheetTitle} onClose={onClose} width={540} top="8vh" scroll>
-      <div
-        className="grid gap-4"
-        style={{ padding: 20 }}
-        onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLElement).tagName !== "TEXTAREA" && void submit()}
-      >
-        <div style={{ fontSize: "var(--text-base)", fontWeight: 700, color: "var(--loki-fg)" }}>{sheetTitle}</div>
+      <div onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLElement).tagName !== "TEXTAREA" && void submit()}>
+        <SheetHeader title={sheetTitle} onClose={onClose} />
 
-        <div className="grid min-w-0 gap-3">
+        <div className="grid min-w-0 gap-3 px-5 py-4">
           <FormField label="Goal">
             <Field
               size="sm"
@@ -170,11 +166,11 @@ export function GoalEditorSheet({
           <div className="grid grid-cols-2 gap-3">
             <div className="grid min-w-0 gap-1">
               <span className="loki-label">Horizon</span>
-              <PopUp label="Horizon" options={GOAL_HORIZONS} value={horizon} onPick={pickHorizon} labels={HORIZON_LABEL} />
+              <PopUp fullWidth label="Horizon" options={GOAL_HORIZONS} value={horizon} onPick={pickHorizon} labels={HORIZON_LABEL} />
             </div>
             <div className="grid min-w-0 gap-1">
               <span className="loki-label">Check-in cadence</span>
-              <PopUp label="Check-in cadence" options={GOAL_CADENCES} value={cadence} onPick={setCadence} labels={CADENCE_LABEL} />
+              <PopUp fullWidth label="Check-in cadence" options={GOAL_CADENCES} value={cadence} onPick={setCadence} labels={CADENCE_LABEL} />
             </div>
           </div>
 
@@ -293,7 +289,7 @@ function GoalAlignmentFields({
 }) {
   return (
     <>
-      <div className="grid grid-cols-[1fr_96px] gap-3">
+      <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-3">
         <FormField label="Weekly lead habit (optional)">
           <Field size="sm" value={habitLabel} onChange={(e) => onHabitLabel(e.target.value)} placeholder="Deep-work block on core build" autoComplete="off" />
         </FormField>
@@ -308,7 +304,7 @@ function GoalAlignmentFields({
         </FormField>
         <div className="grid min-w-0 gap-1">
           <span className="loki-label">Owner agent</span>
-          <PopUp label="Owner agent" options={["", ...agents.map((a) => a.id)]} value={agentId} onPick={onAgentId} labels={agentLabels} />
+          <PopUp fullWidth label="Owner agent" options={["", ...agents.map((a) => a.id)]} value={agentId} onPick={onAgentId} labels={agentLabels} />
         </div>
       </div>
 
@@ -336,20 +332,14 @@ function GoalEditorFooter({
   onSubmit: () => void;
 }) {
   return (
-    <div className="flex items-center gap-2" style={{ paddingTop: 4 }}>
-      {error && (
-        <Meta role="alert" negative wrap>
-          {error}
-        </Meta>
-      )}
-      <span className="flex-1" />
+    <SheetFooter error={error}>
       <Button size="sm" onClick={onClose}>
         Cancel
       </Button>
       <Button size="sm" tone="positive" onClick={onSubmit} disabled={busy || !canSubmit}>
         {busy ? "Saving…" : isEdit ? "Save Goal" : "Add Goal"}
       </Button>
-    </div>
+    </SheetFooter>
   );
 }
 

@@ -224,20 +224,6 @@ a:focus-visible {
     transform: scale(0.7);
   }
 }
-.loki-frame {
-  animation: loki-settle 260ms ease-out both;
-}
-@keyframes loki-settle {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 @keyframes loki-veil {
   from {
     opacity: 0;
@@ -397,7 +383,6 @@ html:has(.loki-phone-shell) {
   --phone-lift-shadow: -12px 0 32px rgb(0 0 0 / 0.3);
 }
 .loki-phone {
-  --phone-top-clearance: 0px;
   --loki-bg: #191919;
   --loki-panel: #202020;
   --loki-panel-header: #202020;
@@ -428,7 +413,6 @@ html:has(.loki-phone-shell) {
   --phone-leading-tight: 1.25;
   --phone-radius-sm: 8px;
   --phone-radius-md: 12px;
-  --phone-radius-pill: 999px;
   --phone-space-1: 4px;
   --phone-space-2: 8px;
   --phone-space-3: 12px;
@@ -456,12 +440,12 @@ html:has(.loki-phone-shell) {
 }
 :root[data-theme="light"] .loki-phone {
   --loki-bg: #ffffff;
-  --loki-panel: #f8f8f7;
-  --loki-panel-header: #f8f8f7;
+  --loki-panel: #f7f7f5;
+  --loki-panel-header: #f7f7f5;
   --loki-surface: #ffffff;
-  --loki-surface-edge: #e9e9e7;
+  --loki-surface-edge: #e3e2df;
   --loki-hover: #efefed;
-  --loki-border: #e9e9e7;
+  --loki-border: #ececeb;
   --loki-fg: #37352f;
   --loki-attention: #c43b33;
   --loki-on-attention: #ffffff;

@@ -60,7 +60,7 @@ export function LinkHeader({ links, onClose, touch = false }: { links: LinkSeen[
       <Popover
         trigger={
           <Chip touch={touch} title={label}>
-            <span aria-hidden>⇄</span>
+            <Glyph icon={ArrowLeftRightIcon} inline />
             {count}
           </Chip>
         }

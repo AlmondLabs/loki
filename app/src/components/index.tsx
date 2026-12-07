@@ -28,7 +28,7 @@ import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
 import { Button as UiButton } from "@/ui/button";
 import { Badge } from "@/ui/badge";
 import { Dialog, DialogOverlay, DialogPopup, DialogPortal, DialogViewport } from "@/ui/dialog";
-import { CheckIcon, SearchIcon } from "lucide-react";
+import { CheckIcon, SearchIcon, XIcon } from "lucide-react";
 
 export type Tone = "quiet" | "paper" | "brass" | "positive" | "negative";
 export type Size = "sm" | "md" | "touch";
@@ -341,6 +341,35 @@ export interface SheetProps {
 
 export function Sheet(props: SheetProps) {
   return props.placement === "bottom" ? <BottomSheet {...props} /> : <DialogSheet {...props} />;
+}
+
+export function SheetHeader({ title, note, onClose }: { title: ReactNode; note?: ReactNode; onClose?: () => void }) {
+  return (
+    <div className="flex items-start justify-between gap-3 border-b border-loki-border px-5 py-3">
+      <div className="grid min-w-0 gap-1">
+        <h2 className="m-0 text-base font-bold text-loki-fg">{title}</h2>
+        {note && <Meta wrap>{note}</Meta>}
+      </div>
+      {onClose && (
+        <IconButton label="Close" size={28} onClick={onClose}>
+          <XIcon className="size-4" aria-hidden />
+        </IconButton>
+      )}
+    </div>
+  );
+}
+
+export function SheetFooter({ error, children }: { error?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-2 border-t border-loki-border px-5 py-3">
+      {error && (
+        <Meta role="alert" negative wrap className="mr-auto">
+          {error}
+        </Meta>
+      )}
+      {children}
+    </div>
+  );
 }
 
 export function sheetCloses(reason: string, { canClose, escape }: { canClose: boolean; escape: boolean }): boolean {
@@ -712,7 +741,7 @@ export function Notices() {
     <Toaster
       className="loki-notices"
       position="top-right"
-      offset={{ top: 56, right: 16 }}
+      offset={{ top: 48, right: 16 }}
       visibleToasts={3}
       duration={4000}
       style={{ zIndex: LAYER.toast }}

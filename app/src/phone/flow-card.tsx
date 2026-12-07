@@ -56,7 +56,7 @@ export function UndoButton({ via, onUndo }: { via: Move; onUndo: () => void }) {
     <button
       ref={ref}
       type="button"
-      className="loki-phone-undo min-h-11 px-4 border-0 rounded-full bg-transparent text-phone-link font-bold cursor-pointer active:bg-loki-selection"
+      className="loki-phone-undo min-h-11 px-4 border-0 rounded-md bg-transparent text-phone-link font-bold cursor-pointer active:bg-loki-selection"
       onClick={onUndo}
       aria-label={UNDO_NAME[via]}
     >
@@ -202,7 +202,7 @@ export function EmptyDeck({
   onConnection: () => void;
 }) {
   const copy = emptyDeckCopy({ available, loaded, banner, running, passedOver, resting, pass, others });
-  const flushScrollStyle: CSSProperties = { padding: "var(--phone-top-clearance) 0 var(--phone-space-6)", scrollPaddingTop: "var(--phone-top-clearance)" };
+  const flushScrollStyle: CSSProperties = { padding: "var(--phone-space-2) 0 var(--phone-space-6)" };
   if (copy.loading) {
     return (
       <div className={PHONE_SCROLL} style={flushScrollStyle}>
@@ -528,7 +528,7 @@ export function Card({
   const meta = cardHeaderMeta(item, labelList, suggestions);
   return (
     <article
-      className="loki-phone-card absolute inset-x-0 top-0 bottom-3 flex flex-col min-h-0 overflow-hidden bg-loki-panel border border-loki-border rounded-3xl origin-bottom will-change-transform touch-pan-y [-webkit-tap-highlight-color:transparent] data-[role=leaving]:pointer-events-none data-[refused]:outline-2 data-[refused]:outline-loki-accent data-[refused]:-outline-offset-1"
+      className="loki-phone-card absolute inset-x-0 top-0 bottom-3 flex flex-col min-h-0 overflow-hidden bg-loki-surface border border-loki-border rounded-xl origin-bottom will-change-transform touch-pan-y [-webkit-tap-highlight-color:transparent] data-[role=leaving]:pointer-events-none data-[refused]:outline-2 data-[refused]:outline-loki-accent data-[refused]:-outline-offset-1"
       data-role={role}
       data-refused={refused || undefined}
       aria-label={top ? `${meta.title}, with ${item.agent_name ?? "the agent"}` : undefined}
@@ -540,7 +540,7 @@ export function Card({
       <header className="flex-none flex flex-wrap items-center gap-x-1 pl-1 border-b border-loki-border select-none cursor-grab">
         <button
           type="button"
-          className="flex-none inline-flex items-center gap-2 max-w-[40%] min-h-11 px-3 border-0 rounded-full bg-transparent text-loki-fg font-bold cursor-pointer active:bg-loki-hover"
+          className="flex-none inline-flex items-center gap-2 max-w-[40%] min-h-11 px-3 border-0 rounded-md bg-transparent text-loki-fg font-bold cursor-pointer active:bg-loki-hover"
           style={PHONE_TYPE.emph}
           onClick={onOpen}
           aria-label={meta.whoLabel}
@@ -558,7 +558,7 @@ export function Card({
         {onMore && (
           <button
             type="button"
-            className="flex-none inline-flex items-center justify-center w-11 h-11 border-0 rounded-full bg-transparent text-loki-muted cursor-pointer active:bg-loki-hover"
+            className="flex-none inline-flex items-center justify-center w-11 h-11 border-0 rounded-md bg-transparent text-loki-muted cursor-pointer active:bg-loki-hover"
             onClick={onMore}
             aria-haspopup="dialog"
             aria-label={`Actions for ${meta.title}`}

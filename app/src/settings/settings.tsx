@@ -4,11 +4,11 @@ import { Engines, type EnginesApi } from "./engines";
 import { Labels, type LabelsApi } from "./labels";
 import { Lanes, type LaneAccountsApi, type LanesApi, type LanesProps } from "./lanes";
 import { Accounts, type AccountsApi, type AgentName } from "./accounts";
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { inDesktop, keyboard, modBase, notYetOn, platform, systemName, type Platform } from "../workspace/env";
 import { formatKeys, keyFor, keyRows, registerActions, takenBy, wasFor } from "../shell/keymap";
 import { osWords, runsOn } from "../shell/os-words";
-import { Button, Dot, Field, IconButton, PANE_LINE_CLS, Sheet, Switch, sentence } from "../components";
+import { Button, Dot, Field, IconButton, Kbd, PANE_LINE_CLS, Sheet, Switch, sentence } from "../components";
 import type { ConnectProvider } from "../../../core/attention/protocol.ts";
 import { ProviderSettings } from "./providers";
 import { Phone, type PhoneApi } from "./phone";
@@ -42,13 +42,12 @@ import { UsagePage } from "./usage";
 import { THEME_PREFERENCES, useTheme } from "../theme";
 import { XIcon } from "lucide-react";
 import { Glyph } from "../shared/icons";
-import { cn } from "@/lib/utils";
 
 const HOME = "~/.loki";
 
 const PAGE_KEY = SETTINGS_PAGE_KEY;
 
-const TOOLBAR_HEIGHT = 52;
+const TOOLBAR_HEIGHT = 44;
 
 export const PANE_INSET = 20;
 
@@ -182,7 +181,7 @@ export function Settings({
     <div className="grid grid-cols-[200px_1fr] flex-1" style={{ minHeight: 0 }}>
       <nav
         aria-label="Preferences"
-        className={cn(windowed && "bg-loki-panel", "flex flex-col")}
+        className="flex flex-col bg-loki-panel"
         style={{
           minHeight: 0,
           padding: windowed ? "0 8px 0" : "8px 8px 0",
@@ -207,7 +206,7 @@ export function Settings({
         />
       </nav>
       <div className="flex flex-col min-w-0" style={{ minHeight: 0, background: "var(--loki-bg)" }}>
-        <div data-drag-region={windowed ? "" : undefined} className={`${PANE_LINE_CLS} flex-none`}>
+        <div data-drag-region={windowed ? "" : undefined} className={`${PANE_LINE_CLS} flex-none border-b border-loki-border`}>
           <h3 className="loki-title flex-1 min-w-0" style={{ margin: 0 }}>
             {pageTitle(page)}
           </h3>
@@ -676,16 +675,18 @@ function KeysPage({ shortcut }: { shortcut: GlobalShortcut }) {
                     {i === 0 || rows[i - 1].where !== b.where ? sentence(b.where) : ""}
                   </td>
                   <td
-                    className="loki-mono"
                     style={{
                       padding: "4px 12px 4px 0",
                       width: 170,
-                      fontSize: "var(--text-xs)",
-                      color: "var(--loki-fg)",
                       whiteSpace: "nowrap",
                     }}
                   >
-                    {b.keys.map((k) => formatKeys(k)).join(" · ")}
+                    {b.keys.map((k, ki) => (
+                      <Fragment key={k}>
+                        {ki > 0 && <span className="mx-1 text-loki-muted">·</span>}
+                        <Kbd>{formatKeys(k)}</Kbd>
+                      </Fragment>
+                    ))}
                   </td>
                   <td style={{ padding: "4px 0", color: "var(--loki-muted)" }}>
                     {b.label}

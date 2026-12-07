@@ -257,7 +257,7 @@ function RoundAction({
     <button
       type="button"
       className={`loki-composer-round grid cursor-default place-items-center border-0 bg-transparent p-0 text-loki-muted [&:hover:not(:disabled)]:bg-loki-hover [&:hover:not(:disabled)]:text-loki-fg disabled:opacity-35 data-[kind=send]:bg-loki-affirm data-[kind=send]:text-loki-on-affirm data-[kind=stop]:bg-loki-fg data-[kind=stop]:text-loki-bg data-[kind=dictate]:aria-[pressed=true]:text-loki-accent [&_svg]:size-4 [&_svg]:stroke-2 ${
-        touch ? "relative size-9 flex-none rounded-full" : "relative size-7 flex-none rounded-full"
+        touch ? "relative size-9 flex-none rounded-md" : "relative size-7 flex-none rounded-md"
       }`}
       data-kind={kind}
       aria-label={label}
@@ -487,7 +487,7 @@ function Attachments({ box }: { box: ReturnType<typeof useMessageBox> }) {
             ) : (
               <span key={a.id} className="relative inline-block">
                 <img src={a.url} alt="" className="block h-14 max-w-30 rounded-sm border object-cover" />
-                <RemoveIconButton label="Remove Image" onClick={() => remove(a)} className="absolute -top-2 -right-2 rounded-full border bg-card" />
+                <RemoveIconButton label="Remove Image" onClick={() => remove(a)} className="absolute -top-2 -right-2 rounded-md border bg-card" />
               </span>
             ),
           )}

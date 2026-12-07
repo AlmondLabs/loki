@@ -1,5 +1,11 @@
 import { useRef, type ButtonHTMLAttributes, type ReactElement } from "react";
-import { Chip, Meta, Popover, Row } from "../components";
+import { Menu as MenuPrimitive } from "@base-ui/react/menu";
+import { CheckIcon, ChevronDownIcon, ShieldAlertIcon, ShieldIcon } from "lucide-react";
+import { Chip, Meta } from "../components";
+import { cx } from "../components/parts";
+import { lastInput } from "../kit/motion";
+import { Glyph } from "../shared/icons";
+import { MENU_ITEM_CLS, MenuContent } from "../shell/menu-items";
 import type { ChatEngineView } from "../../../core/models.ts";
 import { DEFAULT_MODE, isPermissionMode, PERMISSION_MODES, type PermissionMode } from "../../../core/chat-links.ts";
 import type { ModelAndMode } from "./use-model-and-mode";
@@ -61,20 +67,10 @@ export function ModeChip({
       aria-label={`${busy ? "changing…" : info.short}, permission mode${loud ? ", nothing asks" : ""}`}
       aria-busy={busy || undefined}
     >
-      <Shield fill={info.fill} />
+      <Glyph icon={loud ? ShieldAlertIcon : ShieldIcon} size={12} />
       {busy ? "changing…" : info.short}
-      <span aria-hidden style={{ fontSize: "var(--text-xs)" }}>
-        ▾
-      </span>
+      <Glyph icon={ChevronDownIcon} size={12} />
     </Chip>
-  );
-}
-
-function Shield({ fill }: { fill: number }) {
-  return (
-    <svg width="10" height="11" viewBox="0 0 10 11" aria-hidden>
-      <path d="M5 .8 9 2.3v3.2c0 2.3-1.7 4-4 4.9C2.7 9.5 1 7.8 1 5.5V2.3z" fill="currentColor" fillOpacity={fill} stroke="currentColor" strokeWidth="1" />
-    </svg>
   );
 }
 
@@ -97,61 +93,56 @@ export function ModeMenu({
   anchor?: "left" | "right";
   side?: "below" | "above";
 }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const popup = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const grows = open && lastInput() === "pointer";
   const selected = current ?? (modes === MODES ? DEFAULT_MODE : modes.length ? modes[0].id : null);
-  const at = Math.max(
-    0,
-    modes.findIndex((m) => m.id === selected),
-  );
   return (
-    <Popover
-      ref={ref}
-      trigger={trigger}
-      open={open}
-      onOpenChange={onOpenChange}
-      touch
-      role="menu"
-      aria-label="Permission mode"
-      anchor={anchor}
-      side={side}
-      width={300}
-      initialFocus={() => ref.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]')[at]}
-      style={{ padding: 4 }}
-      onKeyDown={(e) => {
-        const items = [...(ref.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? [])];
-        const i = items.indexOf(document.activeElement as HTMLElement);
-        if (e.key === "ArrowDown") items[Math.min(items.length - 1, i + 1)]?.focus();
-        else if (e.key === "ArrowUp") items[Math.max(0, i - 1)]?.focus();
-        else return;
-        e.preventDefault();
-        e.stopPropagation();
-      }}
-    >
-      {modes.map((m) => (
-        <Row
-          key={m.id}
-          dense
-          role="menuitemradio"
-          aria-checked={m.id === selected}
-          onClick={() => onPick(m.id)}
-          style={{ display: "grid", gridTemplateColumns: "16px 1fr auto", gap: 8 }}
-        >
-          <span className="grid place-items-center" style={{ color: isOpenDoor(m.id) ? "var(--loki-negative)" : "var(--loki-muted)" }}>
-            <Shield fill={m.fill} />
-          </span>
-          <span className="grid">
-            <span style={{ fontSize: "var(--text-sm)" }}>{m.label}</span>
-            <span className="loki-meta loki-meta--wrap" style={{ lineHeight: 1.4 }}>
-              {m.description}
+    <MenuPrimitive.Root open={open} onOpenChange={(next) => onOpenChange(next)}>
+      <MenuPrimitive.Trigger ref={triggerRef} render={trigger} />
+      <MenuContent
+        ref={popup}
+        aria-label="Permission mode"
+        side={side === "above" ? "top" : "bottom"}
+        align={anchor === "right" ? "end" : "start"}
+        sideOffset={6}
+        finalFocus={() => {
+          const a = document.activeElement;
+          if (a && a !== document.body && !popup.current?.contains(a)) return false;
+          return triggerRef.current ?? true;
+        }}
+        className={cx(!grows && "data-open:animate-none")}
+        style={{ width: 300 }}
+      >
+        {modes.map((m) => (
+          <MenuPrimitive.Item
+            key={m.id}
+            role="menuitemradio"
+            aria-checked={m.id === selected}
+            className={`${MENU_ITEM_CLS} items-start`}
+            onClick={() => onPick(m.id)}
+          >
+            <span className="grid grid-cols-[16px_1fr] items-start gap-2">
+              <span className={cx("grid pt-0.5 place-items-center", isOpenDoor(m.id) ? "text-loki-negative" : "text-loki-muted")}>
+                <Glyph icon={isOpenDoor(m.id) ? ShieldAlertIcon : ShieldIcon} size={14} />
+              </span>
+              <span className="grid">
+                <span className="text-sm">{m.label}</span>
+                <span className="loki-meta loki-meta--wrap leading-snug">{m.description}</span>
+              </span>
             </span>
-          </span>
-          <span style={{ fontSize: "var(--text-xs)", color: "var(--loki-accent)" }}>{m.id === selected ? "✓" : ""}</span>
-        </Row>
-      ))}
-      <div style={{ padding: "4px 8px" }}>
-        <Meta>Applies to this conversation · esc</Meta>
-      </div>
-    </Popover>
+            {m.id === selected && (
+              <span aria-hidden className="pt-0.5 text-loki-accent">
+                <Glyph icon={CheckIcon} size={14} />
+              </span>
+            )}
+          </MenuPrimitive.Item>
+        ))}
+        <div className="px-2 py-1">
+          <Meta>Applies to this conversation · esc</Meta>
+        </div>
+      </MenuContent>
+    </MenuPrimitive.Root>
   );
 }
 

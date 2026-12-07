@@ -241,14 +241,8 @@ function ProviderRow({
   const state = useProviderConnect(p, onConnect, onDisconnect, onChanged, onToggle);
 
   return (
-    <div
-      style={{
-        border: `1px solid ${open ? "var(--loki-border)" : "transparent"}`,
-        borderRadius: "var(--radius-lg)",
-        background: open ? "var(--loki-panel)" : "transparent",
-      }}
-    >
-      <Row onClick={onToggle} aria-expanded={open}>
+    <div>
+      <Row onClick={onToggle} aria-expanded={open} selected={open}>
         <Dot aria-hidden color={connected ? "var(--loki-positive)" : "var(--loki-border)"} />
         <span className="grid gap-px min-w-0 flex-1">
           <span style={{ fontSize: "var(--text-sm)", fontWeight: 600 }}>{p.display_name}</span>
@@ -261,7 +255,7 @@ function ProviderRow({
         )}
       </Row>
       {open && (
-        <div className="grid gap-2" style={{ padding: "2px 8px 8px 24px" }}>
+        <div className="mt-1 mb-2 ml-3 grid gap-2 border-l-2 border-loki-border pl-4 py-1">
           {p.description && <div className="loki-meta loki-meta--wrap">{p.description}</div>}
           <ConnectForm p={p} connected={connected} state={state} />
         </div>

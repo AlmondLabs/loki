@@ -3,7 +3,7 @@ import { Chip, Row } from "../components";
 import { PERIOD_LABELS, PERIODS, modelName, money, originName, shareText, tokenCount, type UsagePeriod } from "../shared/usage-words";
 import { UsageBars } from "../shared/usage-bars";
 import { useUsage, type UsageApi } from "../shared/use-usage";
-import { Block, Fact, PopUp } from "./layout";
+import { Block, Fact, PopUp, Setting } from "./layout";
 
 export function UsagePage({ usage }: { usage: UsageApi }) {
   const { period, pick, setFilter, failed, summary, priced, seededUntil, agentName, narrowed } = useUsage(usage);
@@ -43,7 +43,9 @@ function SpendSection({
   const hourly = period === "24h";
   return (
     <Block title="Spend" help="Estimated at each provider's API prices; a subscription sign-in is billed by its plan, not by these">
-      <Fact label="Period" value={<PopUp label="Period" options={PERIODS} value={period} onPick={onPeriod} labels={PERIOD_LABELS} />} />
+      <Setting label="Period" help="Which window to sum spend and tokens over.">
+        <PopUp label="Period" options={PERIODS} value={period} onPick={onPeriod} labels={PERIOD_LABELS} />
+      </Setting>
       {narrowed && (
         <Fact
           label="Showing"
@@ -133,13 +135,13 @@ function Breakdown({
             <span className="loki-truncate" title={l.key}>
               {name(l.key)}
             </span>
-            <span aria-hidden style={{ height: 6, borderRadius: "var(--loki-radius-pill)", background: "var(--loki-hover)" }}>
+            <span aria-hidden style={{ height: 6, borderRadius: "var(--radius-sm)", background: "var(--loki-hover)" }}>
               <span
                 className="block"
                 style={{
                   height: "100%",
                   width: `${Math.round(l.share * 100)}%`,
-                  borderRadius: "var(--loki-radius-pill)",
+                  borderRadius: "var(--radius-sm)",
                   background: "var(--loki-accent)",
                 }}
               />

@@ -4,7 +4,6 @@ import type { NewAgentOptions } from "../../../core/attention/chat-client.ts";
 import { MAIN_CHAT_ID } from "../../../core/chat-scope.ts";
 import type { ChatSummary, MacIdentity } from "../../../core/frame-types.ts";
 import type { ModelEntry } from "../../../core/models.ts";
-import type { ItemProperty } from "../item/item-view";
 import { ToolbarGroup, ToolbarTitle, type ToolbarMove } from "../item/toolbar";
 import { lastInput } from "../kit/motion";
 import type { AccountsApi } from "../settings/accounts";
@@ -20,7 +19,7 @@ import { Button, EmptyPane, PaneHeader, type Tab } from "../components";
 import { changePills, changeRows, ChangesPage, filterChanges, type ChangeFilter } from "./changes-page";
 import { MemoryPage, memoryRows } from "./memory-page";
 import { NewAgent } from "./new-agent";
-import { AGENT_PAGES, AGENT_PAGE_HINT, AGENT_PAGE_LABEL, type AgentPage } from "./pages";
+import { AGENT_PAGES, AGENT_PAGE_LABEL, type AgentPage } from "./pages";
 import { chatRows, ProfilePage } from "./profile-page";
 import { readingFor, shownShaOf, shownSkillOf } from "./reading";
 import { agentsHasList, agentsSelection, shownAgent, useAgentsSelection, type AgentsSelection } from "./selection";
@@ -30,8 +29,6 @@ import { useAgentDetails } from "./use-agent-details";
 import { useReading } from "./use-reading";
 
 export type { AgentDetails, AgentsApi, AgentsWrite } from "./types";
-
-const said = (line: string): ItemProperty[] => [{ key: "status", label: line, editable: false }];
 
 export interface AgentsProps {
   agents: Array<{ id: string; name: string }>;
@@ -343,7 +340,7 @@ export function useAgentsPlace({
               <span>/</span>
             </>
           }
-          facts={said(AGENT_PAGE_HINT[page])}
+          facts={[]}
           titleAs="h1"
         />
       }
@@ -452,11 +449,9 @@ function NoAgents({ onNew }: { onNew: () => void }) {
   return (
     <EmptyPane title="No agents yet">
       <p>An agent keeps its own memory, chats and skills here.</p>
-      <div style={{ marginTop: 12 }}>
-        <Button tone="positive" onClick={onNew}>
-          New Agent
-        </Button>
-      </div>
+      <Button tone="positive" onClick={onNew}>
+        New Agent
+      </Button>
     </EmptyPane>
   );
 }

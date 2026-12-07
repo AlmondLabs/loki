@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent } from "react";
 import type { NewAgentOptions } from "../../../core/attention/chat-client.ts";
 import type { ModelEntry } from "../../../core/models.ts";
-import { Button, Field, Meta, Sheet, TextArea } from "../components";
+import { Button, Field, Sheet, SheetFooter, SheetHeader, TextArea } from "../components";
 import { formatKeys } from "../shell/keymap";
 import { useAgentDraft } from "../shell/use-agent-draft";
 import { ModelSelect } from "./model-select";
@@ -46,13 +46,9 @@ export function NewAgent({
 
   return (
     <Sheet label="New agent" onClose={canCancel ? onCancel : undefined} width={520} top="10vh" scroll>
-      <div
-        className="grid gap-4"
-        style={{ padding: 20 }}
-        onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLElement).tagName !== "TEXTAREA" && void submit()}
-      >
-        <div style={{ fontSize: "var(--text-base)", fontWeight: 700, color: "var(--loki-fg)" }}>New agent</div>
-        <div className="grid gap-3">
+      <div onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLElement).tagName !== "TEXTAREA" && void submit()}>
+        <SheetHeader title="New agent" onClose={canCancel ? onCancel : undefined} />
+        <div className="grid gap-3 px-5 py-4">
           <FormField label="Name">
             <Field
               size="sm"
@@ -78,18 +74,12 @@ export function NewAgent({
           <FormField label="Persona">
             <TextArea size="sm" rows={4} value={persona} onChange={(e) => setPersona(e.target.value)} placeholder={PERSONA_HINT} data-form-type="other" />
           </FormField>
-          <div className="flex items-center justify-between gap-4" style={{ paddingTop: 4 }}>
+          <div className="flex items-center justify-between gap-4 pt-1">
             <span className="loki-label">Model</span>
             <ModelSelect value={model} entries={models} onLoad={onLoadModels} onPick={setModel} allowDefault anchor="right" ariaLabel="Model" />
           </div>
         </div>
-        <div className="flex items-center gap-2" style={{ paddingTop: 4 }}>
-          {error && (
-            <Meta role="alert" negative wrap>
-              {error}
-            </Meta>
-          )}
-          <span className="flex-1" />
+        <SheetFooter error={error}>
           {canCancel && (
             <Button size="sm" onClick={onCancel}>
               Cancel
@@ -98,7 +88,7 @@ export function NewAgent({
           <Button size="sm" tone="positive" onClick={() => void submit()} disabled={busy || !name.trim()} kbd={formatKeys("enter")}>
             {busy ? "Creating…" : "Create Agent"}
           </Button>
-        </div>
+        </SheetFooter>
       </div>
     </Sheet>
   );

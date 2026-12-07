@@ -274,32 +274,24 @@ function AddReactionMark() {
 }
 
 const HOVER_BTN_CLS =
-  "inline-flex items-center justify-center p-0 border-0 rounded-md bg-transparent text-loki-muted font-sans text-base cursor-pointer hover:bg-loki-hover hover:text-loki-fg";
+  "inline-flex size-7 items-center justify-center p-0 border-0 rounded-md bg-transparent text-loki-muted font-sans text-base cursor-pointer hover:bg-loki-hover hover:text-loki-fg";
 
 export function HoverBar({ reacting }: { reacting: RowReacting }) {
   return (
     <div
-      className="pointer-events-none absolute right-3 flex gap-0.5 rounded-lg border border-loki-border bg-loki-panel p-0.5 opacity-0 shadow-sheet group-hover/slack:pointer-events-auto group-hover/slack:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100 [&_.loki-emoji]:size-5!"
+      className="pointer-events-none absolute right-3 flex gap-0.5 rounded-lg border surface p-0.5 opacity-0 shadow-float group-hover/slack:pointer-events-auto group-hover/slack:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100 [&_.loki-emoji]:size-5!"
       style={{ top: -14, zIndex: 5 }}
       role="toolbar"
       aria-label="React"
     >
       {reacting.quick.slice(0, BAR_QUICK).map((c) => (
-        <button
-          key={c.name}
-          type="button"
-          className={HOVER_BTN_CLS}
-          style={{ width: 30, height: 30 }}
-          title={`React with :${c.name}:`}
-          onClick={() => reacting.pick(c)}
-        >
+        <button key={c.name} type="button" className={HOVER_BTN_CLS} title={`React with :${c.name}:`} onClick={() => reacting.pick(c)}>
           <Emoji emoji={c.emoji} name={c.name} />
         </button>
       ))}
       <button
         type="button"
         className={HOVER_BTN_CLS}
-        style={{ width: 30, height: 30 }}
         title={`Add a reaction (${keyFor("flow.react")} on the main message)`}
         aria-label="Add a reaction"
         onClick={reacting.open}

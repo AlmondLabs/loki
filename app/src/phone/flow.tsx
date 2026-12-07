@@ -302,8 +302,7 @@ function FlowMain({
       ref={deckRef}
       className="flex-1 min-h-0 relative"
       style={{
-        margin:
-          "calc(var(--phone-top-clearance) + var(--phone-space-1)) calc(var(--phone-space-2) + var(--phone-safe-right)) 0 calc(var(--phone-space-2) + var(--phone-safe-left))",
+        margin: "var(--phone-space-2) calc(var(--phone-space-2) + var(--phone-safe-right)) 0 calc(var(--phone-space-2) + var(--phone-safe-left))",
       }}
     >
       <Reveal drag={drag} width={width} item={current} typed={typed} sending={sending} />

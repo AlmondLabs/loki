@@ -65,13 +65,14 @@ export function UpdateBar({ servedBuild, health }: { servedBuild: string | null;
   if (!needsReload(servedBuild, current) && !needsReload(health, current)) return null;
   return (
     <div
-      className="flex-none border-t border-loki-border bg-loki-panel in-[.loki-phone-dock]:!p-0 in-[.loki-phone-dock]:border-0 in-[.loki-phone-dock]:bg-transparent"
+      className="flex-none border-t border-loki-border bg-loki-panel px-3 py-2 in-[.loki-phone-dock]:px-3 in-[.loki-phone-dock]:py-2"
       style={{
-        padding:
-          "var(--phone-space-2) calc(var(--phone-space-3) + var(--phone-safe-right)) calc(var(--phone-space-2) + var(--phone-safe-bottom)) calc(var(--phone-space-3) + var(--phone-safe-left))",
+        paddingLeft: "calc(var(--phone-space-3) + var(--phone-safe-left))",
+        paddingRight: "calc(var(--phone-space-3) + var(--phone-safe-right))",
+        paddingBottom: "calc(var(--phone-space-2) + var(--phone-safe-bottom))",
       }}
     >
-      <Button block size="touch" tone="brass" onClick={() => location.reload()}>
+      <Button block size="touch" tone="positive" onClick={() => location.reload()}>
         loki updated · tap to reload
       </Button>
     </div>

@@ -435,18 +435,7 @@ export function ColumnToggle({ open, onToggle }: { open: boolean; onToggle: () =
       aria-pressed={open}
       title={`${open ? "Collapse" : "Expand"} sidebar (${keyFor("column.toggle")})`}
       aria-keyshortcuts={ariaShortcut(keyFor("column.toggle"))}
-      className="loki-rail loki-sidebar-toggle grid place-items-center aria-[pressed]:bg-transparent"
-      style={{
-        marginTop: 0,
-        width: 28,
-        height: 28,
-        border: "1px solid transparent",
-        borderRadius: "var(--radius-md)",
-        background: "transparent",
-        color: "var(--loki-muted)",
-        cursor: "pointer",
-        padding: 0,
-      }}
+      className="loki-rail loki-sidebar-toggle grid size-7 cursor-pointer place-items-center rounded-md border border-transparent bg-transparent p-0 text-loki-muted aria-[pressed]:bg-transparent"
     >
       <Glyph icon={PanelLeftIcon} size={18} />
     </button>

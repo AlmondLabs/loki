@@ -3,6 +3,7 @@ import { Button, Field, Sheet, TextArea, Title } from "../components";
 import type { ConnectProvider } from "../../../core/attention/protocol.ts";
 import { PERSONA_HINT } from "../agents/new-agent";
 import { Progress as ProgressPrimitive } from "@base-ui/react/progress";
+import { PopUp } from "../settings/layout";
 import { Providers } from "../settings/providers";
 import { isConnected } from "../settings/provider-model";
 import { platform, type Platform } from "../workspace/env";
@@ -60,14 +61,14 @@ export function Welcome({
 
   if (step === "prepare")
     return (
-      <Sheet label="Welcome" width={640} top="10vh" scroll style={{ padding: 24, display: "grid", gap: 16 }}>
+      <Sheet label="Welcome" width={640} top="10vh" scroll className="grid gap-4 p-6">
         <Intro title="Getting loki ready" line="loki checks this computer has what it runs your agents on. This happens on first launch." />
         <PrepareStep status={daemon} onRetry={onRetryDaemon} onInstallTools={onInstallTools} onInstallNode={onInstallNode} />
       </Sheet>
     );
 
   return (
-    <Sheet label="Welcome" width={640} top="10vh" scroll style={{ padding: 24, display: "grid", gap: 16 }}>
+    <Sheet label="Welcome" width={640} top="10vh" scroll className="grid gap-4 p-6">
       <Intro
         title="Welcome to loki"
         line="A memory palace your agent builds. Two things before the first chat: a model to think with, and an agent to think."
@@ -96,9 +97,9 @@ export function Welcome({
 function Intro({ title, line }: { title: string; line: string }) {
   return (
     <div>
-      <img src="/mark.png" alt="" aria-hidden width={48} height={48} className="block" style={{ borderRadius: "var(--radius-lg)", marginBottom: 16 }} />
+      <img src="/mark.png" alt="" aria-hidden width={48} height={48} className="mb-4 block rounded-lg" />
       <Title page>{title}</Title>
-      <div style={{ fontSize: "var(--text-sm)", color: "var(--loki-muted)", marginTop: 8, lineHeight: 1.5 }}>{line}</div>
+      <div className="mt-2 text-sm leading-normal text-loki-muted">{line}</div>
     </div>
   );
 }
@@ -152,10 +153,16 @@ function AgentForm({
   onBack: () => void;
 }) {
   const { name, setName, description, setDescription, persona, setPersona, model, setModel, busy, error, create } = draft;
+  const modelList = models ?? [];
+  const modelLabels = {
+    "": models === null ? "Loading the model list…" : modelList.length ? "Default" : "No models yet — connect a provider first",
+    ...Object.fromEntries(modelList.map((m) => [m, m])),
+  };
   return (
     <div className="grid gap-3" onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLElement).tagName !== "TEXTAREA" && void create()}>
       <Labelled label="Name">
         <Field
+          size="sm"
           ref={nameRef}
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -167,6 +174,7 @@ function AgentForm({
       </Labelled>
       <Labelled label="Description">
         <Field
+          size="sm"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           placeholder="What this agent is for (optional)"
@@ -175,25 +183,12 @@ function AgentForm({
         />
       </Labelled>
       <Labelled label="Persona">
-        <TextArea rows={4} value={persona} onChange={(e) => setPersona(e.target.value)} placeholder={PERSONA_HINT} data-form-type="other" />
+        <TextArea size="sm" rows={4} value={persona} onChange={(e) => setPersona(e.target.value)} placeholder={PERSONA_HINT} data-form-type="other" />
       </Labelled>
       <Labelled label="Model">
-        <Field
-          mono
-          list="loki-welcome-models"
-          value={model}
-          onChange={(e) => setModel(e.target.value)}
-          placeholder={models === null ? "Loading the model list…" : models.length ? "The default, or pick one" : "No models yet — connect a provider first"}
-          autoComplete="off"
-          data-form-type="other"
-        />
-        <datalist id="loki-welcome-models">
-          {(models ?? []).map((m) => (
-            <option key={m} value={m} />
-          ))}
-        </datalist>
+        <PopUp fullWidth label="Model" options={["", ...modelList]} value={model} onPick={setModel} labels={modelLabels} />
       </Labelled>
-      <div className="flex items-center gap-2" style={{ marginTop: 4 }}>
+      <div className="mt-1 flex items-center gap-2">
         {error && (
           <span role="alert" className="loki-meta loki-meta--negative loki-meta--wrap">
             {error}
@@ -262,7 +257,7 @@ export function Preparation({ preparing, error, busy, onRetry }: { preparing: Pr
   if (error)
     return (
       <div className="grid gap-2">
-        <div style={{ fontSize: "var(--text-sm)", color: "var(--loki-fg)", lineHeight: 1.5 }}>{`loki could not download ${what}.`}</div>
+        <div className="text-sm leading-normal text-loki-fg">{`loki could not download ${what}.`}</div>
         <div className="loki-meta loki-meta--negative loki-meta--wrap">{error}</div>
         <Button size="sm" tone="positive" disabled={busy} onClick={onRetry} className="justify-self-start">
           {busy ? "Trying…" : "Try Again"}
@@ -274,16 +269,14 @@ export function Preparation({ preparing, error, busy, onRetry }: { preparing: Pr
   const far = total ? `${megabytes(done)} of ${megabytes(total)} MB` : done > 0 ? `${megabytes(done)} MB` : "Connecting…";
   return (
     <div className="grid gap-2">
-      <div style={{ fontSize: "var(--text-sm)", color: "var(--loki-fg)", lineHeight: 1.5 }}>{`Downloading ${what}`}</div>
+      <div className="text-sm leading-normal text-loki-fg">{`Downloading ${what}`}</div>
       <ProgressPrimitive.Root value={percent} aria-label={`Downloading ${what}`} className="flex flex-wrap gap-3">
-        <ProgressPrimitive.Track className="relative flex h-1 w-full items-center overflow-x-hidden rounded-full bg-muted">
+        <ProgressPrimitive.Track className="relative flex h-1 w-full items-center overflow-x-hidden rounded-sm bg-muted">
           <ProgressPrimitive.Indicator className="h-full bg-primary transition-all" />
         </ProgressPrimitive.Track>
       </ProgressPrimitive.Root>
       <div className="loki-meta loki-meta--wrap">{far}</div>
-      <div className="loki-meta loki-meta--wrap" style={{ lineHeight: 1.5 }}>
-        loki checks it against the checksum it was built with before it runs anything.
-      </div>
+      <div className="loki-meta loki-meta--wrap leading-normal">loki checks it against the checksum it was built with before it runs anything.</div>
     </div>
   );
 }
@@ -306,10 +299,10 @@ export function Tools({
   const words = toolsWords(os);
   return (
     <div className="grid gap-2">
-      <div style={{ fontSize: "var(--text-sm)", fontWeight: 700, color: "var(--loki-fg)" }}>{words.title}</div>
-      <div style={{ fontSize: "var(--text-sm)", color: "var(--loki-fg)", lineHeight: 1.5 }}>{words.needed}</div>
+      <div className="text-sm font-bold text-loki-fg">{words.title}</div>
+      <div className="text-sm leading-normal text-loki-fg">{words.needed}</div>
       {words.commands.length > 0 && (
-        <div className="loki-meta loki-meta--wrap" style={{ lineHeight: 1.5 }}>
+        <div className="loki-meta loki-meta--wrap leading-normal">
           {words.commands.map((c, i) => (
             <span key={c}>
               {i > 0 && " or "}
@@ -355,10 +348,10 @@ export function NodeNeeded({
   const words = nodeWords(os, needs);
   return (
     <div className="grid gap-2">
-      <div style={{ fontSize: "var(--text-sm)", fontWeight: 700, color: "var(--loki-fg)" }}>{words.title}</div>
-      <div style={{ fontSize: "var(--text-sm)", color: "var(--loki-fg)", lineHeight: 1.5 }}>{words.needed}</div>
+      <div className="text-sm font-bold text-loki-fg">{words.title}</div>
+      <div className="text-sm leading-normal text-loki-fg">{words.needed}</div>
       {words.commands.length > 0 && (
-        <div className="loki-meta loki-meta--wrap" style={{ lineHeight: 1.5 }}>
+        <div className="loki-meta loki-meta--wrap leading-normal">
           {words.commands.map((c, i) => (
             <span key={c}>
               {i > 0 && " then "}
@@ -387,9 +380,9 @@ export function NodeNeeded({
 function DaemonProblem({ error, busy, onRetry }: { error: string | null; busy: boolean; onRetry: () => void }) {
   return (
     <div className="grid gap-2">
-      <div style={{ fontSize: "var(--text-sm)", color: "var(--loki-fg)", lineHeight: 1.5 }}>loki could not start the process that runs your agents.</div>
+      <div className="text-sm leading-normal text-loki-fg">loki could not start the process that runs your agents.</div>
       {error && <div className="loki-meta loki-meta--negative loki-meta--wrap">{error}</div>}
-      <div className="loki-meta loki-meta--wrap" style={{ lineHeight: 1.5 }}>
+      <div className="loki-meta loki-meta--wrap leading-normal">
         Its log is <code className="loki-mono">~/.loki/logs/daemon.log</code>.
       </div>
       <Button size="sm" tone="positive" disabled={busy} onClick={onRetry} className="justify-self-start">
@@ -404,21 +397,14 @@ function Step({ n, title, done, active, children }: { n: number; title: string; 
     <section className="grid grid-cols-[28px_1fr] gap-3" style={{ opacity: active || done ? 1 : 0.7 }}>
       <span
         aria-hidden
-        className="grid place-items-center"
-        style={{
-          width: 24,
-          height: 24,
-          borderRadius: "var(--radius-xl)",
-          fontSize: "var(--text-xs)",
-          fontWeight: 600,
-          border: `1px solid ${done ? "var(--loki-positive)" : active ? "var(--loki-accent)" : "var(--loki-border)"}`,
-          color: done ? "var(--loki-positive)" : active ? "var(--loki-accent)" : "var(--loki-muted)",
-        }}
+        className={`grid size-6 place-items-center rounded-md border text-xs font-semibold ${
+          done ? "border-loki-positive text-loki-positive" : active ? "border-loki-accent text-loki-accent" : "border-loki-border text-loki-muted"
+        }`}
       >
         {done ? <Glyph icon={CheckIcon} /> : n}
       </span>
       <div className="grid gap-2">
-        <div style={{ fontSize: "var(--text-sm)", fontWeight: 700, color: "var(--loki-fg)" }}>{title}</div>
+        <div className="text-sm font-bold text-loki-fg">{title}</div>
         {children}
       </div>
     </section>
@@ -427,10 +413,8 @@ function Step({ n, title, done, active, children }: { n: number; title: string; 
 
 function Labelled({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="grid grid-cols-[90px_1fr] items-start gap-3" style={{ fontSize: "var(--text-xs)" }}>
-      <span className="loki-label" style={{ paddingTop: 8 }}>
-        {label}
-      </span>
+    <label className="grid grid-cols-[90px_1fr] items-start gap-3 text-xs">
+      <span className="loki-label pt-2">{label}</span>
       <span className="grid min-w-0 gap-1">{children}</span>
     </label>
   );

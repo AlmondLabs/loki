@@ -130,8 +130,6 @@ function TailnetList({ devices, picked, onPick }: { devices: Array<TailnetDevice
               onClick={() => d.online && !d.paired && onPick(d.address)}
               style={{
                 padding: "4px 12px",
-                border: "1px solid var(--loki-border)",
-                borderRadius: "var(--radius-lg)",
                 cursor: d.online && !d.paired ? undefined : "default",
                 opacity: d.online && !d.paired ? 1 : 0.55,
               }}
@@ -152,12 +150,26 @@ function TailnetList({ devices, picked, onPick }: { devices: Array<TailnetDevice
 
 function PairCode({ code }: { code: Pushes["peer_pair_code"] }) {
   const now = useNow(1000);
+  const [copied, setCopied] = useState(false);
   const left = countdown(code.expires_at, now);
   const expired = left === "expired";
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(code.code);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
   return (
-    <div className="grid gap-1" style={{ paddingBottom: 12 }}>
-      <div className="loki-mono" style={{ fontSize: "var(--text-2xl)", color: expired ? "var(--loki-muted)" : "var(--loki-fg)" }}>
-        {code.code}
+    <div className="grid gap-1 border-y border-loki-border py-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="loki-mono" style={{ fontSize: "var(--text-2xl)", color: expired ? "var(--loki-muted)" : "var(--loki-fg)" }}>
+          {code.code}
+        </div>
+        <Button size="sm" onClick={() => void copy()} disabled={expired}>
+          {copied ? "Copied" : "Copy"}
+        </Button>
       </div>
       {code.host && (
         <div className="loki-meta loki-meta--wrap loki-mono" style={{ overflowWrap: "anywhere" }}>

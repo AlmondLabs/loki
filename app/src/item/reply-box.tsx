@@ -84,7 +84,7 @@ export function ItemReplyBox({
                 <Button
                   size="sm"
                   variant="ghost"
-                  className={cn("rounded-2xl", touch && "min-h-11")}
+                  className={cn("rounded-md", touch && "min-h-11")}
                   disabled={discard.disabled}
                   onClick={discard.onDiscard}
                   title={WORDS.line("clear the reply and its recipients")}
@@ -93,7 +93,7 @@ export function ItemReplyBox({
                 </Button>
               )}
               {undo && (
-                <Button size="sm" variant="ghost" className={cn("rounded-2xl", touch && "min-h-11")} onClick={undo.onUndo}>
+                <Button size="sm" variant="ghost" className={cn("rounded-md", touch && "min-h-11")} onClick={undo.onUndo}>
                   {WORDS.undo}
                 </Button>
               )}
@@ -104,7 +104,7 @@ export function ItemReplyBox({
                 type="button"
                 size="icon-sm"
                 variant="default"
-                className={cn("rounded-2xl shadow-none", touch && "min-h-11 min-w-11")}
+                className={cn("rounded-md shadow-none", touch && "min-h-11 min-w-11")}
                 aria-label={send.busy ? WORDS.sending : WORDS.send}
                 title={touch ? undefined : WORDS.sendTitle(send.title, send.keys)}
                 disabled={send.disabled}

@@ -377,22 +377,9 @@ box is one for both, its sizes set by `touch`.
   light), the unread badge is Notion red, affirmative is `--loki-affirm`; the faces are system sans, mono only for code.
   System, Light and Dark are the phone's only choices. `test/tokens.test.ts` fences the file (literal colours only in
   custom properties, sizes and radii on the scales, every selector under `.loki-phone`, no serif or mono presentation).
-- **Safe areas.** Each bottom inset has one owner. On a tab the floating dock (tab-bar.tsx) sits on the home
-  indicator and publishes `--phone-nav-clearance`; the one scroll owner adds it once at its end
-  (`.loki-phone-scroll::after`) and a fixed bottom stops above it (`.loki-phone-above-nav`). With the navigation
-  hidden — a conversation, the Inbox deck, any page — the composer or the decide buttons pad themselves with
-  `--phone-safe-bottom`. Nothing else adds bottom space, so there is never a band under the capsule.
-- **One scroll owner.** The document never scrolls (`html:has(.loki-phone-shell)` pins it); the shell is
-  `100dvh` over `100svh` over fixed inset. Each screen has exactly one vertical scroller: the page's
-  `Scroll`, or the thread inside a conversation or card, with `min-height: 0` on the column so the scroller is the
-  part that gives. Decide buttons and the notices inside a card stay intrinsic flex rows outside it.
-- **Bars float over the scroller.** Every top bar (`TopBar`, Home's header, Search's bar, a conversation's header) is
-  an absolute layer over its screen (`.loki-phone-topbar`), on a fade of the ground that is solid where its title and
-  capsules sit, so rows pass under it softened and nothing there needs a blur. The screen's notice, a pass's progress
-  and a chat's links row ride in that layer. It keeps its height in `--phone-top-clearance` on its own screen
-  (`useTopClearance` in `ui.tsx`), never on the shell, since Home and Flow stay mounted while hidden; each page resets
-  it to 0, and the scroller (or Flow's deck) starts below it once. A conversation's thread also ends above the
-  floating dock of decisions and the box, by `--loki-dock-height`. Titles are bare text between the capsules.
+- **Safe areas.** Each bottom inset has one owner. On a tab the docked bottom navigation bar (`tab-bar.tsx`) sits on the home indicator with five equal-width tabs (Home, Flow, Agents, Search, More) over a `1px` top hairline (`border-t border-loki-border bg-loki-panel`) and publishes `--phone-nav-clearance`; the one scroll owner adds it once at its end (`.loki-phone-scroll::after`). With the navigation hidden — a conversation, the Flow deck, any page — the composer or the decide buttons pad themselves with `--phone-safe-bottom`. Nothing else adds bottom space.
+- **One scroll owner.** The document never scrolls (`html:has(.loki-phone-shell)` pins it); the shell is `100dvh` over `100svh` over fixed inset. Each screen has exactly one vertical scroller: the page's `Scroll`, or the thread inside a conversation or card, with `min-height: 0` on the column so the scroller is the part that gives. Decide buttons and the notices inside a card stay intrinsic flex rows outside it.
+- **Flush solid bars.** Every top bar (`TopBar`, `HomeHeader`, `Search`, `ThreadHeader`) is a normal-flow flush solid Notion bar (`flex-none border-b border-loki-border bg-loki-bg`) with bare `PHONE_ICON_BTN` controls (`HomeHeader` holds Compose, Menu and More) and bare text titles — no floating gradient bars, backdrop blur, or capsule clusters. A conversation's thread ends above the dock of decisions and the composer box (`--loki-dock-height`).
 - **Keyboard.** Where the on-screen keyboard only shrinks the visual viewport (iOS), `viewport.ts` sets
   `data-keyboard` with `--phone-viewport-top` and `--phone-viewport-height` from `visualViewport`, and the shell
   fits the visible part with no bottom inset; the notice steps aside and a question or approval scrolls inside

@@ -468,20 +468,8 @@ function FolderList({
       id={id}
       role="listbox"
       aria-label="Folders"
-      style={{
-        position: "absolute",
-        left: 0,
-        right: beside ? 92 : 0,
-        top: "100%",
-        marginTop: 4,
-        background: "var(--loki-surface)",
-        border: "1px solid var(--loki-surface-edge)",
-        borderRadius: "var(--radius-lg)",
-        boxShadow: "var(--loki-shadow-float)",
-        maxHeight: 240,
-        overflowY: "auto",
-        zIndex: 2,
-      }}
+      className="surface shadow-float absolute top-full left-0 z-2 mt-1 max-h-60 overflow-y-auto rounded-lg border"
+      style={{ right: beside ? 92 : 0 }}
     >
       {options.map((o, i) => {
         const label = folderLabel(o.path);
@@ -489,7 +477,7 @@ function FolderList({
         return (
           <div key={o.path}>
             {first && o.group !== "match" && (
-              <div className="loki-label" style={{ padding: "8px 8px 2px" }}>
+              <div className="loki-label px-2 pt-2 pb-0.5">
                 {o.group === "mine" ? `${agentName ?? "This agent"}'s recent folders` : "Other agents' folders"}
               </div>
             )}
@@ -506,7 +494,7 @@ function FolderList({
               }}
               style={{ display: "grid", gap: 0 }}
             >
-              <div style={{ fontSize: "var(--text-sm)", color: "var(--loki-fg)" }}>{label}</div>
+              <div className="text-sm text-loki-fg">{label}</div>
               <div className="loki-meta loki-mono">{o.path}</div>
             </Row>
           </div>

@@ -257,8 +257,8 @@ function DocumentViewerContent({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex flex-none flex-wrap items-center justify-between gap-3 border-b border-loki-border px-5 py-3">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
+      <header className="flex min-h-11 flex-none flex-wrap items-center justify-between gap-3 border-b border-loki-border px-4">
+        <div className="flex min-w-0 flex-1 items-center gap-2 py-1">
           {showNav && (
             <div className="flex flex-none items-center gap-1">
               <IconButton label="Back" size={28} disabled={!canBack} onClick={onBack}>
@@ -270,7 +270,7 @@ function DocumentViewerContent({
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <h2 className="m-0 loki-truncate text-base font-semibold text-loki-fg">{title}</h2>
+            <h2 className="m-0 loki-truncate text-sm font-semibold text-loki-fg">{title}</h2>
             <div className="loki-meta flex flex-wrap items-center gap-2">
               <span className="loki-mono loki-truncate">{file?.display_path ?? target.path}</span>
               {file && <span className="flex-none">· {fileSize(file.size)}</span>}
@@ -278,7 +278,7 @@ function DocumentViewerContent({
             </div>
           </div>
         </div>
-        <div className="flex flex-none items-center gap-2">
+        <div className="flex flex-none items-center gap-2 self-stretch">
           {file?.kind === "markdown" && <TabRow label="Document view" tabs={VIEW_TABS} current={mode} onChange={setModeOverride} />}
           <IconButton label="Refresh" size={touch ? 36 : 28} onClick={refresh}>
             <RefreshCwIcon className="size-4" aria-hidden />

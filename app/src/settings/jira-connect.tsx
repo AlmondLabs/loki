@@ -63,6 +63,9 @@ export function JiraConnectForm({
 }) {
   if (!form) return null;
   const input = jiraConnectOf(form, owner);
+  const siteId = "jira-connect-site";
+  const emailId = "jira-connect-email";
+  const tokenId = "jira-connect-token";
   const connect = async (ready: JiraConnect) => {
     if (connecting) return;
     onConnecting(true);
@@ -80,37 +83,39 @@ export function JiraConnectForm({
     apply(r);
   };
   return (
-    <>
+    <div className="grid gap-2">
       <Setting
         label={form.reconnecting ? `A new API token for ${form.site}` : "Jira site, email and API token"}
         help="The site's address as in acme.atlassian.net, your Atlassian email, and an API token from that account's security settings, kept in the keychain."
       />
-      <Field value={form.site} onChange={(e) => onForm({ ...form, site: e.target.value })} aria-label="Jira site address" placeholder="Site address" mono />
+      <label htmlFor={siteId} className="loki-label">
+        Site address
+      </label>
+      <Field id={siteId} size="sm" value={form.site} onChange={(e) => onForm({ ...form, site: e.target.value })} placeholder="Site address" mono />
+      <label htmlFor={emailId} className="loki-label">
+        Atlassian email
+      </label>
+      <Field id={emailId} size="sm" value={form.email} onChange={(e) => onForm({ ...form, email: e.target.value })} placeholder="Email" mono />
+      <label htmlFor={tokenId} className="loki-label">
+        API token
+      </label>
       <Field
-        value={form.email}
-        onChange={(e) => onForm({ ...form, email: e.target.value })}
-        aria-label="Atlassian email"
-        placeholder="Email"
-        mono
-        style={{ marginTop: 8 }}
-      />
-      <Field
+        id={tokenId}
+        size="sm"
         value={form.token}
         onChange={(e) => onForm({ ...form, token: e.target.value })}
-        aria-label="Jira API token"
         placeholder="API token"
         type="password"
         mono
-        style={{ marginTop: 8 }}
       />
-      <div className="flex items-center gap-2" style={{ padding: "12px 0" }}>
-        <Button tone="positive" disabled={!input || connecting} onClick={() => input && void connect(input)}>
+      <div className="flex items-center gap-2 py-2">
+        <Button size="sm" tone="positive" disabled={!input || connecting} onClick={() => input && void connect(input)}>
           {form.reconnecting ? "Reconnect Jira" : "Connect"}
         </Button>
-        <Button disabled={connecting} onClick={() => onForm(null)}>
+        <Button size="sm" disabled={connecting} onClick={() => onForm(null)}>
           Cancel
         </Button>
       </div>
-    </>
+    </div>
   );
 }

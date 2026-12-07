@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useState, type KeyboardEvent } from "react";
 import type { EmojiChoice, SlackReaction } from "../../../core/frame-types.ts";
+import { Field, Kbd } from "../components";
 
 export const QUICK_EMOJI: readonly EmojiChoice[] = [
   { name: "eyes", emoji: { kind: "emoji", text: "👀" } },
@@ -142,7 +143,7 @@ export function EmojiPicker({
     "inline-flex cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-1 py-0.5 font-inherit text-sm hover:bg-loki-hover focus-visible:bg-loki-hover";
   return (
     <div
-      className="mt-2 flex flex-col gap-2 rounded-lg border border-loki-border bg-loki-panel p-2"
+      className="mt-2 flex flex-col gap-2 rounded-lg border surface p-2 shadow-float"
       style={{ maxWidth: 360 }}
       role="dialog"
       aria-label="React with an emoji"
@@ -150,8 +151,8 @@ export function EmojiPicker({
         if (!e.currentTarget.contains(e.relatedTarget)) onClose();
       }}
     >
-      <input
-        className="rounded-md border border-loki-border bg-transparent px-2 py-1 font-inherit text-xs text-loki-fg"
+      <Field
+        size="sm"
         autoFocus
         value={query}
         placeholder={search ? "Search emoji" : "Pick one"}
@@ -165,7 +166,7 @@ export function EmojiPicker({
         {choices?.map((c, i) => (
           <button key={c.name} type="button" className={choiceClass} title={`:${c.name}:`} onClick={() => onPick(c)}>
             <Emoji emoji={c.emoji} name={c.name} />
-            {!q && <kbd className="font-inherit text-xs text-loki-muted">{i + 1}</kbd>}
+            {!q && <Kbd>{i + 1}</Kbd>}
           </button>
         ))}
       </div>

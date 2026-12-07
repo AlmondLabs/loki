@@ -1,6 +1,6 @@
 import { useLayoutEffect } from "react";
 
-export type HeightVar = "--loki-dock-height" | "--phone-top-clearance";
+export type HeightVar = "--loki-dock-height";
 
 export function useHeightVar(get: () => HTMLElement | null, name: HeightVar): void {
   useLayoutEffect(() => {

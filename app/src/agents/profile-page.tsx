@@ -1,10 +1,10 @@
 import type { ChatSummary, MacIdentity, McpServerView, McpView } from "../../../core/frame-types.ts";
 import type { ModelEntry } from "../../../core/models.ts";
 import { MAIN_CHAT_ID } from "../../../core/chat-scope.ts";
-import { StarIcon } from "lucide-react";
+import { CheckIcon, CpuIcon, MessageSquareIcon, StarIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
 
-import { Button, Dot, Field, Meta, Sheet, Switch, sentence } from "../components";
+import { Button, Dot, Field, Meta, Sheet, SheetFooter, SheetHeader, Switch, sentence } from "../components";
 import { modelName } from "../chat/model-picker";
 import { OwnedAccounts, type AccountsApi, type AgentName } from "../settings/accounts";
 import { Block, PopUp, Setting } from "../settings/layout";
@@ -107,14 +107,23 @@ export function ProfilePage({
             </div>
           </div>
           <div className="mt-4 grid grid-cols-[112px_minmax(0,1fr)] items-center gap-x-3 gap-y-1 text-xs">
-            <span className="py-0.5 text-loki-muted">Status</span>
+            <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
+              <CheckIcon className="size-3.5" aria-hidden />
+              <span>Status</span>
+            </span>
             <span className="inline-flex items-center gap-2 rounded-sm px-1 py-0.5 text-loki-fg">
               {running && <span aria-hidden className="size-1.5 flex-none rounded-full bg-loki-positive" />}
               <span>{running ? "Working now" : "Idle"}</span>
             </span>
-            <span className="py-0.5 text-loki-muted">Chats</span>
+            <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
+              <MessageSquareIcon className="size-3.5" aria-hidden />
+              <span>Chats</span>
+            </span>
             <span className="rounded-sm px-1 py-0.5 text-loki-fg">{`${myDesks.length} live chat${myDesks.length === 1 ? "" : "s"}`}</span>
-            <span className="py-0.5 text-loki-muted">Model</span>
+            <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
+              <CpuIcon className="size-3.5" aria-hidden />
+              <span>Model</span>
+            </span>
             <span className="truncate rounded-sm px-1 py-0.5 text-loki-fg">{[modelDisplay, ...bits].join(" · ")}</span>
           </div>
         </section>
@@ -210,33 +219,31 @@ function ConfirmDeleteSheet({
   };
   return (
     <Sheet label={`Delete ${d.agent.name}`} onClose={onKeep} width={440} top="14vh">
-      <div className="grid gap-4" style={{ padding: 20 }}>
-        <div className="grid gap-2">
-          <div style={{ fontSize: "var(--text-base)", fontWeight: 700, color: "var(--loki-fg)" }}>{`Delete ${d.agent.name}?`}</div>
-          <div style={{ fontSize: "var(--text-sm)", color: "var(--loki-muted)", lineHeight: 1.5 }}>
-            Deletes <b>{d.agent.name}</b> and its memory.{" "}
-            {myDesks.length
-              ? `${myDesks.length} live chat${myDesks.length === 1 ? "" : "s"} (${myDesks
-                  .slice(0, 3)
-                  .map((x) => x.title ?? "Main chat")
-                  .join(", ")}${myDesks.length > 3 ? ", …" : ""}) will close.`
-              : ""}
-          </div>
+      <SheetHeader title={`Delete ${d.agent.name}?`} onClose={onKeep} />
+      <div className="grid gap-3 px-5 py-4">
+        <div className="text-sm leading-normal text-loki-muted">
+          Deletes <b>{d.agent.name}</b> and its memory.{" "}
+          {myDesks.length
+            ? `${myDesks.length} live chat${myDesks.length === 1 ? "" : "s"} (${myDesks
+                .slice(0, 3)
+                .map((x) => x.title ?? "Main chat")
+                .join(", ")}${myDesks.length > 3 ? ", …" : ""}) will close.`
+            : ""}
         </div>
         {accounts && (
-          <div style={{ fontSize: "var(--text-xs)", color: "var(--loki-fg)", lineHeight: 1.5 }}>
+          <div className="text-xs leading-normal text-loki-fg">
             <OwnedAccounts api={accounts.api} agentId={d.agent.id} agents={accounts.agents} asked={asked} onOwned={setOwned} />
           </div>
         )}
-        <div className="flex justify-end gap-2">
-          <Button size="sm" onClick={onKeep}>
-            Cancel
-          </Button>
-          <Button size="sm" tone="negative" disabled={busy || owned > 0} onClick={() => void remove()}>
-            {busy ? "Deleting…" : `Delete ${d.agent.name}`}
-          </Button>
-        </div>
       </div>
+      <SheetFooter>
+        <Button size="sm" onClick={onKeep}>
+          Cancel
+        </Button>
+        <Button size="sm" tone="negative" disabled={busy || owned > 0} onClick={() => void remove()}>
+          {busy ? "Deleting…" : `Delete ${d.agent.name}`}
+        </Button>
+      </SheetFooter>
     </Sheet>
   );
 }

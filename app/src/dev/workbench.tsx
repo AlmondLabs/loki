@@ -170,7 +170,7 @@ export function Workbench() {
 
   return (
     <div className="min-h-full bg-background text-foreground">
-      <header className="sticky top-0 z-panel flex items-center gap-3 border-b border-loki-border bg-loki-panel px-6 py-3">
+      <header className="sticky top-0 z-panel flex min-h-11 items-center gap-3 border-b border-loki-border bg-loki-bg px-5">
         <h1 className="m-0 text-sm font-semibold">Notion surface workbench</h1>
         <span className="text-xs text-muted-foreground">made-up data · notion visual language</span>
         <div className="ml-auto flex items-center gap-2">
@@ -181,12 +181,22 @@ export function Workbench() {
       </header>
 
       <main className="mx-auto flex max-w-5xl flex-col gap-6 px-6 py-8">
-        <Section
-          title="Elevated surfaces over content"
-          note="Floating cards, dialogs and the composer sit on solid Notion surfaces with crisp 1px borders; the page under them stays matte."
-        >
-          <div className="relative h-120 overflow-hidden rounded-lg border bg-background">
-            <div className="absolute inset-0 overflow-auto px-10 pt-20 pb-56">
+        <Section title="Elevated surfaces over content" note="Solid 44px Notion topbar and 2-tier composer card; the reading canvas stays matte between them.">
+          <div className="flex h-120 flex-col overflow-hidden rounded-lg border bg-background">
+            <header className="flex min-h-11 flex-none items-center justify-between gap-3 border-b border-loki-border bg-loki-bg px-4">
+              <div className="flex min-w-0 items-center gap-1 text-sm">
+                <span className="text-muted-foreground">Chats / friday /</span>
+                <span className="truncate font-semibold">Signups by week</span>
+              </div>
+              <div className="flex h-full items-stretch gap-1">
+                <span className="inline-flex items-center border-b-2 border-loki-fg px-2 text-xs font-semibold text-loki-fg">Messages</span>
+                <span className="inline-flex items-center border-b-2 border-transparent px-2 text-xs font-semibold text-muted-foreground">Workers</span>
+              </div>
+              <Button size="icon-sm" variant="ghost" className="rounded-md" aria-label="Find in chat">
+                <SearchIcon />
+              </Button>
+            </header>
+            <div className="min-h-0 flex-1 overflow-auto px-8 py-6">
               <div className="mx-auto flex max-w-2xl flex-col gap-4 text-sm">
                 {LOREM.map((line) => (
                   <p key={line} className="m-0">
@@ -195,39 +205,26 @@ export function Workbench() {
                 ))}
               </div>
             </div>
-            <div className="absolute inset-x-4 top-4 flex items-center justify-between">
-              <div className="flex h-10 items-center gap-2 rounded-md border px-3 surface">
-                <span className="text-sm font-semibold">Signups by week</span>
-                <span className="text-xs text-muted-foreground">friday</span>
-              </div>
-              <div className="flex h-10 items-center gap-1 rounded-md border px-1 surface">
-                <Button size="sm" variant="secondary" className="rounded-md">
-                  Messages
-                </Button>
-                <Button size="sm" variant="ghost" className="rounded-md">
-                  Canvas
-                </Button>
-                <Button size="icon-sm" variant="ghost" className="rounded-md" aria-label="Find in chat">
-                  <SearchIcon />
-                </Button>
-              </div>
-            </div>
-            <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 px-8 pb-4">
+            <div className="flex flex-none flex-col items-center gap-2 bg-loki-bg px-8 pb-4 pt-2">
               <div className="w-full max-w-xl rounded-xl border surface shadow-panel">
                 <ApprovalProposal
                   approval={{ requestId: "r1", toolName: "Edit notes.txt", input: { path: "notes.txt" }, at: "2026-11-12T09:00:00Z" }}
                   onApprove={noop}
                 />
               </div>
-              <div className="flex h-12 w-full max-w-xl items-center gap-2 rounded-xl border pr-2 pl-2 surface shadow-panel">
-                <Button size="icon-sm" variant="ghost" className="rounded-md" aria-label="Attach">
-                  <PlusIcon />
-                </Button>
-                <span className="flex-1 text-sm text-muted-foreground">Message friday</span>
-                <span className="text-xs text-muted-foreground">Medium</span>
-                <Button size="icon-sm" className="rounded-md" aria-label="Send">
-                  <ArrowUpIcon />
-                </Button>
+              <div className="flex w-full max-w-xl flex-col rounded-xl border surface shadow-panel">
+                <div className="px-3 pt-3 pb-2 text-sm text-muted-foreground">Message friday</div>
+                <div className="flex items-center justify-between gap-2 px-2 pb-2">
+                  <Button size="icon-sm" variant="ghost" className="rounded-md" aria-label="Attach">
+                    <PlusIcon />
+                  </Button>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-muted-foreground">Medium</span>
+                    <Button size="icon-sm" className="rounded-md" aria-label="Send">
+                      <ArrowUpIcon />
+                    </Button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

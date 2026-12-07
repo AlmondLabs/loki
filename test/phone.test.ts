@@ -667,20 +667,21 @@ describe("a Jira card shaped like the ticket, on the phone (plan 089)", () => {
   });
 });
 
-describe("the phone's top bar floats over its screen (plan 2026-11-16-0959, U3)", () => {
+describe("the phone's top bar is a flush solid Notion bar", () => {
   const bar = async (props: Record<string, unknown>) => {
     const { TopBar } = await import("../app/src/phone/ui.tsx");
     return renderToStaticMarkup(createElement(TopBar, { title: "Agents", ...props }));
   };
 
-  test("back and actions sit in surface groups; the title is bare text between them", async () => {
+  test("back and actions sit in plain groups on the solid bar; the title is bare text between them", async () => {
     const html = await bar({ left: createElement("button", { id: "back" }), right: createElement("button", { id: "act" }) });
-    expect(html).toMatch(/<div class="[^"]*\bsurface\b[^"]*">\s*<button id="back">/);
-    expect(html).toMatch(/<div class="[^"]*\bsurface\b[^"]*gap-1">\s*<button id="act">/);
+    expect(html).toContain("flex-none border-b border-loki-border bg-loki-bg");
+    expect(html).toMatch(/<div class="flex flex-none items-center gap-1">\s*<button id="back">/);
+    expect(html).toMatch(/<div class="flex flex-none items-center gap-1">\s*<button id="act">/);
     expect(must(/<h1[^>]*>Agents<\/h1>/.exec(html), "the title")[0]).not.toContain("surface");
   });
 
-  test("a screen's banner and a pass's progress ride in the floating layer, so the clearance counts them", async () => {
+  test("a screen's banner and a pass's progress ride inside the solid header", async () => {
     const html = await bar({ banner: createElement("p", { id: "banner" }, "Mac unreachable"), progress: 0.5 });
     const header = must(/<header[\s\S]*<\/header>/.exec(html), "the header")[0];
     expect(header).toContain('id="banner"');

@@ -240,22 +240,13 @@ export function Learn({
 
   const detail = (
     <div ref={detailRef} tabIndex={-1} className="absolute inset-0 flex flex-col bg-loki-bg" onPointerDown={(e) => e.stopPropagation()}>
-      <LearnHeader recall={recall} />
+      <LearnHeader recall={recall} view={view} />
       {body === null ? (
-        <div className="flex-1" style={{ position: "relative" }}>
+        <div className="relative flex-1">
           <NothingSelected noun={NOUN[view]} />
         </div>
       ) : (
-        <div
-          className="flex flex-1 flex-col"
-          style={{
-            minHeight: 0,
-            overflowY: "auto",
-            overflowX: "hidden",
-            padding: "20px 20px 16px",
-            boxSizing: "border-box",
-          }}
-        >
+        <div className="min-h-0 flex flex-1 flex-col overflow-y-auto overflow-x-hidden px-5 pt-6 pb-12">
           <LearnColumn view={view}>
             <div key={view} className="flex flex-1 flex-col gap-4" style={{ animation: "loki-view-in 120ms ease-out" }}>
               {view !== "review" && snap && <Notices recall={recall} />}
@@ -297,7 +288,7 @@ function viewList(
   }
 }
 
-function LearnHeader({ recall }: { recall: LearnModel }) {
+function LearnHeader({ recall, view }: { recall: LearnModel; view: View }) {
   const { snap } = recall;
   const cards = snap?.cards.length ?? 0;
   const leads = snap?.leads.length ?? 0;
@@ -308,7 +299,24 @@ function LearnHeader({ recall }: { recall: LearnModel }) {
     ...(leads ? [{ key: "status" as const, label: `${leads} ${leads === 1 ? "lead" : "leads"}`, editable: false }] : []),
     ...(deleted ? [{ key: "status" as const, label: `${deleted} deleted`, editable: false }] : []),
   ];
-  return <PaneHeader title="Learn" line={<ToolbarTitle title="Learn" facts={facts} titleAs="h1" />} />;
+  return (
+    <PaneHeader
+      title={`Learn · ${LEARN_VIEW_LABEL[view]}`}
+      line={
+        <ToolbarTitle
+          title={LEARN_VIEW_LABEL[view]}
+          breadcrumb={
+            <>
+              <span>Learn</span>
+              <span>/</span>
+            </>
+          }
+          facts={facts}
+          titleAs="h1"
+        />
+      }
+    />
+  );
 }
 
 function Notices({ recall }: { recall: LearnModel }) {
@@ -425,9 +433,7 @@ function Deck({
         <CardEditor c={c} onSave={onSave} onCancel={onCancel} />
       ) : (
         <>
-          <div className="py-3 text-2xl font-semibold leading-snug text-loki-fg whitespace-pre-wrap" style={{ textWrap: "balance" as never }}>
-            {c.card.front}
-          </div>
+          <div className="py-3 text-2xl font-semibold leading-snug text-balance text-loki-fg whitespace-pre-wrap">{c.card.front}</div>
           {revealed ? (
             <div className="border-t border-loki-border pt-3 text-sm leading-relaxed text-loki-fg whitespace-pre-wrap wrap-anywhere">{c.card.back}</div>
           ) : (

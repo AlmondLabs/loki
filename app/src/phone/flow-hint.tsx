@@ -32,7 +32,7 @@ export function FlowHint({ words, onDismiss }: { words: string; onDismiss: () =>
       <span className="flex-1">{words}</span>
       <button
         type="button"
-        className="flex-none inline-flex items-center justify-center w-11 h-11 -my-2 border-0 rounded-full bg-transparent text-loki-muted cursor-pointer"
+        className="flex-none inline-flex items-center justify-center w-11 h-11 -my-2 border-0 rounded-md bg-transparent text-loki-muted cursor-pointer"
         onClick={onDismiss}
         aria-label="Dismiss Hint"
       >

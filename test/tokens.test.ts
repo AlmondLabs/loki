@@ -568,7 +568,7 @@ describe("phone tokens: one system under the phone root", () => {
     expect(texts.length).toBeGreaterThanOrEqual(5);
     expect(texts.filter((n) => !PHONE_TEXT.has(n))).toEqual([]);
     const radii = [...blockOf(PHONE_SELECTOR.dark).matchAll(/--phone-radius-[a-z-]+:\s*([\d.]+)px/g)].map((m) => Number(m[1]));
-    expect(radii.length).toBeGreaterThanOrEqual(3);
+    expect(radii.length).toBeGreaterThanOrEqual(2);
     expect(radii.filter((n) => !RADII.has(n))).toEqual([]);
   });
 

@@ -168,7 +168,7 @@ export function ReloadSheet({ state, onClose }: { state: UpdateState; onClose: (
     <ConfirmSheet
       title={state === "ready" ? "Update loki?" : "Reload loki?"}
       action={state === "ready" ? "Update now" : "Reload"}
-      tone="brass"
+      tone="positive"
       onConfirm={() => location.reload()}
       onClose={onClose}
     >

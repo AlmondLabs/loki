@@ -514,11 +514,11 @@ function EditorPopover({
       />
       <div className="flex items-center justify-between gap-2">
         {editor.mode === "edit" ? (
-          <Button type="button" variant="ghost" size="sm" className="rounded-full text-loki-negative" onClick={onRemove} title="Remove comment">
+          <Button type="button" variant="ghost" size="sm" className="rounded-md text-loki-negative" onClick={onRemove} title="Remove comment">
             Remove
           </Button>
         ) : (
-          <Button type="button" variant="ghost" size="sm" className="rounded-full text-muted-foreground" onClick={onClose}>
+          <Button type="button" variant="ghost" size="sm" className="rounded-md text-muted-foreground" onClick={onClose}>
             Cancel
           </Button>
         )}
@@ -527,7 +527,7 @@ function EditorPopover({
             type="button"
             variant="secondary"
             size="sm"
-            className="rounded-full"
+            className="rounded-md"
             disabled={!canSubmit}
             onClick={() => onSave(comment)}
             title={`Keep in reply batch (${formatKeys("enter")})`}
@@ -538,7 +538,7 @@ function EditorPopover({
             type="button"
             variant="default"
             size="sm"
-            className="rounded-full"
+            className="rounded-md"
             disabled={!canSubmit}
             onClick={() => onSend(comment)}
             title={`Send now (${formatKeys("cmd+enter")})`}
