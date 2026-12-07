@@ -14,9 +14,11 @@ import { AgentStore } from "../daemon/kernel/index.ts";
 import { StoreManager } from "../daemon/kernel/stores.ts";
 import { ModRegistry } from "../daemon/mods/registry.ts";
 import { AcpChats, type AcpChatsDeps } from "../daemon/acp/chats.ts";
+import { applySessionNotification, type Live, type StreamHost, type Turn } from "../daemon/acp/stream.ts";
 import { LokiTools } from "../daemon/acp/loki-tools.ts";
 import { acpHandle, AGY, CLAUDE_CODE, commandFound, CURSOR, MUSE, readAcpAgents, writeAcpAgents, type AcpAgentConfig } from "../daemon/acp/agents.ts";
 import { NO_HISTORY_TOOLS_NOTE } from "../core/harness.ts";
+import { buildQuestionAnswer } from "../core/attention/content.ts";
 import { entrySteps } from "../core/attention/pi-steps.ts";
 import { foldSteps } from "../core/attention/thread.ts";
 import type { ChatEvent } from "../core/attention/model.ts";
@@ -1420,5 +1422,186 @@ describe("Claude Code and ACP reliability fixes", () => {
     await until(() => hanging.events().filter((e) => e.kind === "turn_end").length === endsBeforeHang + 1);
     await hanging.say(id3, "mode?");
     expect(hanging.words()).toContain("mode plan, model default");
+  });
+
+  test("update_steps renders Plan card live and persisted even when rawInput: null follows on completion", async () => {
+    const s = setup();
+    const id = await s.chat();
+    await s.say(id, "update-steps-tool");
+    const liveRows = foldSteps(s.events().flatMap((e) => (e.kind === "step" ? [e.step] : [])));
+    const livePlan = liveRows.find((r) => r.tool?.acp_tool === "update_steps");
+    expect(livePlan?.tool?.plan).toEqual([
+      { content: "Verify PR #2575", status: "completed" },
+      { content: "Deploy hotfix", status: "in_progress" },
+      { content: "Check logs", status: "skipped" },
+      { content: "Smoke test", status: "failed" },
+      { content: "Promote to prod", status: "pending" },
+    ]);
+
+    const storedRows = foldSteps((await s.stored(id)).entries.flatMap((e) => entrySteps(e)));
+    const storedPlan = storedRows.find((r) => r.tool?.acp_tool === "update_steps");
+    expect(storedPlan?.tool?.plan).toEqual(livePlan?.tool?.plan);
+  });
+
+  test("native ACP plan handles empty, multiline, plan_update, plan_removed, and text before plan without duplication", async () => {
+    const s = setup();
+    const id = await s.chat();
+    await s.say(id, "plan-quirks");
+    const liveRows = foldSteps(s.events().flatMap((e) => (e.kind === "step" ? [e.step] : [])));
+    const storedRows = foldSteps((await s.stored(id)).entries.flatMap((e) => entrySteps(e)));
+
+    const liveTexts = liveRows.filter((r) => r.role === "assistant").map((r) => r.text);
+    const storedTexts = storedRows.filter((r) => r.role === "assistant").map((r) => r.text);
+    expect(liveTexts).toEqual(["Before plan.", "After first plan.", "Done planning."]);
+    expect(storedTexts).toEqual(liveTexts);
+
+    const livePlans = liveRows.filter((r) => r.tool?.name === "plan").map((r) => r.tool?.plan);
+    const storedPlans = storedRows.filter((r) => r.tool?.name === "plan").map((r) => r.tool?.plan);
+    expect(livePlans).toEqual([
+      [
+        { content: "Line one Line two", status: "completed" },
+        { content: "Wait step", status: "pending" },
+      ],
+      [{ content: "Updated item", status: "in_progress" }],
+    ]);
+    expect(storedPlans).toEqual(livePlans);
+  });
+
+  test("tool_call_update preserves args, uses locations fallback, keeps rawOutput over interim content, and marks unfinished calls failed", async () => {
+    const s = setup();
+    const id = await s.chat();
+    await s.say(id, "tool-edge-cases");
+    const liveRows = foldSteps(s.events().flatMap((e) => (e.kind === "step" ? [e.step] : [])));
+    const storedRows = foldSteps((await s.stored(id)).entries.flatMap((e) => entrySteps(e)));
+
+    for (const rows of [liveRows, storedRows]) {
+      const readNull = rows.find((r) => r.tool?.name === "Run read_file");
+      expect(readNull?.tool?.acp_tool).toBe("read_file");
+      expect(readNull?.tool?.input).toBe("/tmp/a.txt");
+      expect(readNull?.tool?.output).toBe("final raw output");
+
+      const locRow = rows.find((r) => r.tool?.name === "Read via location");
+      expect(locRow?.tool?.input).toBe("/tmp/loc.txt");
+
+      const unfinishedRow = rows.find((r) => r.tool?.name === "Interrupted step");
+      expect(unfinishedRow?.tool?.failed).toBe(true);
+      expect(unfinishedRow?.tool?.output).toBe("the tool did not finish");
+    }
+  });
+
+  test("applySessionNotification handles cancelled tool calls and skipped/failed plan statuses directly", async () => {
+    const pushed: ChatEvent[] = [];
+    const turn: Turn = {
+      id: "t1",
+      abort: new AbortController(),
+      textBeforeThought: "",
+      text: "",
+      thought: "",
+      compaction: "",
+      at: null,
+      calls: new Map(),
+      planSeq: 0,
+      model: null,
+      cost: 0,
+      writeChain: Promise.resolve(),
+    };
+    const live: Live = {
+      agentId: "ada",
+      conversationId: "c1",
+      agent: "fake",
+      model: "default",
+      effort: null,
+      sessionId: "s1",
+      epoch: null,
+      loading: false,
+      configuring: false,
+      preamble: null,
+      turn,
+      stop: null,
+      queue: Promise.resolve(),
+      sent: new Set(),
+      modes: null,
+      configOptions: [],
+      commands: [],
+      costSoFar: 0,
+      pass: null,
+    };
+    const host: StreamHost = {
+      context: ctx,
+      now: () => "2026-12-07T09:00:00.000Z",
+      push: (_a, _c, events) => pushed.push(...events),
+      view: () => ({ kind: "acp", agent: "fake", name: "Fake", model: "default", label: "Fake", modes: [], commands: [] }) as never,
+      chat: () => Promise.resolve({ store: { appendEntries: () => Promise.resolve() } as never, chat: {} as never }),
+      saveMode: () => Promise.resolve(),
+      remember: () => {},
+    };
+
+    applySessionNotification(host, live, {
+      sessionId: "s1",
+      update: {
+        sessionUpdate: "tool_call",
+        toolCallId: "c-cancel",
+        title: "Cancelled tool",
+        kind: "execute",
+        status: "in_progress",
+        rawInput: { command: "ls" },
+      },
+    });
+    applySessionNotification(host, live, {
+      sessionId: "s1",
+      update: { sessionUpdate: "tool_call_update", toolCallId: "c-cancel", status: "cancelled" as never },
+    });
+    applySessionNotification(host, live, {
+      sessionId: "s1",
+      update: {
+        sessionUpdate: "plan",
+        entries: [
+          { content: "Skip me", priority: "low", status: "skipped" as never },
+          { content: "Fail me", priority: "high", status: "failed" as never },
+        ],
+      },
+    });
+    await turn.writeChain;
+    const rows = foldSteps(pushed.flatMap((e) => (e.kind === "step" ? [e.step] : [])));
+    expect(rows[0].tool?.failed).toBe(true);
+    expect(rows[0].tool?.output).toBe("the tool was cancelled");
+    expect(rows[1].tool?.plan).toEqual([
+      { content: "Skip me", status: "skipped" },
+      { content: "Fail me", status: "failed" },
+    ]);
+  });
+
+  test("text followed by thought before a tool call attaches thought to the tool call both live and stored", async () => {
+    const s = setup();
+    const id = await s.chat();
+    await s.say(id, "text-thought-tool");
+    const liveRows = foldSteps(s.events().flatMap((e) => (e.kind === "step" ? [e.step] : [])));
+    const storedRows = foldSteps((await s.stored(id)).entries.flatMap((e) => entrySteps(e)));
+
+    for (const rows of [liveRows, storedRows]) {
+      const intro = rows.find((r) => r.role === "assistant" && r.text === "Intro words.");
+      expect(intro?.thought).toBeUndefined();
+      const toolRow = rows.find((r) => r.role === "tool");
+      expect(toolRow?.thought).toBe("Need to check file.");
+      expect(rows.find((r) => r.role === "assistant" && r.text === "Finished.")).toBeDefined();
+    }
+  });
+
+  test("form elicitation opens a question card and returns typed values", async () => {
+    const s = setup();
+    const id = await s.chat();
+    await s.chats.send({ agent_id: "ada", conversation_id: id, text: "form-elicit", images: [], context: null, send_id: null });
+    await until(() => s.events().some((e) => e.kind === "question"));
+    const q = must(s.events().find((e): e is Extract<ChatEvent, { kind: "question" }> => e.kind === "question"));
+    const updatedInput = buildQuestionAnswer(q.input, {
+      Environment: "Production",
+      Regions: ["US East", "EU West"],
+      "Proceed?": "Yes",
+      Retries: "3",
+      "Release note": "ship it",
+    });
+    expect(s.chats.answer({ agent_id: "ada", conversation_id: id, question_id: q.request_id, input: updatedInput })).toBe(true);
+    await until(() => s.events().some((e) => e.kind === "turn_end"));
+    expect(s.words()).toBe('form accept: {"env":"prod","targets":["us-east","eu-west"],"confirm":true,"retries":3,"note":"ship it"}');
   });
 });

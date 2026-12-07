@@ -21,6 +21,7 @@ import type { AcpAgentConfig } from "./agents.ts";
 import { AcpCatalog, selectOptions, SIGNED_OUT } from "./catalog.ts";
 import { AcpProcess } from "./process.ts";
 import type { ModRegistry } from "../mods/registry.ts";
+import { decodeFormElicitationAnswers, formElicitationToQuestions } from "./elicitation.ts";
 import { Stopped, applySessionNotification, finishTurn, stopNote, unlessStopped, type Live, type StreamHost, type Turn, type TurnOutcome } from "./stream.ts";
 
 const SIGN_IN_WAIT_MS = 10 * 60_000;
@@ -921,12 +922,13 @@ export class AcpChats {
     const turn: Turn = {
       id: `acp-${randomUUID()}`,
       abort: new AbortController(),
+      textBeforeThought: "",
       text: "",
       thought: "",
       compaction: "",
       at: null,
       calls: new Map(),
-      plan: null,
+      planSeq: 0,
       model: null,
       cost: 0,
       writeChain: Promise.resolve(),
@@ -1101,10 +1103,22 @@ export class AcpChats {
 
   private async elicit(agent: string, r: acp.CreateElicitationRequest): Promise<acp.CreateElicitationResponse> {
     // Outside (ACP): the request's type keeps room for modes a later version adds, so its fields are read as unknown and checked.
-    const url = r.mode === "url" && "url" in r && typeof r.url === "string" && /^https?:\/\//i.test(r.url) ? r.url : null;
-    const sessionId = "sessionId" in r && typeof r.sessionId === "string" ? r.sessionId : null;
+    const isUrl = r.mode === "url";
+    const isForm = r.mode === "form";
+    const url = isUrl && "url" in r && typeof r.url === "string" && /^https?:\/\//i.test(r.url) ? r.url : null;
     const openUrl = this.deps.openUrl;
-    if (!url || (!sessionId && !this.opening.has(agent)) || !openUrl) return { action: "decline" };
+    if (isUrl && (!url || !openUrl)) return { action: "decline" };
+    if (!isUrl && !isForm) return { action: "decline" };
+    const parsedForm = isForm
+      ? formElicitationToQuestions({
+          message: r.message,
+          requestedSchema: "requestedSchema" in r ? (r.requestedSchema as acp.ElicitationSchema | undefined) : undefined,
+        })
+      : null;
+    if (isForm && !parsedForm) return { action: "decline" };
+
+    const sessionId = "sessionId" in r && typeof r.sessionId === "string" ? r.sessionId : null;
+    if (!sessionId && !this.opening.has(agent)) return { action: "decline" };
     if (sessionId && this.deferredSessions.has(sessionId)) return { action: "cancel" };
     const timeoutSignal = AbortSignal.timeout(SIGN_IN_WAIT_MS);
     const live =
@@ -1115,6 +1129,20 @@ export class AcpChats {
     const { info } = await this.chat(live.agentId, live.conversationId).catch(() => ({ info: undefined }));
     if (info && (info.engine?.kind !== "acp" || info.engine.agent !== live.agent)) return { action: "cancel" };
     const askSignal = live.stop ? AbortSignal.any([timeoutSignal, live.stop.signal]) : timeoutSignal;
+
+    if (isForm && parsedForm) {
+      const event = { kind: "question" as const, request_id: `acp-form-${randomUUID()}`, input: parsedForm.input };
+      try {
+        const reply = await this.deps.approvals.ask<{ answers: Record<string, unknown> }>(live.agentId, live.conversationId, event, askSignal, {
+          remember: false,
+        });
+        return { action: "accept", content: decodeFormElicitationAnswers(parsedForm.fields, reply.answers) };
+      } catch {
+        return { action: "cancel" };
+      }
+    }
+
+    if (!url || !openUrl) return { action: "decline" };
     const event = { kind: "approval" as const, request_id: `acp-page-${randomUUID()}`, tool_name: r.message, input: { url }, allow_always: false };
     try {
       const d = await this.deps.approvals.ask<{ allow: boolean }>(live.agentId, live.conversationId, event, askSignal, { remember: false });

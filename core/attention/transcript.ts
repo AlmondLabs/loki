@@ -14,6 +14,11 @@ export interface ToolStep {
    * `fetch`, `other`), which picks the step's icon and tag, since its name is the agent's own title.
    */
   acp_kind?: string;
+  /**
+   * On an ACP agent's call: the programmatic tool name (`u.name` or `_meta.claudeCode.toolName`) when its display
+   * `name` is a human-readable `title`.
+   */
+  acp_tool?: string;
   output?: string;
   failed?: boolean;
   /** On a failed call: what went wrong, one line from the end of its whole result (core/harness.ts errorOf). */
@@ -30,9 +35,11 @@ export interface ToolStep {
   plan?: PlanItem[];
 }
 
+export type PlanItemStatus = "pending" | "in_progress" | "completed" | "skipped" | "failed";
+
 export interface PlanItem {
   content: string;
-  status: "pending" | "in_progress" | "completed";
+  status: PlanItemStatus;
 }
 
 export interface FileRef {

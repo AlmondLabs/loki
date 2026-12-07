@@ -723,8 +723,8 @@ Jira ticket (plans 096 and 097, in Apple's language since plan 2026-11-12-1505).
   Script, Web; an MCP tool's server; Failed in red when it failed), and a file step shows only the file's name, with
   the folder added when two steps would show the same name; hovering shows the whole path. A tool loki has no word for
   shows its name as words and Tool. Claude Code's and Codex's steps take their icon and word from the kind of
-  call the agent reports. A finished background task opens to the whole command it ran, then its output. On loki's own engine, a long-running `bash` command can auto-background after `wait_ms` (or start in the background right away with `background: true`), and `background_watch` inspects, feeds, stops or lists tasks (when `task_id` is omitted). Helpers started with `subagent` get single-word names (`kestrel`, `ember`, …), can choose a `model` (`inherit`, `fast`, `strong`, or `provider/modelId`) and `reasoning_effort`, run read-only (`read_only: true`, with `changes_read`), run in the background (`async: true`), isolate edits in a git worktree (`workspace: "worktree"`), or continue an existing `subagent_id`, and are checked with `subagent_status` or stopped with `subagent_stop`. An agent's **plan** (on loki's own engine via the built-in `plan` tool, as on ACP agents) shows as a card with how far it is ("1 of 3
-  done"); a later turn whose plan has not changed says "plan as before" on one line. What an agent **thought** shows
+  call the agent reports. A finished background task opens to the whole command it ran, then its output. On loki's own engine, a long-running `bash` command can auto-background after `wait_ms` (or start in the background right away with `background: true`), and `background_watch` inspects, feeds, stops or lists tasks (when `task_id` is omitted). Helpers started with `subagent` get single-word names (`kestrel`, `ember`, …), can choose a `model` (`inherit`, `fast`, `strong`, or `provider/modelId`) and `reasoning_effort`, run read-only (`read_only: true`, with `changes_read`), run in the background (`async: true`), isolate edits in a git worktree (`workspace: "worktree"`), or continue an existing `subagent_id`, and are checked with `subagent_status` or stopped with `subagent_stop`. An agent's **plan** (on loki's own engine via the built-in `plan` tool, and on ACP agents via plan updates or plan tools such as `update_steps`, `TodoWrite`, and `UpdatePlan`) shows as a card with how far it is ("1 of 3
+  done", including skipped and failed steps); a later turn whose plan has not changed says "plan as before" on one line. What an agent **thought** shows
   folded as "Thought for 12 seconds" (or "Thought" when its time was not heard live), opening to the thought.
 - **Decisions** sit above the box: an approval (Deny, Always Allow…, Allow), a question, a reply the agent proposes on
   an outside thread.
@@ -839,7 +839,8 @@ queued messages, loki's tools), with these differences:
 **Chat through Antigravity.** A chat can also run through Antigravity's CLI (`agy`), using the models your Antigravity
 account offers. Install the CLI and run `agy acp --login` once in a terminal if not already signed in; the
 **Antigravity** tab appears in the model picker whenever `agy` is on your `PATH`. It works as Claude Code does above
-(cards, Stop, queued messages, loki's persona, memory and tools).
+(cards, Stop, queued messages, loki's persona, memory and tools), including its `update_steps` Plan card and ACP form
+elicitations shown as Question cards.
 
 **Chat through Muse Code.** A chat can also run through Muse Code's CLI (`muse`), using the models your Meta
 account offers. Install the CLI and run `muse login` once in a terminal (or configure `META_API_KEY`); the

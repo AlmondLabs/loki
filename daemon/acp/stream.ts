@@ -8,8 +8,10 @@ import type { AgentStore, ChatEngine, UsageAdd } from "../kernel/index.ts";
 
 export interface Call {
   name: string;
+  toolName?: string;
   args: unknown;
   toolKind?: string;
+  textBeforeThought?: string;
   textBefore: string;
   thoughtBefore: string;
   output: string;
@@ -22,12 +24,13 @@ export interface Call {
 export interface Turn {
   id: string;
   abort: AbortController;
+  textBeforeThought: string;
   text: string;
   thought: string;
   compaction: string;
   at: string | null;
   calls: Map<string, Call>;
-  plan: acp.PlanEntry[] | null;
+  planSeq: number;
   model: string | null;
   cost: number;
   writeChain: Promise<void>;
@@ -79,6 +82,23 @@ export interface StreamHost {
 
 export const kindOf = (call: Call): { tool_kind?: string } => (call.toolKind ? { tool_kind: call.toolKind } : {});
 
+export const metaOf = (call: Call): { tool_kind?: string; tool_name?: string } => ({
+  ...(call.toolKind ? { tool_kind: call.toolKind } : {}),
+  ...(call.toolName ? { tool_name: call.toolName } : {}),
+});
+
+function programmaticNameOf(u: { name?: string | null; _meta?: Record<string, unknown> | null }): string | undefined {
+  if (typeof u.name === "string" && u.name.trim()) return u.name.trim();
+  const meta = u._meta as { claudeCode?: { toolName?: unknown } } | null | undefined;
+  const metaName = meta?.claudeCode?.toolName;
+  return typeof metaName === "string" && metaName.trim() ? metaName.trim() : undefined;
+}
+
+function locationArgsOf(locations: readonly acp.ToolCallLocation[] | null | undefined): Record<string, unknown> | null {
+  const path = locations?.find((l) => typeof l.path === "string" && l.path.trim())?.path.trim();
+  return path ? { path } : null;
+}
+
 export const hasArgs = (args: unknown): boolean => args !== undefined && args !== null && !(typeof args === "object" && Object.keys(args).length === 0);
 
 function blockText(block: acp.ContentBlock): string {
@@ -110,8 +130,27 @@ export function rawText(raw: unknown): string {
   return typeof raw === "string" ? raw : JSON.stringify(raw, null, 2);
 }
 
-export function planText(entries: acp.PlanEntry[]): string {
-  return entries.map((e) => `${e.status === "completed" ? "[x]" : e.status === "in_progress" ? "[~]" : "[ ]"} ${e.content}`).join("\n");
+const PLAN_STATUS_MARK: Partial<Record<string, string>> = {
+  completed: "[x]",
+  done: "[x]",
+  in_progress: "[~]",
+  pending: "[ ]",
+  not_started: "[ ]",
+  skipped: "[-]",
+  cancelled: "[-]",
+  canceled: "[-]",
+  failed: "[!]",
+};
+
+export function planText(entries: readonly acp.PlanEntry[]): string {
+  return entries
+    .flatMap((e) => {
+      const text = e.content.replace(/\s+/g, " ").trim();
+      if (!text) return [];
+      const mark = PLAN_STATUS_MARK[e.status] ?? "[ ]";
+      return [`${mark} ${text}`];
+    })
+    .join("\n");
 }
 
 export class Stopped extends Error {}
@@ -156,18 +195,17 @@ export async function writeCall(
   const content = [
     ...(call.thoughtBefore ? [{ type: "thinking", thinking: call.thoughtBefore }] : []),
     ...(call.textBefore ? [{ type: "text", text: call.textBefore }] : []),
-    { type: "toolCall", id, name: call.name, arguments: call.args ?? {}, ...kindOf(call) },
+    { type: "toolCall", id, name: call.name, arguments: call.args ?? {}, ...metaOf(call) },
   ];
   const result = [{ type: "text", text: output }];
-  await store.appendEntries(
-    chat,
-    [
-      { kind: "pi.assistant", message: { role: "assistant", content, timestamp } },
-      { kind: "pi.tool-result", message: { role: "toolResult", toolCallId: id, toolName: call.name, content: result, isError: failed, timestamp } },
-    ],
-    null,
-    host.context,
-  );
+  const entries: Array<{ kind: "pi.assistant" | "pi.tool-result"; message: Record<string, unknown> }> = [
+    ...(call.textBeforeThought
+      ? [{ kind: "pi.assistant" as const, message: { role: "assistant", content: [{ type: "text", text: call.textBeforeThought }], timestamp } }]
+      : []),
+    { kind: "pi.assistant", message: { role: "assistant", content, timestamp } },
+    { kind: "pi.tool-result", message: { role: "toolResult", toolCallId: id, toolName: call.name, content: result, isError: failed, timestamp } },
+  ];
+  await store.appendEntries(chat, entries, null, host.context);
 }
 
 function flushCompletedCalls(host: StreamHost, live: Live, turn: Turn): void {
@@ -182,19 +220,54 @@ function flushCompletedCalls(host: StreamHost, live: Live, turn: Turn): void {
   }
 }
 
-export function completeCall(host: StreamHost, live: Live, turn: Turn, id: string, call: Call, failed: boolean, raw: string): void {
+export function completeCall(
+  host: StreamHost,
+  live: Live,
+  turn: Turn,
+  id: string,
+  call: Call,
+  failed: boolean,
+  raw: string,
+  latestContent = "",
+  cancelled = false,
+): void {
   call.done = true;
   call.failed = failed;
-  const output = call.output || raw || (failed ? "the tool failed" : "done");
+  const output = latestContent || raw || call.output || (cancelled ? "the tool was cancelled" : failed ? "the tool failed" : "done");
   call.output = output;
   const at = host.now();
   call.completedAt = at;
   const result = [{ type: "text", text: output }];
   host.push(live.agentId, live.conversationId, [
-    { kind: "step", step: { kind: "call", name: call.name, args: call.args, id, at, ...kindOf(call) } },
+    { kind: "step", step: { kind: "call", name: call.name, args: call.args, id, at, ...metaOf(call) } },
     { kind: "step", step: { kind: "result", id, output: result, failed } },
   ]);
   flushCompletedCalls(host, live, turn);
+}
+
+function recordPlanUpdate(host: StreamHost, live: Live, turn: Turn, entries: readonly acp.PlanEntry[], now: string): void {
+  const text = planText(entries);
+  if (!text) return;
+  const call: Call = {
+    name: "plan",
+    toolName: "plan",
+    args: {},
+    textBeforeThought: turn.textBeforeThought,
+    textBefore: turn.text,
+    thoughtBefore: turn.thought,
+    output: text,
+    done: false,
+    persisted: false,
+    completedAt: null,
+  };
+  if (turn.text) host.push(live.agentId, live.conversationId, [{ kind: "step", step: { kind: "assistant", text: turn.text, at: turn.at ?? now } }]);
+  turn.textBeforeThought = "";
+  turn.text = "";
+  turn.thought = "";
+  turn.at = null;
+  const id = `plan-${turn.id}-${++turn.planSeq}`;
+  turn.calls.set(id, call);
+  completeCall(host, live, turn, id, call, false, text, text);
 }
 
 export async function finishTurn(
@@ -215,7 +288,7 @@ export async function finishTurn(
       call.output = call.output || "the tool did not finish";
       call.completedAt = host.now();
       host.push(live.agentId, live.conversationId, [
-        { kind: "step", step: { kind: "call", name: call.name, args: call.args, id, at: call.completedAt, ...kindOf(call) } },
+        { kind: "step", step: { kind: "call", name: call.name, args: call.args, id, at: call.completedAt, ...metaOf(call) } },
         { kind: "step", step: { kind: "result", id, output: [{ type: "text", text: call.output }], failed: true } },
       ]);
     }
@@ -224,22 +297,10 @@ export async function finishTurn(
   }
   const at = host.now();
   const entries: Array<{ kind: "pi.assistant" | "pi.tool-result"; message: Record<string, unknown> }> = [];
-  if (turn.plan) {
-    const id = `plan-${turn.id}`;
-    entries.push(
-      { kind: "pi.assistant", message: { role: "assistant", content: [{ type: "toolCall", id, name: "plan", arguments: {} }], timestamp: Date.parse(at) } },
-      {
-        kind: "pi.tool-result",
-        message: {
-          role: "toolResult",
-          toolCallId: id,
-          toolName: "plan",
-          content: [{ type: "text", text: planText(turn.plan) }],
-          isError: false,
-          timestamp: Date.parse(at),
-        },
-      },
-    );
+  const textBeforeThought = turn.textBeforeThought;
+  turn.textBeforeThought = "";
+  if (textBeforeThought) {
+    entries.push({ kind: "pi.assistant", message: { role: "assistant", content: [{ type: "text", text: textBeforeThought }], timestamp: Date.parse(at) } });
   }
   const words = turn.text;
   const thought = turn.thought;
@@ -350,52 +411,76 @@ export function applySessionNotification(host: StreamHost, live: Live, n: acp.Se
       return;
     case "agent_thought_chunk":
       if (u.content.type !== "text" || !u.content.text) return;
+      if (turn.text) {
+        push([{ kind: "step", step: { kind: "assistant", text: turn.text, at: turn.at ?? now } }]);
+        turn.textBeforeThought = turn.textBeforeThought ? `${turn.textBeforeThought}\n\n${turn.text}` : turn.text;
+        turn.text = "";
+        turn.at = null;
+      }
       turn.thought += u.content.text;
       push([{ kind: "step", step: { kind: "thinking", text: u.content.text, at: now, chunk: true } }]);
       return;
     case "tool_call": {
+      const toolName = programmaticNameOf(u);
+      const rawArgs = hasArgs(u.rawInput) ? u.rawInput : (locationArgsOf(u.locations) ?? u.rawInput ?? {});
+      const latestContent = contentOutput(u.content);
       const call: Call = {
-        name: u.title || u.name || u.kind || "tool",
-        args: u.rawInput ?? {},
+        name: u.title || toolName || u.kind || "tool",
+        ...(toolName ? { toolName } : {}),
+        args: rawArgs,
         ...(u.kind ? { toolKind: u.kind } : {}),
+        textBeforeThought: turn.textBeforeThought,
         textBefore: turn.text,
         thoughtBefore: turn.thought,
-        output: contentOutput(u.content),
+        output: latestContent,
         done: false,
         persisted: false,
         completedAt: null,
       };
       if (turn.text) push([{ kind: "step", step: { kind: "assistant", text: turn.text, at: turn.at ?? now } }]);
+      turn.textBeforeThought = "";
       turn.text = "";
       turn.thought = "";
       turn.at = null;
       turn.calls.set(u.toolCallId, call);
-      if (u.status === "completed" || u.status === "failed") completeCall(host, live, turn, u.toolCallId, call, u.status === "failed", rawText(u.rawOutput));
-      else if (u.status === "in_progress" || hasArgs(call.args)) {
-        push([{ kind: "step", step: { kind: "call", name: call.name, args: call.args, id: u.toolCallId, at: now, ...kindOf(call) } }]);
+      const status: string | undefined = u.status;
+      if (status === "completed" || status === "failed" || status === "cancelled")
+        completeCall(host, live, turn, u.toolCallId, call, status !== "completed", rawText(u.rawOutput), latestContent, status === "cancelled");
+      else if (status === "in_progress" || hasArgs(call.args)) {
+        push([{ kind: "step", step: { kind: "call", name: call.name, args: call.args, id: u.toolCallId, at: now, ...metaOf(call) } }]);
       }
       return;
     }
     case "tool_call_update": {
       const call = turn.calls.get(u.toolCallId);
       if (!call || call.done) return;
+      const toolName = programmaticNameOf(u);
+      if (toolName) call.toolName = toolName;
       if (u.title) call.name = u.title;
+      else if (toolName && (call.name === "tool" || call.name === call.toolKind)) call.name = toolName;
       if (u.kind) call.toolKind = u.kind;
-      if (u.rawInput !== undefined) call.args = u.rawInput;
-      const output = contentOutput(u.content);
-      if (output) call.output = output;
-      if (u.status === "completed" || u.status === "failed") completeCall(host, live, turn, u.toolCallId, call, u.status === "failed", rawText(u.rawOutput));
-      else if (u.status === "in_progress" || ((u.title || u.rawInput !== undefined) && hasArgs(call.args))) {
-        push([{ kind: "step", step: { kind: "call", name: call.name, args: call.args, id: u.toolCallId, at: now, ...kindOf(call) } }]);
+      if (u.rawInput !== undefined && u.rawInput !== null && (hasArgs(u.rawInput) || !hasArgs(call.args))) call.args = u.rawInput;
+      if (!hasArgs(call.args)) {
+        const loc = locationArgsOf(u.locations);
+        if (loc) call.args = loc;
+      }
+      const latestContent = contentOutput(u.content);
+      if (latestContent) call.output = latestContent;
+      const status: string | null | undefined = u.status;
+      if (status === "completed" || status === "failed" || status === "cancelled")
+        completeCall(host, live, turn, u.toolCallId, call, status !== "completed", rawText(u.rawOutput), latestContent, status === "cancelled");
+      else if (status === "in_progress" || ((u.title || u.name || u.rawInput !== undefined || u.locations?.length) && hasArgs(call.args))) {
+        push([{ kind: "step", step: { kind: "call", name: call.name, args: call.args, id: u.toolCallId, at: now, ...metaOf(call) } }]);
       }
       return;
     }
     case "plan":
-      turn.plan = u.entries;
-      push([
-        { kind: "step", step: { kind: "call", name: "plan", args: {}, id: `plan-${turn.id}`, at: now } },
-        { kind: "step", step: { kind: "result", id: `plan-${turn.id}`, output: [{ type: "text", text: planText(u.entries) }], failed: false } },
-      ]);
+      recordPlanUpdate(host, live, turn, u.entries, now);
+      return;
+    case "plan_update":
+      if (u.plan.type === "items") recordPlanUpdate(host, live, turn, u.plan.entries, now);
+      return;
+    case "plan_removed":
       return;
     case "usage_update": {
       const model = u._meta?.["_claude/model"];

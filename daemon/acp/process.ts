@@ -176,7 +176,7 @@ export class AcpProcess {
           clientCapabilities: {
             fs: { readTextFile: false, writeTextFile: false },
             terminal: false,
-            elicitation: { url: {} },
+            elicitation: { url: {}, form: {} },
             session: { compaction: {}, notices: {} },
           },
           clientInfo: { name: "loki", version: this.clientVersion },

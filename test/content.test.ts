@@ -16,9 +16,10 @@ describe("the question card's input (user_ask)", () => {
     expect(qs[1].multiSelect).toBe(true);
     expect(askQuestions(null)).toEqual([]);
   });
-  test("buildQuestionAnswer fills answers keyed by question text, joining multi-select with commas", () => {
+  test("buildQuestionAnswer fills answers keyed by question text, joining multi-select with commas and keeping answer_lists", () => {
     const out = buildQuestionAnswer(input, { "Which db?": "Postgres", "Regions?": ["eu", "us"] });
     expect(out.answers).toEqual({ "Which db?": "Postgres", "Regions?": "eu, us" });
+    expect(out.answer_lists).toEqual({ "Regions?": ["eu", "us"] });
     expect((out.questions as unknown[]).length).toBe(3);
   });
 });

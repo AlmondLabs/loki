@@ -464,4 +464,47 @@ describe("core titles the tools whose few words live in their own argument", () 
     expect(toolLabel("mcp__loki__script", { code: "// @description: List unread\nreturn 1" })).toBe("mcp__loki__script");
     expect(stepLine({ role: "tool", text: "mcp__loki__script", tool: { name: "mcp__loki__script", description: "List unread" } }).title).toBe("List unread");
   });
+
+  test("acp_tool classifies ACP steps even when their title is human-readable, without breaking plain titles like Run tests", () => {
+    const agentStep = tool("Explore codebase", "", { acp_kind: "other", acp_tool: "Agent" });
+    expect(line(agentStep)).toEqual(["Explore codebase", "Agent", "bot"]);
+    expect(isNamedStep(agentStep)).toBe(true);
+
+    const switchStep = tool("Ready to code?", "", { acp_kind: "switch_mode" });
+    expect(line(switchStep)).toEqual(["Ready to code?", "Mode", "checklist"]);
+
+    expect(line(tool("Run tests", "npm test", { acp_kind: "execute" }))).toEqual(["npm test", "Ran", "terminal"]);
+
+    const ticket = { account: "jira", project: "OPS", type: "Task", title: "Rotate keys", description: "Details\nMore" };
+    const ticketStep = toolStep("Run ticket_propose", ticket, "t1", undefined, "mcp__loki__ticket_propose");
+    expect(ticketStep.description).toBeUndefined();
+    expect(ticketStep.acp_tool).toBe("mcp__loki__ticket_propose");
+    expect(toolLabel("Run ticket_propose", ticket, "mcp__loki__ticket_propose")).toBe("Run ticket_propose · Rotate keys");
+
+    const scriptStep = toolStep("Run script", { code: "// @description: List unread\nreturn 1" }, "s1", undefined, "mcp__loki__script");
+    expect(scriptStep.description).toBe("List unread");
+  });
+
+  test("Antigravity tools and PascalCase arguments resolve commands, skills, questions and subagents", () => {
+    const cmdArgs = { CommandLine: "cd /tmp && git status", toolSummary: "Check git status" };
+    const cmdStep = toolStep("Run command", cmdArgs, "c1", "execute", "run_command");
+    expect(cmdStep.input).toBe("cd /tmp && git status");
+    expect(cmdStep.description).toBe("Check git status");
+    expect(toolLabel("Run command", cmdArgs, "run_command")).toBe("Run command · git status");
+    expect(line({ role: "tool", text: "Run command · git status", tool: cmdStep })).toEqual(["Check git status", "Ran", "terminal"]);
+
+    const skillLabel = toolLabel("Read file", { Path: "/Users/me/.agents/skills/ce-plan/SKILL.md" }, "read_file");
+    expect(line({ role: "tool", text: skillLabel, tool: { name: "Read file", acp_tool: "read_file" } })).toEqual(["ce-plan", "Skill", "skill"]);
+
+    const askArgs = { questions: [{ question: "Which target?", options: [{ label: "stage" }] }] };
+    expect(toolLabel("Ask question", askArgs, "ask_question")).toBe("Ask question · Which target?");
+    expect(line({ role: "tool", text: "Ask question · Which target?", tool: { name: "Ask question", acp_tool: "ask_question" } })).toEqual([
+      "Which target?",
+      "Asked you",
+      "question",
+    ]);
+
+    expect(line(tool("Invoke subagent", "", { acp_tool: "invoke_subagent" }))).toEqual(["Invoke subagent", "Agent", "bot"]);
+    expect(line(tool("Search web", "bun 1.4", { acp_tool: "search_web" }))).toEqual(["bun 1.4", "Web", "globe"]);
+  });
 });

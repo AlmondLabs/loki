@@ -1,5 +1,5 @@
 import { Collapsible } from "@base-ui/react/collapsible";
-import { CheckCircle2Icon, ChevronRightIcon, CircleDotIcon, CircleIcon } from "lucide-react";
+import { CheckCircle2Icon, ChevronRightIcon, CircleDotIcon, CircleIcon, CircleMinusIcon, XCircleIcon } from "lucide-react";
 import { useState } from "react";
 import type { PlanItem } from "../../../core/attention/transcript.ts";
 import { cn } from "@/lib/utils";
@@ -8,12 +8,14 @@ const MARK: Record<PlanItem["status"], { Icon: typeof CircleIcon; className: str
   completed: { Icon: CheckCircle2Icon, className: "text-loki-positive", word: "done" },
   in_progress: { Icon: CircleDotIcon, className: "text-foreground", word: "under way" },
   pending: { Icon: CircleIcon, className: "text-muted-foreground", word: "not started" },
+  skipped: { Icon: CircleMinusIcon, className: "text-muted-foreground", word: "skipped" },
+  failed: { Icon: XCircleIcon, className: "text-loki-negative", word: "failed" },
 };
 
 export const planProgress = (items: readonly PlanItem[]): string => `${items.filter((i) => i.status === "completed").length} of ${items.length} done`;
 
-export function AgentPlan({ items }: { items: readonly PlanItem[] }) {
-  const [open, setOpen] = useState(false);
+export function AgentPlan({ items, defaultOpen = false }: { items: readonly PlanItem[]; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
   return (
     <Collapsible.Root
       data-plan
@@ -34,7 +36,11 @@ export function AgentPlan({ items }: { items: readonly PlanItem[] }) {
               <li
                 key={i}
                 data-status={item.status}
-                className={cn("flex items-start gap-2 text-sm", item.status === "completed" && "text-muted-foreground line-through")}
+                className={cn(
+                  "flex items-start gap-2 text-sm",
+                  (item.status === "completed" || item.status === "skipped") && "text-muted-foreground line-through",
+                  item.status === "failed" && "text-loki-negative",
+                )}
               >
                 <mark.Icon aria-label={mark.word} className={cn("mt-0.5 size-4 shrink-0", mark.className)} />
                 <span className="min-w-0">{item.content}</span>

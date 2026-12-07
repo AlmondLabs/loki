@@ -100,7 +100,7 @@ function QuestionCardFor({
                   </Chip>
                 );
               })}
-              {many && (
+              {q.options.length === 0 || many ? (
                 <Field
                   size="sm"
                   value={other[q.question] ?? ""}
@@ -112,13 +112,13 @@ function QuestionCardFor({
                     }
                     e.stopPropagation();
                   }}
-                  placeholder="Or your own…"
+                  placeholder={q.options.length === 0 ? "Your answer…" : "Or your own…"}
                   aria-label={`Other answer: ${q.question}`}
                   autoComplete="off"
                   className="flex-[1_1_140px]"
                   style={{ minWidth: 120 }}
                 />
-              )}
+              ) : null}
               {qi === question.questions.length - 1 && (
                 <>
                   <span className="flex-1" />

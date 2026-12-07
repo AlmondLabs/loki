@@ -18,9 +18,9 @@ export type Step =
   | { kind: "thinking"; text: string; at: string | null; chunk?: boolean }
   /**
    * A tool call; the same id again carries more of its arguments as they stream in. `tool_kind` is an ACP agent's kind
-   * for the call (`read`, `edit`, `execute`…), kept on the stored call too.
+   * for the call (`read`, `edit`, `execute`…), and `tool_name` its programmatic tool name, kept on the stored call too.
    */
-  | { kind: "call"; name: string; args: unknown; id: string | null; at: string | null; tool_kind?: string }
+  | { kind: "call"; name: string; args: unknown; id: string | null; at: string | null; tool_kind?: string; tool_name?: string }
   /** The approval request for a call: it belongs to the open call of that tool when there is one. */
   | { kind: "approval"; name: string; args: unknown; id: string | null; at: string | null }
   /** What came back from the call with this id. */
@@ -243,7 +243,7 @@ export class ThreadModel {
         this.thinking = step.chunk ? this.thinking + step.text : step.text;
         return { changed: false, spoke: null };
       case "call":
-        return { changed: this.call(step.name, step.args, step.id, step.at, step.tool_kind), spoke: null };
+        return { changed: this.call(step.name, step.args, step.id, step.at, step.tool_kind, step.tool_name), spoke: null };
       case "approval":
         if ((step.id && this.seen.has(step.id)) || this.openCall(step.name)) return { changed: false, spoke: null };
         return { changed: this.call(step.name, step.args, step.id, step.at), spoke: null };
@@ -577,11 +577,11 @@ export class ThreadModel {
     this.touch();
   }
 
-  private call(name: string, args: unknown, id: string | null, at: string | null, kind?: string): boolean {
+  private call(name: string, args: unknown, id: string | null, at: string | null, kind?: string, toolName?: string): boolean {
     if (id && this.seen.has(id)) {
       const sofar = typeof args === "string" ? (this.args.get(id) ?? "") + args : args;
       if (typeof sofar === "string") this.args.set(id, sofar);
-      return this.updateInput(id, name, sofar, kind);
+      return this.updateInput(id, name, sofar, kind, toolName);
     }
     if (!id && this.openCall(name)) return false;
     if (id) {
@@ -591,7 +591,7 @@ export class ThreadModel {
     this.settle(at);
     const last = this.tail.at(-1);
     if (last && this.modelErrors.has(last)) this.tail.pop();
-    const call = toolCall(name, args, id, kind);
+    const call = toolCall(name, args, id, kind, toolName);
     this.push({ role: "tool", text: call.text, ...rowAt(at), tool: call.step });
     return true;
   }
@@ -608,7 +608,7 @@ export class ThreadModel {
     return null;
   }
 
-  private updateInput(id: string, name: string, args: unknown, kind?: string): boolean {
+  private updateInput(id: string, name: string, args: unknown, kind?: string, toolName?: string): boolean {
     if (typeof args === "string" && !args.trimEnd().endsWith("}")) return false;
     let at = -1;
     for (let i = this.tail.length - 1; i >= 0; i--) {
@@ -619,9 +619,19 @@ export class ThreadModel {
     }
     if (at < 0) return false;
     const row = this.tail[at];
-    const { step, text } = toolCall(name, args, id, kind);
-    if (step.input === row.tool?.input && step.description === row.tool?.description && step.acp_kind === row.tool?.acp_kind && text === row.text) return false;
-    this.tail[at] = { ...row, text, tool: { ...row.tool, ...step } };
+    const { step, text } = toolCall(name, args, id, kind, toolName);
+    if (
+      step.input === row.tool?.input &&
+      step.description === row.tool?.description &&
+      step.acp_kind === row.tool?.acp_kind &&
+      step.acp_tool === row.tool?.acp_tool &&
+      sameValue(step.plan, row.tool?.plan) &&
+      text === row.text
+    )
+      return false;
+    const nextTool = { ...row.tool, ...step };
+    if (step.plan === undefined) delete nextTool.plan;
+    this.tail[at] = { ...row, text, tool: nextTool };
     this.touch();
     return true;
   }
