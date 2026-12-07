@@ -34,9 +34,10 @@ describe("what the mod's pushes leave in a tab (plan 058)", () => {
       mode: "default",
     } as const;
     const s = fold([title]);
-    expect(s).toMatchObject({ titles: { c1: "plans" }, agentIds: { c1: "ada" }, reasoningEfforts: { c1: "high" } });
+    expect(s).toMatchObject({ titles: { c1: "plans" }, agentIds: { c1: "ada" }, reasoningEfforts: { c1: "high" }, modes: { c1: "default" } });
     expect(applyPush(s, title, ctx)).toBe(s);
     expect(applyPush(s, { ...title, reasoning_effort: null }, ctx).reasoningEfforts).toEqual({});
+    expect(applyPush(s, { ...title, mode: null }, ctx).modes).toEqual({});
   });
 
   test("the marks keep their maps when a push repeats them, and one chat's mark is set or cleared alone", () => {

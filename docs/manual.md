@@ -787,7 +787,8 @@ signed in (`claude /login` in a terminal). In such a chat:
 - the replies, tool calls and their diffs show as in any chat, and stay in loki's history and Flow;
 - when Claude Code asks before a tool, the card is loki's, on the Mac and the phone; **always allow** goes to Claude
   Code's own list, not loki's;
-- the mode chip shows Claude Code's own modes (default, accept edits, plan, bypass permissions);
+- the mode chip shows Claude Code's own modes (default, accept edits, plan, bypass permissions); switching mid-turn
+  applies immediately when the agent answers, or takes effect as soon as the turn finishes;
 - the slash palette offers Claude Code's commands, beside loki's own and **/reflect** and **/doctor**,
   which still run on loki's side;
 - the picker's effort row offers the levels Claude Code gives the model you're on (low to max, depending on the

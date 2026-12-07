@@ -47,6 +47,7 @@ export interface Live {
   loading: boolean;
   configuring: boolean;
   pendingModelSync?: boolean;
+  pendingModeSync?: string | null;
   preamble: string | null;
   turn: Turn | null;
   stop: AbortController | null;
@@ -287,6 +288,10 @@ export function applySessionNotification(host: StreamHost, live: Live, n: acp.Se
       if (live.modes) live.modes = { ...live.modes, currentModeId: u.currentModeId };
       live.configOptions = syncModeOption(live.configOptions, u.currentModeId);
       if (!live.configuring) {
+        if (live.pendingModeSync) {
+          if (u.currentModeId !== live.pendingModeSync) return;
+          live.pendingModeSync = null;
+        }
         void host.saveMode(live.agentId, live.conversationId, u.currentModeId, live.agent).catch(() => {});
         push([{ kind: "device", mode: u.currentModeId }]);
       }
@@ -300,6 +305,7 @@ export function applySessionNotification(host: StreamHost, live: Live, n: acp.Se
       live.configOptions = u.configOptions;
       const mode = configValue(u.configOptions, "mode");
       if (mode && live.modes) live.modes = { ...live.modes, currentModeId: mode };
+      let forwardMode = mode;
       if (!live.configuring) {
         const model = configValue(u.configOptions, "model");
         const effortRaw = configValue(u.configOptions, "thought_level");
@@ -310,10 +316,19 @@ export function applySessionNotification(host: StreamHost, live: Live, n: acp.Se
           live.effort = nextEffort;
           void host.saveEngineModel?.(live.agentId, live.conversationId, live.model, live.effort, live.agent).catch(() => {});
         }
-        if (mode) void host.saveMode(live.agentId, live.conversationId, mode, live.agent).catch(() => {});
+        if (mode) {
+          if (live.pendingModeSync && mode !== live.pendingModeSync) {
+            forwardMode = null;
+          } else {
+            if (live.pendingModeSync === mode) live.pendingModeSync = null;
+            void host.saveMode(live.agentId, live.conversationId, mode, live.agent).catch(() => {});
+          }
+        }
       }
       host.remember(live);
-      push([{ kind: "device", ...(mode && !live.configuring ? { mode } : {}), engine: host.view({ agent: live.agent, model: live.model }) }]);
+      push([
+        { kind: "device", ...(forwardMode && !live.configuring ? { mode: forwardMode } : {}), engine: host.view({ agent: live.agent, model: live.model }) },
+      ]);
       return;
     }
   }

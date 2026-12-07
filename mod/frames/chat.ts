@@ -122,7 +122,12 @@ async function chatChange(p: PayloadOf<"chat_update">, work: Maybe<Outcome<Repli
 export function chatFrames(deps: ChatDeps): FrameHandlers {
   const b = deps.chat;
   return {
-    chat_open: ({ agent_id: agentId, conversation_id: conversationId, mode }) => served(b, (x) => x.open(agentId, conversationId, mode)),
+    chat_open: ({ agent_id: agentId, conversation_id: conversationId, mode }, ctx) =>
+      served(b, async (x) => {
+        const state = await x.open(agentId, conversationId, mode);
+        if (mode !== null) ctx.broadcast({ type: "chat_changed" });
+        return state;
+      }),
     chat_approve: (p) => served(b, async (x) => ({ accepted: await x.approve(p) })),
     chat_answer: (p) => served(b, async (x) => ({ accepted: await x.answer(p) })),
     chat_create: ({ agent_id: agentId, cwd, title, home }) =>

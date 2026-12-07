@@ -48,6 +48,7 @@ function setup(
     passServer?: AcpChatsDeps["passServer"];
     openUrl?: AcpChatsDeps["openUrl"];
     stopWaitMs?: number;
+    modeWaitMs?: number;
     authMethod?: string;
   } = {},
 ) {
@@ -79,6 +80,7 @@ function setup(
       ...(opts.passServer ? { passServer: opts.passServer } : {}),
       ...(opts.openUrl ? { openUrl: opts.openUrl } : {}),
       ...(opts.stopWaitMs !== undefined ? { stopWaitMs: opts.stopWaitMs } : {}),
+      ...(opts.modeWaitMs !== undefined ? { modeWaitMs: opts.modeWaitMs } : {}),
       report: (line) => logged.push(line),
       homeDir: dir,
       cacheFile: join(dir, "state", "acp-offered.json"),
@@ -1370,5 +1372,53 @@ describe("Claude Code and ACP reliability fixes", () => {
     );
     const { store, conversation } = await failing.stored(fId);
     expect((await store.chatInfo(conversation.id, ctx))?.engine?.model).toBe("default");
+  });
+
+  test("mid-turn setMode tries live briefly, falls back to pendingModeSync when busy or hung, and rejects unknown modes", async () => {
+    // 1. Live mid-turn mode switch applies immediately when the adapter responds within modeWaitMs.
+    const live = setup();
+    const id1 = await live.chat();
+    await live.say(id1, "hello");
+    await live.chats.send({ agent_id: "ada", conversation_id: id1, text: "wait", images: [], context: null, send_id: null });
+    await until(() => live.events().some((e) => e.kind === "step" && e.step.kind === "assistant" && e.step.text === "working"));
+    await live.chats.open("ada", id1, "plan");
+    expect((await live.chats.open("ada", id1)).mode).toBe("plan");
+    await live.chats.abort("ada", id1);
+    await until(() => live.events().filter((e) => e.kind === "turn_end").length === 2);
+    await live.say(id1, "mode?");
+    expect(live.words()).toContain("mode plan, model default");
+
+    // 2. Rejects unknown mode IDs on live ACP chats without corrupting stored mode.
+    await expect(live.chats.open("ada", id1, "not-a-mode")).rejects.toThrow(/does not offer mode not-a-mode/i);
+    expect((await live.chats.open("ada", id1)).mode).toBe("plan");
+
+    // 3. When the adapter rejects set_mode while busy, mid-turn setMode defers and applies at turn end.
+    const busyFail = setup({ env: { FAKE_ACP_FAIL_SET_MODE_BUSY: "1" } });
+    const id2 = await busyFail.chat();
+    await busyFail.say(id2, "hello");
+    const endsBeforeFail = busyFail.events().filter((e) => e.kind === "turn_end").length;
+    await busyFail.chats.send({ agent_id: "ada", conversation_id: id2, text: "wait", images: [], context: null, send_id: null });
+    await until(() => busyFail.events().some((e) => e.kind === "step" && e.step.kind === "assistant" && e.step.text === "working"));
+    await busyFail.chats.open("ada", id2, "plan");
+    expect((await busyFail.chats.open("ada", id2)).mode).toBe("plan");
+    await busyFail.chats.abort("ada", id2);
+    await until(() => busyFail.events().filter((e) => e.kind === "turn_end").length === endsBeforeFail + 1);
+    await busyFail.say(id2, "mode?");
+    expect(busyFail.words()).toContain("mode plan, model default");
+
+    // 4. When the adapter blocks set_mode behind an active turn, Option B returns after modeWaitMs and applies at turn end.
+    const hanging = setup({ env: { FAKE_ACP_HANG_SET_MODE_BUSY: "1" }, modeWaitMs: 50 });
+    const id3 = await hanging.chat();
+    await hanging.say(id3, "hello");
+    const endsBeforeHang = hanging.events().filter((e) => e.kind === "turn_end").length;
+    await hanging.chats.send({ agent_id: "ada", conversation_id: id3, text: "wait", images: [], context: null, send_id: null });
+    await until(() => hanging.events().some((e) => e.kind === "step" && e.step.kind === "assistant" && e.step.text === "working"));
+    const startedAt = Date.now();
+    await hanging.chats.open("ada", id3, "plan");
+    expect(Date.now() - startedAt).toBeLessThan(2000);
+    await hanging.chats.abort("ada", id3);
+    await until(() => hanging.events().filter((e) => e.kind === "turn_end").length === endsBeforeHang + 1);
+    await hanging.say(id3, "mode?");
+    expect(hanging.words()).toContain("mode plan, model default");
   });
 });

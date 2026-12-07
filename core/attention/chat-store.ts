@@ -630,7 +630,7 @@ export class ChatStore {
     if (err) return err;
     const key = keyOf(rt.agent_id, rt.conversation_id);
     const l = this.liveMap.get(key);
-    if (l) l.mode = mode;
+    if (l && l.mode === undefined) l.mode = mode;
     this.bump(key);
     return null;
   };

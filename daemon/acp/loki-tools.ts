@@ -175,6 +175,7 @@ export class LokiTools {
     const conversation = await store.chat(chat.conversationId, this.deps.context);
     if (!conversation) return "standard";
     const info = await store.chatInfo(conversation.id, this.deps.context);
+    if (info?.pending_switch?.mode_level) return info.pending_switch.mode_level;
     if (!info?.mode) return "standard";
     return effectivePermissionMode(info.mode, info.engine?.kind === "acp");
   }

@@ -18,7 +18,16 @@ import { isReasoningEffort, type ModelEntry, type ReasoningEffort } from "../cor
 import { readLocalAgent } from "../mod/agents.ts";
 import type { ChatBackend } from "../mod/frames/chat.ts";
 import type { Approvals } from "./approvals.ts";
-import { acpModeFor, effectivePermissionMode, looserThan, lokiModeOf, stricterMode, UNKNOWN_CAP, type PermissionMode } from "../core/chat-links.ts";
+import {
+  acpModeFor,
+  DEFAULT_MODE,
+  effectivePermissionMode,
+  looserThan,
+  lokiModeOf,
+  stricterMode,
+  UNKNOWN_CAP,
+  type PermissionMode,
+} from "../core/chat-links.ts";
 import { isWriterChat } from "../core/learn/model.ts";
 import { engineSwitchRefused, pendingSwitchView, type Delivery, type Engine, type EngineChat } from "./engine.ts";
 import type { ChatHistory } from "./history-tools.ts";
@@ -504,7 +513,7 @@ export class DaemonChats implements ChatBackend {
     wanted: { agent: string; model: string } | null,
     p: PayloadOf<"chat_model">,
   ): Promise<void> {
-    const currentLevel = effectivePermissionMode(info.mode, c.engine !== null);
+    const currentLevel = c.engine !== null && !info.mode ? DEFAULT_MODE : effectivePermissionMode(info.mode, c.engine !== null);
     if (!wanted) {
       if (!modelRef(p.handle)) throw new Error(`not a model handle: ${p.handle}`);
       if (c.engine) await this.acp.leave(c.agentId, c.conversationId);
@@ -565,6 +574,9 @@ export class DaemonChats implements ChatBackend {
       nextEngine = { kind: "acp", agent: wanted.agent, model: wanted.model, effort: p.reasoning_effort, session_id: null };
       nextView = this.acp.view(nextEngine);
       nextMode = acpModeFor(sourceLevel, nextView.modes);
+      if (sourceLevel !== "unrestricted" && nextView.modes.length > 0 && nextMode === null) {
+        throw new Error(`${nextView.name} offers no safe mode matching this chat's ${sourceLevel} permission level`);
+      }
     }
 
     const pending: PendingSwitch = {

@@ -963,6 +963,25 @@ describe("in-place harness switching in DaemonChats", () => {
         "standard",
       );
       expect(refused).toMatch(/more power/i);
+
+      // 8. Unstarted unrestricted chat keeps unrestricted after cold ACP -> loki; started restricted refuses warm open-door-only ACP upfront; loki open(mode) pushes device event.
+      const { conversationId: uFree } = await s.chats.create(agent.id, "/work", "Unrestricted unstarted");
+      const uFreeChat = await store.chat(uFree, ctx);
+      if (!uFreeChat) throw new Error("missing uFree");
+      await s.chats.model({ agent_id: agent.id, conversation_id: uFree, handle: "acp:cold/default", reasoning_effort: null });
+      await s.chats.model({ agent_id: agent.id, conversation_id: uFree, handle: s.handle, reasoning_effort: null });
+      expect((await store.chatInfo(uFreeChat.id, ctx))?.mode).toBe("unrestricted");
+
+      const cStrict = await makeAcpChat("conv-started-openonly");
+      await s.chats.open(agent.id, "conv-started-openonly", "plan");
+      await expect(
+        s.chats.model({ agent_id: agent.id, conversation_id: "conv-started-openonly", handle: "acp:openonly/default", reasoning_effort: null }),
+      ).rejects.toThrow(/no safe mode/i);
+      expect((await store.chatInfo(cStrict.id, ctx))?.pending_switch).toBeUndefined();
+
+      const { conversationId: cPush } = await s.chats.create(agent.id, "/work", "Loki push mode");
+      await s.chats.open(agent.id, cPush, "strict");
+      expect(s.pushed.some((p) => p.conversationId === cPush && p.events.some((e) => e.kind === "device" && e.mode === "strict"))).toBe(true);
     } finally {
       await s.cleanup();
     }
