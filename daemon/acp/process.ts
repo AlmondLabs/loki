@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import { Readable, Writable } from "node:stream";
 import { commandPath, type AcpAgentConfig } from "./agents.ts";
 import { messageOf } from "../../core/errors.ts";
+import { isRecord } from "../tool-kinds.ts";
 import { killTree } from "../tree-kill.ts";
 
 export interface AcpHandlers {
@@ -33,6 +34,22 @@ function quoteWinArg(arg: string): string {
 
 export function quoteWinCmd(argv: readonly string[]): string {
   return `"${argv.map(quoteWinArg).join(" ")}"`;
+}
+
+function isAntigravityInit(init: acp.InitializeResponse): boolean {
+  const meta = init.agentCapabilities?._meta;
+  if (isRecord(meta) && isRecord(meta.antigravity)) return true;
+  return init.agentInfo?.name === "Antigravity ACP Server";
+}
+
+export function effectiveCapabilities(init: acp.InitializeResponse): acp.AgentCapabilities {
+  const caps = init.agentCapabilities ?? {};
+  // Outside (Antigravity): `agy acp` connects to HTTP MCP servers in `session/new` even though `initialize` omits
+  // `mcpCapabilities`; treat omitted `http` as supported while respecting an explicit `false`.
+  if (caps.mcpCapabilities?.http === undefined && isAntigravityInit(init)) {
+    return { ...caps, mcpCapabilities: { ...caps.mcpCapabilities, http: true } };
+  }
+  return caps;
 }
 
 export class AcpProcess {
@@ -85,7 +102,7 @@ export class AcpProcess {
   }
 
   async capabilities(): Promise<acp.AgentCapabilities> {
-    return (await this.started()).init.agentCapabilities ?? {};
+    return effectiveCapabilities((await this.started()).init);
   }
 
   private async start(): Promise<Running> {

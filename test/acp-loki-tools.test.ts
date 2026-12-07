@@ -503,4 +503,51 @@ describe("loki's tools for a chat on an ACP agent (plan 044)", () => {
     await loki.callTool({ name: "script", arguments: { code: "return await tools.read_note({})" } });
     expect(asked).toEqual(["read_note"]);
   });
+
+  test("subscriptions/listen streams an initial SSE response immediately and closes cleanly on disconnect and stop", async () => {
+    const { tools, conversationId } = await setup();
+    const server = http(tools.serverFor("ada", conversationId) ?? undefined);
+    const headers = Object.fromEntries(server.headers.map((h) => [h.name, h.value]));
+    const ac = new AbortController();
+    cleanups.push(() => {
+      ac.abort();
+      return Promise.resolve();
+    });
+
+    const response = await fetch(server.url, {
+      method: "POST",
+      headers: {
+        ...headers,
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": "subscriptions/listen",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "subscriptions/listen",
+        params: {
+          notifications: {},
+          _meta: {
+            "io.modelcontextprotocol/clientCapabilities": {},
+            "io.modelcontextprotocol/clientInfo": { name: "test", version: "1" },
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+          },
+        },
+      }),
+      signal: ac.signal,
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("text/event-stream");
+    const body = response.body;
+    if (!body) throw new Error("expected SSE response body");
+    const reader = body.getReader();
+    const chunk = await reader.read();
+    expect(chunk.done).toBe(false);
+    expect(new TextDecoder().decode(chunk.value)).toContain("notifications/subscriptions/acknowledged");
+    await reader.cancel();
+    ac.abort();
+    await expect(tools.stop()).resolves.toBeUndefined();
+  });
 });
