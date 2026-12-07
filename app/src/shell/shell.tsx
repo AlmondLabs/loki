@@ -161,7 +161,12 @@ export function Shell() {
     const err = await catchUp.setMode(rt, mode);
     if (err) return notice(`permissions: ${err}`);
     desk.setDeskMode(scope, mode);
-    notice(`permissions for this conversation: ${mode === "acceptEdits" ? "accept edits" : mode}`);
+    const label =
+      catchUp
+        .conversation(rt.agent_id, rt.conversation_id)
+        .engine?.modes.find((m) => m.id === mode)
+        ?.name.toLowerCase() ?? (mode === "acceptEdits" ? "accept edits" : mode);
+    notice(`permissions for this conversation: ${label}`);
   };
   const [chatPrefill, setChatPrefill] = useState<{ text: string; tick: number } | null>(null);
 

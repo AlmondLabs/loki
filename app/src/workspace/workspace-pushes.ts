@@ -184,7 +184,7 @@ function chatHeader(state: DeskSocketState, s: Scope, msg: Pushes["chat_meta"]):
     agentNames: typeof agentName === "string" && agentName ? withScope(state.agentNames, s, agentName) : state.agentNames,
     models: typeof model === "string" && model ? withScope(state.models, s, model) : state.models,
     reasoningEfforts: withReasoningEffort(state.reasoningEfforts, s, msg.reasoning_effort),
-    modes: typeof mode === "string" && mode ? withScope(state.modes, s, mode) : state.modes,
+    modes: withMode(state.modes, s, mode),
   };
 }
 
@@ -205,6 +205,13 @@ export function withMark<T>(current: Record<string, T>, key: string, value: T | 
 
 export function macsFromFrame(msg: Pushes["peers"]): Pushes["peers"] {
   return { me: msg.me, peers: Array.isArray(msg.peers) ? msg.peers : [], tailnet: Array.isArray(msg.tailnet) ? msg.tailnet : [] };
+}
+
+export function withMode(current: Partial<Record<Scope, string>>, scope: Scope, value: unknown): Partial<Record<Scope, string>> {
+  if (typeof value === "string" && value) return current[scope] === value ? current : { ...current, [scope]: value };
+  if (!(scope in current)) return current;
+  const { [scope]: _cleared, ...next } = current;
+  return next;
 }
 
 export function withReasoningEffort(current: Partial<Record<Scope, ReasoningEffort>>, scope: Scope, value: unknown): Partial<Record<Scope, ReasoningEffort>> {

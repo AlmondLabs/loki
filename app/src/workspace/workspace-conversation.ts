@@ -37,7 +37,9 @@ export function deskConversation(
     error: !attention.available ? "chat needs loki's daemon — is it running?" : (deskChat?.error ?? null),
     model: desk.model,
     reasoningEffort: desk.reasoningEffort,
-    mode: deskChat?.mode ?? desk.mode,
+    mode: deskChat?.engine
+      ? (deskChat.mode ?? (desk.mode && deskChat.engine.modes.some((m) => m.id === desk.mode) ? desk.mode : null))
+      : (deskChat?.mode ?? desk.mode),
     engine: deskChat?.engine ?? null,
     approval: pendingApproval,
     question: pendingQuestion,

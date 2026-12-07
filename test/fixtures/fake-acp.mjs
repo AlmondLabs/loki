@@ -6,6 +6,8 @@ let nextSession = 1;
 let nextRequest = 1;
 const waiting = new Map();
 const cancels = new Map();
+const heldSetModes = [];
+let activePrompts = 0;
 let costSoFar = 0;
 let signedIn = !process.env.FAKE_ACP_AUTH;
 const signedOut = (msg) => send({ id: msg.id, error: { code: -32000, message: "Authentication required" } });
@@ -461,9 +463,18 @@ async function handle(msg) {
     case "session/prompt": {
       if (p.prompt.some((b) => b.type === "text" && b.text.includes("auth")))
         return send({ id: msg.id, error: { code: -32000, message: "Authentication required" } });
-      const result = await prompt(p);
-      if (result?.__rpcError) return send({ id: msg.id, error: result.__rpcError });
-      return ok(result);
+      activePrompts++;
+      try {
+        const result = await prompt(p);
+        if (result?.__rpcError) return send({ id: msg.id, error: result.__rpcError });
+        return ok(result);
+      } finally {
+        activePrompts--;
+        while (heldSetModes.length) {
+          const resume = heldSetModes.shift();
+          setTimeout(resume, 20);
+        }
+      }
     }
     case "session/cancel":
       cancels.get(p.sessionId)?.();
@@ -471,6 +482,17 @@ async function handle(msg) {
       return;
     case "session/set_mode":
       if (process.env.FAKE_ACP_FAIL_SET_MODE) return send({ id: msg.id, error: { code: -32000, message: "mode change refused" } });
+      if (process.env.FAKE_ACP_FAIL_SET_MODE_BUSY && activePrompts > 0) {
+        return send({ id: msg.id, error: { code: -32000, message: "busy right now" } });
+      }
+      if (process.env.FAKE_ACP_HANG_SET_MODE_BUSY && activePrompts > 0) {
+        heldSetModes.push(() => {
+          sessions.get(p.sessionId).mode = p.modeId;
+          update(p.sessionId, { sessionUpdate: "current_mode_update", currentModeId: p.modeId });
+          ok({});
+        });
+        return;
+      }
       sessions.get(p.sessionId).mode = p.modeId;
       update(p.sessionId, { sessionUpdate: "current_mode_update", currentModeId: p.modeId });
       return ok({});

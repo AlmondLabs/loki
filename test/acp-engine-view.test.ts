@@ -7,6 +7,7 @@ import { applyChatEvent, emptyLive } from "../core/attention/model.ts";
 import { agentModes } from "../app/src/chat/permission-mode.tsx";
 import { engineControls } from "../app/src/chat/engine-controls.ts";
 import { ApprovalProposal } from "../app/src/item/proposal.tsx";
+import { deskConversation } from "../app/src/workspace/workspace-conversation.ts";
 
 const CLAUDE: ChatEngineView = {
   agent: "claude-code",
@@ -158,5 +159,25 @@ describe("a chat's engine in the app (plan 020)", () => {
     expect(html).toContain("No, keep planning");
     expect(html).toContain('data-option-id="accept-edits"');
     expect(html).not.toContain("Always Allow…");
+  });
+
+  test("deskConversation ignores stale previous-harness desk.mode on ACP chats when cleared on deskChat", () => {
+    const viewOnly = (deskMode: string | null, chatMode: string | null | undefined, engine: ChatEngineView | null) =>
+      deskConversation(
+        { scope: "c1", title: null, mode: deskMode, model: null, reasoningEffort: null, attention: { available: true }, desks: { list: [] } } as never,
+        { commands: [] } as never,
+        {
+          deskRuntime: { agent_id: "ada", conversation_id: "c1" },
+          deskChat: { status: "idle", mode: chatMode ?? undefined, engine, links: [], subagents: [] },
+          pendingApproval: null,
+          pendingQuestion: null,
+        } as never,
+        {},
+        [],
+      ).view.mode;
+
+    expect(viewOnly("unrestricted", undefined, CLAUDE)).toBeNull();
+    expect(viewOnly("plan", undefined, CLAUDE)).toBe("plan");
+    expect(viewOnly("strict", undefined, null)).toBe("strict");
   });
 });

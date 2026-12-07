@@ -70,6 +70,7 @@ export class LokiEngine implements Engine {
     if (mode !== null) {
       if (!isPermissionMode(mode)) throw new Error(`not a permission mode: ${mode}`);
       await c.store.updateChat(c.conversationId, { mode }, this.deps.context);
+      this.deps.push(c.agentId, c.conversationId, [{ kind: "device", mode }]);
     }
     await this.watch(c);
     return this.state(c);

@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { contentText, switchedMark } from "../../core/harness.ts";
 import type { ChatEvent } from "../../core/attention/model.ts";
 import type { ImageNamer } from "../../core/attention/pi-steps.ts";
-import { acpModeFor, effectivePermissionMode, looserThan, lokiModeOf } from "../../core/chat-links.ts";
+import { acpModeFor, effectivePermissionMode, looserThan, lokiModeOf, type PermissionMode } from "../../core/chat-links.ts";
 import { messageOf } from "../../core/errors.ts";
 import type { ChatState, PayloadOf } from "../../core/frames.ts";
 import type { ChatEngineView, ModelEntry } from "../../core/models.ts";
@@ -25,6 +25,7 @@ import { Stopped, applySessionNotification, finishTurn, stopNote, unlessStopped,
 
 const SIGN_IN_WAIT_MS = 10 * 60_000;
 const STOP_WAIT_MS = 10_000;
+const MODE_WAIT_MS = 1_500;
 
 function isCancelledError(error: unknown): boolean {
   if (error instanceof Error && error.name === "AbortError") return true;
@@ -51,6 +52,7 @@ export interface AcpChatsDeps {
   forgetAgent?: (agentId: string) => void;
   report?: (message: string) => void;
   stopWaitMs?: number;
+  modeWaitMs?: number;
   configFile?: string;
   cacheFile?: string;
   now?: () => Date;
@@ -85,11 +87,13 @@ export class AcpChats {
   private readonly processes = new Map<string, AcpProcess>();
   private readonly catalog: AcpCatalog;
   private readonly stopWaitMs: number;
+  private readonly modeWaitMs: number;
   private readonly deps: AcpChatsDeps;
 
   constructor(deps: AcpChatsDeps) {
     this.deps = deps;
     this.stopWaitMs = deps.stopWaitMs ?? STOP_WAIT_MS;
+    this.modeWaitMs = deps.modeWaitMs ?? MODE_WAIT_MS;
     this.catalog = new AcpCatalog({ agents: deps.agents, configFile: deps.configFile, cacheFile: deps.cacheFile });
   }
 
@@ -533,7 +537,44 @@ export class AcpChats {
     const { store, info } = await this.chat(agentId, conversationId);
     const live = this.live.get(key(agentId, conversationId));
     if (live && info.engine?.kind === "acp" && live.agent === info.engine.agent && live.sessionId && live.epoch === this.process(live.agent).epoch()) {
-      await this.applyMode(live, modeId);
+      if (!this.offersMode(live, modeId)) {
+        throw new Error(`${this.catalog.view({ agent: live.agent, model: live.model }).name} does not offer mode ${modeId}`);
+      }
+      if (live.turn) {
+        live.pendingModeSync = modeId;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const attempt = this.applyMode(live, modeId).then(
+          () => "applied" as const,
+          () => "deferred" as const,
+        );
+        const outcome = await Promise.race([
+          attempt,
+          new Promise<"deferred">((resolve) => {
+            timer = setTimeout(() => resolve("deferred"), this.modeWaitMs);
+          }),
+        ]).finally(() => clearTimeout(timer));
+        const isIdle = (x: Live) => !x.turn;
+        if (outcome === "applied" && live.pendingModeSync === modeId) {
+          live.pendingModeSync = null;
+        } else if (
+          outcome === "deferred" &&
+          isIdle(live) &&
+          live.pendingModeSync === modeId &&
+          live.sessionId &&
+          live.epoch === this.process(live.agent).epoch()
+        ) {
+          live.pendingModeSync = null;
+          await this.applyMode(live, modeId).catch(() => {});
+        }
+      } else {
+        live.pendingModeSync = null;
+        await this.applyMode(live, modeId);
+      }
+    } else if (info.engine?.kind === "acp") {
+      const offered = this.catalog.offeredBy(info.engine.agent)?.modes ?? [];
+      if (offered.length > 0 && !offered.some((m) => m.id === modeId)) {
+        throw new Error(`${this.catalog.view(info.engine).name} does not offer mode ${modeId}`);
+      }
     }
     await store.updateChat(conversationId, { mode: modeId }, this.deps.context);
     this.push(agentId, conversationId, [{ kind: "device", mode: modeId }]);
@@ -574,12 +615,18 @@ export class AcpChats {
     await Promise.all([...this.processes.values()].map((p) => p.close()));
   }
 
+  private offersMode(live: Live, modeId: string): boolean {
+    if (live.modes?.availableModes.some((m) => m.id === modeId)) return true;
+    const option = live.configOptions.find((o) => o.category === "mode" && o.type === "select");
+    return option?.type === "select" ? selectOptions(option).some((o) => o.value === modeId) : false;
+  }
+
   private async applyMode(live: Live, modeId: string): Promise<void> {
     if (!live.sessionId) return;
     const proc = this.process(live.agent);
-    const syncLocal = () => {
-      if (live.modes) live.modes = { ...live.modes, currentModeId: modeId };
-      live.configOptions = live.configOptions.map((o) => (o.category === "mode" && o.type === "select" ? { ...o, currentValue: modeId } : o));
+    const syncLocal = (actual = modeId) => {
+      if (live.modes) live.modes = { ...live.modes, currentModeId: actual };
+      live.configOptions = live.configOptions.map((o) => (o.category === "mode" && o.type === "select" ? { ...o, currentValue: actual } : o));
     };
     if (live.modes?.availableModes.some((m) => m.id === modeId)) {
       if (live.modes.currentModeId === modeId) return;
@@ -588,10 +635,15 @@ export class AcpChats {
       return;
     }
     const option = live.configOptions.find((o) => o.category === "mode" && o.type === "select");
-    if (option?.type === "select" && option.currentValue !== modeId) {
+    if (option?.type === "select" && selectOptions(option).some((o) => o.value === modeId)) {
+      if (option.currentValue === modeId) return;
       live.configOptions = (await proc.setConfigOption(live.sessionId, option.id, modeId)).configOptions;
-      if (live.modes) live.modes = { ...live.modes, currentModeId: modeId };
+      const nextOption = live.configOptions.find((o) => o.category === "mode" && o.type === "select");
+      const actual = nextOption?.type === "select" ? nextOption.currentValue : null;
+      if (actual && live.modes) live.modes = { ...live.modes, currentModeId: actual };
+      return;
     }
+    throw new Error(`${this.catalog.view({ agent: live.agent, model: live.model }).name} does not offer mode ${modeId}`);
   }
 
   private async applyModel(live: Live, model: string): Promise<void> {
@@ -762,7 +814,6 @@ export class AcpChats {
           ? "standard"
           : null
         : (latestInfo.pending_switch?.mode_level ?? (wanted ? effectivePermissionMode(wanted, true) : null));
-      const restricted = targetLevel !== null && targetLevel !== "unrestricted";
       const failClose = async (reason: string): Promise<never> => {
         const sid = opened.sessionId;
         live.sessionId = null;
@@ -776,36 +827,40 @@ export class AcpChats {
         throw new Error(reason);
       };
 
-      let desiredMode: string | null = null;
-      if (wanted && offered.some((m) => m.id === wanted)) {
-        desiredMode = wanted;
-      } else if (targetLevel !== null) {
-        desiredMode = acpModeFor(targetLevel, offered);
-        if (restricted && !desiredMode) {
-          return await failClose(`${this.catalog.view(engine).name} offers no safe mode matching this chat's ${targetLevel} permission level`);
-        }
-      }
-
-      if (desiredMode) {
-        if (restricted) {
-          try {
-            await this.applyMode(live, desiredMode);
-          } catch (err: unknown) {
-            return await failClose(`could not apply ${desiredMode} mode on ${this.catalog.view(engine).name}: ${messageOf(err)}`);
+      const enforceMode = async (wantedMode: string | null, level: PermissionMode | null): Promise<string | null> => {
+        const isRestricted = level !== null && level !== "unrestricted";
+        let desiredMode: string | null = null;
+        if (wantedMode && offered.some((m) => m.id === wantedMode)) {
+          desiredMode = wantedMode;
+        } else if (level !== null) {
+          desiredMode = acpModeFor(level, offered);
+          if (isRestricted && !desiredMode) {
+            return await failClose(`${this.catalog.view(engine).name} offers no safe mode matching this chat's ${level} permission level`);
           }
-        } else {
-          await this.applyMode(live, desiredMode).catch(() => {});
         }
-      }
+        if (desiredMode) {
+          if (isRestricted) {
+            try {
+              await this.applyMode(live, desiredMode);
+            } catch (err: unknown) {
+              return await failClose(`could not apply ${desiredMode} mode on ${this.catalog.view(engine).name}: ${messageOf(err)}`);
+            }
+          } else {
+            await this.applyMode(live, desiredMode).catch(() => {});
+          }
+        }
+        const actual = this.currentMode(live);
+        if (isRestricted) {
+          const actualLevel = lokiModeOf(actual, true);
+          const ceiling = level === "strict" ? "standard" : level;
+          if ((desiredMode && actual !== desiredMode) || actualLevel === null || actualLevel === "unrestricted" || looserThan(actualLevel, ceiling)) {
+            return await failClose(`${this.catalog.view(engine).name} stayed in an unsafe permission mode (${actual ?? "unknown"})`);
+          }
+        }
+        return actual;
+      };
 
-      let mode = this.currentMode(live);
-      if (restricted) {
-        const actualLevel = lokiModeOf(mode, true);
-        const ceiling = targetLevel === "strict" ? "standard" : targetLevel;
-        if ((desiredMode && mode !== desiredMode) || actualLevel === null || actualLevel === "unrestricted" || looserThan(actualLevel, ceiling)) {
-          return await failClose(`${this.catalog.view(engine).name} stayed in an unsafe permission mode (${mode ?? "unknown"})`);
-        }
-      }
+      let mode = await enforceMode(wanted ?? null, targetLevel);
       await assertActive(opened.sessionId);
       const afterInfo = await store.chatInfo(chat.id, this.deps.context);
       if (afterInfo?.engine?.kind === "acp" && afterInfo.engine.agent === engine.agent) {
@@ -817,8 +872,12 @@ export class AcpChats {
           this.remember(live);
         }
         if (afterInfo.mode && afterInfo.mode !== wanted) {
-          await this.applyMode(live, afterInfo.mode).catch(() => {});
-          mode = this.currentMode(live) ?? afterInfo.mode;
+          const nextLevel = pass ? targetLevel : effectivePermissionMode(afterInfo.mode, true);
+          const enforced = await enforceMode(afterInfo.mode, nextLevel);
+          if (enforced) {
+            mode = enforced;
+            if (enforced !== afterInfo.mode) await store.updateChat(live.conversationId, { mode: enforced }, this.deps.context);
+          }
         } else if (mode && mode !== afterInfo.mode) {
           await store.updateChat(live.conversationId, { mode }, this.deps.context);
         }
@@ -998,6 +1057,13 @@ export class AcpChats {
     } finally {
       live.turn = null;
       if (live.stop === turn.abort) live.stop = null;
+      if (live.pendingModeSync) {
+        const pendingMode = live.pendingModeSync;
+        live.pendingModeSync = null;
+        if (live.sessionId && live.epoch === proc.epoch()) {
+          await this.applyMode(live, pendingMode).catch(() => {});
+        }
+      }
       if (live.pendingModelSync) {
         live.pendingModelSync = false;
         if (live.sessionId && live.epoch === proc.epoch()) {
