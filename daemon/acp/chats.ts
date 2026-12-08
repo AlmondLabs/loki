@@ -679,7 +679,7 @@ export class AcpChats {
     if (live.sessionId && live.epoch === proc.epoch()) return { sessionId: live.sessionId, withLokiTools: live.withLokiTools ?? false };
     // oxlint-disable-next-line typescript/no-unnecessary-type-assertion -- tsgolint 7.0.2005 calls this a no-op, but tsc needs it: agentSettings returns object, which has no fields to read.
     const settings = (await store.agentSettings(chat.id, this.deps.context)) as { cwd?: string } | undefined;
-    const cwd = settings?.cwd ?? this.deps.homeDir;
+    const cwd = settings?.cwd && existsSync(settings.cwd) ? settings.cwd : this.deps.homeDir;
     const takesPrompt = Boolean(caps.sessionCapabilities?.systemPrompt);
     const pass = live.pass;
     const servers = pass
@@ -901,14 +901,44 @@ export class AcpChats {
     return content.flatMap((p) => (p.type === "text" && typeof p.text === "string" ? [p.text] : [])).join("\n\n");
   }
 
-  private async movedNote(store: AgentStore, chat: Conversation, info: Readonly<ChatInfo>): Promise<string | null> {
+  /** Flushes a staged `pending_switch` onto an ACP engine without sending a message (used before paired-Mac export). */
+  async flushPendingSwitch(agentId: string, conversationId: string): Promise<boolean> {
+    const { store, chat, info } = await this.chat(agentId, conversationId);
+    const ps = info.pending_switch;
+    if (!ps) return false;
+    if (!ps.divider_committed) {
+      const mark = switchedMark(ps.from_name, ps.to_name);
+      await store.appendBranch(chat, mark, this.deps.context, Date.parse(this.now()));
+      if (ps.from_engine?.kind === "acp") {
+        await this.closeSession(agentId, conversationId, ps.from_engine).catch(() => {});
+      }
+    }
+    const mode = info.mode ?? ps.mode_level ?? undefined;
+    await store.updateChat(conversationId, { switched: true, pending_switch: null, ...(mode ? { mode } : {}) }, this.deps.context);
+    this.push(agentId, conversationId, [{ kind: "device", pending_switch: null, ...(mode && !info.mode ? { mode } : {}) }]);
+    return true;
+  }
+
+  private async movedNote(
+    store: AgentStore,
+    chat: Conversation,
+    info: Readonly<ChatInfo>,
+    freshSession?: { priorCount: number; withLokiTools: boolean },
+  ): Promise<string | null> {
     if (!info.moved) return null;
     const { from, to, files_left: filesLeft } = info.moved;
     // oxlint-disable-next-line typescript/no-unnecessary-type-assertion -- tsgolint 7.0.2005 calls this a no-op, but tsc needs it: agentSettings returns object, which has no fields to read.
     const cwd = ((await store.agentSettings(chat.id, this.deps.context)) as { cwd?: string } | undefined)?.cwd;
     const lines = [`This chat moved from ${from} to ${to}: you now run on ${to}, with its files, tools and sign-ins.`];
     if (filesLeft > 0) lines.push(`${filesLeft === 1 ? "A file" : `${filesLeft} files`} attached before the move stayed on ${from} and cannot be read here.`);
-    if (cwd && !existsSync(cwd)) lines.push(`This chat's folder, ${cwd}, is not on ${to}.`);
+    if (cwd && !existsSync(cwd)) lines.push(`This chat's folder, ${cwd}, is not on ${to}. This session started in ${this.deps.homeDir} instead.`);
+    if (freshSession && freshSession.priorCount > 0) {
+      lines.push(
+        freshSession.withLokiTools
+          ? `This is a fresh session on ${to}: all ${freshSession.priorCount} earlier thread rows (#0 to #${freshSession.priorCount - 1}) are stored in full and are not in your active context. Use \`mcp__loki__script\` with \`tools.history_read({ from, to })\` (for example the last few rows) or \`tools.history_search({ query })\` if you need details from earlier in the conversation.`
+          : `This is a fresh session on ${to}: earlier turns of this conversation are not searchable by this harness because loki's HTTP MCP tools could not be attached. Ask the person if you need prior details.`,
+      );
+    }
     return `<system-reminder>\n${lines.join("\n")}\n</system-reminder>`;
   }
 
@@ -948,6 +978,8 @@ export class AcpChats {
     try {
       let sessionId: string;
       let switchNote: string | null = null;
+      let withLokiTools = false;
+      let movedPriorCount: number | null = null;
       if (ps) {
         const priorCount = await priorThreadRowCount({
           history: this.deps.history,
@@ -960,6 +992,7 @@ export class AcpChats {
         });
         const opened = await unlessStopped(this.session(live, store, chat, info, info.engine, turn.abort.signal), turn.abort.signal, this.stopWaitMs);
         sessionId = opened.sessionId;
+        withLokiTools = opened.withLokiTools;
         if (!ps.divider_committed) {
           const mark = switchedMark(ps.from_name, ps.to_name, !opened.withLokiTools);
           await store.appendBranch(chat, mark, this.deps.context, Date.parse(at));
@@ -978,6 +1011,18 @@ export class AcpChats {
         ]);
         switchNote = acpSwitchReminder(ps.from_name, ps.to_name, ps.divider_committed ? Math.max(0, priorCount - 1) : priorCount, opened.withLokiTools);
       } else {
+        const priorEntries = !live.pass && info.moved && !live.sessionId && !info.engine.session_id ? await store.entries(chat, this.deps.context) : null;
+        if (priorEntries?.some((e) => e.kind === "pi.user" || e.kind === "pi.assistant")) {
+          movedPriorCount = await priorThreadRowCount({
+            history: this.deps.history,
+            store,
+            chat,
+            agentId: live.agentId,
+            conversationId: live.conversationId,
+            context: this.deps.context,
+            nameImage: this.deps.nameImage,
+          });
+        }
         const needsPreamble =
           !live.pass &&
           !live.sessionId &&
@@ -986,11 +1031,17 @@ export class AcpChats {
         this.push(live.agentId, live.conversationId, [
           { kind: "step", step: { kind: "user", raw: contentText(content), at, ...(stepImages.length ? { images: stepImages } : {}) } },
         ]);
-        sessionId = (
-          await unlessStopped(this.session(live, store, chat, info, info.engine, turn.abort.signal, needsPreamble), turn.abort.signal, this.stopWaitMs)
-        ).sessionId;
+        const opened = await unlessStopped(
+          this.session(live, store, chat, info, info.engine, turn.abort.signal, needsPreamble),
+          turn.abort.signal,
+          this.stopWaitMs,
+        );
+        sessionId = opened.sessionId;
+        withLokiTools = opened.withLokiTools;
       }
-      const moved = live.pass ? null : await this.movedNote(store, chat, info);
+      const moved = live.pass
+        ? null
+        : await this.movedNote(store, chat, info, movedPriorCount !== null ? { priorCount: movedPriorCount, withLokiTools } : undefined);
       const caps = await proc.capabilities();
       const userBlocks: acp.ContentBlock[] = [
         ...(text ? [{ type: "text" as const, text }] : []),

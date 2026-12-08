@@ -3,7 +3,7 @@ import type { Conversation, EntryRecord } from "@earendil-works/pi-durable";
 import { existsSync } from "node:fs";
 import { contentText, messageFiles, movedMark } from "../core/harness.ts";
 import type { SavedDraft, Suggestion } from "../core/frame-types.ts";
-import { BRANCH_KIND, type AgentStore, type ImportedEntry } from "./kernel/index.ts";
+import { BRANCH_KIND, type AgentStore, type ChatEngine, type ImportedEntry } from "./kernel/index.ts";
 import type { ScheduledTask } from "./schedule.ts";
 
 export interface MovedChat {
@@ -22,6 +22,7 @@ export interface MovedChat {
     draft?: SavedDraft | null;
     suggestions?: Suggestion[];
     switched?: boolean;
+    engine?: ChatEngine | null;
   };
   /** What the conversation ran with: its model and folder, when it had its own. */
   agent: { model?: { provider: string; modelId: string }; cwd?: string };
@@ -54,6 +55,17 @@ const movedEntries = (entries: readonly EntryRecord[]): ImportedEntry[] =>
     ...(e.head === undefined ? {} : { headSourceId: String(e.head) }),
   }));
 
+const portableEngine = (engine: ChatEngine | null | undefined): ChatEngine | undefined => {
+  if (engine?.kind !== "acp") return undefined;
+  return {
+    kind: "acp",
+    agent: engine.agent,
+    model: engine.model,
+    ...(engine.effort !== undefined ? { effort: engine.effort } : {}),
+    session_id: null,
+  };
+};
+
 export async function exportChat(
   store: AgentStore,
   agentId: string,
@@ -64,7 +76,7 @@ export async function exportChat(
   const chat = await store.chat(chatId, context);
   if (!chat) return null;
   const info = await store.chatInfo(chat.id, context);
-  if (info?.engine?.kind === "acp") throw new Error("a chat running on an ACP agent stays on this Mac; export is not supported for it");
+  const engine = portableEngine(info?.engine);
   const { model, cwd } = await settingsOf(store, chat, context);
   const entries = await store.entries(chat, context);
   return {
@@ -81,6 +93,7 @@ export async function exportChat(
       ...(info?.draft ? { draft: info.draft } : {}),
       ...(info?.suggestions?.length ? { suggestions: info.suggestions } : {}),
       ...(info?.switched ? { switched: true } : {}),
+      ...(engine ? { engine } : {}),
     },
     agent: { ...(model ? { model } : {}), ...(cwd ? { cwd } : {}) },
     entries: movedEntries(entries),
@@ -107,6 +120,7 @@ export async function importChat(store: AgentStore, moved: MovedChat, context: C
   );
   try {
     await store.importEntries(conversation, moved.entries, context);
+    const engine = portableEngine(moved.info.engine);
     await store.updateChat(
       moved.conversation_id,
       {
@@ -118,6 +132,7 @@ export async function importChat(store: AgentStore, moved: MovedChat, context: C
         ...(moved.info.draft ? { draft: moved.info.draft } : {}),
         ...(moved.info.suggestions?.length ? { suggestions: moved.info.suggestions } : {}),
         ...(moved.info.switched ? { switched: true } : {}),
+        ...(engine ? { engine } : {}),
         ...(names ? { moved: { ...names, files_left: filesLeft(moved) } } : {}),
       },
       context,

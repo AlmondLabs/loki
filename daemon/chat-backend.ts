@@ -779,7 +779,7 @@ export class DaemonChats implements ChatBackend {
       if (homeOf(readRecord(this.deps.backendDir, agentId), this.deps.macId ?? "") !== mac) continue;
       const store = await this.deps.stores.get(agentId);
       for (const info of await store.chats(this.deps.context)) {
-        if (info.hidden || info.placed || info.engine?.kind === "acp" || isReflectionChat(info.id) || isDoctorChat(info.id)) continue;
+        if (info.hidden || info.placed || isReflectionChat(info.id) || isDoctorChat(info.id)) continue;
         out.push({ agent_id: agentId, conversation_id: info.id });
       }
     }
@@ -791,6 +791,7 @@ export class DaemonChats implements ChatBackend {
       if (await this.busy(agentId, chatId)) return { chat: null, busy: true };
       const found = await this.find(agentId, chatId);
       if (found && !found.c.engine) await this.loki.flushPendingSwitch(found.c);
+      else if (found?.c.engine) await this.deps.acp?.flushPendingSwitch(agentId, chatId);
       const store = await this.deps.stores.get(agentId);
       const schedules = (this.deps.schedules?.list() ?? []).filter((t) => t.status === "active" && t.agent_id === agentId && t.conversation_id === chatId);
       const cursors: Record<string, number> = {};
@@ -805,7 +806,10 @@ export class DaemonChats implements ChatBackend {
   async importChat(moved: MovedChat, names?: MoveNames): Promise<boolean> {
     const store = await this.deps.stores.get(moved.agent_id);
     const made = await importChat(store, moved, this.deps.context, names);
-    if (made) await this.loki.forgetChat(moved.agent_id, moved.conversation_id);
+    if (made) {
+      await this.loki.forgetChat(moved.agent_id, moved.conversation_id);
+      await this.deps.acp?.leave(moved.agent_id, moved.conversation_id);
+    }
     for (const task of moved.schedules) this.deps.schedules?.adopt(task);
     for (const [job, at] of Object.entries(moved.cursors))
       if (job === "reflection" || job === "learn") this.deps.passes?.state.setCursor(job, moved.agent_id, moved.conversation_id, at);
@@ -813,6 +817,7 @@ export class DaemonChats implements ChatBackend {
   }
 
   async finishMove(agentId: string, chatId: string): Promise<void> {
+    await this.deps.acp?.leave(agentId, chatId);
     const store = await this.deps.stores.get(agentId);
     await store.updateChat(chatId, { hidden: true }, this.deps.context);
     for (const t of this.deps.schedules?.list() ?? [])

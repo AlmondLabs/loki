@@ -140,11 +140,60 @@ describe("a moved chat's mark", () => {
     expect((await s.mini.chatInfo(there.id, ctx))?.moved).toEqual({ from: "MacBook", to: "Mac mini", files_left: 1 });
   });
 
-  test("an ACP chat is refused export rather than losing its session silently", async () => {
+  test("an ACP chat exports cleanly with session_id stripped to null, keeps engine/mode/metadata, and moves there and back", async () => {
     const s = await stores();
-    const chat = await s.book.createChat("conv-acp", { agent: { model: s.model } }, ctx);
-    await s.book.updateChat("conv-acp", { engine: { kind: "acp", agent: "claude-code", model: "default", session_id: "s1" } }, ctx);
-    await expect(exportChat(s.book, "agent-ira", chat.id ? "conv-acp" : "conv-acp", { schedules: [], cursors: {} }, ctx)).rejects.toThrow(/stays on this Mac/);
+    const chat = await s.book.createChat("conv-acp", { title: "fix build", agent: { cwd: "/Users/me/repo" } }, ctx);
+    await s.book.appendEntries(
+      chat,
+      [{ kind: "pi.user", message: { role: "user", timestamp: 1790000001000, content: [{ type: "text", text: "from macbook" }] } }],
+      null,
+      ctx,
+    );
+    await s.book.updateChat(
+      "conv-acp",
+      {
+        mode: "acceptEdits",
+        labels: ["ops"],
+        purpose: "ship release",
+        engine: { kind: "acp", agent: "claude-code", model: "sonnet", effort: "high", session_id: "s-local-1", cost_so_far: 1.25 },
+      },
+      ctx,
+    );
+    const moved = must(await exportChat(s.book, "agent-ira", "conv-acp", { schedules: [], cursors: { reflection: 2 } }, ctx), "the export");
+    expect(moved.info.engine).toEqual({ kind: "acp", agent: "claude-code", model: "sonnet", effort: "high", session_id: null });
+    expect("cost_so_far" in (moved.info.engine ?? {})).toBe(false);
+    // react-doctor-disable-next-line react-doctor/no-json-parse-stringify-clone
+    expect(await importChat(s.mini, JSON.parse(JSON.stringify(moved)) as typeof moved, ctx, { from: "MacBook", to: "Mac mini" })).toBe(true);
+
+    const onMini = must(await s.mini.chat("conv-acp", ctx), "imported chat");
+    const miniInfo = must(await s.mini.chatInfo(onMini.id, ctx), "info");
+    expect(miniInfo).toMatchObject({
+      title: "fix build",
+      mode: "acceptEdits",
+      labels: ["ops"],
+      purpose: "ship release",
+      engine: { kind: "acp", agent: "claude-code", model: "sonnet", effort: "high", session_id: null },
+      moved: { from: "MacBook", to: "Mac mini", files_left: 0 },
+    });
+    const miniEntries = await s.mini.entries(onMini, ctx);
+    expect(miniEntries.at(-1)).toMatchObject({ kind: "loki.branch" });
+    expect(JSON.stringify(miniEntries.at(-1)?.data)).toContain('<loki-moved from=\\"MacBook\\" to=\\"Mac mini\\"/>');
+
+    await s.book.updateChat("conv-acp", { hidden: true }, ctx);
+    await s.mini.updateChat(
+      "conv-acp",
+      { placed: true, engine: { kind: "acp", agent: "claude-code", model: "sonnet", effort: "high", session_id: "s-mini-2" } },
+      ctx,
+    );
+    const back = must(await exportChat(s.mini, "agent-ira", "conv-acp", { schedules: [], cursors: {} }, ctx), "export back");
+    expect(back.info.engine).toEqual({ kind: "acp", agent: "claude-code", model: "sonnet", effort: "high", session_id: null });
+    expect(await importChat(s.book, back, ctx, { from: "Mac mini", to: "MacBook" })).toBe(true);
+    const bookInfo = must(await s.book.chatInfo(must(await s.book.chat("conv-acp", ctx), "book chat").id, ctx), "book info");
+    expect(bookInfo).toMatchObject({
+      hidden: false,
+      placed: true,
+      engine: { kind: "acp", agent: "claude-code", model: "sonnet", effort: "high", session_id: null },
+    });
   });
 
   test("a chat switched back from ACP preserves its pi.reset boundary, branch divider, and switched flag across Mac move (Covers R12)", async () => {
