@@ -28,7 +28,8 @@ import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
 import { Button as UiButton } from "@/ui/button";
 import { Badge } from "@/ui/badge";
 import { Dialog, DialogOverlay, DialogPopup, DialogPortal, DialogViewport } from "@/ui/dialog";
-import { CheckIcon, SearchIcon, XIcon } from "lucide-react";
+import { useListToggle } from "./list-toggle";
+import { CheckIcon, PanelLeftOpenIcon, SearchIcon, XIcon } from "lucide-react";
 
 export type Tone = "quiet" | "paper" | "brass" | "positive" | "negative";
 export type Size = "sm" | "md" | "touch";
@@ -919,7 +920,7 @@ export function ListRow({
     <li className={LIST_ITEM_CLS} data-dim={dim || undefined} data-current={current || undefined}>
       <button
         type="button"
-        className={cx(LIST_ROW_CLS, unread && "font-bold")}
+        className={cx(LIST_ROW_CLS, unread && "font-semibold")}
         aria-current={current ? "page" : undefined}
         aria-label={label}
         tabIndex={tabIndex}
@@ -1127,10 +1128,16 @@ export function PaneHeader<T extends string>({
   line,
   trailing,
 }: PaneHeaderProps<T>) {
+  const listToggle = useListToggle();
   return (
     <header className="loki-pane-header">
       <div className={PANE_LINE_CLS} style={{ gridArea: "line" }} data-drag-region="">
         <LeadRoom />
+        {listToggle && !listToggle.shown && (
+          <IconButton size={24} label="Show List" title={`Show List (${listToggle.shortcut})`} onClick={listToggle.toggle}>
+            <PanelLeftOpenIcon size={16} aria-hidden />
+          </IconButton>
+        )}
         {line ?? (
           <>
             {lead && <span className="inline-flex flex-none text-loki-fg">{lead}</span>}

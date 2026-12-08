@@ -1,7 +1,7 @@
 import { CompassIcon, PlusIcon, RefreshCwIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { SHORT_TERM_WIP_LIMIT, childHorizonFor, goalHealth, type Goal } from "../../../core/goals.ts";
-import { Button, EmptyPane, Meta, PaneHeader } from "../components";
+import { Button, EmptyPane, IconButton, Meta, PaneHeader } from "../components";
 import { useNow } from "../components/use-now";
 import { ToolbarGroup, ToolbarTitle } from "../item/toolbar";
 import { ContentList, NothingSelected, type ContentRow } from "../shell/content-list";
@@ -108,13 +108,11 @@ export function Goals({
     else void handleDiscover(state.discoverAgentId);
   };
 
-  const listScope =
+  const discoverAction =
     state.allGoals.length > 0 && agents.length > 0 ? (
-      <div className="flex items-center justify-end border-b border-loki-border px-3 pb-2">
-        <Button size="sm" onClick={requestDiscover}>
-          Discover Goals
-        </Button>
-      </div>
+      <IconButton size={24} label="Discover Goals" title="Discover Goals" onClick={requestDiscover}>
+        <CompassIcon size={14} aria-hidden />
+      </IconButton>
     ) : undefined;
 
   const listColumn = (
@@ -129,7 +127,7 @@ export function Goals({
       onSelect={(id) => onSelect(id)}
       onEnter={() => detailRef.current?.focus()}
       newAction={{ label: "New Goal", run: onOpenNew }}
-      scope={listScope}
+      extraActions={discoverAction}
       query={query}
       onQuery={setQuery}
       divided

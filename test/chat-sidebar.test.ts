@@ -491,7 +491,7 @@ describe("the Chats list, rendered", () => {
     const html = await render({});
     expect(html).toContain('aria-label="Chats"');
     expect(html).toContain('aria-label="New Chat"');
-    expect(html).toContain('aria-label="Search Chats"');
+    expect(html).toContain('aria-label="Filter List"');
     expect(html.indexOf(">Pinned<")).toBeLessThan(html.indexOf(">ira<"));
     expect(html.indexOf(">ira<")).toBeLessThan(html.indexOf(">friday<"));
     expect(html).toContain("unread, 1 needs approval</span>");

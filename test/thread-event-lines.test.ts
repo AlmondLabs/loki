@@ -16,7 +16,8 @@ describe("your commands are yours (plan 2026-11-24-1736, R5)", () => {
     expect(html).toContain("/compact");
     expect(html).toContain("Running");
     expect(html).toContain("motion-reduce:animate-none");
-    expect(html).toContain("ml-auto");
+    expect(html).toContain("items-start");
+    expect(html).not.toContain("ml-auto");
   });
 
   test("a failure reads Failed with why, in the negative colour", () => {

@@ -47,7 +47,7 @@ export function Trace({ className, ...props }: ComponentProps<"div">) {
 
 export function DayMarker({ label }: { label: string }) {
   return (
-    <Marker variant="separator" role="separator" aria-label={label} data-day-marker="" className="text-xs font-semibold">
+    <Marker variant="default" role="separator" aria-label={label} data-day-marker="" className="justify-center py-1 text-xs font-normal text-loki-muted">
       <MarkerContent>{label}</MarkerContent>
     </Marker>
   );
@@ -59,9 +59,11 @@ export function NewMarker({ day }: { day: string | null }) {
       variant="separator"
       role="separator"
       aria-label={day ? `New since you last looked, ${day}` : "New since you last looked"}
-      className="text-xs font-semibold text-loki-attention before:bg-loki-attention after:bg-loki-attention"
+      className="text-xs font-semibold text-loki-accent before:bg-loki-border after:bg-loki-border"
     >
-      <MarkerContent>{day ? `${day} · New` : "New"}</MarkerContent>
+      <MarkerContent className="rounded-md bg-loki-accent-soft px-2 py-0.5 text-xs font-semibold text-loki-accent">
+        {day ? `${day} · New` : "New"}
+      </MarkerContent>
     </Marker>
   );
 }

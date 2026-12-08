@@ -172,8 +172,12 @@ export function CommandRow({ row: m, arrived }: { row: TranscriptRow; arrived?: 
   const running = commandRunning(m);
   const failed = commandFailed(m);
   return (
-    <div data-row="command" data-arrived={arrived} className="ml-auto flex max-w-[85%] flex-col items-end gap-1">
-      <code className="rounded-lg bg-accent px-3 py-2 text-sm text-foreground">{m.text}</code>
+    <div
+      data-row="command"
+      data-arrived={arrived}
+      className="flex w-full flex-col items-start gap-1 rounded-lg border border-loki-border bg-loki-panel px-3 py-2"
+    >
+      <code className="loki-mono text-xs text-foreground">{m.text}</code>
       <div className={`flex items-center gap-2 text-xs ${failed ? "text-loki-negative" : "text-muted-foreground"}`}>
         {running && <LoaderCircleIcon aria-hidden className="size-3 animate-spin motion-reduce:animate-none" />}
         <span>{m.summary}</span>

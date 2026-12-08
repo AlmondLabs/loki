@@ -180,11 +180,11 @@ selection. A one-off is `className`/`style` on the primitive; a one-off that rep
 Button and Field share one height scale (sm 28 · md 36 · touch 44); a field and the button beside it always
 share a size. What stays
 hand-built: the sidebar toggle (`.loki-rail`), the chat bubble, the phone's tab bar.
-The list-and-detail layout has its own blocks (2026-09-23): **ListRow** (a lead, the title bold when unread, a preview,
-the time or the count, hover actions; `aria-current` on the chosen one), **ListSection** (a folding
-heading with a count and actions), **TabRow** (shadcn's Tabs on Base UI since plan 2026-11-15-2130: an ARIA tablist with
+The list-and-detail layout has its own blocks (2026-09-23): **ListRow** (a lead, the title semibold when unread, a preview,
+the time or the count, hover actions; `aria-current` on the chosen one; `.loki-list-row-live` uses a calm monochrome dot), **ListSection** (a folding
+heading with a count and actions), **ContentList** (a 44px top bar with a source switcher, an on-demand `Filter List` search toggle, and a `Hide List` / `Show List` toggle connected via `ListToggleContext`), **TabRow** (shadcn's Tabs on Base UI since plan 2026-11-15-2130: an ARIA tablist with
 roving focus, ←→ choosing, as flat Notion underline tabs beside the title; each tab names the panel the host draws outside it),
-**PaneHeader** (the pane's name line and tab row) and **EmptyPane**.
+**PaneHeader** (the pane's name line and tab row) and **EmptyPane**. The sidebar places the workspace header (`L` + `loki`) at the top above Search and New Chat, leaving Settings in the footer.
 
 ## The chat pane and Flow's cards (shadcn and AI Elements, plans 096 and 097)
 
@@ -207,18 +207,18 @@ an optional breadcrumb path `Chats / Agent /` before the document name and subtl
 in their tooltips; the one that finishes the item, Archive, is the group's primary action, tinted in the accent, or
 Mark as Read on a Jira card, which has no archive; an outside card's sender face leads its toolbar and its flags sit in
 the grey line only while they hold; a card whose account needs mending has **Sign In…** in words before its symbols),
-**Timeline** (time told at gaps of a quarter of an hour), **MessageEntry** (yours a compact right-aligned `bg-loki-hover` bubble with no `"You"` label, its time in its tooltip, and hover copy; the agent's prose below, copy beside it on hover), **AgentTurn** (no name on screen: the
-header says only how long it worked and, while it is not simply done, where it stands, with the Loader while working;
+**Timeline** (time told at gaps of a quarter of an hour; `DayMarker` sits as quiet metadata without bisecting rule lines, and `NewMarker` pairs hairline dividers with a calm soft tag), **MessageEntry** (user messages render as full-width left-aligned Notion callout prompt blocks with `"You"`, timestamp, and inline copy along the `max-w-3xl` spine; the agent's prose aligns cleanly below with a quiet inline copy control at the bottom edge; outside/Flow comment rows use a compact 24px avatar grid and warm mention tints), **AgentTurn** (no name on screen: the
+header says only how long it worked and, while it is not simply done, where it stands inline with the Loader while working;
 a New line or a day that falls inside a turn is drawn inside it), **Work** (AI Elements' ChainOfThought as a Notion toggle block: rotating triangle disclosure, one summary line marked with a checklist once done or a wrench while it works,
-opened to steps indented behind a subtle left hairline; a failure named under the closed line is red only when the turn stopped on it and grey when the agent
+opened to steps indented behind a subtle left hairline with borderless underline filter tabs; a failure named under the closed line is red only when the turn stopped on it and grey when the agent
 went on past it (plan 2026-11-15-1035, U9);
-a step to its Tool or Task; finished steps at full strength, never AI Elements' half-faded "pending"), the agent's
+a step to its Tool or Task; finished steps at full strength, never AI Elements' half-faded "pending"), **CommandRow** (left-aligned full-width panel block), the agent's
 **Plan** (folded to "plan as before" when it repeats unchanged) and **Thought** (Reasoning, folded; inside a Work line a thought is one of its steps, "Thought for 12 seconds", in the place it came, and the thought before a reply that follows work joins that line, so a turn that thinks, reads, thinks and answers is one line before the answer), **EventEntry** (one quiet line; a compaction
-a Checkpoint), **ContentParts**, **Reactions** (Slack only), **Proposal** (above the box, in the thread's column; an
+a Checkpoint), **ContentParts**, **Reactions** (Slack only), **Proposal** (flush matte Notion callouts docked cleanly above the composer; an
 approval is a question, "Allow friday to run “edit”?", with Deny, Always Allow… and Allow, and ⌘Return allows; no key typed alone into the box acts, so a bare Return only sends and a digit is a digit) and **Composer** (a unified two-tier Notion AI card: textarea on top, inline bottom bar inside the same bordered card with attach, Model and permission Mode pickers, Suggestion chip, mic, and Send/Stop button; the Queue above it). **Brief** is designed and not
 built.
 
-**Layout.** One centred column, `max-w-3xl`, for the thread (with an optional metadata strip when labels/about/links exist), the proposals and the Composer. The borderless 44px header and composer dock sit solid on `--loki-bg` above and below the scroll area rather than floating glass over it.
+**Layout.** One centred column, `max-w-3xl`, for the scrollable Notion document header (`ChatPageHeader`, with inline-editable title and Agent/Folder/Purpose/Labels/Linked property rows), the thread, the proposals and the Composer. The borderless 44px header and composer dock sit solid on `--loki-bg` above and below the scroll area rather than floating glass over it.
 
 ## Signature
 

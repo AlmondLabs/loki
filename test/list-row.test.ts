@@ -19,16 +19,16 @@ describe("list row words", () => {
 
 describe("list row markup", () => {
   const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
-  test("an unread row draws a bold title and a badge whose words do not rely on colour, its tooltip among them", () => {
+  test("an unread row draws a semibold title and a badge whose words do not rely on colour, its tooltip among them", () => {
     const out = html(createElement(ListRow, { title: "Loki mobile", unread: true, badge: 3, onOpen: () => {} }));
-    expect(out).toMatch(/class="loki-list-row[^"]*font-bold"/);
+    expect(out).toMatch(/class="loki-list-row[^"]*font-semibold"/);
     expect(out).toMatch(/class="loki-list-badge[^"]*" aria-hidden="true" title="3 waiting">3</);
     expect(out).toContain(">unread, 3 waiting</span>");
   });
   test("a quiet row shows its time and no badge; the current one is marked for assistive tech", () => {
     const out = html(createElement(ListRow, { title: "Budget", time: "3h", current: true, onOpen: () => {} }));
     expect(out).not.toContain("loki-list-badge");
-    expect(out).not.toContain("font-bold");
+    expect(out).not.toContain("font-semibold");
     expect(out).toContain('aria-current="page"');
     expect(out).toContain(">3h<");
   });

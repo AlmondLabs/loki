@@ -1,5 +1,7 @@
-import { useEffect, useImperativeHandle, useRef, useState, type MouseEvent, type ReactNode, type Ref } from "react";
+import { PanelLeftCloseIcon } from "lucide-react";
+import { useEffect, useImperativeHandle, useRef, useState, type MouseEvent, type ReactNode, type Ref, type RefObject } from "react";
 import { Button, EmptyPane, Field, IconButton, LIST_CLS, LeadRoom, ListRow, ListSection, countText, type ListRowProps } from "../components";
+import { useListToggle } from "../components/list-toggle";
 import { Icon, glyphOf, type IconName } from "../shared/icons";
 import { registerActions } from "./keymap";
 import { createListSelection, heldRows, listKeyOf, type KeyPress, type ListSelection } from "./list-keys";
@@ -30,6 +32,7 @@ export interface ContentListProps {
   onMenu?: (id: string, e: MouseEvent<HTMLButtonElement>) => void;
   empty: ReactNode;
   newAction?: { label: string; run: () => void; keys?: string };
+  extraActions?: ReactNode;
   scope?: ReactNode;
   emptyAction?: boolean;
   query?: string;
@@ -76,6 +79,7 @@ export function ContentList({
   onMenu,
   empty,
   newAction,
+  extraActions,
   scope,
   emptyAction = true,
   query = "",
@@ -84,10 +88,22 @@ export function ContentList({
   ref,
 }: ContentListProps) {
   const [highlight, setHighlight] = useState<{ id: string; over: string | null } | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
   const latest = useRef({ selectedId, onSelect, onEnter });
   useEffect(() => {
     latest.current = { selectedId, onSelect, onEnter };
   });
+  useEffect(() => {
+    if (!onQuery) return;
+    return registerActions({
+      "list.search": () => {
+        setSearchOpen(true);
+        if (searchRef.current) searchRef.current.focus();
+        else requestAnimationFrame(() => searchRef.current?.focus());
+      },
+    });
+  }, [onQuery]);
   const selectionRef = useRef<ListSelection | null>(null);
   const selection = () => {
     const cur = selectionRef.current;
@@ -105,6 +121,7 @@ export function ContentList({
 
   const current = highlight?.over === selectedId ? highlight.id : selectedId;
   const searching = query.trim() !== "";
+  const showSearch = !!onQuery && (searchOpen || searching);
   const shown = useHeldRows(rows, current, searching);
   const ids = shown.map((r) => r.id);
   const tabStop = current !== null && ids.includes(current) ? current : (ids.at(0) ?? null);
@@ -141,9 +158,34 @@ export function ContentList({
 
   return (
     <section className="flex min-h-0 flex-1 flex-col" aria-label={label}>
-      <ListBar title={title} count={count} line={line} newAction={newAction} hasScope={!!scope} />
+      <ListBar
+        title={title}
+        count={count}
+        line={line}
+        newAction={newAction}
+        extraActions={extraActions}
+        hasScope={!!scope}
+        searchAction={
+          onQuery
+            ? {
+                open: showSearch,
+                onToggle: () => {
+                  if (showSearch) {
+                    if (query) onQuery("");
+                    setSearchOpen(false);
+                  } else {
+                    setSearchOpen(true);
+                    requestAnimationFrame(() => searchRef.current?.focus());
+                  }
+                },
+              }
+            : undefined
+        }
+      />
       {scope && <div className="flex-none">{scope}</div>}
-      {onQuery && <ListSearch label={label} query={query} onQuery={onQuery} />}
+      {onQuery && (searchOpen || searching) && (
+        <ListSearch label={label} query={query} onQuery={onQuery} fieldRef={searchRef} onClose={() => setSearchOpen(false)} />
+      )}
       <div ref={rowsRef} className="loki-content-list-rows min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-2 pt-2 pb-2" data-divided={divided || undefined}>
         {shown.length === 0 ? (
           <ListEmpty searching={searching} empty={empty} newAction={emptyAction ? newAction : undefined} />
@@ -268,9 +310,16 @@ function ListBar({
   count,
   line,
   newAction,
+  extraActions,
+  searchAction,
   hasScope = false,
-}: Pick<ContentListProps, "title" | "line" | "newAction"> & { count: number | null; hasScope?: boolean }) {
+}: Pick<ContentListProps, "title" | "line" | "newAction" | "extraActions"> & {
+  count: number | null;
+  hasScope?: boolean;
+  searchAction?: { open: boolean; onToggle: () => void };
+}) {
   const sources = useListSources();
+  const listToggle = useListToggle();
   const hasMenu = sources !== null && (sources.items.length > 1 || sources.action !== undefined);
   const heading = sources?.currentTitle ?? title;
   const subline = sources?.currentTitle ? (line ?? title) : line;
@@ -295,6 +344,12 @@ function ListBar({
         {subline && <p className="m-0 truncate text-xs text-loki-muted">{subline}</p>}
       </div>
       <div className="ml-auto flex items-center gap-1">
+        {extraActions}
+        {searchAction && (
+          <IconButton size={24} label="Filter List" title={searchAction.open ? "Hide Filter" : "Filter List"} onClick={searchAction.onToggle}>
+            <Icon name="search" size={14} />
+          </IconButton>
+        )}
         {newAction && (
           <IconButton
             size={24}
@@ -305,18 +360,33 @@ function ListBar({
             <Icon name="plus" size={16} />
           </IconButton>
         )}
+        {listToggle?.shown && (
+          <IconButton size={24} label="Hide List" title={`Hide List (${listToggle.shortcut})`} onClick={listToggle.toggle}>
+            <PanelLeftCloseIcon size={14} aria-hidden />
+          </IconButton>
+        )}
       </div>
     </div>
   );
 }
 
-function ListSearch({ label, query, onQuery }: { label: string; query: string; onQuery: (query: string) => void }) {
-  const searchRef = useRef<HTMLInputElement>(null);
-  useEffect(() => registerActions({ "list.search": () => searchRef.current?.focus() }), []);
+function ListSearch({
+  label,
+  query,
+  onQuery,
+  fieldRef,
+  onClose,
+}: {
+  label: string;
+  query: string;
+  onQuery: (query: string) => void;
+  fieldRef: RefObject<HTMLInputElement | null>;
+  onClose: () => void;
+}) {
   return (
     <div className="flex-none px-2 py-2">
       <Field
-        ref={searchRef}
+        ref={fieldRef}
         size="sm"
         type="search"
         name="list-search"
@@ -329,6 +399,12 @@ function ListSearch({ label, query, onQuery }: { label: string; query: string; o
         aria-label={`Search ${label}`}
         value={query}
         onChange={(e) => onQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            if (query) onQuery("");
+            else onClose();
+          }
+        }}
       />
     </div>
   );
