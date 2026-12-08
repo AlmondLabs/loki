@@ -727,8 +727,10 @@ Jira ticket (plans 096 and 097, in Apple's language since plan 2026-11-12-1505).
   call the agent reports. A finished background task opens to the whole command it ran, then its output. On loki's own engine, a long-running `bash` command can auto-background after `wait_ms` (or start in the background right away with `background: true`), and `background_watch` inspects, feeds, stops or lists tasks (when `task_id` is omitted). Helpers started with `subagent` get single-word names (`kestrel`, `ember`, …), can choose a `model` (`inherit`, `fast`, `strong`, or `provider/modelId`) and `reasoning_effort`, run read-only (`read_only: true`, with `changes_read`), run in the background (`async: true`), isolate edits in a git worktree (`workspace: "worktree"`), or continue an existing `subagent_id`, and are checked with `subagent_status` or stopped with `subagent_stop`. An agent's **plan** (on loki's own engine via the built-in `plan` tool, and on ACP agents via plan updates or plan tools such as `update_steps`, `TodoWrite`, and `UpdatePlan`) shows as a card with how far it is ("1 of 3
   done", including skipped and failed steps); a later turn whose plan has not changed says "plan as before" on one line. What an agent **thought** shows
   folded as "Thought for 12 seconds" (or "Thought" when its time was not heard live), opening to the thought.
-- **Decisions** sit above the box: an approval (Deny, Always Allow…, Allow), a question, a reply the agent proposes on
-  an outside thread.
+- **Decisions** sit above the box: an approval (Deny, Always Allow…, Allow), a question (one question at a time with
+  header tabs and a review step when several are asked, vertical options with descriptions, single-select picking right
+  away or advancing and multi-select toggling checkboxes, and `↑`/`↓`, `1`–`9`, `←`/`→`, `Enter`, and `Esc` to return
+  to the box), and a reply the agent proposes on an outside thread.
 - **The box**: Messages' (see [The window](#the-window)). Messages sent while the agent works wait above it, each with
   **Take Back**.
 - **Inline comments**: on desktop, select text in a finished agent response and click **Comment** to attach an inline

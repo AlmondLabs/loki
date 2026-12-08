@@ -7,15 +7,21 @@ export interface FormOption {
 
 export interface FormQuestion {
   question: string;
+  header?: string;
   options: FormOption[];
   multi_select?: boolean;
+  required?: boolean;
+  allow_other?: boolean;
 }
 
 export interface FormField {
   key: string;
   question: string;
   kind: "string" | "boolean" | "number" | "integer" | "array";
+  required?: boolean;
   labelToValue?: Map<string, string>;
+  otherKey?: string;
+  optionLabels?: Set<string>;
 }
 
 function enumOptions(raw: unknown): { options: FormOption[]; labelToValue: Map<string, string> } {
@@ -40,6 +46,21 @@ function stringListOptions(raw: unknown): FormOption[] {
   return raw.filter((v): v is string => typeof v === "string" && v.trim() !== "").map((label) => ({ label }));
 }
 
+type SchemaProperty = NonNullable<acp.ElicitationSchema["properties"]>[string];
+
+function pairedOtherKey(parentKey: string, nextEntry: [string, SchemaProperty] | undefined, requiredSet: Set<string> | null): string | undefined {
+  if (!nextEntry || !requiredSet) return undefined;
+  const [nextKey, nextProp] = nextEntry;
+  if (requiredSet.has(nextKey) || nextProp.type !== "string") return undefined;
+  if ("enum" in nextProp || "oneOf" in nextProp) return undefined;
+  if (nextKey === `${parentKey}_other`) return nextKey;
+  const title = typeof nextProp.title === "string" ? nextProp.title.trim().toLowerCase() : "";
+  const desc = typeof nextProp.description === "string" ? nextProp.description.trim().toLowerCase() : "";
+  if (nextKey.toLowerCase().endsWith("_other") && (title.startsWith("other") || desc.startsWith("other"))) return nextKey;
+  if ((title === "other" || desc === "other") && nextKey.startsWith(parentKey)) return nextKey;
+  return undefined;
+}
+
 export function formElicitationToQuestions(req: {
   message: string;
   requestedSchema?: acp.ElicitationSchema | null;
@@ -48,20 +69,26 @@ export function formElicitationToQuestions(req: {
   if (!entries.length) return null;
   const single = entries.length === 1;
   const msg = req.message.trim();
+  const rawRequired = req.requestedSchema && "required" in req.requestedSchema ? req.requestedSchema.required : undefined;
+  const requiredSet = Array.isArray(rawRequired) ? new Set(rawRequired.filter((v): v is string => typeof v === "string")) : null;
   const seen = new Set<string>();
   const questions: FormQuestion[] = [];
   const fields: FormField[] = [];
 
-  for (const [key, prop] of entries) {
+  for (let i = 0; i < entries.length; i++) {
+    const [key, prop] = entries[i];
     const title = typeof prop.title === "string" ? prop.title.trim() : "";
     const desc = typeof prop.description === "string" ? prop.description.trim() : "";
     const base = title || (single ? msg || desc || key : desc || key);
     const question = seen.has(base) ? `${base} (${key})` : base;
     seen.add(question);
+    const isRequired = requiredSet ? requiredSet.has(key) : true;
+    const reqQuestion = isRequired ? {} : { required: false };
+    const reqField = requiredSet ? { required: isRequired } : {};
 
     if (prop.type === "boolean") {
-      questions.push({ question, options: [{ label: "Yes" }, { label: "No" }] });
-      fields.push({ key, question, kind: "boolean" });
+      questions.push({ question, options: [{ label: "Yes" }, { label: "No" }], allow_other: false, ...reqQuestion });
+      fields.push({ key, question, kind: "boolean", ...reqField });
       continue;
     }
 
@@ -69,21 +96,39 @@ export function formElicitationToQuestions(req: {
       const items = "items" in prop && prop.items && typeof prop.items === "object" ? (prop.items as { enum?: unknown; anyOf?: unknown }) : null;
       const titled = enumOptions(items?.anyOf);
       const options = titled.options.length ? titled.options : stringListOptions(items?.enum);
-      questions.push({ question, options, multi_select: true });
-      fields.push({ key, question, kind: "array", ...(titled.labelToValue.size ? { labelToValue: titled.labelToValue } : {}) });
+      const otherKey = options.length > 0 ? pairedOtherKey(key, entries[i + 1], requiredSet) : undefined;
+      if (otherKey) i++;
+      questions.push({ question, options, multi_select: true, ...reqQuestion });
+      fields.push({
+        key,
+        question,
+        kind: "array",
+        ...reqField,
+        ...(titled.labelToValue.size ? { labelToValue: titled.labelToValue } : {}),
+        ...(otherKey ? { otherKey, optionLabels: new Set(options.map((o) => o.label)) } : {}),
+      });
       continue;
     }
 
     if (prop.type === "integer" || prop.type === "number") {
-      questions.push({ question, options: [] });
-      fields.push({ key, question, kind: prop.type });
+      questions.push({ question, options: [], ...reqQuestion });
+      fields.push({ key, question, kind: prop.type, ...reqField });
       continue;
     }
 
     const oneOf = "oneOf" in prop ? enumOptions(prop.oneOf) : { options: [], labelToValue: new Map<string, string>() };
     const options = oneOf.options.length ? oneOf.options : "enum" in prop ? stringListOptions(prop.enum) : [];
-    questions.push({ question, options });
-    fields.push({ key, question, kind: "string", ...(oneOf.labelToValue.size ? { labelToValue: oneOf.labelToValue } : {}) });
+    const otherKey = options.length > 0 ? pairedOtherKey(key, entries[i + 1], requiredSet) : undefined;
+    if (otherKey) i++;
+    questions.push({ question, options, ...reqQuestion });
+    fields.push({
+      key,
+      question,
+      kind: "string",
+      ...reqField,
+      ...(oneOf.labelToValue.size ? { labelToValue: oneOf.labelToValue } : {}),
+      ...(otherKey ? { otherKey, optionLabels: new Set(options.map((o) => o.label)) } : {}),
+    });
   }
 
   return { input: { questions }, fields };
@@ -99,6 +144,7 @@ export function decodeFormElicitationAnswers(fields: readonly FormField[], updat
     const raw = answers[field.question];
 
     if (field.kind === "array") {
+      if (rawList === undefined && raw === undefined && field.required === false) continue;
       const picked = Array.isArray(rawList)
         ? rawList.filter((v): v is string => typeof v === "string")
         : typeof raw === "string" && raw.trim()
@@ -107,12 +153,28 @@ export function decodeFormElicitationAnswers(fields: readonly FormField[], updat
               .map((s) => s.trim())
               .filter(Boolean)
           : [];
-      content[field.key] = picked.map((label) => field.labelToValue?.get(label) ?? label);
+      if (field.otherKey && field.optionLabels) {
+        const known: string[] = [];
+        const custom: string[] = [];
+        for (const item of picked) {
+          if (field.optionLabels.has(item)) known.push(field.labelToValue?.get(item) ?? item);
+          else custom.push(item);
+        }
+        const otherVal = custom.join(", ").trim();
+        if (known.length > 0 || !otherVal) content[field.key] = known;
+        if (otherVal) content[field.otherKey] = otherVal;
+      } else {
+        content[field.key] = picked.map((label) => field.labelToValue?.get(label) ?? label);
+      }
       continue;
     }
 
     if (typeof raw !== "string") continue;
     const trimmed = raw.trim();
+    if (!trimmed) {
+      if (field.required !== false && !field.otherKey) content[field.key] = raw;
+      continue;
+    }
 
     if (field.kind === "boolean") {
       const lower = trimmed.toLowerCase();
@@ -126,6 +188,19 @@ export function decodeFormElicitationAnswers(fields: readonly FormField[], updat
         content[field.key] = field.kind === "integer" ? Math.trunc(num) : num;
       } else {
         content[field.key] = raw;
+      }
+      continue;
+    }
+
+    if (field.otherKey) {
+      if (field.optionLabels?.has(raw) || field.optionLabels?.has(trimmed)) {
+        content[field.key] = field.labelToValue?.get(raw) ?? field.labelToValue?.get(trimmed) ?? raw;
+      } else {
+        content[field.otherKey] = trimmed;
+        if (field.required === true && field.optionLabels) {
+          const otherOpt = [...field.optionLabels].find((l) => l.trim().toLowerCase() === "other");
+          if (otherOpt) content[field.key] = field.labelToValue?.get(otherOpt) ?? otherOpt;
+        }
       }
       continue;
     }

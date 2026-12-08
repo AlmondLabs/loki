@@ -107,6 +107,8 @@ export interface AskQuestion {
   header?: string;
   options: Array<{ label: string; description?: string }>;
   multiSelect: boolean;
+  required?: boolean;
+  allowOther?: boolean;
 }
 
 export function askQuestions(input: unknown): AskQuestion[] {
@@ -120,11 +122,14 @@ export function askQuestions(input: unknown): AskQuestion[] {
           .filter((o): o is Record<string, unknown> => typeof o?.label === "string" && o.label.trim() !== "")
           .map((o) => ({ label: o.label as string, description: typeof o.description === "string" ? o.description : undefined }))
       : [];
+    const header = typeof q.header === "string" && q.header.trim() ? q.header.trim() : undefined;
     out.push({
       question: q.question,
-      header: typeof q.header === "string" ? q.header : undefined,
+      header,
       options,
       multiSelect: q.multi_select === true,
+      ...(q.required === false ? { required: false } : {}),
+      ...(q.allow_other === false ? { allowOther: false } : {}),
     });
   }
   return out;

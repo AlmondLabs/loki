@@ -68,6 +68,34 @@ describe("the keyboard (U5)", () => {
     expect(boxPlaceholder({ status: "idle", approval, question: null }, "friday")).toBe("Reply, or allow or deny the step");
     expect(boxPlaceholder({ status: "idle", approval, question: null }, "friday", true)).toBe("Reply, or approve or deny the step");
     expect(boxPlaceholder({ status: "streaming", approval: null, question: null }, "friday")).toBe("Message friday — sends when this turn ends");
+    expect(
+      boxPlaceholder(
+        {
+          status: "idle",
+          approval: null,
+          question: { requestId: "q1", input: {}, questions: [{ question: "Which?", options: [], multiSelect: false }], at: "" },
+        },
+        "friday",
+      ),
+    ).toBe("Answer in your own words, or pick above");
+    expect(
+      boxPlaceholder(
+        {
+          status: "idle",
+          approval: null,
+          question: {
+            requestId: "q2",
+            input: {},
+            questions: [
+              { question: "First?", options: [], multiSelect: false },
+              { question: "Second?", options: [], multiSelect: false },
+            ],
+            at: "",
+          },
+        },
+        "friday",
+      ),
+    ).toBe("Message friday, or answer above");
   });
 });
 

@@ -341,7 +341,13 @@ export function Conversation({
                 const card = linkAsk ? (
                   <LinkCard requestId={question.requestId} ask={linkAsk} onAnswer={actions.onAnswer} touch={touch} />
                 ) : (
-                  <QuestionCard question={question} onAnswer={actions.onAnswer} touch={touch} />
+                  <QuestionCard
+                    question={question}
+                    onAnswer={actions.onAnswer}
+                    onEscape={() => inputRef.current?.focus()}
+                    autoFocus={!touch && !hasContent}
+                    touch={touch}
+                  />
                 );
                 return <QuestionProposal where={linkAsk ? "a link to another chat" : `${agentName ?? "the agent"} asks`}>{card}</QuestionProposal>;
               })()}
@@ -430,9 +436,9 @@ export function Conversation({
 }
 
 export function boxPlaceholder(view: Pick<ConversationView, "status" | "approval" | "question">, agentName: string | null | undefined, touch = false): string {
-  if (view.question) return "Answer in your own words, or pick above";
-  if (view.approval) return touch ? "Reply, or approve or deny the step" : "Reply, or allow or deny the step";
   const who = agentName ?? "the agent";
+  if (view.question) return view.question.questions.length > 1 ? `Message ${who}, or answer above` : "Answer in your own words, or pick above";
+  if (view.approval) return touch ? "Reply, or approve or deny the step" : "Reply, or allow or deny the step";
   return view.status === "idle" ? `Message ${who}` : `Message ${who} — sends when this turn ends`;
 }
 
