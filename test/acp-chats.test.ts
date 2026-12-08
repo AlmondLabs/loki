@@ -52,6 +52,7 @@ function setup(
     stopWaitMs?: number;
     modeWaitMs?: number;
     authMethod?: string;
+    macId?: string;
   } = {},
 ) {
   const dir = mkdtempSync(join(tmpdir(), "loki-acp-"));
@@ -95,6 +96,7 @@ function setup(
       models,
       acp,
       backendDir: join(dir, "backend"),
+      ...(opts.macId ? { macId: opts.macId } : {}),
       context: ctx,
     });
     chats.attach((_agentId, conversationId, events) => pushed.push({ conversationId, events }));
@@ -1740,5 +1742,123 @@ describe("Loki-side ACP permission standardization", () => {
       timeoutMs: 10_000,
     });
     expect(out).toBe("allowed Run mcp_loki_memory_write");
+  });
+});
+
+describe("direct paired-Mac moves for ACP chats", () => {
+  test("moveCandidates includes idle ACP chats, finishMove closes the source session, and destination opens a fresh session with cwd fallback and one-shot history handoff", async () => {
+    const logDir = mkdtempSync(join(tmpdir(), "loki-acp-move-"));
+    cleanups.push(() => Promise.resolve(rmSync(logDir, { recursive: true, force: true })));
+    const sourceLog = join(logDir, "source-rpc.jsonl");
+    const destLog = join(logDir, "dest-rpc.jsonl");
+    const fakeLoki = { type: "http" as const, name: "loki", url: "http://127.0.0.1:9999/mcp", headers: [] };
+
+    const book = setup({
+      macId: "mac-book",
+      agents: [{ id: "fake", name: "Fake", command: process.execPath, args: [SCRIPT], env: { FAKE_ACP_RESUME: "1", FAKE_ACP_LOG: sourceLog } }],
+      mcpServers: () => Promise.resolve([fakeLoki]),
+    });
+    const mini = setup({
+      macId: "mac-mini",
+      agents: [{ id: "fake", name: "Fake", command: process.execPath, args: [SCRIPT], env: { FAKE_ACP_RESUME: "1", FAKE_ACP_LOG: destLog } }],
+      mcpServers: () => Promise.resolve([fakeLoki]),
+    });
+
+    const ira = await book.chats.createAgent({ name: "Ira", description: null, persona: null, model: "acp:fake/default" });
+    await book.chats.updateAgent({ agent_id: ira.id, name: undefined, description: undefined, model: undefined, home_mac: "mac-mini" });
+    const missingFolder = join(book.dir, "only-on-macbook");
+    const created = await book.chats.create(ira.id, missingFolder, null);
+    await book.chats.model({ agent_id: ira.id, conversation_id: created.conversationId, handle: "acp:fake/default", reasoning_effort: null });
+    const placed = await book.chats.create(ira.id, null, "stays here", "mac-book");
+    await book.chats.model({ agent_id: ira.id, conversation_id: placed.conversationId, handle: "acp:fake/default", reasoning_effort: null });
+
+    const sayFor = async (s: ReturnType<typeof setup>, agentId: string, conversationId: string, text: string) => {
+      const before = s.events().filter((e) => e.kind === "turn_end").length;
+      await s.chats.send({ agent_id: agentId, conversation_id: conversationId, text, images: [], context: null, send_id: null });
+      await until(() => s.events().filter((e) => e.kind === "turn_end").length > before);
+    };
+
+    await sayFor(book, ira.id, created.conversationId, "first message on macbook");
+
+    const candidates = (await book.chats.moveCandidates("mac-mini")).map((c) => c.conversation_id);
+    expect(candidates).toContain(created.conversationId);
+    expect(candidates).not.toContain(placed.conversationId);
+
+    const exported = await book.chats.exportChat(ira.id, created.conversationId);
+    expect(exported.busy).toBe(false);
+    const moved = must(exported.chat, "exported ACP chat");
+    expect(moved.info.engine).toMatchObject({ kind: "acp", agent: "fake", model: "default", session_id: null });
+
+    expect(await mini.chats.importChat(moved, { from: "MacBook", to: "Mac mini" })).toBe(true);
+    await book.chats.finishMove(ira.id, created.conversationId);
+
+    const sourceRpcs = readFileSync(sourceLog, "utf8")
+      .trim()
+      .split("\n")
+      .map((l) => (JSON.parse(l) as { method: string }).method);
+    expect(sourceRpcs).toContain("session/close");
+
+    await sayFor(mini, ira.id, created.conversationId, "hello on mini");
+    await sayFor(mini, ira.id, created.conversationId, "second turn on mini");
+
+    const destRpcs = readFileSync(destLog, "utf8")
+      .trim()
+      .split("\n")
+      .map((l) => JSON.parse(l) as { method: string; params: Record<string, unknown> });
+    expect(destRpcs.some((r) => r.method === "session/resume")).toBe(false);
+    const newSession = must(destRpcs.find((r) => r.method === "session/new"));
+    expect(newSession.params.cwd).toBe(mini.dir);
+
+    const prompts = destRpcs.filter((r) => r.method === "session/prompt");
+    expect(prompts).toHaveLength(2);
+    const firstPrompt = JSON.stringify(prompts[0].params.prompt);
+    expect(firstPrompt).toContain("This chat moved from MacBook to Mac mini");
+    expect(firstPrompt).toContain(`This chat's folder, ${missingFolder}, is not on Mac mini. This session started in ${mini.dir} instead.`);
+    expect(firstPrompt).toContain("mcp__loki__script");
+    expect(firstPrompt).toContain("history_read");
+    expect(firstPrompt).toContain("history_search");
+    expect(firstPrompt).toContain("earlier thread rows (#0 to #2)");
+
+    const secondPrompt = JSON.stringify(prompts[1].params.prompt);
+    expect(secondPrompt).not.toContain("This chat moved from MacBook to Mac mini");
+  });
+
+  test("moved ACP chat without HTTP MCP explains history is not searchable, and export flushes pending_switch ceiling", async () => {
+    const logDir = mkdtempSync(join(tmpdir(), "loki-acp-move-nomcp-"));
+    cleanups.push(() => Promise.resolve(rmSync(logDir, { recursive: true, force: true })));
+    const destLog = join(logDir, "dest-nomcp.jsonl");
+
+    const book = setup({
+      agents: [
+        { id: "fake", name: "Fake", command: process.execPath, args: [SCRIPT] },
+        { id: "cold", name: "Cold ACP", command: process.execPath, args: [SCRIPT], env: { FAKE_ACP_NO_HTTP_MCP: "1" } },
+      ],
+    });
+    const mini = setup({
+      agents: [{ id: "cold", name: "Cold ACP", command: process.execPath, args: [SCRIPT], env: { FAKE_ACP_NO_HTTP_MCP: "1", FAKE_ACP_LOG: destLog } }],
+    });
+
+    const id = await book.chat();
+    await book.say(id, "hello before switch");
+    await book.chats.open("ada", id, "plan");
+    await book.chats.model({ agent_id: "ada", conversation_id: id, handle: "acp:cold/default", reasoning_effort: null });
+
+    const { chat: exported } = await book.chats.exportChat("ada", id);
+    const moved = must(exported, "flushed export");
+    expect(moved.info.switched).toBe(true);
+    expect(moved.info.mode).toBe("strict");
+    expect(moved.info.engine).toMatchObject({ kind: "acp", agent: "cold", model: "default", session_id: null });
+
+    expect(await mini.chats.importChat(moved, { from: "MacBook", to: "Mac mini" })).toBe(true);
+    await mini.say(id, "first after move");
+
+    const destRpcs = readFileSync(destLog, "utf8")
+      .trim()
+      .split("\n")
+      .map((l) => JSON.parse(l) as { method: string; params: Record<string, unknown> });
+    const promptRpc = must(destRpcs.find((r) => r.method === "session/prompt"));
+    const firstPrompt = JSON.stringify(promptRpc.params.prompt);
+    expect(firstPrompt).toContain("earlier turns of this conversation are not searchable by this harness");
+    expect(destRpcs.some((r) => r.method === "session/set_mode" && r.params.modeId === "plan")).toBe(true);
   });
 });

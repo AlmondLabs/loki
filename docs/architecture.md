@@ -290,7 +290,8 @@ every chat gets, the chats, then the mods.
     hidden, pass, helper, read-only or advisor chats refuse cross-harness switches. Switches on started chats stage
     `ChatInfo.pending_switch` (coalescing `A -> B -> C` and cancelling `A -> B -> A` cleanly without closing the origin
     session), map permission modes conservatively via `effectivePermissionMode` and `acpModeFor` in `core/chat-links.ts`,
-    and commit on the first post-switch turn (or before paired-Mac export for `ACP -> loki`): `LokiEngine` resets its
+    and commit on the first post-switch turn (or before paired-Mac export for `ACP -> loki` via `LokiEngine.flushPendingSwitch`
+    or onto an ACP engine via `AcpChats.flushPendingSwitch`): `LokiEngine` resets its
     active model context (`pi.reset`) and MCP filter, appends a UI-only `loki.branch` switch divider (`<loki-switched/>`),
     closes the deferred origin ACP session, sets `ChatInfo.switched = true` (which activates `historyExtension` without
     touching `compactedSince`), and delivers a one-shot minimal handoff naming the stored row range. On loki's engine, a
@@ -317,10 +318,14 @@ every chat gets, the chats, then the mods.
     use and again after it exits), offered no files or terminals; each chat is a session on it, resumed or loaded
     again after a restart (`resumeSession` / `loadSession`) and closed when leaving an ACP engine (`closeSession`). On a
     cross-harness switch, `AcpChats` defers the idle origin session so cancelling before sending restores it losslessly;
-    on the first post-switch turn it opens a fresh target session (enforcing mapped cold permission modes fail-closed),
+    on the first post-switch turn (or before paired-Mac export in `flushPendingSwitch`) it opens a fresh target session
+    (enforcing mapped cold permission modes fail-closed),
     closes the deferred origin session and revokes only that origin agent's `LokiTools` bearer token, appends a
     `loki.branch` switch divider before `pi.user`, delivers a one-shot minimal handoff (or an honest notice when the
-    agent lacks HTTP MCP support), and clears `pending_switch` only after `proc.prompt()` resolves cleanly. What
+    agent lacks HTTP MCP support), and clears `pending_switch` only after `proc.prompt()` resolves cleanly. On moved
+    ACP chats (`ChatInfo.moved`), `AcpChats.session()` falls back to `homeDir` when the source folder is missing on the
+    destination Mac, and `movedNote()` adds a one-shot fresh-session handoff naming earlier rows for `history_search`
+    / `history_read`. What
     the agent reports (`session/update`) becomes chat events and, as each message completes, `pi.user`,
     `pi.assistant`, `pi.tool-result` and `pi.compaction` entries in the chat's own store, written without pi
     (`AgentStore.appendEntries`), so the projection, the Flow, history and the passes read it as any chat; its reported
@@ -547,7 +552,9 @@ bridge, Preferences › Macs' frames, and the lists with the paired Macs' chats 
    Learn's and the mods' files come with the small parts; on connect and every five minutes all of it comes.
 7. **Moving chats** (`daemon/chat-move.ts`, `mod/chat-moves.ts`). Once after pairing, and when an agent's home is
    set, a Mac takes over the idle chats of agents homed on it: copied out, imported under the same id, then hidden on
-   the old Mac with its schedules stopped. `chat_move` moves one chat by hand: routed to the Mac it lives on, which
+   the old Mac with its schedules stopped and any live ACP session closed (`finishMove`). ACP chats carry
+   `MovedChat.info.engine` sanitized with `session_id: null` (stripping local session ids and cost) so the destination
+   Mac starts a fresh ACP session over the preserved thread history. `chat_move` moves one chat by hand: routed to the Mac it lives on, which
    asks the target to take it (`peer_chat_take`) the same way. `ChatMoves` holds both sides of a move and is the
    peer frames' `moves`; its tests join two of them with an in-memory link. A chat's advisor chat and its consult
    ledger go inside its moved record (`MovedAdvisor`). A chat whose advisor is answering is busy, so the hand-over

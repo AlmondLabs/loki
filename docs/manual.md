@@ -586,8 +586,9 @@ turning this one away.
    showing an empty chat.
 3. **The first pairing hands chats over.** When a Mac first pairs, it takes over the chats of the agents that live
    on it from the other Mac: pair the mini, and Ira's chats move to it, with their history, folder, labels and
-   schedules. A chat with a turn running moves once it is idle; a chat on Claude Code or another ACP
-   agent stays where its session is until you switch it back to loki's engine, which makes it movable again. Files
+   schedules. A chat with a turn running moves once it is idle. A chat on Claude Code or another ACP agent moves
+   too: its old session closes when it leaves, and on the destination Mac it keeps the whole visible thread and
+   starts a fresh ACP session with `history_search` and `history_read` access to earlier turns. Files
    attached to a moved chat stay on the Mac they were attached on. Setting an agent's home later moves its chats the
    same way.
 4. **Move one chat by hand.** Right-click a chat in the sidebar and pick **Move to Mac mini** (or the MacBook): it
@@ -779,8 +780,8 @@ switch, and switching back cancels cleanly), maps your permission mode conservat
 closes the previous session on your next message, starts a fresh context on the new harness, and gives it a one-shot
 note pointing to earlier thread rows via `history_search` and `history_read` (or an honest note when a custom ACP engine
 cannot attach loki's HTTP MCP tools). Switching back from an ACP harness to loki resets loki's active model context so
-raw ACP tool calls are never replayed, keeps all earlier rows visible and searchable via history tools, and makes the
-chat eligible for paired-Mac moves again. loki starts Claude Code itself, always through `npx` at the adapter version
+raw ACP tool calls are never replayed and keeps all earlier rows visible and searchable via history tools; ACP chats can
+also move directly between paired Macs at any time while idle. loki starts Claude Code itself, always through `npx` at the adapter version
 this loki pins (npx, which comes with the Node loki runs on, fetches it the first time), so it needs a `claude` that is
 signed in (`claude /login` in a terminal). In such a chat:
 
