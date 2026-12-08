@@ -177,3 +177,87 @@ export function advanceStep(questions: readonly AskQuestion[], state: QuestionDr
     submit: null,
   };
 }
+
+export interface QuestionKeyResult {
+  handled: boolean;
+  state: QuestionDraftState;
+  submit: Record<string, string | string[]> | null;
+  escape: boolean;
+}
+
+const unhandledKey = (state: QuestionDraftState): QuestionKeyResult => ({ handled: false, state, submit: null, escape: false });
+
+const handledKey = (state: QuestionDraftState, submit: Record<string, string | string[]> | null = null): QuestionKeyResult => ({
+  handled: true,
+  state,
+  submit,
+  escape: false,
+});
+
+export function reduceQuestionKey(questions: readonly AskQuestion[], state: QuestionDraftState, key: string): QuestionKeyResult {
+  if (key === "Escape") return { handled: true, state, submit: null, escape: true };
+
+  const many = questions.length > 1;
+  if (many && key === "ArrowLeft") return handledKey({ ...state, step: Math.max(0, state.step - 1), cursor: 0 });
+  if (many && key === "ArrowRight") return handledKey({ ...state, step: Math.min(questions.length, state.step + 1), cursor: 0 });
+
+  if (many && state.step >= questions.length) {
+    if (key !== "Enter") return unhandledKey(state);
+    return handledKey(state, isAllComplete(questions, state) ? buildQuestionAnswers(questions, state) : null);
+  }
+
+  const current = state.step >= 0 ? questions.at(state.step) : undefined;
+  if (!current || current.options.length === 0) return unhandledKey(state);
+
+  const totalRows = rowCountFor(current);
+  const hasOther = allowsOther(current);
+
+  if (key === "ArrowDown" || key === "j") return handledKey({ ...state, cursor: (state.cursor + 1) % totalRows });
+  if (key === "ArrowUp" || key === "k") return handledKey({ ...state, cursor: (state.cursor - 1 + totalRows) % totalRows });
+
+  if (/^[1-9]$/.test(key)) {
+    const idx = Number(key) - 1;
+    const pickedOpt = current.options.at(idx);
+    if (pickedOpt) {
+      const res = pickOption(questions, state, state.step, pickedOpt.label);
+      return handledKey(res.state, res.submit);
+    }
+    if (hasOther && idx === current.options.length) return handledKey(activateOther(questions, state, state.step));
+    return unhandledKey(state);
+  }
+
+  if (key === " ") {
+    const cursorOpt = state.cursor >= 0 ? current.options.at(state.cursor) : undefined;
+    if (cursorOpt) {
+      const res = pickOption(questions, state, state.step, cursorOpt.label);
+      return handledKey(res.state, res.submit);
+    }
+    if (hasOther) return handledKey(activateOther(questions, state, state.step));
+    return unhandledKey(state);
+  }
+
+  if (key === "Enter") {
+    const cursorOpt = state.cursor >= 0 ? current.options.at(state.cursor) : undefined;
+    if (current.multiSelect) {
+      if (hasOther && state.cursor === current.options.length && !state.otherActive[current.question]) {
+        return handledKey(activateOther(questions, state, state.step));
+      }
+      if (isQuestionAnswered(current, state) || !isQuestionRequired(current)) {
+        const res = advanceStep(questions, state);
+        return handledKey(res.state, res.submit);
+      }
+      if (cursorOpt) {
+        const res = pickOption(questions, state, state.step, cursorOpt.label);
+        return handledKey(res.state, res.submit);
+      }
+      return unhandledKey(state);
+    }
+    if (cursorOpt) {
+      const res = pickOption(questions, state, state.step, cursorOpt.label);
+      return handledKey(res.state, res.submit);
+    }
+    if (hasOther) return handledKey(activateOther(questions, state, state.step));
+  }
+
+  return unhandledKey(state);
+}

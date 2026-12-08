@@ -14,6 +14,7 @@ import {
   isAllComplete,
   parseOptionLabel,
   pickOption,
+  reduceQuestionKey,
   setOtherInput,
 } from "../app/src/chat/question-model.ts";
 
@@ -131,6 +132,50 @@ describe("question-model: option labels and single- vs multi-select behavior", (
     const advanced = commitOther(two, s2, 0);
     expect(advanced.submit).toBeNull();
     expect(advanced.state.step).toBe(1);
+  });
+
+  test("reduceQuestionKey handles Escape, ArrowUp/ArrowDown wrap-around, 1-9 shortcuts, ArrowLeft/ArrowRight, Space toggle, and Review Enter", () => {
+    const qs = [singleChoice, multiChoice];
+    let state = createQuestionState(qs);
+
+    const esc = reduceQuestionKey(qs, state, "Escape");
+    expect(esc).toMatchObject({ handled: true, escape: true, submit: null });
+
+    // Wrap around across 2 options + Other row (3 total rows)
+    state = reduceQuestionKey(qs, state, "ArrowUp").state;
+    expect(state.cursor).toBe(2);
+    state = reduceQuestionKey(qs, state, "ArrowDown").state;
+    expect(state.cursor).toBe(0);
+
+    // Pressing "3" activates Other on question 0
+    const activate = reduceQuestionKey(qs, state, "3");
+    expect(activate.handled).toBe(true);
+    expect(activate.state.otherActive[singleChoice.question]).toBe(true);
+
+    // Pressing "2" picks option 2 on question 0 and advances to question 1
+    const picked = reduceQuestionKey(qs, state, "2");
+    expect(picked.submit).toBeNull();
+    expect(picked.state.step).toBe(1);
+    state = picked.state;
+
+    // Multi-select: Space toggles option 0, Enter advances to Review (step 2)
+    state = reduceQuestionKey(qs, state, " ").state;
+    expect(state.picked[multiChoice.question]).toEqual(["us-east"]);
+    state = reduceQuestionKey(qs, state, "Enter").state;
+    expect(state.step).toBe(2);
+
+    // ArrowLeft / ArrowRight navigate between Review and questions
+    state = reduceQuestionKey(qs, state, "ArrowLeft").state;
+    expect(state.step).toBe(1);
+    state = reduceQuestionKey(qs, state, "ArrowRight").state;
+    expect(state.step).toBe(2);
+
+    // Enter on Review submits all answers
+    const submitted = reduceQuestionKey(qs, state, "Enter");
+    expect(submitted.submit).toEqual({
+      "How should we close it out in Jira?": "Comment only",
+      "Which regions?": ["us-east"],
+    });
   });
 });
 
