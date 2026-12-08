@@ -382,3 +382,59 @@ describe("the list column's slots (plan 2026-11-14-1330, U1 and U3)", () => {
     expect(slot).toContain('pointerEvents: placeOwner ? undefined : "none"');
   });
 });
+
+describe("Notion workspace hierarchy and collapsible list chrome (plan 2026-12-08)", () => {
+  test("Places anchors the workspace brand at the top and SidebarFooter keeps only Settings", async () => {
+    const { createElement } = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { Places, SidebarFooter } = await import("../app/src/shell/sidebar.tsx");
+    const topOut = renderToStaticMarkup(createElement(Places, { segment: "chats", onSelect: () => {}, waiting: 0 }));
+    expect(topOut).toContain('data-sidebar-brand=""');
+    expect(topOut).toContain(">loki<");
+    const footerOut = renderToStaticMarkup(createElement(SidebarFooter, { compact: false, onSettings: () => {} }));
+    expect(footerOut).toContain("Settings");
+    expect(footerOut).not.toContain("data-sidebar-brand");
+    expect(footerOut).not.toContain(">loki<");
+  });
+
+  test("ContentList hides the search input behind Filter List when query is empty and reveals it when filtering", async () => {
+    const { createElement } = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { ContentList } = await import("../app/src/shell/content-list.tsx");
+    const emptyOut = renderToStaticMarkup(
+      createElement(ContentList, {
+        label: "All Chats",
+        title: "All Chats",
+        rows: [],
+        selectedId: null,
+        onSelect: () => {},
+        onEnter: () => {},
+        empty: "None",
+        query: "",
+        onQuery: () => {},
+      }),
+    );
+    expect(emptyOut).toContain('aria-label="Filter List"');
+    expect(emptyOut).not.toContain('aria-label="Search All Chats"');
+    const filteringOut = renderToStaticMarkup(
+      createElement(ContentList, {
+        label: "All Chats",
+        title: "All Chats",
+        rows: [],
+        selectedId: null,
+        onSelect: () => {},
+        onEnter: () => {},
+        empty: "None",
+        query: "deploy",
+        onQuery: () => {},
+      }),
+    );
+    expect(filteringOut).toContain('aria-label="Search All Chats"');
+  });
+
+  test("the live indicator dot uses calm monochrome muted ink rather than green pulse", () => {
+    const liveRule = /\.loki-list-row-live \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(liveRule).toContain("background: var(--loki-muted);");
+    expect(liveRule).not.toContain("var(--loki-positive)");
+  });
+});

@@ -165,14 +165,15 @@ describe("the thread as a Mac conversation with an agent (U14)", () => {
   const you = (text: string, m: number) => ({ role: "user" as const, text, at: at(m) });
   const them = (text: string, m: number) => ({ role: "assistant" as const, text, at: at(m) });
 
-  test("your message is a compact right-aligned bubble with no label and its time in its tooltip", async () => {
+  test("your message is a full-width left-aligned Notion prompt block with You and its timestamp", async () => {
     const { ChatMessage } = await import("../app/src/item/message-entry.tsx");
     const { clockLabel } = await import("../app/src/shared/thread.ts");
     const row = you("chart the signups", 0);
     const props = { row, last: false, streaming: false, arrived: false };
     const out = html(createElement(ChatMessage, props));
-    expect(out).not.toContain(">You<");
-    expect(out).toContain("rounded-2xl bg-loki-hover");
+    expect(out).toContain(">You<");
+    expect(out).not.toContain("items-end");
+    expect(out).toContain("rounded-lg border border-loki-border bg-loki-panel");
     expect(out).toContain(`title="${clockLabel(row.at)}"`);
   });
 
@@ -298,5 +299,12 @@ describe("one detail inset (plan 2026-11-14-2224, U3)", () => {
     const column = (view: "review" | "all") => html(createElement(LearnColumn, { view, children: "body" }));
     expect(column("review")).toContain("mx-auto flex w-full max-w-3xl");
     expect(column("all")).toContain("mx-auto flex w-full max-w-3xl");
+  });
+
+  test("docked proposals render as flush matte Notion callouts distinct from the elevated composer card", () => {
+    const css = readFileSync(join(import.meta.dirname, "..", "app", "src", "styles.css"), "utf8");
+    const proposalRule = /\.loki-dock \[data-proposal\] \{([^}]*)\}/.exec(css)?.[1] ?? "";
+    expect(proposalRule).toContain("background: var(--loki-panel);");
+    expect(proposalRule).toContain("box-shadow: none;");
   });
 });

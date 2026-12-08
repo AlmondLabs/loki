@@ -16,7 +16,7 @@ import {
   type RefObject,
 } from "react";
 import { lastInput, prefersReducedMotion } from "../kit/motion";
-import { PaneHeader, type Tab } from "../components";
+import { PaneHeader, notify, type Tab } from "../components";
 import { draftKey, useDraft } from "../shared/drafts";
 import { dayLabel, unreadBoundary } from "../shared/thread";
 import { Conversation } from "../chat/conversation";
@@ -30,12 +30,14 @@ import type { useWorkspace } from "./use-workspace";
 import { useWorkspaceChat } from "./use-workspace-chat";
 import { readCachedThread, writeCachedThread } from "./boot-cache";
 import { deskConversation, saveLabels, type DeskConversationHandlers } from "./workspace-conversation";
-import { LabelChips, LabelsDialog } from "../chat/labels";
-import { doneAction } from "../shell/sidebar-model";
+import { LabelsDialog } from "../chat/labels";
+import { ChatPageHeader } from "./chat-page-header";
+import { renameChat, savePurpose } from "./rename-chat";
+import { canRename, doneAction } from "../shell/sidebar-model";
 import { useViewed } from "../shared/use-viewed";
 import { keyOf, type AttentionItem } from "../../../core/attention/model.ts";
 import { ToolbarGroup, ToolbarTitle } from "../item/toolbar";
-import { ArchiveIcon, FileTextIcon, MailOpenIcon, TagIcon } from "lucide-react";
+import { ArchiveIcon, MailOpenIcon, TagIcon } from "lucide-react";
 import { chatItem } from "../item/item-view";
 import { EMPTY_ROUTE, paneView, routeTick, tickFor, type CanvasTab, type PaneView, type TickRoute } from "./pane";
 import { isMainChat } from "../../../core/chat-scope.ts";
@@ -151,19 +153,25 @@ export function CanvasPane(props: DeskPaneProps) {
     </>
   );
   const itemLine = <ToolbarTitle title={pageTitle} breadcrumb={breadcrumb} facts={[]} titleAs="h1" />;
-  const hasMeta = chatLabels.length > 0 || !!purpose || !!links;
-  const pageHeader = hasMeta ? (
-    <div className="mb-1 flex flex-wrap items-center gap-3 border-b border-loki-border pb-3 text-xs text-loki-muted">
-      {chatLabels.length > 0 && <LabelChips labels={chatLabels} list={catchUp.labels.list} onPick={props.onShowLabel} />}
-      {purpose && (
-        <span className="inline-flex min-w-0 items-center gap-1 truncate" title={purpose}>
-          <FileTextIcon className="size-3.5 flex-none" aria-hidden />
-          <span className="truncate">{purpose}</span>
-        </span>
-      )}
-      {links && <span className="min-w-0">{links}</span>}
-    </div>
-  ) : undefined;
+  const cwd = agentId && conversationId ? (catchUp.conversation(agentId, conversationId).cwd ?? null) : null;
+  const pageHeader = (
+    <ChatPageHeader
+      title={pageTitle}
+      agentName={agentName ?? null}
+      agentId={agentId ?? null}
+      folder={cwd}
+      purpose={purpose}
+      labels={chatLabels}
+      labelList={catchUp.labels.list}
+      links={links}
+      canRename={!!row && canRename(row) && catchUp.status === "open"}
+      canEditMeta={!!runtime && catchUp.status === "open"}
+      onRename={row ? (next) => renameChat(desk, catchUp, (m) => void notify(m))(row, next) : undefined}
+      onPurpose={row ? (next) => savePurpose(desk, catchUp)(row, next) : undefined}
+      onEditLabels={runtime ? () => setLabeling(true) : undefined}
+      onShowLabel={props.onShowLabel}
+    />
+  );
   const toolbarItems = toolbar ? (
     <ToolbarGroup
       label="Chat actions"

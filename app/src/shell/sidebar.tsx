@@ -256,6 +256,12 @@ export function Places({
   }
   return (
     <div className="flex min-h-0 flex-1 shrink flex-col gap-px overflow-y-auto overflow-x-hidden px-2 pb-3">
+      <div className="mb-2 flex h-7 items-center gap-2 px-2" data-sidebar-brand="">
+        <span aria-hidden className="grid size-5 flex-none place-items-center rounded-sm bg-loki-fg font-sans text-xs font-bold text-loki-bg">
+          L
+        </span>
+        <span className="truncate font-sans text-sm font-semibold text-loki-fg">loki</span>
+      </div>
       {(onNewChat ?? onSearch) && (
         <div className="mb-2 flex flex-col gap-1">
           {onSearch && (
@@ -401,28 +407,20 @@ export function SidebarFooter({ compact, onSettings, columnToggle }: { compact: 
     );
   }
   return (
-    <div className="flex flex-col">
-      <div className="px-2 py-2">
-        <button
-          type="button"
-          className="flex h-7 w-full cursor-default items-center gap-2 rounded-md border-0 bg-transparent px-2 text-left font-sans text-sm font-normal text-loki-muted hover:bg-loki-hover hover:text-loki-fg"
-          title={`Settings (${keyFor("segment.settings")})`}
-          aria-keyshortcuts={ariaShortcut(keyFor("segment.settings"))}
-          onClick={onSettings}
-        >
-          <span className={PLACE_ICON_CLS}>
-            <Icon name="settings" size={16} />
-          </span>
-          <span className="flex-1 truncate">Settings</span>
-          <span className="font-mono text-xs text-loki-muted">{keyFor("segment.settings")}</span>
-        </button>
-      </div>
-      <div className="flex items-center gap-2 border-t border-loki-border px-3 py-2">
-        <span aria-hidden className="grid size-5 flex-none place-items-center rounded-sm bg-loki-fg font-sans text-xs font-bold text-loki-bg">
-          L
+    <div className="border-t border-loki-border px-2 py-2">
+      <button
+        type="button"
+        className="flex h-7 w-full cursor-default items-center gap-2 rounded-md border-0 bg-transparent px-2 text-left font-sans text-sm font-normal text-loki-muted hover:bg-loki-hover hover:text-loki-fg"
+        title={`Settings (${keyFor("segment.settings")})`}
+        aria-keyshortcuts={ariaShortcut(keyFor("segment.settings"))}
+        onClick={onSettings}
+      >
+        <span className={PLACE_ICON_CLS}>
+          <Icon name="settings" size={16} />
         </span>
-        <span className="min-w-0 flex-1 truncate font-sans text-xs font-semibold text-loki-fg">loki</span>
-      </div>
+        <span className="flex-1 truncate">Settings</span>
+        <span className="font-mono text-xs text-loki-muted">{keyFor("segment.settings")}</span>
+      </button>
     </div>
   );
 }

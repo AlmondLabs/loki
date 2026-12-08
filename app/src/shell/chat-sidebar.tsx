@@ -227,7 +227,7 @@ export function ChatList({
   ];
 
   const pillClass =
-    "absolute left-1/2 z-10 inline-flex -translate-x-1/2 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border-0 bg-loki-attention px-3 py-1 font-sans text-xs font-semibold text-loki-on-attention shadow-float";
+    "surface absolute left-1/2 z-10 inline-flex -translate-x-1/2 cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border border-loki-border px-3 py-1 font-sans text-xs font-semibold text-loki-fg shadow-low";
 
   return (
     <>
@@ -267,6 +267,7 @@ export function ChatList({
             onClick={() => reveal(pills.up)}
             aria-label="Scroll up to a chat that needs you"
           >
+            <span aria-hidden className="size-1.5 rounded-full bg-loki-attention" />
             <span aria-hidden>
               <Glyph icon={ArrowUpIcon} size={12} inline />
             </span>{" "}
@@ -275,6 +276,7 @@ export function ChatList({
         )}
         {pills.down && (
           <button type="button" className={`${pillClass} bottom-2`} onClick={() => reveal(pills.down)} aria-label="Scroll down to a chat that needs you">
+            <span aria-hidden className="size-1.5 rounded-full bg-loki-attention" />
             <span aria-hidden>
               <Glyph icon={ArrowDownIcon} size={12} inline />
             </span>{" "}

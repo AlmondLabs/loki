@@ -78,7 +78,7 @@ export function MessageEntry({
     <div
       data-row="person"
       data-mentions={m.mentions_you || undefined}
-      className={cn(ENTRY_GRID, m.in_thread && "pl-6", m.mentions_you && "border-l-2 border-loki-attention pl-2")}
+      className={cn(ENTRY_GRID, m.in_thread && "pl-6", m.mentions_you && "border-l-2 border-loki-mention-bar pl-2")}
     >
       {first ? <Face who={m.who} src={m.avatar} /> : <span aria-hidden />}
       <div className="flex min-w-0 flex-col gap-1">
@@ -133,14 +133,14 @@ export function FoldedEntry({
   );
 }
 
-const ENTRY_GRID = "grid grid-cols-[2rem_minmax(0,1fr)] gap-x-2";
+const ENTRY_GRID = "grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2";
 
 function EntryHead({ who, detail = null, when, at }: { who: string; detail?: string | null; when: string | null; at: string }) {
   const t = at ? new Date(at) : null;
   const full = t && !Number.isNaN(t.getTime()) ? t.toLocaleString() : undefined;
   return (
     <span className="flex min-w-0 items-baseline gap-2 text-xs text-muted-foreground">
-      <span className="loki-truncate text-sm font-semibold text-foreground">{who}</span>
+      <span className="loki-truncate text-xs font-semibold text-foreground">{who}</span>
       {detail && <span className="loki-truncate flex-1 basis-0">{detail}</span>}
       {when && (
         <time dateTime={at} title={full} className="ml-auto shrink-0">
@@ -160,9 +160,9 @@ function EntryLine({ text }: { text: string }) {
 }
 
 function Face({ who, src }: { who: string; src: string | null }) {
-  if (src) return <img src={src} alt="" className="size-8 rounded-md object-cover" />;
+  if (src) return <img src={src} alt="" className="size-6 rounded-md object-cover" />;
   return (
-    <span aria-hidden className="grid size-8 place-items-center rounded-md border border-border bg-accent text-xs font-semibold text-muted-foreground">
+    <span aria-hidden className="grid size-6 place-items-center rounded-md border border-border bg-loki-panel text-xs font-semibold text-muted-foreground">
       {who.trim().charAt(0).toUpperCase() || "?"}
     </span>
   );
@@ -203,23 +203,27 @@ export const ChatMessage = memo(function ChatMessage({
         data-row="user"
         data-queued={m.queued ? "true" : undefined}
         data-arrived={arrived || undefined}
-        className="group/row is-user group flex w-full flex-col items-end gap-1"
+        className="group/row is-user group flex w-full flex-col gap-1"
         {...hold}
       >
-        <div className="flex max-w-[75%] items-start gap-2">
-          {copyable && <CopyAsMarkdown text={text} />}
-          <div
-            title={time ?? undefined}
-            className={cn(
-              "flex min-w-0 flex-col gap-2 overflow-hidden rounded-2xl bg-loki-hover px-4 py-2 text-sm text-foreground",
-              m.queued && "border border-dashed border-loki-accent",
-            )}
-          >
-            <UserContent row={m} />
+        <div
+          title={time ?? undefined}
+          className={cn(
+            "flex w-full min-w-0 flex-col gap-1 overflow-hidden rounded-lg border border-loki-border bg-loki-panel px-4 py-3 text-sm text-foreground",
+            m.queued && "border-dashed border-loki-accent",
+          )}
+        >
+          <div className="flex min-w-0 items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span className="flex items-center gap-2">
+              <span className="font-semibold text-loki-fg">You</span>
+              {time && <time dateTime={m.at}>{time}</time>}
+            </span>
+            {copyable && <CopyAsMarkdown text={text} />}
           </div>
+          <UserContent row={m} />
         </div>
         {m.queued && (
-          <div className="flex items-center justify-end gap-1 text-xs text-muted-foreground">
+          <div className="flex items-center justify-start gap-1 text-xs text-muted-foreground">
             <Button variant="link" size="xs" onClick={() => onCancelQueued?.(m)} disabled={!onCancelQueued} className="h-auto px-0">
               Queued · sends when this turn ends{onCancelQueued ? " · Take Back" : ""}
             </Button>
@@ -228,20 +232,15 @@ export const ChatMessage = memo(function ChatMessage({
       </div>
     );
   return (
-    <div
-      data-row={m.role}
-      data-arrived={arrived || undefined}
-      className="group/row is-assistant group relative flex w-full max-w-full flex-col gap-2"
-      {...hold}
-    >
+    <div data-row={m.role} data-arrived={arrived || undefined} className="group/row is-assistant group flex w-full max-w-full flex-col gap-2" {...hold}>
       <div
-        className="flex w-fit max-w-full min-w-0 flex-col gap-2 overflow-hidden text-sm text-foreground"
+        className="flex w-full max-w-full min-w-0 flex-col gap-2 overflow-hidden text-sm text-foreground"
         data-annotate-key={!writing && text && messageKey ? messageKey : undefined}
       >
         <AssistantMarkdown text={text} animating={writing} />
       </div>
       {copyable && (
-        <div title={time ?? undefined} className="absolute top-0 left-full ml-1 flex items-center gap-1">
+        <div title={time ?? undefined} className="flex items-center gap-1 pt-0.5">
           <CopyAsMarkdown text={text} />
         </div>
       )}

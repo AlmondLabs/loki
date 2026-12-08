@@ -1,5 +1,6 @@
 import { startTransition, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Button, EmptyPane, Notices, notify } from "../components";
+import { ListToggleContext } from "../components/list-toggle";
 import { RestartNotice } from "./restart-notice";
 import { UpdateNotice, chatWorking, runUpdateItem } from "./update-notice";
 import { conversationDirName, isMainChat, MAIN_CHAT_ID, scopeFor, SHARED_SCOPE } from "../../../core/chat-scope.ts";
@@ -36,7 +37,7 @@ import {
   railTop,
   sidebarLeadRoom,
 } from "./sidebar";
-import { commandsFor, runAction, type Segment } from "./keymap";
+import { commandsFor, keyFor, runAction, type Segment } from "./keymap";
 import { useModelList } from "./use-model-list";
 import { useWindowTitle, useTray, hideCurrentWindow } from "./use-window-chrome";
 import { useGoals } from "./use-goals";
@@ -574,6 +575,12 @@ export function Shell() {
     if (!layout.listShown) return;
     listStop(segment === "chats" ? chatSlot.current : listSlot)?.focus();
   };
+  const toggleListColumn = () => {
+    if (layout.listShown)
+      leaveList(listColumn.current, document.querySelector("main"), document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    column.toggleList();
+  };
+  const listToggle = hasList ? { shown: layout.listShown, toggle: toggleListColumn, shortcut: keyFor("list.toggle") } : null;
 
   const segmentKey = (id: string) => {
     if (settingsWindow && id === "segment.settings") return openSettingsWindow();
@@ -598,11 +605,7 @@ export function Shell() {
       "column.toggle": () => {
         if (column.has) column.toggle();
       },
-      "list.toggle": () => {
-        if (layout.listShown)
-          leaveList(listColumn.current, document.querySelector("main"), document.activeElement instanceof HTMLElement ? document.activeElement : null);
-        column.toggleList();
-      },
+      "list.toggle": toggleListColumn,
       "window.hide": () => {
         if (inDesktop) hideCurrentWindow();
       },
@@ -740,137 +743,139 @@ export function Shell() {
             }
           />
 
-          <div
-            ref={listColumn}
-            className="loki-list-column"
-            aria-hidden={!layout.listShown}
-            data-lead={listLead["data-lead"]}
-            style={{
-              ...listLead.style,
-              position: "absolute",
-              top: paneTop(),
-              left: layout.listLeft,
-              width: Math.max(layout.list, LIST_MIN),
-              bottom: 0,
-              visibility: layout.listShown ? "visible" : "hidden",
-            }}
-          >
+          <ListToggleContext.Provider value={listToggle}>
             <div
-              ref={chatSlot}
-              className="flex min-h-0 flex-1 flex-col"
-              style={{ position: "absolute", inset: 0, visibility: segment === "chats" ? undefined : "hidden" }}
+              ref={listColumn}
+              className="loki-list-column"
+              aria-hidden={!layout.listShown}
+              data-lead={listLead["data-lead"]}
+              style={{
+                ...listLead.style,
+                position: "absolute",
+                top: paneTop(),
+                left: layout.listLeft,
+                width: Math.max(layout.list, LIST_MIN),
+                bottom: 0,
+                visibility: layout.listShown ? "visible" : "hidden",
+              }}
             >
-              <ListSourcesProvider sources={chatListSources}>
-                <ChatListView
-                  ref={chatList}
-                  desk={desk}
-                  catchUp={catchUp}
-                  notice={notice}
-                  rows={chatRows}
-                  stateFilter={filtering ? { state: chatState, onState: chooseChatState } : undefined}
-                  source={source}
-                  selected={listSelected}
-                  shown={segment === "chats"}
-                  onSelect={selectChat}
-                  onPrefetch={prefetchScope}
-                  onEnter={enterChat}
-                  onNew={startNewChat}
-                  query={sidebarQuery}
-                  onQuery={setSidebarQuery}
-                  drafting={drafting}
-                />
-              </ListSourcesProvider>
-            </div>
-            <div
-              ref={setListSlot}
-              className="flex min-h-0 flex-1 flex-col"
-              style={{ position: "absolute", inset: 0, pointerEvents: placeOwner ? undefined : "none" }}
-            />
-            {layout.listShown && <ColumnEdge label="Resize list" min={LIST_MIN} max={LIST_MAX} width={layout.list} onWidth={column.setList} />}
-          </div>
-
-          <main
-            data-lead={detailLead["data-lead"]}
-            style={{ ...detailLead.style, position: "absolute", top: paneTop(), left: layout.detailLeft, right: 0, bottom: 0 }}
-          >
-            {(hasList || placeOwner !== undefined) && <div ref={setDetailSlot} style={{ position: "absolute", inset: 0 }} />}
-            <ListSourcesProvider sources={activeListSources}>
-              <PlaceSlotsProvider slots={placeSlots}>{placeOwner}</PlaceSlotsProvider>
-            </ListSourcesProvider>
-            <div style={{ position: "absolute", inset: 0, visibility: onChat && !noChat ? "visible" : "hidden" }} aria-hidden={!onChat || noChat}>
-              <CanvasPane
-                desk={desk}
-                onOpenChat={openChat}
-                catchUp={catchUp}
-                active={onChat && !noChat}
-                tab={pane.tab}
-                onTab={pane.setTab}
-                selectedWorker={pane.selectedWorker}
-                onSelectWorker={pane.selectWorker}
-                focusChat={focusChat}
-                findChat={findChat}
-                decideChat={decideChat}
-                chatPrefill={chatPrefill}
-                models={modelList}
-                onLoadModels={loadModels}
-                onPickModel={pickModel}
-                modelPickerTick={modelPickerTick}
-                onPickMode={pickMode}
-                modeMenuTick={modeMenuTick}
-                suggestionsTick={suggestionsTick}
-                onShowLabel={showLabel}
+              <div
+                ref={chatSlot}
+                className="flex min-h-0 flex-1 flex-col"
+                style={{ position: "absolute", inset: 0, visibility: segment === "chats" ? undefined : "hidden" }}
+              >
+                <ListSourcesProvider sources={chatListSources}>
+                  <ChatListView
+                    ref={chatList}
+                    desk={desk}
+                    catchUp={catchUp}
+                    notice={notice}
+                    rows={chatRows}
+                    stateFilter={filtering ? { state: chatState, onState: chooseChatState } : undefined}
+                    source={source}
+                    selected={listSelected}
+                    shown={segment === "chats"}
+                    onSelect={selectChat}
+                    onPrefetch={prefetchScope}
+                    onEnter={enterChat}
+                    onNew={startNewChat}
+                    query={sidebarQuery}
+                    onQuery={setSidebarQuery}
+                    drafting={drafting}
+                  />
+                </ListSourcesProvider>
+              </div>
+              <div
+                ref={setListSlot}
+                className="flex min-h-0 flex-1 flex-col"
+                style={{ position: "absolute", inset: 0, pointerEvents: placeOwner ? undefined : "none" }}
               />
+              {layout.listShown && <ColumnEdge label="Resize list" min={LIST_MIN} max={LIST_MAX} width={layout.list} onWidth={column.setList} />}
             </div>
 
-            {onChat && noChat && (
-              <EmptyPane icon="desk" title="No Chat Selected" style={{ position: "absolute", inset: 0 }}>
-                <p className="loki-meta">Choose a chat in the list, or start one.</p>
-                <div>
-                  <Button tone="positive" onClick={() => startNewChat(null)}>
-                    New Chat
-                  </Button>
-                </div>
-              </EmptyPane>
-            )}
-
-            {drafting && (
-              <div style={{ position: "absolute", inset: 0 }}>
-                <NewChat
-                  key={newChat.n}
-                  agents={catchUp.agents}
-                  avatar={avatarUrl}
-                  defaultAgentId={newChat.agentId ?? desk.agentId}
-                  currentAgentId={desk.agentId}
-                  currentConversationKey={desk.conversationId ? conversationDirName(desk.conversationId, desk.agentId) : null}
-                  folders={desk.attention.folders}
-                  macs={desk.macs.view}
-                  requirements={desk.attention.requirements}
+            <main
+              data-lead={detailLead["data-lead"]}
+              style={{ ...detailLead.style, position: "absolute", top: paneTop(), left: layout.detailLeft, right: 0, bottom: 0 }}
+            >
+              {(hasList || placeOwner !== undefined) && <div ref={setDetailSlot} style={{ position: "absolute", inset: 0 }} />}
+              <ListSourcesProvider sources={activeListSources}>
+                <PlaceSlotsProvider slots={placeSlots}>{placeOwner}</PlaceSlotsProvider>
+              </ListSourcesProvider>
+              <div style={{ position: "absolute", inset: 0, visibility: onChat && !noChat ? "visible" : "hidden" }} aria-hidden={!onChat || noChat}>
+                <CanvasPane
+                  desk={desk}
+                  onOpenChat={openChat}
+                  catchUp={catchUp}
+                  active={onChat && !noChat}
+                  tab={pane.tab}
+                  onTab={pane.setTab}
+                  selectedWorker={pane.selectedWorker}
+                  onSelectWorker={pane.selectWorker}
+                  focusChat={focusChat}
+                  findChat={findChat}
+                  decideChat={decideChat}
+                  chatPrefill={chatPrefill}
                   models={modelList}
                   onLoadModels={loadModels}
-                  usualModels={desk.models.usual}
-                  defaultModel={defaultModelFor}
-                  onStart={startChat}
-                  onClose={() => setNewChat(null)}
-                  focusTick={newChat.n + focusChat}
+                  onPickModel={pickModel}
+                  modelPickerTick={modelPickerTick}
+                  onPickMode={pickMode}
+                  modeMenuTick={modeMenuTick}
+                  suggestionsTick={suggestionsTick}
+                  onShowLabel={showLabel}
                 />
               </div>
-            )}
 
-            {welcome && !prefsOpen && (
-              <WelcomeView
-                step={welcome}
-                catchUp={catchUp}
-                daemon={daemon.status}
-                onRetryDaemon={daemon.retry}
-                onInstallTools={daemon.installTools}
-                onInstallNode={daemon.installNode}
-                models={modelList}
-                onLoadModels={loadModels}
-                onModelsChanged={forgetModels}
-                onDone={(agentId) => openChat(agentId, MAIN_CHAT_ID, { chat: true })}
-              />
-            )}
-          </main>
+              {onChat && noChat && (
+                <EmptyPane icon="desk" title="No Chat Selected" style={{ position: "absolute", inset: 0 }}>
+                  <p className="loki-meta">Choose a chat in the list, or start one.</p>
+                  <div>
+                    <Button tone="positive" onClick={() => startNewChat(null)}>
+                      New Chat
+                    </Button>
+                  </div>
+                </EmptyPane>
+              )}
+
+              {drafting && (
+                <div style={{ position: "absolute", inset: 0 }}>
+                  <NewChat
+                    key={newChat.n}
+                    agents={catchUp.agents}
+                    avatar={avatarUrl}
+                    defaultAgentId={newChat.agentId ?? desk.agentId}
+                    currentAgentId={desk.agentId}
+                    currentConversationKey={desk.conversationId ? conversationDirName(desk.conversationId, desk.agentId) : null}
+                    folders={desk.attention.folders}
+                    macs={desk.macs.view}
+                    requirements={desk.attention.requirements}
+                    models={modelList}
+                    onLoadModels={loadModels}
+                    usualModels={desk.models.usual}
+                    defaultModel={defaultModelFor}
+                    onStart={startChat}
+                    onClose={() => setNewChat(null)}
+                    focusTick={newChat.n + focusChat}
+                  />
+                </div>
+              )}
+
+              {welcome && !prefsOpen && (
+                <WelcomeView
+                  step={welcome}
+                  catchUp={catchUp}
+                  daemon={daemon.status}
+                  onRetryDaemon={daemon.retry}
+                  onInstallTools={daemon.installTools}
+                  onInstallNode={daemon.installNode}
+                  models={modelList}
+                  onLoadModels={loadModels}
+                  onModelsChanged={forgetModels}
+                  onDone={(agentId) => openChat(agentId, MAIN_CHAT_ID, { chat: true })}
+                />
+              )}
+            </main>
+          </ListToggleContext.Provider>
         </div>
 
         {searchOpen && (

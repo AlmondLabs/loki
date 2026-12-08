@@ -134,6 +134,8 @@ describe("new chat model selector interactions", () => {
       useCallback: <T>(fn: T) => fn,
       useEffectEvent: <T>(fn: T) => fn,
       useId: () => "loki-test-id",
+      createContext: <T>(value: T) => ({ Provider: ({ children }: { children?: ReactNode }) => children ?? null, _value: value }),
+      useContext: <T>(ctx: { _value?: T }) => ctx._value,
       useEffect: (fn: () => unknown) => {
         effects.push(fn);
       },

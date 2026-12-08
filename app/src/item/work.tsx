@@ -136,7 +136,7 @@ export const Work = memo(
                   onValueChange={(v: unknown[]) => {
                     if (isFilter(v[0])) setFilter(v[0]);
                   }}
-                  className="flex w-fit flex-row items-center gap-2 rounded-md"
+                  className="flex w-fit flex-row items-center gap-2 border-b border-loki-border"
                 >
                   {FILTERS.map(([f, label]) => {
                     const n = rows.filter(KEEP[f]).length;
@@ -145,7 +145,7 @@ export const Work = memo(
                       <Toggle
                         key={f}
                         value={f}
-                        className="inline-flex h-7 min-w-7 shrink-0 items-center justify-center gap-1 rounded-md border border-input bg-transparent px-2 text-xs font-semibold whitespace-nowrap transition-transform hover:bg-muted hover:text-foreground aria-pressed:bg-muted"
+                        className="inline-flex h-7 shrink-0 cursor-default items-center justify-center gap-1 border-0 border-b-2 border-transparent bg-transparent px-2 text-xs font-normal whitespace-nowrap text-loki-muted transition-colors hover:text-loki-fg aria-pressed:border-loki-fg aria-pressed:font-semibold aria-pressed:text-loki-fg"
                       >
                         {label} <span className="text-muted-foreground tabular-nums">{n}</span>
                       </Toggle>

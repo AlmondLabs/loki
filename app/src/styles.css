@@ -220,13 +220,13 @@ body,
   }
 }
 .loki-list-row-live {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   flex: none;
   box-sizing: border-box;
   border-radius: 50%;
-  background: var(--loki-positive);
-  animation: loki-live-pulse 1.6s ease-in-out infinite;
+  background: var(--loki-muted);
+  animation: loki-live-pulse 2.4s ease-in-out infinite;
 }
 @keyframes loki-badge-pop {
   from {
@@ -305,7 +305,12 @@ body,
   padding-top: 8px;
   background: var(--loki-bg);
 }
-.loki-dock [data-proposal],
+.loki-dock [data-proposal] {
+  border: 1px solid var(--loki-border);
+  border-radius: var(--radius-lg);
+  background: var(--loki-panel);
+  box-shadow: none;
+}
 .loki-dock [data-slot="input-group"],
 .loki-flow-card [data-reply-box] [data-slot="input-group"] {
   border: 1px solid var(--loki-surface-edge);
