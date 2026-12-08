@@ -16,6 +16,12 @@ describe("the question card's input (user_ask)", () => {
     expect(qs[1].multiSelect).toBe(true);
     expect(askQuestions(null)).toEqual([]);
   });
+  test("askQuestions parses required, allow_other, and trimmed header", () => {
+    const qs = askQuestions({
+      questions: [{ question: "Confirm?", header: "  Deploy  ", options: [{ label: "Yes" }], required: false, allow_other: false }],
+    });
+    expect(qs).toEqual([{ question: "Confirm?", header: "Deploy", options: [{ label: "Yes" }], multiSelect: false, required: false, allowOther: false }]);
+  });
   test("buildQuestionAnswer fills answers keyed by question text, joining multi-select with commas and keeping answer_lists", () => {
     const out = buildQuestionAnswer(input, { "Which db?": "Postgres", "Regions?": ["eu", "us"] });
     expect(out.answers).toEqual({ "Which db?": "Postgres", "Regions?": "eu, us" });
