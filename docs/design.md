@@ -165,7 +165,7 @@ On the desktop the primitives are thin wrappers over shadcn's components in `app
 and IconButton draw `ui/button`, Chip draws `ui/badge`, Switch draws `ui/switch`, and a `type="search"` Field draws an
 `ui/input-group` capsule. The phone, and any `touch`-sized control, keeps loki's own markup and `phone.css`'s restyle of it,
 in `components/phone.tsx` (plan 2026-11-15-2330): the choice is made at run time, since one screen serves both, so screens
-import the wrappers rather than `app/src/ui`. Desktop menus (`DrawnMenu` in `shell/menu-items.tsx` and `ModeMenu` in `chat/permission-mode.tsx`) use shadcn's DropdownMenu on Base UI with Notion's solid `surface` popup everywhere (never native macOS `NSMenu`), hung
+import the wrappers rather than `app/src/ui`. Desktop menus (`DrawnMenu` in `shell/menu-items.tsx`) use shadcn's DropdownMenu on Base UI with Notion's solid `surface` popup everywhere (never native macOS `NSMenu`), hung
 from their button or the pointer, on the side with room, moved with ↑↓ Home End and type-ahead, closed by Esc, Tab, a press
 outside or a pick, focus returned to what opened it. Preferences opens in Notion's centered in-app modal across all desktop platforms (`SETTINGS_WINDOW = false`), using `PopUp` dropdowns instead of Apple segmented controls.
 What the button tones render on the desktop:

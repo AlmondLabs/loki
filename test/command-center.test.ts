@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { matchCommands, matchModels } from "../app/src/shell/search-sheet.tsx";
 import { commandsFor, registerActions, KEYMAP } from "../app/src/shell/keymap.ts";
 import { openCommandCenter, takeCommandCenter, type SharedModels } from "../app/src/shell/command-center.ts";
+import { ModeSwitch, MODES } from "../app/src/chat/permission-mode.tsx";
 import type { ModelEntry } from "../core/models.ts";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -78,5 +81,33 @@ describe("anything opens ⌘K on a scope; the open chat's models reach it", () =
     const sheet = readFileSync(join(ROOT, "app", "src", "shell", "search-sheet.tsx"), "utf8");
     expect(sheet).toContain('top="10vh"');
     expect(sheet).toContain("const MODELS_PREFIX = /^models?\\s$/i;");
+  });
+
+  test("ModeSwitch renders only the composer permission pill without a duplicate inline dropdown menu", () => {
+    const permissionModeSrc = readFileSync(join(ROOT, "app", "src", "chat", "permission-mode.tsx"), "utf8");
+    expect(permissionModeSrc).not.toContain("ModeMenu");
+    expect(permissionModeSrc).not.toContain("Applies to this conversation");
+
+    const out = renderToStaticMarkup(
+      createElement(ModeSwitch, {
+        mode: "auto",
+        modes: MODES,
+        controls: {
+          pickerOpen: false,
+          switching: false,
+          modeOpen: false,
+          changingMode: false,
+          pickMode: () => Promise.resolve(),
+          pickModel: () => Promise.resolve(),
+          togglePicker: () => {},
+          toggleMode: () => {},
+          closePicker: () => {},
+          closeMode: () => {},
+        },
+      }),
+    );
+    expect(out).toContain("loki-mode-pill");
+    expect(out).not.toContain("menuitemradio");
+    expect(out.match(/<button\b/g)?.length).toBe(1);
   });
 });

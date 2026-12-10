@@ -1,11 +1,7 @@
-import { useRef, type ButtonHTMLAttributes, type ReactElement } from "react";
-import { Menu as MenuPrimitive } from "@base-ui/react/menu";
-import { CheckIcon, ChevronDownIcon, ShieldAlertIcon, ShieldIcon } from "lucide-react";
-import { Chip, Meta } from "../components";
-import { cx } from "../components/parts";
-import { lastInput } from "../kit/motion";
+import { type ButtonHTMLAttributes } from "react";
+import { ChevronDownIcon, ShieldAlertIcon, ShieldIcon } from "lucide-react";
+import { Chip } from "../components";
 import { Glyph } from "../shared/icons";
-import { MENU_ITEM_CLS, MenuContent } from "../shell/menu-items";
 import type { ChatEngineView } from "../../../core/models.ts";
 import { DEFAULT_MODE, isPermissionMode, PERMISSION_MODES, type PermissionMode } from "../../../core/chat-links.ts";
 import type { ModelAndMode } from "./use-model-and-mode";
@@ -74,78 +70,6 @@ export function ModeChip({
   );
 }
 
-export function ModeMenu({
-  trigger,
-  open,
-  onOpenChange,
-  current,
-  modes = MODES,
-  onPick,
-  anchor = "left",
-  side,
-}: {
-  trigger: ReactElement<ButtonHTMLAttributes<HTMLButtonElement>>;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  current: string | null;
-  modes?: ModeChoice[];
-  onPick: (m: string) => void;
-  anchor?: "left" | "right";
-  side?: "below" | "above";
-}) {
-  const popup = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const grows = open && lastInput() === "pointer";
-  const selected = current ?? (modes === MODES ? DEFAULT_MODE : modes.length ? modes[0].id : null);
-  return (
-    <MenuPrimitive.Root open={open} onOpenChange={(next) => onOpenChange(next)}>
-      <MenuPrimitive.Trigger ref={triggerRef} render={trigger} />
-      <MenuContent
-        ref={popup}
-        aria-label="Permission mode"
-        side={side === "above" ? "top" : "bottom"}
-        align={anchor === "right" ? "end" : "start"}
-        sideOffset={6}
-        finalFocus={() => {
-          const a = document.activeElement;
-          if (a && a !== document.body && !popup.current?.contains(a)) return false;
-          return triggerRef.current ?? true;
-        }}
-        className={cx(!grows && "data-open:animate-none")}
-        style={{ width: 300 }}
-      >
-        {modes.map((m) => (
-          <MenuPrimitive.Item
-            key={m.id}
-            role="menuitemradio"
-            aria-checked={m.id === selected}
-            className={`${MENU_ITEM_CLS} items-start`}
-            onClick={() => onPick(m.id)}
-          >
-            <span className="grid grid-cols-[16px_1fr] items-start gap-2">
-              <span className={cx("grid pt-0.5 place-items-center", isOpenDoor(m.id) ? "text-loki-negative" : "text-loki-muted")}>
-                <Glyph icon={isOpenDoor(m.id) ? ShieldAlertIcon : ShieldIcon} size={14} />
-              </span>
-              <span className="grid">
-                <span className="text-sm">{m.label}</span>
-                <span className="loki-meta loki-meta--wrap leading-snug">{m.description}</span>
-              </span>
-            </span>
-            {m.id === selected && (
-              <span aria-hidden className="pt-0.5 text-loki-accent">
-                <Glyph icon={CheckIcon} size={14} />
-              </span>
-            )}
-          </MenuPrimitive.Item>
-        ))}
-        <div className="px-2 py-1">
-          <Meta>Applies to this conversation · esc</Meta>
-        </div>
-      </MenuContent>
-    </MenuPrimitive.Root>
-  );
-}
-
 export const titleCase = (label: string) => label.replace(/(^|\s)([a-z])/g, (_, lead: string, c: string) => lead + c.toUpperCase());
 
 export function selectedMode(current: string | null, modes: ModeChoice[]): string | null {
@@ -160,21 +84,13 @@ export function modeMenuEntries(current: string | null, modes: ModeChoice[], onP
 export function ModeSwitch({ mode, modes, controls }: { mode: string | null; modes?: ModeChoice[]; controls: ModelAndMode }) {
   return (
     <span className="relative inline-flex min-w-0 flex-initial">
-      <ModeMenu
-        trigger={
-          <ModeChip
-            className="relative min-h-7 min-w-0 flex-initial px-2 font-semibold text-loki-fg in-[.loki-phone]:min-h-9 in-[.loki-phone]:pr-3 in-[.loki-phone]:pl-4 loki-mode-pill"
-            mode={mode}
-            modes={modes}
-            busy={controls.changingMode}
-          />
-        }
-        open={controls.modeOpen}
-        onOpenChange={(next) => (next ? !controls.modeOpen && controls.toggleMode() : controls.closeMode())}
-        side="above"
-        current={mode}
+      <ModeChip
+        className="relative min-h-7 min-w-0 flex-initial px-2 font-semibold text-loki-fg in-[.loki-phone]:min-h-9 in-[.loki-phone]:pr-3 in-[.loki-phone]:pl-4 loki-mode-pill"
+        mode={mode}
         modes={modes}
-        onPick={(m) => void controls.pickMode(m)}
+        busy={controls.changingMode}
+        aria-expanded={controls.modeOpen}
+        onClick={controls.toggleMode}
       />
     </span>
   );
