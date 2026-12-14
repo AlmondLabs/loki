@@ -1,5 +1,5 @@
-import { client, methods, ndJsonStream, PROTOCOL_VERSION, type ClientConnection } from "@agentclientprotocol/sdk";
-import type * as acp from "@agentclientprotocol/sdk";
+import { client, methods, ndJsonStream, PROTOCOL_VERSION, type ClientConnection } from "@agentclientprotocol/sdk/unstable";
+import type * as acp from "@agentclientprotocol/sdk/unstable";
 import { spawn } from "node:child_process";
 import { Readable, Writable } from "node:stream";
 import { adapterFor, normalizeCapabilities } from "./adapter.ts";

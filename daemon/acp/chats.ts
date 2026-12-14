@@ -1,6 +1,6 @@
 import type { Context } from "@earendil-works/chord/context";
 import type { Conversation } from "@earendil-works/pi-durable";
-import type * as acp from "@agentclientprotocol/sdk";
+import type * as acp from "@agentclientprotocol/sdk/unstable";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { canonicalToolName, contentText, switchedMark } from "../../core/harness.ts";

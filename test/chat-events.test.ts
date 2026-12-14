@@ -84,7 +84,7 @@ describe("chat event converter", () => {
     c.convert(piece("Keep `fa"), NOW);
     c.convert(piece("Keep `farmart"), "2026-10-10T10:00:01.000Z");
     expect(c.inFlight()).toEqual({ text: "Keep `farmart", at: NOW });
-    c.convert(view({ live: { run, generation: { attempt: 1, retry: { at: 0, error: "overloaded" } } } }), NOW);
+    c.convert(view({ live: { run, generation: { attempt: 1, retry: { from: 0, at: 0, error: "overloaded" } } } }), NOW);
     expect(c.inFlight()).toBeNull();
     c.convert(piece("Keep"), NOW);
     c.convert(written("Keep it", 1, false), NOW);
@@ -207,7 +207,7 @@ describe("chat event converter", () => {
     });
 
     test("an attempt that failed part way and was tried again: its pieces are dropped", () => {
-      const retry = view({ live: { run, generation: { attempt: 1, retry: { at: 0, error: "overloaded" } } } });
+      const retry = view({ live: { run, generation: { attempt: 1, retry: { from: 0, at: 0, error: "overloaded" } } } });
       expect(drawn([...pieces(REPLY).slice(0, 3), retry, ...pieces(REPLY), written(REPLY, 1, false)])).toEqual({
         live: [REPLY],
         after: [REPLY],

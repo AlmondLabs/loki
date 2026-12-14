@@ -1,5 +1,5 @@
 import type { Context } from "@earendil-works/chord/context";
-import type * as acp from "@agentclientprotocol/sdk";
+import type * as acp from "@agentclientprotocol/sdk/unstable";
 import { fromJsonSchema, McpServer, type CallToolResult as ServedResult } from "@modelcontextprotocol/server";
 import { randomUUID } from "node:crypto";
 import type { CodemodeSandboxBase } from "@earendil-works/pi-codemode";

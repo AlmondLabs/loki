@@ -24,6 +24,7 @@ import { jiraAccountClient, type JiraSecret } from "../mod/jira.ts";
 import { jiraOutsideSource } from "../mod/jira-sync.ts";
 import { OutsideThreads, type SendClient, type SendSlack } from "../mod/outside-threads.ts";
 import { MAX_REPLY_BYTES, MAX_REPLY_FILES, MAY_HAVE_GONE, ReplyProposals, registerReplyTools } from "../mod/reply-proposals.ts";
+import type { ReplyToolBackend } from "../mod/reply-proposal-tools.ts";
 import type { ReplySlackReads } from "../mod/account-ops/slack.ts";
 import type { FoundPerson, PeopleFound, PeopleOptions, PersonResolution } from "../mod/people.ts";
 import { fakeMailbox } from "./fixtures/gmail-mailbox.ts";
@@ -167,7 +168,13 @@ async function loadTools(accounts: Accounts, replies: () => ReplyProposals, fold
   const transforms: Array<(m: OutgoingMessage) => OutgoingMessage["content"] | undefined> = [];
   const sections = new Map<string, (input: SectionInput) => string | undefined | Promise<string | undefined>>();
   const mods = new ModRegistry(() => {});
-  const live = new Proxy({} as ReplyProposals, { get: (_t, prop) => Reflect.get(replies(), prop, replies()) as unknown });
+  const live: ReplyToolBackend = {
+    open: (chat) => replies().open(chat),
+    propose: (chat, input) => replies().propose(chat, input),
+    proposeNew: (chat, input) => replies().proposeNew(chat, input),
+    proposeTicket: (chat, input) => replies().proposeTicket(chat, input),
+    takeNotices: (chat) => replies().takeNotices(chat),
+  };
   await mods.load({
     name: "replies",
     apiVersion: 1,
