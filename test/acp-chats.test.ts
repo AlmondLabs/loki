@@ -1746,6 +1746,12 @@ describe("Loki-side ACP permission standardization", () => {
 });
 
 describe("direct paired-Mac moves for ACP chats", () => {
+  const isList = (v: unknown): v is unknown[] => Array.isArray(v);
+  const promptText = (blocks: unknown): string =>
+    (isList(blocks) ? blocks : [])
+      .flatMap((b) => (typeof b === "object" && b !== null && "text" in b && typeof b.text === "string" ? [b.text] : []))
+      .join("\n");
+
   test("moveCandidates includes idle ACP chats, finishMove closes the source session, and destination opens a fresh session with cwd fallback and one-shot history handoff", async () => {
     const logDir = mkdtempSync(join(tmpdir(), "loki-acp-move-"));
     cleanups.push(() => Promise.resolve(rmSync(logDir, { recursive: true, force: true })));
@@ -1811,7 +1817,7 @@ describe("direct paired-Mac moves for ACP chats", () => {
 
     const prompts = destRpcs.filter((r) => r.method === "session/prompt");
     expect(prompts).toHaveLength(2);
-    const firstPrompt = JSON.stringify(prompts[0].params.prompt);
+    const firstPrompt = promptText(prompts[0].params.prompt);
     expect(firstPrompt).toContain("This chat moved from MacBook to Mac mini");
     expect(firstPrompt).toContain(`This chat's folder, ${missingFolder}, is not on Mac mini. This session started in ${mini.dir} instead.`);
     expect(firstPrompt).toContain("mcp__loki__script");
@@ -1819,7 +1825,7 @@ describe("direct paired-Mac moves for ACP chats", () => {
     expect(firstPrompt).toContain("history_search");
     expect(firstPrompt).toContain("earlier thread rows (#0 to #2)");
 
-    const secondPrompt = JSON.stringify(prompts[1].params.prompt);
+    const secondPrompt = promptText(prompts[1].params.prompt);
     expect(secondPrompt).not.toContain("This chat moved from MacBook to Mac mini");
   });
 
@@ -1857,7 +1863,7 @@ describe("direct paired-Mac moves for ACP chats", () => {
       .split("\n")
       .map((l) => JSON.parse(l) as { method: string; params: Record<string, unknown> });
     const promptRpc = must(destRpcs.find((r) => r.method === "session/prompt"));
-    const firstPrompt = JSON.stringify(promptRpc.params.prompt);
+    const firstPrompt = promptText(promptRpc.params.prompt);
     expect(firstPrompt).toContain("earlier turns of this conversation are not searchable by this harness");
     expect(destRpcs.some((r) => r.method === "session/set_mode" && r.params.modeId === "plan")).toBe(true);
   });
