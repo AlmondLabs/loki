@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { fauxAssistantMessage, fauxProvider } from "@earendil-works/pi-ai/providers/faux";
@@ -28,6 +28,7 @@ import { registerTools } from "../mod/tools.ts";
 const ctx = BACKGROUND_CONTEXT;
 const dirs: string[] = [];
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
@@ -40,6 +41,7 @@ const tokens = (text: string): number => Math.ceil(text.length / 4);
 async function request(owns: "gmail" | "slack" | null): Promise<{ prompt: string; tools: string[]; total: number }> {
   const dir = mkdtempSync(join(tmpdir(), "loki-scripts-prompt-"));
   dirs.push(dir);
+  vi.stubEnv("LOKI_SKILLS_DIR", join(dir, "skills"));
   const accounts = new Accounts({ file: join(dir, "accounts.json"), secrets: memorySecrets(), agentExists: () => true });
   if (owns === "gmail")
     await accounts.add({ account_id: "gmail:ada@acme.com", provider: "gmail", address: "ada@acme.com", owner_agent_id: "agent-local-a", services: ["gmail"] });
@@ -115,8 +117,8 @@ describe("what an agent's prompt costs a turn (plan 099, R7)", () => {
     const { prompt, tools } = await request(null);
     expect(tools).toContain("codemode");
     expect(tools.filter((t) => MOVED.includes(t))).toEqual([]);
-    for (const namespace of ["## history", "## schedule", "## chat"]) expect(prompt).toContain(namespace);
-    expect(prompt).not.toContain("## google");
+    for (const namespace of ["- history:", "- schedule:", "- chat:"]) expect(prompt).toContain(namespace);
+    expect(prompt).not.toContain("- google:");
   });
 
   test("a Google owner sees its own namespaces beside loki's", async () => {

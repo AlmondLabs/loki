@@ -1,6 +1,6 @@
 import type { Context } from "@earendil-works/chord/context";
 import type { Conversation } from "@earendil-works/pi-durable";
-import type * as acp from "@agentclientprotocol/sdk";
+import type * as acp from "@agentclientprotocol/sdk/unstable";
 import type { ChatEvent } from "../../core/attention/model.ts";
 import { messageSteps } from "../../core/attention/pi-steps.ts";
 import type { ChatEngineView } from "../../core/models.ts";
@@ -115,6 +115,7 @@ export function contentOutput(content: acp.ToolCallContent[] | null | undefined)
         return [`--- ${c.path}`, `+++ ${c.path}`, ...old, ...now].join("\n");
       }
       if (c.type === "terminal") return `(terminal ${c.terminalId})`;
+      if (c.type === "session") return `(session ${c.sessionId})`;
       return blockText(c.content);
     })
     .join("\n");

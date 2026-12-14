@@ -1,4 +1,4 @@
-import type * as acp from "@agentclientprotocol/sdk";
+import type * as acp from "@agentclientprotocol/sdk/unstable";
 import { extractProgrammaticTitle } from "../../core/harness.ts";
 import { isRecord } from "../tool-kinds.ts";
 import { LOKI_TOOLS_SERVER } from "./loki-tools.ts";

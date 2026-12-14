@@ -272,7 +272,7 @@ void app.whenReady().then(() => {
     trusted,
     handlers: {
       ...shellHandlers(installReport),
-      ...windowHandlers<WebContents, BrowserWindow>({
+      ...windowHandlers<WebContents, Electron.BrowserWindow>({
         windowOf: (sender) => BrowserWindow.fromWebContents(sender),
         openExternal: (url) => shell.openExternal(url),
         showItemInFolder: (path) => shell.showItemInFolder(path),

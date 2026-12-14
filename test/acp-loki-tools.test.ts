@@ -7,7 +7,7 @@ import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { MemoryStorage } from "@earendil-works/pi-durable";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import type * as acp from "@agentclientprotocol/sdk";
+import type * as acp from "@agentclientprotocol/sdk/unstable";
 import { LokiTools, type AcpScripts } from "../daemon/acp/loki-tools.ts";
 import { scriptSandbox } from "../daemon/scripts.ts";
 import type { ChatTool } from "../daemon/chat-tools.ts";

@@ -14,7 +14,7 @@ import { dirname, join } from "node:path";
 import type { McpServerView, McpView } from "../../core/frame-types.ts";
 import { AgentInfoDoc, ChatDoc, type AgentStore } from "../kernel/index.ts";
 import { auth, type FetchLike } from "@modelcontextprotocol/client";
-import type * as acp from "@agentclientprotocol/sdk";
+import type * as acp from "@agentclientprotocol/sdk/unstable";
 import { commandPath } from "../acp/agents.ts";
 import { editServer, keychainRef, readConfig, setAlwaysLoad, withSecrets, type ServerConfig, type ServerEdit } from "./config.ts";
 import { OauthStore, ServerOauth, callbackUrl, oauthKey } from "./oauth.ts";
