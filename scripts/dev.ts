@@ -200,7 +200,7 @@ void (async () => {
   console.error(
     [
       `loki dev: the mod is not answering at ${MOD_HEALTH} after ${MOD_WAIT_MS / 1000} s, so the desk has nothing to link to`,
-      `  ${hot ? '(Vite\'s "ws proxy error" lines above are that). ' : ""}The mod runs inside loki's daemon, which the window starts on a Node 22.19+;`,
+      `  ${hot ? '(Vite\'s "ws proxy error" lines above are that). ' : ""}The mod runs inside loki's daemon, which the window starts on a Node 26+;`,
       `  the window's own output above says whether it found one, and the daemon's log is ${daemonLog}.`,
     ].join("\n"),
   );

@@ -5,7 +5,7 @@ import type { PageOs } from "./env.ts";
 
 export type Version = readonly [number, number, number];
 
-export const NODE_MIN: Version = [22, 19, 0];
+export const NODE_MIN: Version = [26, 0, 0];
 
 export function parseVersion(text: string): Version | null {
   const match = /^(\d+)\.(\d+)(?:\.(\d+))?/.exec(text.trim().replace(/^v/, ""));

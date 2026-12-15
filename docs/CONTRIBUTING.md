@@ -5,7 +5,7 @@ welcome, and so is a fork that takes it somewhere else.
 
 ## Setup
 
-macOS 13.3+, Node 22.19 or newer (it runs Vite, the tests and loki's daemon), bun (it installs the packages and runs package.json's scripts on Node; `brew install oven-sh/bun/bun`) and Xcode's command line tools (for git). There is nothing to compile: `bun install` brings Electron, and the shell is TypeScript that esbuild bundles in well under a second each time the window starts.
+macOS 13.3+, Node 26 or newer (it runs Vite, the tests and loki's daemon), bun (it installs the packages and runs package.json's scripts on Node; `brew install oven-sh/bun/bun`) and Xcode's command line tools (for git). There is nothing to compile: `bun install` brings Electron, and the shell is TypeScript that esbuild bundles in well under a second each time the window starts.
 
 ```bash
 bun install

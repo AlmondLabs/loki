@@ -34,7 +34,7 @@ export const RUNTIME_EVENT = "loki:runtime";
 export interface NeedsNode {
   found: string | null;
   at: string | null;
-  needed: "22.19";
+  needed: "26";
 }
 
 export interface OtherLoki {
@@ -113,7 +113,7 @@ export function progressDue(last: number | null, now: number, p: Preparing): boo
 }
 
 export function needsNodeOf(old: { version: Version; at: string } | null): NeedsNode {
-  return { found: old ? versionText(old.version) : null, at: old?.at ?? null, needed: "22.19" };
+  return { found: old ? versionText(old.version) : null, at: old?.at ?? null, needed: "26" };
 }
 
 export function nodeMissingMessage(n: NeedsNode): string {

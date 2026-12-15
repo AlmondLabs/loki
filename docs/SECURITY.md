@@ -9,7 +9,7 @@ when you ask loki to install Node, npm for an ACP adapter) is listed under
 ## What runs where
 
 - **The shell** (`desktop/`, Electron's main process) opens the window, writes the capability token, installs the
-  daemon and mod bundles under `~/.loki` on each launch, and starts loki's daemon on the machine's own Node 22.19 or
+  daemon and mod bundles under `~/.loki` on each launch, and starts loki's daemon on the machine's own Node 26 or
   newer, which it finds on PATH and in the folders installers use (`LOKI_NODE_BIN` names one), never on a Node under
   `~/.loki/runtime`. It restarts the daemon when it exits and stops it when loki quits; the daemon also stops itself
   when loki's process is gone. It relays nothing: the page talks to the daemon itself. The packaged app switches off
@@ -404,7 +404,7 @@ scripts, no `eval`.
   arrives and used only when its SHA-256 matches the one pinned in `desktop/runtime.json`, which is built into the
   app; one that does not match is deleted, and nothing of it is unpacked or run. A development build fetches nothing.
 - **Nothing installed without you.** loki never runs `sudo` and never asks Windows for administrator rights itself.
-  When no Node 22.19 or newer is found, Welcome's Install Node, if you choose it, reads nodejs.org's release list over
+  When no Node 26 or newer is found, Welcome's Install Node, if you choose it, reads nodejs.org's release list over
   HTTPS for the current long-term-support version, downloads its official installer (the `.pkg` on the Mac, the
   `.msi` on Windows) into a new folder only you can read, and checks it against the SHA-256 in that release's
   `SHASUMS256.txt` from nodejs.org, once as it arrives and again just before it opens it; a file that does not match is

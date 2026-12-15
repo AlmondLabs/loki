@@ -24,7 +24,7 @@ Cloned the repo and want it running on a Mac? Three tools, then two commands (Wi
 
 ```bash
 xcode-select --install          # Xcode's command line tools (and git), once
-brew install node               # Node 22.19 or newer: loki's daemon, Vite, the tests
+brew install node               # Node 26 or newer: loki's daemon, Vite, the tests
 brew install oven-sh/bun/bun    # bun: installs the packages and runs the scripts
 bun install && bun run start
 ```
@@ -141,7 +141,7 @@ build made on your own Mac never carries the flag.
 You need a Mac with Apple silicon and macOS 13.3 or later (Intel Macs are not supported), 64-bit Windows 10 or 11, or
 a current 64-bit desktop Linux, and:
 
-1. **Node 22.19 or newer**, which loki's daemon and agents run on. loki finds the one you have, wherever an
+1. **Node 26 or newer**, which loki's daemon and agents run on. loki finds the one you have, wherever an
    installer put it; when there is none, Welcome offers **Install Node**, which runs nodejs.org's official installer
    on a Mac or Windows, and on Linux shows the commands to install it.
 2. **git**, which keeps each agent's memory as a repo with history. On a Mac it comes with Apple's command line
@@ -191,7 +191,7 @@ docs/           the manual, learn (the mental model), architecture, design direc
 
 ## Development
 
-You need Node 22.19 or newer (`brew install node`: it runs Vite, the tests and loki's daemon), bun
+You need Node 26 or newer (`brew install node`: it runs Vite, the tests and loki's daemon), bun
 (`brew install oven-sh/bun/bun`: it installs the packages and runs package.json's scripts, each on Node) and Xcode's
 command line tools (`xcode-select --install`, for git). A development window runs the checkout's own daemon,
 `daemon/main.ts`, which hosts the built-in mod directly.

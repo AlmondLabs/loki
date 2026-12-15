@@ -124,7 +124,7 @@ function harness(overrides: Partial<DaemonDeps> = {}) {
     parentPid: 777,
     env: { PATH: "/usr/bin:/bin", ELECTRON_RUN_AS_NODE: "1", NODE_OPTIONS: "--inspect", HOME: "/home/x" },
     entry: join(lokiDir, "daemon", "daemon.mjs"),
-    findNode: () => Promise.resolve({ found: true, node: "/opt/node/bin/node", dir: "/opt/node/bin", version: [24, 1, 0] }),
+    findNode: () => Promise.resolve({ found: true, node: "/opt/node/bin/node", dir: "/opt/node/bin", version: [26, 1, 0] }),
     git: null,
     toolsMissing: () => Promise.resolve(null),
     installTools: () => Promise.resolve(),
@@ -220,7 +220,7 @@ describe("the daemon's command and environment", () => {
     expect(request.env.PATH.split(":")[0]).toBe("/opt/node/bin");
     expect(Object.keys(request.env).some((k) => k.startsWith("ELECTRON_") || k === "NODE_OPTIONS")).toBe(false);
     expect(request.log).toBe(join("home", "x", ".loki", "logs", "daemon.log"));
-    expect(h.daemon.status()).toEqual({ ...emptyStatus(), node: "24.1.0" });
+    expect(h.daemon.status()).toEqual({ ...emptyStatus(), node: "26.1.0" });
   });
 });
 
@@ -314,7 +314,7 @@ describe("supervision", () => {
     expect(h.requests).toHaveLength(1);
     await h.clock.advance(1);
     expect(h.requests).toHaveLength(2);
-    expect(h.published.at(-1)).toEqual({ ...emptyStatus(), node: "24.1.0" });
+    expect(h.published.at(-1)).toEqual({ ...emptyStatus(), node: "26.1.0" });
   });
 
   test("the third exit in a minute says the daemon keeps stopping, and a quiet minute clears it", async () => {
@@ -330,7 +330,7 @@ describe("supervision", () => {
     expect(h.daemon.status().error).toContain("keeps stopping (3 times in the last minute)");
     await h.clock.advance(60_000);
     expect(h.daemon.status().error).toBeNull();
-    expect(h.daemon.status().node).toBe("24.1.0");
+    expect(h.daemon.status().node).toBe("26.1.0");
   });
 
   test("exit 3 holds and tries again every 30 seconds", async () => {
@@ -445,7 +445,7 @@ describe("before the daemon starts", () => {
     const h = harness({ lockHolder: () => Promise.resolve(serving) });
     await h.daemon.start();
     expect(h.events).toEqual(["spawn 100"]);
-    expect(h.daemon.status()).toEqual({ ...emptyStatus(), node: "24.1.0", otherLoki: { pid: 55, command: "/Applications/loki.app/Contents/MacOS/loki" } });
+    expect(h.daemon.status()).toEqual({ ...emptyStatus(), node: "26.1.0", otherLoki: { pid: 55, command: "/Applications/loki.app/Contents/MacOS/loki" } });
   });
 
   test("with no Node found the status carries needsNode and no daemon is spawned", async () => {
@@ -453,14 +453,14 @@ describe("before the daemon starts", () => {
     await old.daemon.start();
     expect(old.requests).toHaveLength(0);
     const status = old.daemon.status();
-    expect(status.needsNode).toEqual({ found: "20.11.1", at: "/usr/local/bin/node", needed: "22.19" });
+    expect(status.needsNode).toEqual({ found: "20.11.1", at: "/usr/local/bin/node", needed: "26" });
     expect(status.node).toBeNull();
-    expect(status.error).toContain("Node 20.11.1 at /usr/local/bin/node is older than 22.19");
+    expect(status.error).toContain("Node 20.11.1 at /usr/local/bin/node is older than 26");
     const none = harness({ findNode: () => Promise.resolve({ found: false, old: null }) });
     await none.daemon.start();
     expect(none.requests).toHaveLength(0);
-    expect(none.daemon.status().needsNode).toEqual({ found: null, at: null, needed: "22.19" });
-    expect(await none.daemon.retry()).toMatchObject({ needsNode: { needed: "22.19" } });
+    expect(none.daemon.status().needsNode).toEqual({ found: null, at: null, needed: "26" });
+    expect(await none.daemon.retry()).toMatchObject({ needsNode: { needed: "26" } });
   });
 
   test("a Mac without the command line tools shows the tools step and starts nothing", async () => {
@@ -474,7 +474,7 @@ describe("before the daemon starts", () => {
     const h = harness({
       platform: "win32",
       env: { Path: "C:\\Windows" },
-      findNode: () => Promise.resolve({ found: true, node: "C:\\nodejs\\node.exe", dir: "C:\\nodejs", version: [24, 1, 0] }),
+      findNode: () => Promise.resolve({ found: true, node: "C:\\nodejs\\node.exe", dir: "C:\\nodejs", version: [26, 1, 0] }),
       git: {
         missing: () => true,
         ensure: (progress) => {
@@ -492,7 +492,7 @@ describe("before the daemon starts", () => {
     expect(fetching.map((p) => p.done)).toEqual([0, 0, 100]);
     expect(h.published.every((s) => s.toolsMissing === null && s.error === null)).toBe(true);
     expect(must(h.requests[0], "a spawn").request.env.PATH).toBe("C:\\nodejs;C:\\git\\cmd;C:\\git\\bin;C:\\Windows");
-    expect(h.published.at(-1)).toEqual({ ...emptyStatus(), node: "24.1.0" });
+    expect(h.published.at(-1)).toEqual({ ...emptyStatus(), node: "26.1.0" });
   });
 
   test("a failed PortableGit download says what failed beside what was being fetched", async () => {

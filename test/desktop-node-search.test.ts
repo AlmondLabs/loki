@@ -32,8 +32,8 @@ describe("versions", () => {
     expect(parseVersion("v22.23.2\n")).toEqual([22, 23, 2]);
     expect(parseVersion("0.32.10 (some tool)")).toEqual([0, 32, 10]);
     expect(parseVersion("nope")).toBeNull();
-    expect(compareVersions([22, 19, 0], NODE_MIN)).toBe(0);
-    expect(compareVersions([20, 19, 0], NODE_MIN)).toBeLessThan(0);
+    expect(compareVersions([26, 0, 0], NODE_MIN)).toBe(0);
+    expect(compareVersions([24, 19, 0], NODE_MIN)).toBeLessThan(0);
     expect(compareVersions([26, 8, 2], NODE_MIN)).toBeGreaterThan(0);
   });
 });
@@ -58,9 +58,9 @@ describe("where loki looks for Node", () => {
 
   test("covers AE4: a Mac with only nvm's Node, opened from Finder with a short PATH, finds it", async () => {
     const { host, home, p, node } = fakeHost("macos", { path: "/usr/bin:/bin" });
-    node(p.join(home, ".nvm/versions/node/v22.1.0/bin"), "v22.1.0");
     node(p.join(home, ".nvm/versions/node/v24.1.0/bin"), "v24.1.0");
-    expect(await findNode(host)).toMatchObject({ found: true, dir: p.join(home, ".nvm/versions/node/v24.1.0/bin"), version: [24, 1, 0] });
+    node(p.join(home, ".nvm/versions/node/v26.1.0/bin"), "v26.1.0");
+    expect(await findNode(host)).toMatchObject({ found: true, dir: p.join(home, ".nvm/versions/node/v26.1.0/bin"), version: [26, 1, 0] });
   });
 
   test("Windows splits PATH on semicolons, then looks in the installers' folders", () => {
@@ -92,9 +92,9 @@ describe("where loki looks for Node", () => {
 
   test("a Windows Node is node.exe; a bare `node` file is not one", async () => {
     const nodejs = "C:\\Program Files\\nodejs";
-    const { host, node } = fakeHost("windows", { path: "", env: { ProgramFiles: "C:\\Program Files" }, files: { [`${nodejs}\\node`]: "v24.1.0" } });
+    const { host, node } = fakeHost("windows", { path: "", env: { ProgramFiles: "C:\\Program Files" }, files: { [`${nodejs}\\node`]: "v26.1.0" } });
     expect(await findNode(host)).toEqual({ found: false, old: null });
-    node(nodejs, "v24.1.0");
+    node(nodejs, "v26.1.0");
     expect(await findNode(host)).toMatchObject({ found: true, dir: nodejs });
   });
 
@@ -104,31 +104,31 @@ describe("where loki looks for Node", () => {
     expect(dirs.slice(0, 2)).toEqual(["/usr/local/bin", "/usr/bin"]);
     expect(dirs.some((d) => d.includes("Library") || d.includes("/opt/homebrew"))).toBe(false);
     expect(await findNode(host)).toEqual({ found: false, old: null });
-    node(p.join(home, ".nvm/versions/node/v22.19.0/bin"), "v22.19.0");
-    expect(await findNode(host)).toMatchObject({ found: true, dir: p.join(home, ".nvm/versions/node/v22.19.0/bin") });
+    node(p.join(home, ".nvm/versions/node/v26.0.0/bin"), "v26.0.0");
+    expect(await findNode(host)).toMatchObject({ found: true, dir: p.join(home, ".nvm/versions/node/v26.0.0/bin") });
   });
 });
 
 describe("which Node wins", () => {
   test("the newest at or above the floor wins, wherever it sits in the list", async () => {
     const { host, home, p, node } = fakeHost("macos", { path: "" });
-    node("/opt/homebrew/bin", "v22.20.0");
-    node(p.join(home, ".nvm/versions/node/v24.1.0/bin"), "v24.1.0");
-    expect(await findNode(host)).toMatchObject({ found: true, version: [24, 1, 0] });
+    node("/opt/homebrew/bin", "v26.1.0");
+    node(p.join(home, ".nvm/versions/node/v26.10.0/bin"), "v26.10.0");
+    expect(await findNode(host)).toMatchObject({ found: true, version: [26, 10, 0] });
   });
 
-  test("a Node older than 22.19 is missing, and the newest of the old ones is named", async () => {
+  test("a Node older than 26 is missing, and the newest of the old ones is named", async () => {
     const { host, home, p, node } = fakeHost("linux", { path: "" });
-    node(p.join(home, ".nvm/versions/node/v18.20.4/bin"), "v18.20.4");
-    node("/usr/bin", "v20.11.1");
-    node(p.join(home, ".volta/bin"), "v22.18.0");
-    expect(await findNode(host)).toEqual({ found: false, old: { version: [22, 18, 0], at: p.join(home, ".volta/bin/node") } });
+    node(p.join(home, ".nvm/versions/node/v20.11.1/bin"), "v20.11.1");
+    node("/usr/bin", "v22.19.0");
+    node(p.join(home, ".volta/bin"), "v24.12.0");
+    expect(await findNode(host)).toEqual({ found: false, old: { version: [24, 12, 0], at: p.join(home, ".volta/bin/node") } });
   });
 
   test("a node without npx beside it is passed over for one that has both", async () => {
     const { host, home, p, node } = fakeHost("macos", { path: "" });
-    node("/opt/homebrew/bin", "v25.0.0", false);
-    node(p.join(home, ".volta/bin"), "v22.20.0");
+    node("/opt/homebrew/bin", "v27.0.0", false);
+    node(p.join(home, ".volta/bin"), "v26.2.0");
     expect(await findNode(host)).toMatchObject({ found: true, dir: p.join(home, ".volta/bin") });
   });
 
@@ -136,10 +136,10 @@ describe("which Node wins", () => {
     const mine = "/home/someone/mine/node";
     const make = (version: string) => {
       const f = fakeHost("linux", { path: "", env: { LOKI_NODE_BIN: mine }, files: { [mine]: version } });
-      f.node("/usr/bin", "v24.0.0");
+      f.node("/usr/bin", "v26.1.0");
       return f.host;
     };
-    expect(await findNode(make("v25.0.0"))).toMatchObject({ found: true, node: mine });
-    expect(await findNode(make("v20.11.1"))).toMatchObject({ found: true, dir: "/usr/bin" });
+    expect(await findNode(make("v26.5.0"))).toMatchObject({ found: true, node: mine });
+    expect(await findNode(make("v24.11.1"))).toMatchObject({ found: true, dir: "/usr/bin" });
   });
 });

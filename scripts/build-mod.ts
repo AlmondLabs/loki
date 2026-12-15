@@ -64,7 +64,7 @@ await Promise.all([
     keepNames: true,
     platform: "node",
     format: "esm",
-    target: "node22",
+    target: "node26",
     // Outside (esbuild): it cannot bundle the keychain binding's native code, which ships beside the daemon.
     external: ["esbuild", "@napi-rs/keyring"],
     // Outside (esbuild): `ws` reaches Node's builtins with require(), and without a `require` in scope esbuild's ESM
@@ -84,7 +84,7 @@ await Promise.all([
     keepNames: true,
     platform: "node",
     format: "esm",
-    target: "node22",
+    target: "node26",
     legalComments: "none",
     logLevel: "warning",
   }),

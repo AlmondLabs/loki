@@ -12,11 +12,11 @@ tour; this is the reference. Paths are the defaults; Preferences › About shows
 - **Or, as a preview, 64-bit Windows 10 or 11, or a current 64-bit desktop Linux** (the `.deb` for Debian and
   Ubuntu, the AppImage elsewhere). Built and tested in CI, not yet tried on real machines; what differs is under
   [Windows and Linux](#windows-and-linux).
-- **Node 22.19 or newer.** loki runs your agents in its own daemon, a Node process the window starts and keeps
+- **Node 26 or newer.** loki runs your agents in its own daemon, a Node process the window starts and keeps
   running (see [docs/architecture.md](architecture.md)), on the Node already on your computer; Claude Code chats, and
   any agent or MCP server you add that runs `node` or `npx`, use the same one. loki finds it wherever an installer put
   it (PATH, Homebrew, nvm, fnm, Volta, npm's global folder, scoop and the like), even when you open loki from the
-  Finder, the Start menu or a launcher, and takes the newest at 22.19 or above that has `npx` beside it.
+  Finder, the Start menu or a launcher, and takes the newest at 26 or above that has `npx` beside it.
   `LOKI_NODE_BIN` names one to use instead. When there is none, Welcome offers to install it ([First
   launch](#first-launch)). loki never downloads a Node of its own, and never updates or removes the one you have.
 - **git**, which agents keep their memory and skills with. On the Mac it comes with Apple's command line tools; when
@@ -110,7 +110,7 @@ Whichever way, loki needs Node and git (Requirements), and helps with whichever 
    **Try Again**. On a Mac without Apple's command line tools it asks for them: **Install Command Line Tools** shows
    macOS's own installer, and **Check Again**, once that has finished, goes on. On Linux without git it names the
    package command, with **Check Again**.
-   With no Node 22.19 or newer (or only an older one, which it names), it shows **Install Node**. On a Mac or Windows
+   With no Node 26 or newer (or only an older one, which it names), it shows **Install Node**. On a Mac or Windows
    that downloads the current long-term-support installer from nodejs.org, checks it against nodejs.org's published
    checksums, and opens it; the installer asks for your administrator password itself, as it would if you had opened
    it. When it has finished, loki finds the new Node and carries on, with no restart; **Check Again** looks at once,
@@ -634,13 +634,13 @@ loki's mod runs inside the daemon and owns the shared state and the sockets the 
 
 ## Install (development)
 
-You need Node 22.19 or newer and Xcode's command line tools (for git); `bun install` brings Electron, and nothing is
+You need Node 26 or newer and Xcode's command line tools (for git); `bun install` brings Electron, and nothing is
 compiled. Node runs Vite, the tests and loki's daemon, and bun (`brew install oven-sh/bun/bun`) installs the packages
 and runs the scripts on that Node. The window runs the daemon on your Node as a release does. It looks where
 installers put it: `LOKI_NODE_BIN`, PATH, then `/opt/homebrew/bin`, `/usr/local/bin`, volta, bun, npm's global bin,
 `~/.local/bin`, nvm and fnm (on Linux `/usr/local/bin`, `/usr/bin` and Linuxbrew in Homebrew's place; on Windows
 npm's global folder under `%APPDATA%`, the nodejs.org installer's, volta, nvm-windows, fnm, scoop and bun), and takes
-the newest at 22.19 or above with `npx` beside it. Then:
+the newest at 26 or above with `npx` beside it. Then:
 
 ```bash
 bun install
@@ -681,7 +681,7 @@ When something does not come up:
 1. **The window opens but the app never links** (Vite prints `ws proxy error … 41414`): the daemon is not
    running, or its mod failed. `~/.loki/logs/daemon.log` has the daemon's output, its error at start included,
    and `~/.loki/mod.log` the mod's.
-2. **Welcome says there is no Node 22.19 or newer**: none anywhere loki looks. Install one (**Install Node**, or your
+2. **Welcome says there is no Node 26 or newer**: none anywhere loki looks. Install one (**Install Node**, or your
    usual way), or point `LOKI_NODE_BIN` at one it does not find, then **Check Again**.
 3. **The installed app is running**: its daemon holds `~/.loki`, so yours waits (`daemon.log` says it exited with
    code 3). Quit the app.

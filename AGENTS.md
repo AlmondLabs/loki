@@ -52,7 +52,7 @@ While you work, check with `bun run lint:fast`: it reuses ESLint's earlier resul
 type change in another file causes, so before pushing run the uncached `bun run lint` below. `bun run typecheck`
 checks the whole project in about a second and keeps no cache.
 
-Run every check, with CI's toolchain (the newest Node 22, the bun in package.json's `packageManager`, `SHELL=/bin/bash`), and push only when all pass (`bun run verify` runs them in parallel, and `bun run verify:pr` scopes lint, tests, and the app build to your branch diff while iterating):
+Run every check, with CI's toolchain (the newest Node 26, the bun in package.json's `packageManager`, `SHELL=/bin/bash`), and push only when all pass (`bun run verify` runs them in parallel, and `bun run verify:pr` scopes lint, tests, and the app build to your branch diff while iterating):
 
 ```bash
 bun run verify
