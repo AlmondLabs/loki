@@ -16,7 +16,7 @@ import {
   str,
   textArg,
   textList,
-  writeInChat,
+  writeAttachmentFile,
   type GoogleToolDef,
 } from "./core.ts";
 
@@ -184,7 +184,7 @@ const draft: GoogleToolDef = {
 const attachment: GoogleToolDef = {
   name: "google_gmail_attachment",
   description:
-    "Save a mail attachment (`message`, `attachment` ids from google_gmail_read): to `path` in this chat's folder, or straight to Drive with `drive_folder` (a folder id, or \"root\"), named `name` or its own name. Its bytes never pass through the script. Answers with its name, size and MD5, and the Drive file's when it went there.",
+    "Save a mail attachment (`message`, `attachment` ids from google_gmail_read): to `path` in this chat's folder (or a managed folder when omitted), or straight to Drive with `drive_folder` (a folder id, or \"root\"), named `name` or its own name. Its bytes never pass through the script. Answers with its name, size and MD5, and the Drive file's when it went there.",
   properties: {
     message: { type: "string" },
     attachment: { type: "string" },
@@ -201,7 +201,7 @@ const attachment: GoogleToolDef = {
     const attachmentId = textArg(call.args, "attachment");
     const path = optText(call.args, "path");
     const folder = optText(call.args, "drive_folder");
-    if (!path && !folder) throw new Error("say where it goes: `path` or `drive_folder`");
+    if (!path && !folder && !call.ctx.cwd && !call.deps.attachmentsDir) throw new Error("say where it goes: `path` or `drive_folder`");
     const client = call.deps.gmail(call.account.account_id);
     // Outside (Gmail): an attachment gets a new id each time the message is read, so the part is found by its place in
     // the tree (`part`, from google_gmail_read), then by that id, then as the message's only attachment.
@@ -215,7 +215,7 @@ const attachment: GoogleToolDef = {
     const name = optText(call.args, "name") ?? (part?.filename || (path ? basename(path) : "attachment"));
     const data = new Uint8Array(await client.attachment(messageId, attachmentId));
     const out: Record<string, unknown> = { name, size: data.byteLength, md5: md5(data) };
-    if (path) out.path = await writeInChat(call.ctx, path, data);
+    if (path || !folder) out.path = await writeAttachmentFile(call.ctx, data, name, { path, attachmentsDir: call.deps.attachmentsDir });
     if (folder) {
       accountFor(call.deps, call.ctx, call.account.address, "drive");
       out.drive_file = await uploadToDrive(call.auth, {

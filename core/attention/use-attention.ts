@@ -46,6 +46,7 @@ import type {
   OutsideMove,
   OutsideRead,
   OutsideWindowAsk,
+  PreparedOutsideFile,
   ReplyProposal,
   ReplyThen,
   Suggestion,
@@ -137,6 +138,10 @@ export interface HandoffSource {
 
 export interface OutsideSource {
   readOutside: (item: AttentionItem, ask?: OutsideWindowAsk) => Promise<OutsideRead | string>;
+  prepareOutsideAttachment?: (
+    item: AttentionItem,
+    input: { attachment_id: string; message_id?: string | null; part?: string | null; name?: string | null },
+  ) => Promise<PreparedOutsideFile | string>;
   replyOutside: (item: AttentionItem, text: string, then: ReplyThen, extra?: OutsideReplyExtra) => Promise<OutsideReplyResult>;
   composeOutside?: (item: AttentionItem) => Promise<MailCompose | string>;
   unsendOutside?: (item: AttentionItem, outboxId: string) => Promise<boolean>;
@@ -712,6 +717,7 @@ export function useAttention(opts: UseAttentionOptions) {
     handoffPropose: store.handoffPropose,
     handoff: handoffOutside,
     readOutside: store.readOutside,
+    prepareOutsideAttachment: store.prepareOutsideAttachment,
     composeOutside: store.composeOutside,
     unsendOutside: store.unsendOutside,
     settleUnsent: store.settleUnsent,

@@ -83,6 +83,16 @@ export function chatImageUrl(src: string): string {
   return token ? `${url}?t=${encodeURIComponent(token)}` : url;
 }
 
+export function outsideFileUrl(key: string, opts: { download?: boolean } = {}): string {
+  const token = injectedToken() ?? storedToken() ?? "";
+  const params = new URLSearchParams();
+  if (token) params.set("t", token);
+  if (opts.download) params.set("download", "1");
+  const query = params.toString();
+  const base = `${modBase()}/outside-files/${encodeURIComponent(key)}`;
+  return query ? `${base}?${query}` : base;
+}
+
 export function injectedToken(): string | null {
   return typeof window !== "undefined" ? (window.__LOKI__?.token ?? null) : null;
 }

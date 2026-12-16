@@ -1,6 +1,10 @@
+import { useContext } from "react";
 import type { MailFile, OutsideMessage } from "../../../core/frame-types.ts";
 import { headerPeople } from "../../../core/mail-header.ts";
 import { Chip } from "../components";
+import { chatImageUrl } from "./env";
+import { OpenOutsideAttachment } from "./outside-attachment-context";
+import { previewSize } from "./slack-thread";
 
 export const MAIL_INDENT = 36;
 
@@ -61,7 +65,8 @@ export function fileSize(bytes: number): string {
   return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
 }
 
-export function MailFiles({ files }: { files: readonly MailFile[] }) {
+export function MailFiles({ files, messageId }: { files: readonly MailFile[]; messageId?: string }) {
+  const openAttachment = useContext(OpenOutsideAttachment);
   const seen = new Map<string, number>();
   const keyed = files.map((f) => {
     const n = seen.get(f.name) ?? 0;
@@ -70,11 +75,50 @@ export function MailFiles({ files }: { files: readonly MailFile[] }) {
   });
   return (
     <div className="mt-2 flex flex-wrap gap-2">
-      {keyed.map(({ f, key }) => (
-        <Chip key={key} static title={`${f.name}, ${fileSize(f.size)}: open it from Gmail`}>
-          {f.name} <span style={{ color: "var(--loki-muted)" }}>{fileSize(f.size)}</span>
-        </Chip>
-      ))}
+      {keyed.map(({ f, key }) => {
+        const canOpen = Boolean(openAttachment && f.id);
+        const onOpen = () => {
+          if (!openAttachment || !f.id) return;
+          openAttachment({
+            attachment_id: f.id,
+            message_id: messageId ?? null,
+            part: f.part ?? null,
+            name: f.name,
+            mime_type: f.mime_type ?? null,
+            size: f.size,
+          });
+        };
+        if (f.preview && canOpen) {
+          return (
+            <figure key={key} className="m-0 flex max-w-full flex-col gap-0.5">
+              <button type="button" className="max-w-full cursor-pointer self-start border-0 bg-transparent p-0" title={`Open ${f.name}`} onClick={onOpen}>
+                <img
+                  src={chatImageUrl(f.preview.name)}
+                  alt={f.name}
+                  loading="lazy"
+                  className="block h-auto max-w-full rounded-lg border border-loki-border bg-loki-well"
+                  {...previewSize(f.preview)}
+                />
+              </button>
+              <figcaption className="text-xs text-loki-muted">
+                {f.name} · {fileSize(f.size)}
+              </figcaption>
+            </figure>
+          );
+        }
+        if (canOpen) {
+          return (
+            <Chip key={key} title={`Open ${f.name}, ${fileSize(f.size)}`} onClick={onOpen}>
+              {f.name} <span className="text-loki-muted">{fileSize(f.size)}</span>
+            </Chip>
+          );
+        }
+        return (
+          <Chip key={key} static title={`${f.name}, ${fileSize(f.size)}: open it from Gmail`}>
+            {f.name} <span style={{ color: "var(--loki-muted)" }}>{fileSize(f.size)}</span>
+          </Chip>
+        );
+      })}
     </div>
   );
 }

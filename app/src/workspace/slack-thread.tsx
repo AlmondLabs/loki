@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Fragment, useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type {
   EmojiChoice,
   OutsideMessage,
@@ -15,6 +15,7 @@ import { itemSlackRow } from "../item/outside-rows";
 import { dayLabel, dayPills } from "../shared/thread";
 import { scrollWithin } from "../shared/scroll-within";
 import { chatImageUrl, openExternal } from "./env";
+import { OpenOutsideAttachment } from "./outside-attachment-context";
 import { MAIL_LINK, LinkedText, openableHref } from "./mail-html";
 import { fileSize } from "./mail-thread";
 import type { ThreadControls } from "./outside-card";
@@ -153,7 +154,17 @@ export function previewSize(p: { width: number; height: number }): { width: numb
   return { width: Math.round(p.width * scale), height: Math.round(p.height * scale) };
 }
 
-function SlackPreview({ f, preview, where }: { f: SlackFile; preview: NonNullable<SlackFile["preview"]>; where: string }) {
+function SlackPreview({
+  f,
+  preview,
+  where,
+  onOpen,
+}: {
+  f: SlackFile;
+  preview: NonNullable<SlackFile["preview"]>;
+  where: string;
+  onOpen?: (() => void) | null;
+}) {
   const link = f.link;
   const picture = (
     <img
@@ -166,7 +177,11 @@ function SlackPreview({ f, preview, where }: { f: SlackFile; preview: NonNullabl
   );
   return (
     <figure className="m-0 flex max-w-full flex-col gap-0.5">
-      {link ? (
+      {onOpen ? (
+        <button type="button" className="max-w-full cursor-pointer self-start border-0 bg-transparent p-0" title={`Open ${f.name}`} onClick={onOpen}>
+          {picture}
+        </button>
+      ) : link ? (
         <button
           type="button"
           className="max-w-full cursor-pointer self-start border-0 bg-transparent p-0"
@@ -183,7 +198,8 @@ function SlackPreview({ f, preview, where }: { f: SlackFile; preview: NonNullabl
   );
 }
 
-export function SlackFiles({ files, where }: { files: readonly SlackFile[]; where: string }) {
+export function SlackFiles({ files, where, messageId }: { files: readonly SlackFile[]; where: string; messageId?: string }) {
+  const openAttachment = useContext(OpenOutsideAttachment);
   return (
     <div className="mt-1 flex flex-wrap gap-2">
       {keyed(files, () => 1).map(([key, f]) => {
@@ -193,13 +209,32 @@ export function SlackFiles({ files, where }: { files: readonly SlackFile[]; wher
               <span style={{ color: "var(--loki-muted)" }}>{f.gone === "deleted" ? "file deleted" : "file hidden by the workspace's plan"}</span>
             </Chip>
           );
-        if (f.preview) return <SlackPreview key={key} f={f} preview={f.preview} where={where} />;
+        const onOpen =
+          openAttachment && f.id
+            ? () =>
+                openAttachment({
+                  attachment_id: f.id ?? "",
+                  message_id: messageId ?? null,
+                  name: f.name,
+                  mime_type: f.mime_type ?? null,
+                  size: f.size,
+                  link: f.link,
+                })
+            : null;
+        if (f.preview) return <SlackPreview key={key} f={f} preview={f.preview} where={where} onOpen={onOpen} />;
         const facts = fileFacts(f);
         const words = (
           <>
             {f.name} {facts && <span style={{ color: "var(--loki-muted)" }}>{facts}</span>}
           </>
         );
+        if (onOpen) {
+          return (
+            <Chip key={key} title={`Open ${f.name}`} onClick={onOpen}>
+              {words}
+            </Chip>
+          );
+        }
         const link = f.link;
         if (!link)
           return (

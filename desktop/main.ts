@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
+import { copyFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -278,6 +279,11 @@ void app.whenReady().then(() => {
         showItemInFolder: (path) => shell.showItemInFolder(path),
         showOpenDialog: (win, options) => dialog.showOpenDialog(win, options),
         nativeTheme,
+        outsideFilesDir: join(lokiDir, "outside-files"),
+        openPath: (path) => shell.openPath(path),
+        showSaveDialog: (win, options) => dialog.showSaveDialog(win, options),
+        copyFile: (src, dest) => copyFile(src, dest),
+        isMac: mac,
       }),
     },
   });

@@ -5,6 +5,7 @@ import { Button, Chip, Meta, sentence } from "../components";
 import { Glyph } from "../shared/icons";
 import { ago } from "./catch-up-parts";
 import { LinkedText } from "./mail-html";
+import { SlackFiles } from "./slack-thread";
 
 const FOLD_AT = 6;
 
@@ -187,6 +188,12 @@ export function JiraTicket({ ticket, touch = false, children }: { ticket: JiraCa
         {also && <Quiet touch={touch}>{sentence(also)}</Quiet>}
       </div>
       <JiraDescription ticket={ticket} touch={touch} />
+      {ticket.attachments && ticket.attachments.length > 0 && (
+        <section className="flex min-w-0 flex-col gap-2">
+          <Heading touch={touch}>{`Attachments · ${String(ticket.attachments.length)}`}</Heading>
+          <SlackFiles files={ticket.attachments} where="Jira" />
+        </section>
+      )}
       <section className="flex min-w-0 flex-col gap-2">
         <Heading touch={touch}>{`Comments · ${String(ticket.comment_count)}`}</Heading>
         {children}

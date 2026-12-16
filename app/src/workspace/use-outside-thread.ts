@@ -8,6 +8,7 @@ import type {
   OutsideRead,
   OutsideWindow,
   OutsideWindowAsk,
+  PreparedOutsideFile,
 } from "../../../core/frame-types.ts";
 import type { AttentionItem } from "../../../core/attention/model.ts";
 import type { OutsideSource } from "../../../core/attention/use-attention.ts";
@@ -35,14 +36,15 @@ export interface ThreadControls {
 
 export type OutsideThreadSource = Pick<
   OutsideSource,
-  "readOutside" | "reactOutside" | "searchEmoji" | "searchPeople" | "pickPerson" | "sentReplies" | "settleUnsent"
+  "readOutside" | "prepareOutsideAttachment" | "reactOutside" | "searchEmoji" | "searchPeople" | "pickPerson" | "sentReplies" | "settleUnsent"
 >;
 
 export function threadSourceOf(chats: Partial<OutsideThreadSource>): OutsideThreadSource | null {
-  const { readOutside, reactOutside, searchEmoji, searchPeople, pickPerson, sentReplies, settleUnsent } = chats;
+  const { readOutside, prepareOutsideAttachment, reactOutside, searchEmoji, searchPeople, pickPerson, sentReplies, settleUnsent } = chats;
   if (!readOutside) return null;
   return {
     readOutside,
+    ...(prepareOutsideAttachment ? { prepareOutsideAttachment } : {}),
     ...(sentReplies ? { sentReplies } : {}),
     ...(reactOutside ? { reactOutside } : {}),
     ...(searchEmoji ? { searchEmoji } : {}),
@@ -63,6 +65,12 @@ export type ThreadState =
       opened?: string | null;
       link?: string | null;
       ticket?: JiraCardTicket | null;
+      prepareAttachment?: (input: {
+        attachment_id: string;
+        message_id?: string | null;
+        part?: string | null;
+        name?: string | null;
+      }) => Promise<PreparedOutsideFile | string>;
     }
   | { kind: "failed"; message: string };
 
@@ -385,7 +393,12 @@ export function useOutsideThread(
       ?.readOutside(item, { ...ask, ...ticketAsk(o, shown.ticket !== null), direction, from })
       .then((out) => setShown((now) => (now?.tag !== tag ? now : typeof out === "string" ? { ...now, busy: null } : withLoaded(now, out, w, direction))));
   };
-  return buildThreadState(shown, view, sent.standIns, o?.provider, reacting, threadTs, key, load, setOpened);
+  const prepareOutside = source?.prepareOutsideAttachment;
+  const prepareAttachment = prepareOutside
+    ? (input: { attachment_id: string; message_id?: string | null; part?: string | null; name?: string | null }) => prepareOutside(item, input)
+    : undefined;
+  const built = buildThreadState(shown, view, sent.standIns, o?.provider, reacting, threadTs, key, load, setOpened);
+  return built.kind === "read" && prepareAttachment ? { ...built, prepareAttachment } : built;
 }
 
 export function useMailCompose(item: AttentionItem | undefined, source: Pick<OutsideSource, "composeOutside"> | null): MailCompose | null {

@@ -640,7 +640,7 @@ describe("the user searches (plan 2026-11-14-1530, U2)", () => {
   });
 });
 
-const WRITES = /post|send|add|attach(?!ments)|create|update|edit|delete|remove|assign|transition|watch(?!ed)|set|put|move|mark/i;
+const WRITES = /post|send|add|attach(?!ment)|create|update|edit|delete|remove|assign|transition|watch(?!ed)|set|put|move|mark/i;
 
 const PRIVATE = ["now", "sprintField", "call", "request", "page", "rejected", "rateLimited", "hold"];
 
@@ -663,6 +663,7 @@ describe("the only things the client writes are the person's comment, its files 
     await c.issue("OPS-1");
     await c.ticketFacts("OPS-1");
     await c.attachments("OPS-1");
+    await c.downloadAttachment("10001");
     await c.thumbnail("10001");
     await c.searchUsers({ kind: "site" }, { query: "ada" });
     await c.searchUsers({ kind: "ticket", ticket: "OPS-1" }, { query: "ada" });
@@ -694,6 +695,7 @@ describe("the only things the client writes are the person's comment, its files 
             "issue",
             "ticketFacts",
             "attachments",
+            "downloadAttachment",
             "thumbnail",
             "searchUsers",
             "search",

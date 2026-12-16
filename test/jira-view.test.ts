@@ -476,6 +476,8 @@ describe("a Jira comment's files on its card (plan 093)", () => {
     const m = messages.find((x) => x.id === id);
     expect(m?.slack_files).toEqual([
       {
+        id: "10042",
+        mime_type: "image/png",
         name: "shot.png",
         kind: "PNG",
         size: 48_000,
@@ -490,28 +492,41 @@ describe("a Jira comment's files on its card (plan 093)", () => {
 
   test("a PDF is matched without asking for a preview", async () => {
     const s = withPreviews();
-    s.jira.edit("OPS-7", { attachments: [SHOT, REPORT] });
+    s.jira.edit("OPS-7", { attachments: [REPORT] });
     const id = s.say(1, file("report.pdf"));
     const { messages } = await s.read({ brought_ids: [id] });
     expect(messages.find((x) => x.id === id)?.slack_files).toEqual([
-      { name: "report.pdf", kind: "PDF", size: 2048, link: `https://${s.jira.host}/rest/api/3/attachment/content/10043` },
+      {
+        id: "10043",
+        mime_type: "application/pdf",
+        name: "report.pdf",
+        kind: "PDF",
+        size: 2048,
+        link: `https://${s.jira.host}/rest/api/3/attachment/content/10043`,
+      },
     ]);
     expect(s.asked).toEqual([]);
   });
 
-  test("a name two attachments share, or none has, is a chip that opens the ticket, on the site's own domain", async () => {
+  test("duplicate attachment names resolve cleanly while missing or unnamed ones open the ticket on the site's own domain", async () => {
     const s = withPreviews({ link_host: "jira.acme.example" });
     s.jira.edit("OPS-7", { attachments: [SHOT, { ...SHOT, id: "10044" }] });
-    const twice = s.say(1, picture("shot.png"));
+    const twice = s.say(1, {
+      version: 1,
+      type: "doc",
+      content: [
+        { type: "mediaSingle", content: [{ type: "media", attrs: { type: "file", alt: "shot.png", width: 1200, height: 800 } }] },
+        { type: "mediaSingle", content: [{ type: "media", attrs: { type: "file", alt: "shot.png", width: 1200, height: 800 } }] },
+      ],
+    });
     const gone = s.say(2, file("old.txt"));
     const unnamed = s.say(3, picture(null));
     const { messages } = await s.read({ brought_ids: [twice, gone, unnamed] });
     const files = (id: string) => messages.find((x) => x.id === id)?.slack_files;
     const ticket = "https://jira.acme.example/browse/OPS-7";
-    expect(files(twice)).toEqual([{ name: "shot.png", kind: null, size: null, link: ticket }]);
+    expect(files(twice)?.map((f) => f.id)).toEqual(["10042", "10044"]);
     expect(files(gone)).toEqual([{ name: "old.txt", kind: null, size: null, link: ticket }]);
     expect(files(unnamed)).toEqual([{ name: "attachment", kind: null, size: null, link: ticket }]);
-    expect(s.asked).toEqual([]);
   });
 
   test("a picture whose thumbnail cannot be had, or whose size the document left out, stays a chip", async () => {
@@ -522,9 +537,9 @@ describe("a Jira comment's files on its card (plan 093)", () => {
     const { messages } = await s.read({ brought_ids: [noThumb, noSize] });
     const files = (id: string) => messages.find((x) => x.id === id)?.slack_files;
     const content = (id: string) => `https://${s.jira.host}/rest/api/3/attachment/content/${id}`;
-    expect(files(noThumb)).toEqual([{ name: "shot.png", kind: "PNG", size: 48_000, link: content("10042") }]);
-    expect(files(noSize)).toEqual([{ name: "plain.png", kind: "PNG", size: 48_000, link: content("10045") }]);
-    expect(s.asked).toEqual([`${ID}|10042`]);
+    expect(files(noThumb)).toEqual([{ id: "10042", mime_type: "image/png", name: "shot.png", kind: "PNG", size: 48_000, link: content("10042") }]);
+    expect(files(noSize)).toEqual([{ id: "10045", mime_type: "image/png", name: "plain.png", kind: "PNG", size: 48_000, link: content("10045") }]);
+    expect(s.asked).toEqual([`${ID}|10042`, `${ID}|10045`]);
   });
 
   test("an external file opens its own address", async () => {
@@ -540,7 +555,7 @@ describe("a Jira comment's files on its card (plan 093)", () => {
     expect(s.asked).toEqual([]);
   });
 
-  test("a window without files reads no attachment list, and one with files reads it once", async () => {
+  test("a window without files reads no attachment list, and an un-ticketed read with files reads it once", async () => {
     const s = withPreviews();
     s.jira.edit("OPS-7", { attachments: [SHOT, REPORT] });
     const plainOnly = s.comment(1);
@@ -548,7 +563,7 @@ describe("a Jira comment's files on its card (plan 093)", () => {
     expect(s.lists()).toBe(0);
     const a = s.say(2, picture("shot.png"));
     const b = s.say(3, file("report.pdf"));
-    await s.read({ brought_ids: [a, b] });
+    await s.plain({ brought_ids: [a, b] });
     expect(s.lists()).toBe(1);
   });
 

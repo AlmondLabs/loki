@@ -38,8 +38,8 @@ function partOf(p: ItemPart, source: ItemSource, title: string): ReactNode {
         </div>
       );
     case "files":
-      return <SlackFiles files={p.files} where={source === "jira" ? "jira" : "Slack"} />;
+      return <SlackFiles files={p.files} messageId={p.messageId} where={source === "jira" ? "jira" : "Slack"} />;
     case "mail_files":
-      return <MailFiles files={p.files} />;
+      return <MailFiles files={p.files} messageId={p.messageId} />;
   }
 }

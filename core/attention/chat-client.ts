@@ -13,6 +13,7 @@ import type {
   OutsideRead,
   OutsideReplied,
   OutsideWindowAsk,
+  PreparedOutsideFile,
   ReplyMention,
   ReplyThen,
   SuggestionTarget,
@@ -217,6 +218,24 @@ export class FrameChatClient {
       ...(r.link ? { link: r.link } : {}),
       ...(r.ticket ? { ticket: r.ticket } : {}),
     }));
+
+  prepareOutsideAttachment = (
+    accountId: string,
+    threadId: string,
+    home: string | null,
+    input: { attachment_id: string; message_id?: string | null; part?: string | null; name?: string | null },
+  ): Promise<PreparedOutsideFile> =>
+    this.call(
+      "account_attachment_prepare",
+      {
+        ...this.thread(accountId, threadId, home),
+        attachment_id: input.attachment_id,
+        message_id: input.message_id ?? null,
+        part: input.part ?? null,
+        name: input.name ?? null,
+      },
+      30_000,
+    ).then((r) => r.file);
 
   replyOutside = (
     accountId: string,

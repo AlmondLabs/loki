@@ -384,6 +384,22 @@ export function fakeJira(opts: { now: () => Date; host?: string; email?: string;
       );
     const thumb = /^\/rest\/api\/3\/attachment\/thumbnail\/([^/]+)$/.exec(path);
     if (thumb && req.method === "GET") return thumbnail(decodeURIComponent(thumb[1]), q);
+    const attachmentMeta = /^\/rest\/api\/3\/attachment\/([^/]+)$/.exec(path);
+    if (attachmentMeta && req.method === "GET") {
+      const id = decodeURIComponent(attachmentMeta[1]);
+      const file = tickets.flatMap((t) => (t.hidden ? [] : t.attachments)).find((a) => a.id === id);
+      return file
+        ? json(200, { id: file.id, filename: file.filename, mimeType: file.mime_type, size: file.size })
+        : json(404, { errorMessages: ["The attachment does not exist."] });
+    }
+    const attachmentContent = /^\/rest\/api\/3\/attachment\/content\/([^/]+)$/.exec(path);
+    if (attachmentContent && req.method === "GET") {
+      const id = decodeURIComponent(attachmentContent[1]);
+      const file = tickets.flatMap((t) => (t.hidden ? [] : t.attachments)).find((a) => a.id === id);
+      return file
+        ? new Response(new Uint8Array(file.thumbnail ?? JIRA_THUMBNAIL_BYTES), { status: 200, headers: { "content-type": file.mime_type } })
+        : json(404, { errorMessages: ["The attachment does not exist."] });
+    }
     const issue = /^\/rest\/api\/3\/issue\/([^/]+)\/(comment|changelog)$/.exec(path);
     if (issue) {
       const ticket = find(decodeURIComponent(issue[1]));

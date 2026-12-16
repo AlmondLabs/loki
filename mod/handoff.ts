@@ -124,7 +124,7 @@ export class Handoff {
         agent_id: owner,
         conversation_id: conversationId,
         text: [
-          `Handed off from ${accountLabel(account)}, thread ${threadId}. Read newer messages with a script (google_gmail_read, slack_read or jira_read).`,
+          `Handed off from ${accountLabel(account)}, thread ${threadId}. Read newer messages with a script (google_gmail_read, slack_read or jira_read). Save attachments with google_gmail_attachment, slack_attachment or jira_attachment.`,
           fenceThread(messages),
         ].join("\n\n"),
         images: [],

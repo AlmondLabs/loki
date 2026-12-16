@@ -57,7 +57,8 @@ export function pageCsp(scriptHashes: string[]): string {
     "img-src 'self' data: blob: http://127.0.0.1:* https:",
     "font-src 'self' data:",
     "connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:* https: wss:",
-    "media-src 'self' blob: data:",
+    "media-src 'self' blob: data: http://127.0.0.1:*",
+    "frame-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'none'",
   ].join("; ");

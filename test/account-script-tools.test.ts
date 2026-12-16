@@ -172,16 +172,37 @@ async function fixture() {
 }
 
 describe("account script tools (plan 097, U2)", () => {
-  test("are script-only, read-only, and offered to an agent that owns an account of their kind", async () => {
+  test("are script-only, with readOnly matching reads vs attachment writes, and offered to an agent that owns an account of their kind", async () => {
     const f = await fixture();
-    expect([...f.tools.keys()]).toEqual(["slack_read", "slack_search", "slack_conversations", "jira_read", "jira_search", "jira_projects", "flow_list"]);
+    expect([...f.tools.keys()]).toEqual([
+      "slack_read",
+      "slack_search",
+      "slack_conversations",
+      "slack_attachment",
+      "jira_read",
+      "jira_search",
+      "jira_projects",
+      "jira_attachment",
+      "flow_list",
+    ]);
     for (const tool of f.tools.values()) {
       expect(isScriptOnly(tool), tool.name).toBe(true);
-      expect(tool.annotations?.readOnly, tool.name).toBe(true);
+      const isWrite = tool.name === "slack_attachment" || tool.name === "jira_attachment";
+      expect(tool.annotations?.readOnly, tool.name).toBe(!isWrite);
       expect(tool.annotations?.strangerText, tool.name).toBe(true);
     }
     const offered = (agentId: string) => [...f.tools.values()].filter((t) => t.forAgent?.(agentId)).map((t) => t.name);
-    expect(offered(WORK)).toEqual(["slack_read", "slack_search", "slack_conversations", "jira_read", "jira_search", "jira_projects", "flow_list"]);
+    expect(offered(WORK)).toEqual([
+      "slack_read",
+      "slack_search",
+      "slack_conversations",
+      "slack_attachment",
+      "jira_read",
+      "jira_search",
+      "jira_projects",
+      "jira_attachment",
+      "flow_list",
+    ]);
     expect(offered(HOME)).toEqual(["flow_list"]);
     expect(offered("agent-local-nobody")).toEqual([]);
   });

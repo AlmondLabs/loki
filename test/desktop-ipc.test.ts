@@ -1,4 +1,7 @@
-import { describe, expect, test } from "vitest";
+import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, test } from "vitest";
 import {
   EVENT_CHANNEL,
   handleInvokes,
@@ -9,8 +12,14 @@ import {
   type InvokeEvent,
   type InvokeHandler,
   type OpenDialogOptions,
+  type WindowDeps,
   type WindowLike,
 } from "../desktop/ipc.ts";
+
+const ipcTempDirs: string[] = [];
+afterAll(() => {
+  for (const d of ipcTempDirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
 
 interface Frame {
   origin: string;
@@ -111,7 +120,10 @@ describe("events from the shell to the page", () => {
   });
 });
 
-function fakeWindowShell(picked: { canceled: boolean; filePaths: string[] } = { canceled: false, filePaths: [] }) {
+function fakeWindowShell(
+  picked: { canceled: boolean; filePaths: string[] } = { canceled: false, filePaths: [] },
+  extra: Partial<WindowDeps<string, WindowLike>> = {},
+) {
   const done: string[] = [];
   let maximized = false;
   const win: WindowLike = {
@@ -128,6 +140,7 @@ function fakeWindowShell(picked: { canceled: boolean; filePaths: string[] } = { 
     },
     isMaximized: () => maximized,
     close: () => void done.push("close"),
+    previewFile: (path, displayName) => void done.push(`preview ${path} (${displayName ?? ""})`),
   };
   const opened: string[] = [];
   const revealed: string[] = [];
@@ -145,6 +158,7 @@ function fakeWindowShell(picked: { canceled: boolean; filePaths: string[] } = { 
       return Promise.resolve(picked);
     },
     nativeTheme,
+    ...extra,
   });
   const shell = registered(handlers);
   return { ...shell, done, opened, revealed, dialogs, nativeTheme };
@@ -214,5 +228,48 @@ describe("the window, links, files and the folder dialog", () => {
     const shell = fakeWindowShell({ canceled: false, filePaths: ["/a.md", "/b.md"] });
     expect(await shell.invoke("open_dialog", { multiple: true })).toEqual(["/a.md", "/b.md"]);
     expect(shell.dialogs).toEqual([{ properties: ["openFile", "multiSelections"] }]);
+  });
+
+  test("preview_file, open_file, and save_file are confined to outsideFilesDir and refuse escapes or symlinks", async () => {
+    const root = mkdtempSync(join(tmpdir(), "loki-ipc-outside-"));
+    const outside = mkdtempSync(join(tmpdir(), "loki-ipc-secret-"));
+    ipcTempDirs.push(root, outside);
+    const cacheEntry = join(root, "abcd");
+    mkdirSync(cacheEntry, { recursive: true });
+    const cachedFile = join(cacheEntry, "doc.pdf");
+    writeFileSync(cachedFile, "pdf");
+    const secretFile = join(outside, "secret.txt");
+    writeFileSync(secretFile, "topsecret");
+    const symlinkEscape = join(cacheEntry, "escape.txt");
+    symlinkSync(secretFile, symlinkEscape);
+
+    const openedPaths: string[] = [];
+    const copied: Array<{ src: string; dest: string }> = [];
+    const macShell = fakeWindowShell(undefined, {
+      outsideFilesDir: root,
+      isMac: true,
+      openPath: (p) => (openedPaths.push(p), Promise.resolve("")),
+      showSaveDialog: () => Promise.resolve({ canceled: false, filePath: join(outside, "saved.pdf") }),
+      copyFile: (src, dest) => (copied.push({ src, dest }), Promise.resolve()),
+    });
+
+    expect(await macShell.invoke("preview_file", { path: cachedFile, displayName: "doc.pdf" })).toEqual({ supported: true });
+    expect(macShell.done.some((d) => d.startsWith("preview ") && d.includes("doc.pdf"))).toBe(true);
+
+    await macShell.invoke("open_file", { path: cachedFile });
+    expect(openedPaths).toHaveLength(1);
+
+    expect(await macShell.invoke("save_file", { path: cachedFile, defaultName: "doc.pdf" })).toEqual({
+      saved: true,
+      path: join(outside, "saved.pdf"),
+    });
+    expect(copied).toHaveLength(1);
+
+    await expect(macShell.invoke("open_file", { path: join(cacheEntry, "..", "..", "etc", "passwd") })).rejects.toThrow();
+    await expect(macShell.invoke("preview_file", { path: secretFile })).rejects.toThrow("outside loki's attachment cache");
+    await expect(macShell.invoke("save_file", { path: symlinkEscape })).rejects.toThrow("outside loki's attachment cache");
+
+    const winShell = fakeWindowShell(undefined, { outsideFilesDir: root, isMac: false });
+    expect(await winShell.invoke("preview_file", { path: cachedFile })).toEqual({ supported: false });
   });
 });

@@ -121,6 +121,7 @@ describe("the frame table", () => {
         "account_emoji_search",
         "account_people_search",
         "account_thread_move",
+        "account_attachment_prepare",
         "reply_decide",
         "reply_people_find",
       ].sort(),

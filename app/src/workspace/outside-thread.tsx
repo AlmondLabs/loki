@@ -1,9 +1,11 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { OutsideFacts } from "../../../core/frame-types.ts";
 import { ItemMailThread, itemSlackRow } from "../item/outside-rows";
 import { Meta } from "../components";
 import { scrollWithin } from "../shared/scroll-within";
 import { JiraTicket } from "./jira-ticket";
+import { OpenOutsideAttachment, type OutsideAttachmentPick } from "./outside-attachment-context";
+import { OutsideAttachmentViewer, collectCardAttachments } from "./outside-attachment-viewer";
 import { SlackThread } from "./slack-thread";
 import type { ThreadState } from "./use-outside-thread";
 
@@ -41,6 +43,8 @@ export function OutsideThread({
   own?: readonly string[];
 }) {
   const end = useRef<HTMLDivElement>(null);
+  const [opened, setOpened] = useState<{ card: string; pick: OutsideAttachmentPick } | null>(null);
+  const card = `${facts.account_id}:${facts.thread_id}`;
   const newest = state.kind === "read" ? (state.messages.at(-1)?.id ?? "") : "";
   useEffect(() => {
     const el = end.current;
@@ -49,25 +53,52 @@ export function OutsideThread({
     if (box) scrollWithin(box, el, "end");
     else el.scrollIntoView({ block: "end" });
   }, [newest]);
+
+  const readMessages = state.kind === "read" ? state.messages : null;
+  const readTicket = state.kind === "read" ? (state.ticket ?? null) : null;
+  const allAttachments = useMemo(() => (readMessages ? collectCardAttachments(readMessages, readTicket) : []), [readMessages, readTicket]);
+
+  const prepare = state.kind === "read" ? state.prepareAttachment : undefined;
+  const openPick = prepare ? (pick: OutsideAttachmentPick) => setOpened({ card, pick }) : null;
+  const currentPick = opened?.card === card && prepare ? opened.pick : null;
+
+  const viewer =
+    currentPick && prepare ? (
+      <OutsideAttachmentViewer
+        provider={facts.provider}
+        pick={currentPick}
+        all={allAttachments}
+        prepare={prepare}
+        onSelect={(next) => setOpened({ card, pick: next })}
+        onClose={() => setOpened(null)}
+        touch={touch}
+      />
+    ) : null;
+
   if (facts.provider === "jira" && state.kind === "read" && state.ticket)
     return (
-      <JiraTicket ticket={state.ticket} touch={touch}>
-        <SlackRows facts={facts} state={state} stays touch={touch} />
-      </JiraTicket>
+      <OpenOutsideAttachment.Provider value={openPick}>
+        <JiraTicket ticket={state.ticket} touch={touch}>
+          <SlackRows facts={facts} state={state} stays touch={touch} />
+        </JiraTicket>
+        {viewer}
+      </OpenOutsideAttachment.Provider>
     );
   if (state.kind !== "read" || state.messages.length === 0) return <ThreadStandIn facts={facts} state={state} touch={touch} />;
   if (facts.provider === "gmail")
     return (
-      <>
+      <OpenOutsideAttachment.Provider value={openPick}>
         <ItemMailThread messages={state.messages} own={own} newest={facts.newest_message_id} {...(state.reacting ? { reacting: state.reacting } : {})} />
         <div ref={end} />
-      </>
+        {viewer}
+      </OpenOutsideAttachment.Provider>
     );
   return (
-    <>
+    <OpenOutsideAttachment.Provider value={openPick}>
       <SlackRows facts={facts} state={state} touch={touch} />
       {touch && <div ref={end} />}
-    </>
+      {viewer}
+    </OpenOutsideAttachment.Provider>
   );
 }
 

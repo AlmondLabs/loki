@@ -10,6 +10,7 @@
 
 import type { AccountStatus } from "../core/frame-types.ts";
 import { messageOf } from "../core/errors.ts";
+import { fetchHttpsWithRedirects, OUTSIDE_FILE_MAX_BYTES } from "./http-download.ts";
 import { list, num, rec, str, strOrNull } from "./json-file.ts";
 import { log } from "./log.ts";
 import type { SlackSession } from "./slack-session.ts";
@@ -45,6 +46,7 @@ export const SLACK_METHODS = [
   "emoji.list",
   "conversations.mark",
   "chat.postMessage",
+  "files.info",
   "files.getUploadURLExternal",
   "files.completeUploadExternal",
   "reactions.add",
@@ -504,6 +506,28 @@ export class SlackClient {
     if (!res.ok || !type.startsWith("image/")) return null;
     const data = Buffer.from(await res.arrayBuffer());
     return data.length <= PREVIEW_MAX_BYTES ? { data, type } : null;
+  }
+
+  async downloadFile(fileId: string, maxBytes = OUTSIDE_FILE_MAX_BYTES): Promise<{ data: Buffer; name: string; mimeType: string; size: number }> {
+    const r = await this.call("files.info", { file: fileId });
+    const file = rec(r.file);
+    const url = str(file.url_private_download) || str(file.url_private);
+    if (!url || !isFilesHost(url)) throw new SlackError("Slack did not give a downloadable file address", "download_url");
+    const size = num(file.size);
+    if (size > maxBytes) throw new Error(`file is larger than ${Math.round(maxBytes / (1024 * 1024))} MB`);
+    const session = this.current ?? (await this.readSession(false));
+    if (!session) return this.signedOut("the desktop app's session is gone or unreadable");
+    const got = await fetchHttpsWithRedirects({
+      url,
+      fetchFn: this.opts.fetch,
+      headersFor: (current) => (isFilesHost(current) ? filesHeaders(session) : {}),
+      timeoutMs: uploadTimeoutMs(size),
+      maxBytes,
+      label: "Slack file",
+    });
+    const name = str(file.name) || str(file.title) || "file";
+    const mimeType = str(file.mimetype) || got.contentType || "application/octet-stream";
+    return { data: got.data, name, mimeType, size: got.data.byteLength };
   }
 
   async searchMessages(
