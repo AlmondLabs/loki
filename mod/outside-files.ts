@@ -143,15 +143,20 @@ export class OutsideFiles {
     const mimeType = got.mimeType.split(";")[0].trim().toLowerCase() || "application/octet-stream";
     const entryDir = join(this.dir, key);
     const filePath = join(entryDir, fileName);
+    const nowMs = this.now();
     mkdirSync(entryDir, { recursive: true });
     writeFileAtomic(filePath, got.data, { pidTemp: true });
+    try {
+      const t = new Date(nowMs);
+      utimesSync(filePath, t, t);
+    } catch {}
     const meta: CachedMeta = {
       key,
       name: displayName,
       file_name: fileName,
       mime_type: mimeType,
       size: got.data.byteLength,
-      created_at: this.now(),
+      created_at: nowMs,
     };
     writeJsonAtomic(join(entryDir, "meta.json"), meta, { pidTemp: true });
     queueMicrotask(() => this.prune(key));
@@ -168,7 +173,7 @@ export class OutsideFiles {
     try {
       if (!existsSync(this.dir)) return;
       const now = this.now();
-      const entries: Array<{ key: string; path: string; size: number; atimeMs: number }> = [];
+      const entries: Array<{ key: string; path: string; size: number; atimeMs: number; createdAt: number }> = [];
       for (const name of readdirSync(this.dir)) {
         if (!OUTSIDE_FILE_KEY.test(name)) continue;
         if (name === keepKey || this.pending.has(name)) continue;
@@ -181,14 +186,14 @@ export class OutsideFiles {
         const filePath = join(entryDir, meta.file_name);
         try {
           const st = statSync(filePath);
-          entries.push({ key: name, path: entryDir, size: st.size, atimeMs: st.mtimeMs });
+          entries.push({ key: name, path: entryDir, size: st.size, atimeMs: st.mtimeMs, createdAt: meta.created_at });
         } catch {
           rmSync(entryDir, { recursive: true, force: true });
         }
       }
       let total = entries.reduce((sum, e) => sum + e.size, 0);
       if (total <= this.maxCacheBytes) return;
-      entries.sort((a, b) => a.atimeMs - b.atimeMs);
+      entries.sort((a, b) => a.atimeMs - b.atimeMs || a.createdAt - b.createdAt || a.key.localeCompare(b.key));
       for (const e of entries) {
         if (total <= this.maxCacheBytes) break;
         rmSync(e.path, { recursive: true, force: true });
