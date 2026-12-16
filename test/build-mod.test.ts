@@ -87,7 +87,7 @@ describe("sign-in flows in a bundle", () => {
         bundle: true,
         platform: "node",
         format: "esm",
-        target: "node22",
+        target: "node26",
         outfile,
         nodePaths: [join(import.meta.dirname, "..", "node_modules")],
         banner: { js: 'import { createRequire as __r } from "node:module"; const require = __r(import.meta.url);' },

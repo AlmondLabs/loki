@@ -242,7 +242,7 @@ jobs:
           filter: blob:none
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
-          node-version: 22
+          node-version: 26
       - id: scope
         run: node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/mac-scope.ts >> "$GITHUB_OUTPUT"
 

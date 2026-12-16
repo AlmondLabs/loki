@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react";
+import react, { reactCompilerPreset } from "@vitejs/plugin-react";
+import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
@@ -24,7 +25,7 @@ function compilerOptions() {
     ...base,
     logger: {
       logEvent(
-        filename: string,
+        filename: string | null,
         event: {
           kind: string;
           fnLoc?: { start?: { line: number } } | null;
@@ -35,9 +36,8 @@ function compilerOptions() {
         const d = event.detail;
         const reason = d?.reason ?? d?.options?.reason ?? "";
         const description = d?.description ?? d?.options?.description ?? "";
-        console.error(
-          `react-compiler skipped ${relative(here(".."), filename)}:${event.fnLoc?.start?.line ?? "?"} — ${reason}${description ? ` (${description})` : ""}`,
-        );
+        const where = filename ? relative(here(".."), filename) : "?";
+        console.error(`react-compiler skipped ${where}:${event.fnLoc?.start?.line ?? "?"} — ${reason}${description ? ` (${description})` : ""}`);
       },
     },
   };
@@ -49,17 +49,19 @@ export default defineConfig({
     outDir: here("dist"),
     emptyOutDir: true,
     reportCompressedSize: false,
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          if (/\/node_modules\/(?:react|react-dom|scheduler)\//.test(id)) return "react";
-          if (/\/node_modules\/(?:streamdown|remend|marked|remark-|rehype-|micromark|mdast-|unist-|hast-|vfile)/.test(id)) return "markdown";
-          if (id.includes("/node_modules/lucide-react/")) return "icons";
+        codeSplitting: {
+          groups: [
+            { name: "react", test: /[\\/]node_modules[\\/](?:react|react-dom|scheduler)[\\/]/ },
+            { name: "markdown", test: /[\\/]node_modules[\\/](?:streamdown|remend|marked|remark-|rehype-|micromark|mdast-|unist-|hast-|vfile)/ },
+            { name: "icons", test: /[\\/]node_modules[\\/]lucide-react[\\/]/ },
+          ],
         },
       },
     },
   },
-  plugins: [react({ babel: { plugins: [["babel-plugin-react-compiler", compilerOptions()]] } }), tailwindcss()],
+  plugins: [react(), babel({ presets: [reactCompilerPreset(compilerOptions())] }), tailwindcss()],
   clearScreen: false,
   define: { __LOKI_VERSION__: JSON.stringify(version), __LOKI_REPO__: JSON.stringify(repo) },
   resolve: {

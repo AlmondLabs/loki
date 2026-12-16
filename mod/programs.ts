@@ -1,4 +1,4 @@
-import { execFile, type ExecFileException, type ExecFileOptions } from "node:child_process";
+import { execFile, type ExecException, type ExecFileOptions } from "node:child_process";
 import { existsSync } from "node:fs";
 import { posix, win32 } from "node:path";
 
@@ -74,7 +74,7 @@ export function execProgram(
   bin: string,
   args: string[],
   options: ExecFileOptions,
-  callback: (err: ExecFileException | null, stdout: string, stderr: string) => void,
+  callback: (err: ExecException | null, stdout: string, stderr: string) => void,
 ): void {
   const c = commandFor(bin, args);
   execFile(c.file, c.args, { windowsHide: true, ...options, encoding: "utf8", ...(c.shell ? { shell: true } : {}) }, (err, stdout, stderr) =>

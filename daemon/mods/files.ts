@@ -37,7 +37,7 @@ export async function importMod(file: string, buildDir: string): Promise<LokiMod
       bundle: true,
       platform: "node",
       format: "esm",
-      target: "node22",
+      target: "node26",
       packages: "external",
       logLevel: "silent",
     });

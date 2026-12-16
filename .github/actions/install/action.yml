@@ -1,21 +1,21 @@
 name: install
-description: Node 22 to run loki, bun to install, and node_modules restored whole when the dependencies match a saved copy, else bun install.
+description: Node 26 to run loki, bun to install, and node_modules restored whole when the dependencies match a saved copy, else bun install.
 runs:
   using: composite
   steps:
     - shell: bash
       run: echo "INSTALL_STARTED=$(date +%s)" >> "$GITHUB_ENV"
-    # Outside (GitHub Actions): the hosted images already put Node 22 on the path, and setup-node spends 16s on Windows
+    # Outside (GitHub Actions): the hosted images may already put Node 26 on the path, and setup-node spends 16s on Windows
     # printing npm's and yarn's versions.
     - name: find Node's major version
       id: node
       shell: bash
       run: echo "major=$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo none)" >> "$GITHUB_OUTPUT"
-    - name: set up Node 22 where the image has none
-      if: steps.node.outputs.major != '22'
+    - name: set up Node 26 where the image has none
+      if: steps.node.outputs.major != '26'
       uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
       with:
-        node-version: 22
+        node-version: 26
     - name: set up the bun in package.json's packageManager
       uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       with:

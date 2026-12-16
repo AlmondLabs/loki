@@ -781,7 +781,7 @@ place, and the Mac's side of it is what shipped first.
    does not see on its short PATH: Homebrew's prefixes, Volta, bun, npm's global bin, `~/.local/bin`, nvm and fnm (on
    Linux `/usr/local/bin`, `/usr/bin` and Linuxbrew in Homebrew's place), and on Windows npm's global folder, the
    nodejs.org installer's folder, Volta, nvm-windows, fnm, scoop and bun. It takes the newest Node at or above
-   `NODE_MIN` (22.19, pi-durable's `engines`) with `npx` beside it. A Node under `~/.loki/runtime`, where a Tauri loki
+   `NODE_MIN` (26, `package.json`'s `engines`) with `npx` beside it. A Node under `~/.loki/runtime`, where a Tauri loki
    downloaded one, never counts, and a miss is never kept, so a Node installed while loki runs is found without a
    restart. The daemon inherits a PATH that starts with that Node's folder, so agents, MCP servers, background tasks
    and Claude Code's `npx` use the same Node.

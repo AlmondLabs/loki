@@ -109,14 +109,14 @@ describe("Welcome prepares the machine", () => {
   });
 
   test("covers AE1: no Node on the Mac shows Install Node and Check Again, and the button installs", () => {
-    const out = html(status({ needsNode: { found: null, at: null, needed: "22.19" }, error: "no Node 22.19 or newer" }));
-    expect(out).toContain("No Node 22.19 or newer was found");
+    const out = html(status({ needsNode: { found: null, at: null, needed: "26" }, error: "no Node 26 or newer" }));
+    expect(out).toContain("No Node 26 or newer was found");
     expect(out).toContain(">Install Node</button>");
     expect(out).toContain(">Check Again</button>");
     let installed = 0;
     const tree = NodeNeeded({
       os: "macos",
-      needs: { found: null, at: null, needed: "22.19" },
+      needs: { found: null, at: null, needed: "26" },
       busy: false,
       asked: false,
       problem: null,
@@ -131,7 +131,7 @@ describe("Welcome prepares the machine", () => {
     const out = renderToStaticMarkup(
       createElement(NodeNeeded, {
         os: "windows",
-        needs: { found: "20.11.1", at: "C:\\nodejs\\node.exe", needed: "22.19" },
+        needs: { found: "20.11.1", at: "C:\\nodejs\\node.exe", needed: "26" },
         busy: false,
         asked: false,
         problem: null,
@@ -139,7 +139,7 @@ describe("Welcome prepares the machine", () => {
         onCheck: () => {},
       }),
     );
-    expect(out).toContain("Node 20.11.1 at C:\\nodejs\\node.exe is older than 22.19.");
+    expect(out).toContain("Node 20.11.1 at C:\\nodejs\\node.exe is older than 26.");
     expect(out).toContain(">Install Node</button>");
   });
 
@@ -147,7 +147,7 @@ describe("Welcome prepares the machine", () => {
     const out = renderToStaticMarkup(
       createElement(NodeNeeded, {
         os: "linux",
-        needs: { found: null, at: null, needed: "22.19" },
+        needs: { found: null, at: null, needed: "26" },
         busy: false,
         asked: false,
         problem: null,
@@ -161,7 +161,7 @@ describe("Welcome prepares the machine", () => {
   });
 
   test("any other reason the daemon could not start: the reason, where the log is, and check again", () => {
-    const out = html(status({ node: "24.1.0", error: "daemon exited: EADDRINUSE" }));
+    const out = html(status({ node: "26.1.0", error: "daemon exited: EADDRINUSE" }));
     expect(out).toContain("EADDRINUSE");
     expect(out).toContain("~/.loki/logs/daemon.log");
     expect(out).toContain(">Check Again</button>");
@@ -180,7 +180,7 @@ describe("when Welcome shows", () => {
     expect(welcomeFor(status({ preparing: fetching({ done: 0, total: null }) }), down)).toBe("prepare");
     expect(welcomeFor(status({ toolsMissing: "macos" }), down)).toBe("prepare");
     expect(welcomeFor(status({ error: "could not download" }), down)).toBe("prepare");
-    expect(welcomeFor(status({ needsNode: { found: null, at: null, needed: "22.19" } }), down)).toBe("prepare");
+    expect(welcomeFor(status({ needsNode: { found: null, at: null, needed: "26" } }), down)).toBe("prepare");
   });
 
   test("before the start sequence has said anything, nothing shows: a returning launch with its runtime goes straight in", () => {
