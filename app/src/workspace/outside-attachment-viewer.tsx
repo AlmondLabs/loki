@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CheckIcon,
   ChevronLeftIcon,
@@ -139,7 +139,7 @@ export type PrepareAttachmentFn = (input: {
 interface LoadedPayload {
   prepared: PreparedOutsideFile;
   kind: OutsideViewerKind;
-  blobUrl: string | null;
+  pdfBytes: Blob | null;
   textContent: string | null;
   tooBigForText: boolean;
 }
@@ -194,11 +194,10 @@ function useOutsideAttachment(pick: OutsideAttachmentPick, prepare: PrepareAttac
 
   useEffect(() => {
     let cancelled = false;
-    let activeBlobUrl: string | null = null;
     const controller = new AbortController();
 
-    loadAttachmentData(pick, prepare, controller.signal).then(
-      (outcome) => {
+    void loadAttachmentData(pick, prepare, controller.signal)
+      .then((outcome) => {
         if (cancelled) return;
         if (outcome.kind === "error") {
           setState({ loading: false, error: outcome.message, payload: null });
@@ -208,33 +207,25 @@ function useOutsideAttachment(pick: OutsideAttachmentPick, prepare: PrepareAttac
           onClose();
           return;
         }
-        let blobUrl: string | null = null;
-        if (outcome.pdfBytes) {
-          const url = URL.createObjectURL(outcome.pdfBytes);
-          activeBlobUrl = url;
-          blobUrl = url;
-        }
         setState({
           loading: false,
           error: null,
           payload: {
             prepared: outcome.prepared,
             kind: outcome.viewerKind,
-            blobUrl,
+            pdfBytes: outcome.pdfBytes,
             textContent: outcome.textContent,
             tooBigForText: outcome.tooBigForText,
           },
         });
-      },
-      (err: unknown) => {
+      })
+      .catch((err: unknown) => {
         if (!cancelled) setState({ loading: false, error: messageOf(err), payload: null });
-      },
-    );
+      });
 
     return () => {
       cancelled = true;
       controller.abort();
-      if (activeBlobUrl) URL.revokeObjectURL(activeBlobUrl);
     };
   }, [pick, prepare, onClose]);
 
@@ -424,6 +415,42 @@ function ViewerActions({
   onMdMode: (next: MarkdownMode) => void;
   onError: (msg: string | null) => void;
 }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <ViewerFormatControls
+        kind={kind}
+        prepared={prepared}
+        textContent={textContent}
+        zoomed={zoomed}
+        mdMode={mdMode}
+        touch={touch}
+        onToggleZoom={onToggleZoom}
+        onMdMode={onMdMode}
+      />
+      <ViewerFileControls provider={provider} title={title} prepared={prepared} link={link} touch={touch} onError={onError} />
+    </div>
+  );
+}
+
+function ViewerFormatControls({
+  kind,
+  prepared,
+  textContent,
+  zoomed,
+  mdMode,
+  touch,
+  onToggleZoom,
+  onMdMode,
+}: {
+  kind: OutsideViewerKind;
+  prepared: PreparedOutsideFile | null;
+  textContent: string | null;
+  zoomed: boolean;
+  mdMode: MarkdownMode;
+  touch: boolean;
+  onToggleZoom: () => void;
+  onMdMode: (next: MarkdownMode) => void;
+}) {
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -431,11 +458,6 @@ function ViewerActions({
     return () => clearTimeout(t);
   }, [copied]);
 
-  const localPath = inDesktop ? (prepared?.local_path ?? null) : null;
-  const runDesktop = (task: Promise<unknown>) => {
-    onError(null);
-    void task.catch((err: unknown) => onError(messageOf(err)));
-  };
   const copyText = async () => {
     if (textContent === null) return;
     try {
@@ -444,19 +466,47 @@ function ViewerActions({
     } catch {}
   };
 
+  const showCopy = (kind === "markdown" || kind === "text") && textContent !== null;
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <>
       {kind === "image" && prepared && (
         <IconButton label={zoomed ? "Fit to Window" : "Actual Size"} size={touch ? 36 : 28} onClick={onToggleZoom}>
           {zoomed ? <ZoomOutIcon className="size-4" aria-hidden /> : <ZoomInIcon className="size-4" aria-hidden />}
         </IconButton>
       )}
       {kind === "markdown" && textContent !== null && <TabRow label="Markdown view" tabs={MARKDOWN_TABS} current={mdMode} onChange={onMdMode} />}
-      {(kind === "markdown" || kind === "text") && textContent !== null && (
+      {showCopy && (
         <IconButton label={copied ? "Copied" : "Copy"} size={touch ? 36 : 28} onClick={() => void copyText()}>
           {copied ? <CheckIcon className="size-4 text-loki-positive" aria-hidden /> : <CopyIcon className="size-4" aria-hidden />}
         </IconButton>
       )}
+    </>
+  );
+}
+
+function ViewerFileControls({
+  provider,
+  title,
+  prepared,
+  link,
+  touch,
+  onError,
+}: {
+  provider: AccountProvider;
+  title: string;
+  prepared: PreparedOutsideFile | null;
+  link?: string | null;
+  touch: boolean;
+  onError: (msg: string | null) => void;
+}) {
+  const localPath = inDesktop ? (prepared?.local_path ?? null) : null;
+  const runDesktop = (task: Promise<unknown>) => {
+    onError(null);
+    void task.catch((err: unknown) => onError(messageOf(err)));
+  };
+
+  return (
+    <>
       {localPath && platform === "macos" && (
         <Button size={touch ? "touch" : "sm"} onClick={() => runDesktop(previewFile(localPath, title))}>
           <EyeIcon className="size-3.5" aria-hidden />
@@ -490,7 +540,7 @@ function ViewerActions({
           {`Open in ${PROVIDER_LABEL[provider]}`}
         </Button>
       )}
-    </div>
+    </>
   );
 }
 
@@ -553,10 +603,10 @@ function AttachmentBody({
   onToggleZoom: () => void;
   touch: boolean;
 }) {
-  const { prepared, kind, blobUrl, textContent, tooBigForText } = payload;
+  const { prepared, kind, pdfBytes, textContent, tooBigForText } = payload;
   const url = outsideFileUrl(prepared.key);
   if (kind === "image") return <ImageBody name={prepared.name} url={url} zoomed={zoomed} onToggleZoom={onToggleZoom} />;
-  if (kind === "pdf") return <PdfBody name={prepared.name} url={url} blobUrl={blobUrl} touch={touch} />;
+  if (kind === "pdf") return <PdfBody name={prepared.name} url={url} pdfBytes={pdfBytes} touch={touch} />;
   if (kind === "markdown" || kind === "text") {
     return <TextBody size={prepared.size} isMarkdown={kind === "markdown"} mdMode={mdMode} textContent={textContent} tooBig={tooBigForText} />;
   }
@@ -598,7 +648,20 @@ function ImageBody({ name, url, zoomed, onToggleZoom }: { name: string; url: str
   );
 }
 
-function PdfBody({ name, url, blobUrl, touch }: { name: string; url: string; blobUrl: string | null; touch: boolean }) {
+function PdfBody({ name, url, pdfBytes, touch }: { name: string; url: string; pdfBytes: Blob | null; touch: boolean }) {
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+
+  useEffect(() => {
+    const iframe = iframeRef.current;
+    if (!iframe || !pdfBytes) return;
+    const blobUrl = URL.createObjectURL(pdfBytes);
+    iframe.src = blobUrl;
+    return () => {
+      iframe.removeAttribute("src");
+      URL.revokeObjectURL(blobUrl);
+    };
+  }, [pdfBytes]);
+
   return (
     <div className="flex h-full flex-col gap-3">
       {touch && (
@@ -609,8 +672,8 @@ function PdfBody({ name, url, blobUrl, touch }: { name: string; url: string; blo
           </a>
         </div>
       )}
-      {/* Chromium/Electron's built-in PDF viewer refuses to render inside a sandboxed iframe; blobUrl is forced to application/pdf and /outside-files serves default-src 'none'; sandbox. */}
-      {blobUrl && <iframe title={name} src={blobUrl} className="min-h-96 w-full flex-1 rounded-md border border-loki-border bg-loki-panel" />}
+      {/* Chromium/Electron's built-in PDF viewer refuses to render inside a sandboxed iframe; pdfBytes is forced to application/pdf and /outside-files serves default-src 'none'; sandbox. */}
+      {pdfBytes && <iframe ref={iframeRef} title={name} className="min-h-96 w-full flex-1 rounded-md border border-loki-border bg-loki-panel" />}
     </div>
   );
 }
