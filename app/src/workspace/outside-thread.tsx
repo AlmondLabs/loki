@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { OutsideFacts } from "../../../core/frame-types.ts";
 import { ItemMailThread, itemSlackRow } from "../item/outside-rows";
 import { Meta } from "../components";
@@ -62,43 +62,58 @@ export function OutsideThread({
   const openPick = prepare ? (pick: OutsideAttachmentPick) => setOpened({ card, pick }) : null;
   const currentPick = opened?.card === card && prepare ? opened.pick : null;
 
-  const viewer =
-    currentPick && prepare ? (
-      <OutsideAttachmentViewer
-        provider={facts.provider}
-        pick={currentPick}
-        all={allAttachments}
-        prepare={prepare}
-        onSelect={(next) => setOpened({ card, pick: next })}
-        onClose={() => setOpened(null)}
-        touch={touch}
-      />
-    ) : null;
-
-  if (facts.provider === "jira" && state.kind === "read" && state.ticket)
-    return (
-      <OpenOutsideAttachment.Provider value={openPick}>
-        <JiraTicket ticket={state.ticket} touch={touch}>
-          <SlackRows facts={facts} state={state} stays touch={touch} />
-        </JiraTicket>
-        {viewer}
-      </OpenOutsideAttachment.Provider>
-    );
-  if (state.kind !== "read" || state.messages.length === 0) return <ThreadStandIn facts={facts} state={state} touch={touch} />;
-  if (facts.provider === "gmail")
-    return (
-      <OpenOutsideAttachment.Provider value={openPick}>
-        <ItemMailThread messages={state.messages} own={own} newest={facts.newest_message_id} {...(state.reacting ? { reacting: state.reacting } : {})} />
-        <div ref={end} />
-        {viewer}
-      </OpenOutsideAttachment.Provider>
-    );
   return (
     <OpenOutsideAttachment.Provider value={openPick}>
+      <OutsideThreadBody facts={facts} state={state} touch={touch} own={own} end={end} />
+      {currentPick && prepare && (
+        <OutsideAttachmentViewer
+          provider={facts.provider}
+          pick={currentPick}
+          all={allAttachments}
+          prepare={prepare}
+          onSelect={(next) => setOpened({ card, pick: next })}
+          onClose={() => setOpened(null)}
+          touch={touch}
+        />
+      )}
+    </OpenOutsideAttachment.Provider>
+  );
+}
+
+function OutsideThreadBody({
+  facts,
+  state,
+  touch,
+  own,
+  end,
+}: {
+  facts: OutsideFacts;
+  state: ThreadState;
+  touch: boolean;
+  own: readonly string[];
+  end: RefObject<HTMLDivElement | null>;
+}) {
+  if (facts.provider === "jira" && state.kind === "read" && state.ticket) {
+    return (
+      <JiraTicket ticket={state.ticket} touch={touch}>
+        <SlackRows facts={facts} state={state} stays touch={touch} />
+      </JiraTicket>
+    );
+  }
+  if (state.kind !== "read" || state.messages.length === 0) return <ThreadStandIn facts={facts} state={state} touch={touch} />;
+  if (facts.provider === "gmail") {
+    return (
+      <>
+        <ItemMailThread messages={state.messages} own={own} newest={facts.newest_message_id} {...(state.reacting ? { reacting: state.reacting } : {})} />
+        <div ref={end} />
+      </>
+    );
+  }
+  return (
+    <>
       <SlackRows facts={facts} state={state} touch={touch} />
       {touch && <div ref={end} />}
-      {viewer}
-    </OpenOutsideAttachment.Provider>
+    </>
   );
 }
 
