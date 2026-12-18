@@ -29,6 +29,7 @@ import { join } from "node:path";
 import { attachWs, oauthCallbackRoute, startServer, tokenAuth, type LokiServer } from "./server.ts";
 import { Sockets } from "./sockets.ts";
 import { chatImageRoute } from "./chat-images.ts";
+import { OutsideFiles, outsideFileRoute } from "./outside-files.ts";
 import { OutsidePreviews, slackPreviews } from "./outside-previews.ts";
 import { ChannelMembers, SlackPeople } from "./slack-people.ts";
 import { createBridge } from "./bridge.ts";
@@ -256,6 +257,7 @@ export function activateLoki(api: ModApi, host: Host): () => void {
   const restingIn = (accountId: string) => (r: ThreadRecord) =>
     outsideResting(seen.restOf(keyOf(`account:${accountId}`, outsideCardId(r))) ?? undefined, r.newest_message_id, Date.now(), r.seeds);
   const previews = new OutsidePreviews({ dir: paths.chatImages });
+  const outsideFiles = new OutsideFiles({ dir: paths.outsideFiles });
   const wiring: AccountWiring = previewAccounts(process.env)
     ? previewWiring(threads)
     : {
@@ -355,6 +357,7 @@ export function activateLoki(api: ModApi, host: Host): () => void {
     threadText,
     cardView: wiring.cardView,
     clientFor: wiring.clientFor,
+    outsideFiles,
     ...(wiring.mailReactions ? { mailReactions: wiring.mailReactions } : {}),
   });
   const ledgerPath = join(paths.state, "flow-ledger.jsonl");
@@ -584,6 +587,7 @@ export function activateLoki(api: ModApi, host: Host): () => void {
         routes: [
           oauthCallbackRoute(MCP_OAUTH_CALLBACK, (params) => host.chat.mcpOauthCallback(params)),
           chatImageRoute({ prefix: "/chat-images/", dir: paths.chatImages, authorize: tokenAuth(token), denied: 403, fetchRemote: chatImageFromPeers }),
+          outsideFileRoute({ prefix: "/outside-files/", dir: paths.outsideFiles, authorize: tokenAuth(token), denied: 403 }),
         ],
         health: () => ({ tabs: sockets.tabs() }),
         googleSignIn: (params) => googleSignIn.finish(params),
@@ -613,6 +617,7 @@ export function activateLoki(api: ModApi, host: Host): () => void {
     profile: (agentId) => profilePath(agentId),
     uploads: paths.uploads,
     chatImages: { dir: paths.chatImages, fetchRemote: chatImageFromPeers },
+    outsideFiles: paths.outsideFiles,
     peers: macs.peers,
     health: () => ({ phones: lan.clientCount() }),
     onChange: (what, status) => {
@@ -709,15 +714,25 @@ export function activateLoki(api: ModApi, host: Host): () => void {
         }
       : undefined,
   });
+  const chatSubdir = (chatId: string) => chatId.replace(/[^A-Za-z0-9_.-]+/g, "_");
   toolDisposers.push(
-    ...registerAccountScriptTools(api, { accounts, threads, slack: slackClient, jira: jiraClient, people, slackPeople }),
+    ...registerAccountScriptTools(api, {
+      accounts,
+      threads,
+      slack: slackClient,
+      jira: jiraClient,
+      people,
+      slackPeople,
+      attachmentsDir: (chatId) => join(paths.outsideFiles, "chat", chatSubdir(chatId)),
+    }),
     ...registerReplyTools(api, { accounts, replies }),
     ...registerGoogleTools(api, {
       accounts,
       auth: googleAuth,
       gmail: gmailClient,
       heldElsewhere: (id) => macs.accountHeldBy(id),
-      resultsDir: (chatId) => join(lokiDir(), "tool-results", chatId.replace(/[^A-Za-z0-9_.-]+/g, "_")),
+      resultsDir: (chatId) => join(lokiDir(), "tool-results", chatSubdir(chatId)),
+      attachmentsDir: (chatId) => join(paths.outsideFiles, "chat", chatSubdir(chatId)),
     }),
   );
 

@@ -249,6 +249,18 @@ export interface OutsideMessage {
 export interface MailFile {
   name: string;
   size: number;
+  id?: string;
+  part?: string;
+  mime_type?: string;
+  preview?: { name: string; width: number; height: number };
+}
+
+export interface PreparedOutsideFile {
+  key: string;
+  name: string;
+  mime_type: string;
+  size: number;
+  local_path?: string;
 }
 
 export interface OutsideRead {
@@ -268,6 +280,7 @@ export interface JiraCardTicket {
   changed: JiraFieldChange[];
   also_changed: JiraOtherChange[];
   comment_count: number;
+  attachments?: SlackFile[];
 }
 
 export interface JiraCardFields {
@@ -347,6 +360,8 @@ export interface SlackFile {
   kind: string | null;
   size: number | null;
   link: string | null;
+  id?: string;
+  mime_type?: string;
   gone?: "deleted" | "hidden";
   preview?: { name: string; width: number; height: number };
 }

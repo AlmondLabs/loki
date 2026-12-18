@@ -9,6 +9,7 @@ import { DEFAULT_LAN_PORT } from "./paths.ts";
 import { attachWs, closeServer, listenWithRetry, profileRoute, sendJson, type Audience, type Authorize, type WsBridge, type WsHandlers } from "./server.ts";
 import { uploadRoute } from "./uploads.ts";
 import { chatImageRoute } from "./chat-images.ts";
+import { outsideFileRoute } from "./outside-files.ts";
 import { buildIdOf, createStaticApp, resolveAppDist, type StaticHandler } from "./static.ts";
 import type { Tailscale } from "./tailscale.ts";
 import type { Peers } from "./peers.ts";
@@ -31,6 +32,7 @@ export interface LanOptions {
   profile?: (agentId: string) => string | null;
   uploads?: string;
   chatImages?: { dir: string; fetchRemote: (name: string) => Promise<Buffer | null> };
+  outsideFiles?: string;
   appDist?: string | null;
   health?: () => object;
   onChange?: (what: LanChange, status: LanStatus) => void;
@@ -60,6 +62,7 @@ export class LanListener {
   private bonjourRefreshing = false;
   private cachedIfaces: { at: number; table: ReturnType<typeof networkInterfaces> } | null = null;
   private readonly chatRoute: ReturnType<typeof chatImageRoute> | null;
+  private readonly outsideFileRouteHandler: ReturnType<typeof outsideFileRoute> | null;
   private readonly peerChatRoute: ReturnType<typeof chatImageRoute> | null;
   private peersNeeded = false;
   private viaSetting: LanVia | undefined;
@@ -86,6 +89,9 @@ export class LanListener {
     this.tailscale = opts.tailscale ?? null;
     this.chatRoute = opts.chatImages
       ? chatImageRoute({ prefix: "/chat-images/", dir: opts.chatImages.dir, authorize: this.authorize, denied: 401, fetchRemote: opts.chatImages.fetchRemote })
+      : null;
+    this.outsideFileRouteHandler = opts.outsideFiles
+      ? outsideFileRoute({ prefix: "/outside-files/", dir: opts.outsideFiles, authorize: this.authorize, denied: 401 })
       : null;
     this.peerChatRoute =
       opts.chatImages && opts.peers
@@ -386,6 +392,7 @@ export class LanListener {
       }
       if (profileRoute(req, res, url, this.authorize, this.opts.profile, 401)) return;
       if (this.chatRoute?.(req, res, url)) return;
+      if (this.outsideFileRouteHandler?.(req, res, url)) return;
       if (
         this.opts.uploads &&
         uploadRoute(req, res, url, { authorize: this.authorize, dir: this.opts.uploads, denied: 401, guard: (r) => crossOrigin(r, this.allowedHosts()) })

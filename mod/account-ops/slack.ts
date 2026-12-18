@@ -42,14 +42,17 @@ export function slackThreadText(client: (accountId: string) => Pick<SlackClient,
     const messages = [...read].sort((a, b) => Number(a.ts) - Number(b.ts));
     const me = accountId.split(":").at(2) ?? "";
     const out: ThreadMessage[] = [];
-    for (const m of messages)
+    for (const m of messages) {
+      const words = await readSlackMessage(m, { person: name });
       out.push({
         sender: await senderOf(m, name),
         at: tsIso(m.ts),
-        text: (await readSlackMessage(m, { person: name })).text,
+        text: words.text,
         mine: me !== "" && m.user === me,
         id: m.ts,
+        ...(words.files.length ? { slack_files: words.files } : {}),
       });
+    }
     return out;
   };
 }

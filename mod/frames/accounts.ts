@@ -25,7 +25,8 @@ export interface AccountsDeps {
   accounts?: Pick<Accounts, "list" | "get" | "add" | "setSecret" | "setStatus" | "moveOwner" | "disconnect">;
   threads?: ThreadWrites;
   handoff?: Pick<Handoff, "propose" | "handOff">;
-  outside?: Pick<OutsideThreads, "read" | "reply" | "compose" | "unsend" | "resend" | "discardUnsent" | "react" | "searchEmoji" | "searchPeople">;
+  outside?: Pick<OutsideThreads, "read" | "reply" | "compose" | "unsend" | "resend" | "discardUnsent" | "react" | "searchEmoji" | "searchPeople"> &
+    Partial<Pick<OutsideThreads, "prepareAttachment">>;
   ledger?: Pick<FlowLedger, "record">;
   connect?: AccountConnectDeps;
   otherMacs?: () => MacAccountView[];
@@ -166,6 +167,19 @@ export function accountFrames(deps: AccountsDeps): FrameHandlers {
           ...(read.link ? { link: read.link } : {}),
           ...(read.ticket ? { ticket: read.ticket } : {}),
         };
+      }),
+    account_attachment_prepare: ({ account_id: accountId, thread_id: threadId, attachment_id: attachmentId, message_id: messageId, part, name }, ctx) =>
+      withOutside("reading attachments is not available in this mod", async (outside) => {
+        if (!outside.prepareAttachment) throw new Error("reading attachments is not available in this mod");
+        const prepared = await outside.prepareAttachment(accountId, threadId, {
+          attachment_id: attachmentId,
+          message_id: messageId,
+          part,
+          name,
+        });
+        const remote = Boolean(ctx.client.deviceId || ctx.client.peerId);
+        const file = remote ? { key: prepared.key, name: prepared.name, mime_type: prepared.mime_type, size: prepared.size } : prepared;
+        return { account_id: accountId, thread_id: threadId, file };
       }),
     account_thread_reply: ({ account_id: accountId, thread_id: threadId, text, then, mail, outbox_id: outboxId, thread_ts: threadTs, mentions }) =>
       withOutside("replying is not available in this mod", async (outside) => ({

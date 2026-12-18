@@ -7,6 +7,7 @@ import { accountIdOf, accountLabel, servicesOf, type Accounts, type AccountRecor
 import type { GmailClient } from "../gmail.ts";
 import { signInAgainFor, type GoogleAuth } from "../google-auth.ts";
 import { list, rec, str } from "../json-file.ts";
+import { safeFilename } from "../outside-files.ts";
 
 export { list, rec, str };
 
@@ -16,6 +17,7 @@ export interface GoogleToolDeps {
   gmail: (accountId: string) => GmailClient;
   heldElsewhere?: (accountId: string) => string | null;
   resultsDir: (chatId: string) => string;
+  attachmentsDir?: (chatId: string) => string;
   now?: () => Date;
 }
 
@@ -124,6 +126,22 @@ export function inChatFolder(ctx: Pick<ToolContext, "cwd">, path: string): strin
 export async function writeInChat(ctx: ToolContext, path: string, data: Uint8Array): Promise<string> {
   const full = inChatFolder(ctx, path);
   await mkdir(dirname(full), { recursive: true });
+  await writeFile(full, data);
+  return full;
+}
+
+export async function writeAttachmentFile(
+  ctx: ToolContext,
+  data: Uint8Array,
+  name: string,
+  opts: { path?: string; attachmentsDir?: (chatId: string) => string },
+): Promise<string> {
+  if (opts.path) return writeInChat(ctx, opts.path, data);
+  if (ctx.cwd) return writeInChat(ctx, safeFilename(name), data);
+  if (!opts.attachmentsDir) throw new Error("this chat has no folder to keep files in: set one for the chat first, or pass `path`");
+  const dir = opts.attachmentsDir(ctx.chatId);
+  const full = join(dir, safeFilename(name));
+  await mkdir(dir, { recursive: true });
   await writeFile(full, data);
   return full;
 }

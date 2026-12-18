@@ -1,3 +1,6 @@
+import { realpathSync } from "node:fs";
+import { isAbsolute, relative } from "node:path";
+
 export const INVOKE_CHANNEL = "loki:invoke";
 export const EVENT_CHANNEL = "loki:event";
 export const WINDOW_RESIZED_EVENT = "loki:window-resized";
@@ -70,10 +73,16 @@ export interface WindowLike {
   unmaximize(): void;
   isMaximized(): boolean;
   close(): void;
+  previewFile?: (path: string, displayName?: string) => void;
 }
 
 export interface OpenDialogOptions {
   properties: Array<"openFile" | "openDirectory" | "multiSelections">;
+  defaultPath?: string;
+  title?: string;
+}
+
+export interface SaveDialogOptions {
   defaultPath?: string;
   title?: string;
 }
@@ -84,6 +93,11 @@ export interface WindowDeps<Sender, Win extends WindowLike> {
   showItemInFolder: (path: string) => void;
   showOpenDialog: (window: Win, options: OpenDialogOptions) => Promise<{ canceled: boolean; filePaths: string[] }>;
   nativeTheme: { themeSource: "system" | "light" | "dark" };
+  outsideFilesDir?: string;
+  openPath?: (path: string) => Promise<string>;
+  showSaveDialog?: (window: Win, options: SaveDialogOptions) => Promise<{ canceled: boolean; filePath?: string }>;
+  copyFile?: (src: string, dest: string) => Promise<void>;
+  isMac?: boolean;
 }
 
 const OPENABLE = new Set(["http:", "https:", "mailto:", "tel:"]);
@@ -102,6 +116,23 @@ function stringArg(args: Record<string, unknown>, name: string): string {
 function optionalString(args: Record<string, unknown>, name: string): Record<string, string> {
   const value = args[name];
   return typeof value === "string" ? { [name]: value } : {};
+}
+
+export function confinedOutsideFile(root: string | undefined, target: string): string {
+  if (!root) throw new Error("attachment files are not configured");
+  let realRoot: string;
+  let realTarget: string;
+  try {
+    realRoot = realpathSync(root);
+    realTarget = realpathSync(target);
+  } catch {
+    throw new Error("that attachment file is no longer available");
+  }
+  const rel = relative(realRoot, realTarget);
+  if (!rel || rel.startsWith("..") || isAbsolute(rel)) {
+    throw new Error("cannot access a file outside loki's attachment cache");
+  }
+  return realTarget;
 }
 
 export function windowHandlers<Sender, Win extends WindowLike>(deps: WindowDeps<Sender, Win>): Record<string, InvokeHandler<Sender>> {
@@ -139,6 +170,29 @@ export function windowHandlers<Sender, Win extends WindowLike>(deps: WindowDeps<
       const { canceled, filePaths } = await deps.showOpenDialog(windowFor(sender), options);
       if (canceled || filePaths.length === 0) return null;
       return multiple ? filePaths : filePaths[0];
+    },
+    preview_file: (args, sender) => {
+      const safe = confinedOutsideFile(deps.outsideFilesDir, stringArg(args, "path"));
+      const win = windowFor(sender);
+      if (!deps.isMac || typeof win.previewFile !== "function") return { supported: false };
+      const displayName = typeof args.displayName === "string" && args.displayName.trim() ? args.displayName : undefined;
+      win.previewFile(safe, displayName);
+      return { supported: true };
+    },
+    open_file: async (args) => {
+      const safe = confinedOutsideFile(deps.outsideFilesDir, stringArg(args, "path"));
+      if (!deps.openPath) throw new Error("opening files is not available in this shell");
+      const err = await deps.openPath(safe);
+      if (err) throw new Error(err);
+    },
+    save_file: async (args, sender) => {
+      const safe = confinedOutsideFile(deps.outsideFilesDir, stringArg(args, "path"));
+      if (!deps.showSaveDialog || !deps.copyFile) throw new Error("saving files is not available in this shell");
+      const defaultPath = typeof args.defaultName === "string" && args.defaultName.trim() ? args.defaultName : undefined;
+      const { canceled, filePath } = await deps.showSaveDialog(windowFor(sender), { ...(defaultPath ? { defaultPath } : {}), title: "Save Attachment" });
+      if (canceled || !filePath) return { saved: false };
+      await deps.copyFile(safe, filePath);
+      return { saved: true, path: filePath };
     },
   };
 }

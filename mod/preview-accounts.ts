@@ -39,17 +39,17 @@ const refuse = (what: string) => () => Promise.reject(new Error(`the preview sen
 
 export function recordOnlyMail(): SendGmail {
   const none = refuse("mail");
-  return { getThread: none, sendAs: none, sendReply: none, attachment: none, listMessages: none };
+  return { getThread: none, getMessage: none, sendAs: none, sendReply: none, attachment: none, listMessages: none };
 }
 
 export function recordOnlySlack(): SendSlack {
   const none = refuse("Slack");
-  return { postReply: none, postWithFiles: none, react: none, emojiList: none, frequentEmoji: none, openDm: none };
+  return { postReply: none, postWithFiles: none, react: none, emojiList: none, frequentEmoji: none, openDm: none, downloadFile: none };
 }
 
 export function recordOnlyJira(): SendJira {
   const none = refuse("Jira");
-  return { postComment: none, attachFiles: none, createIssue: none };
+  return { postComment: none, attachFiles: none, createIssue: none, downloadAttachment: none };
 }
 
 export function recordThreadText(threads: Pick<AccountThreads, "get">): ThreadText {

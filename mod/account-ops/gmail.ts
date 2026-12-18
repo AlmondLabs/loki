@@ -34,6 +34,13 @@ interface PastedPicture {
   part: GmailMessagePart;
 }
 
+interface FileThumbnail {
+  message_id: string;
+  key: string;
+  attachment_id: string;
+  mime_type: string;
+}
+
 function shownCids(html: string): Set<string> {
   return new Set(
     [...html.matchAll(CID_SRC)].map((m) => {
@@ -61,24 +68,41 @@ function pastedPictures(messageId: string, html: string, root: GmailMessagePart 
   return out;
 }
 
-async function namedPictures(accountId: string, wanted: PastedPicture[], pictures: MailPictures): Promise<Map<PastedPicture, string>> {
-  const named = new Map<PastedPicture, string>();
-  const all = Promise.all(
-    wanted.map(async (p) => {
+async function namedPictures(
+  accountId: string,
+  wanted: PastedPicture[],
+  fileThumbs: FileThumbnail[],
+  pictures: MailPictures,
+): Promise<{ inline: Map<PastedPicture, string>; files: Map<string, string> }> {
+  const inline = new Map<PastedPicture, string>();
+  const files = new Map<string, string>();
+  const all = Promise.all([
+    ...wanted.map(async (p) => {
       const { attachmentId, data } = p.part.body;
       const read = async () => ({
         data: attachmentId ? await pictures.attachment(p.message_id, attachmentId) : Buffer.from(data ?? "", "base64url"),
         type: p.part.mimeType,
       });
       const name = await pictures.keep(`gmail:${accountId}:${p.message_id}:${p.content_id}`, read).catch(() => null);
-      if (name) named.set(p, name);
+      if (name) inline.set(p, name);
     }),
-  );
+    ...fileThumbs.map(async (f) => {
+      const read = async () => ({
+        data: await pictures.attachment(f.message_id, f.attachment_id),
+        type: f.mime_type,
+      });
+      const name = await pictures.keep(f.key, read).catch(() => null);
+      if (name) files.set(f.key, name);
+    }),
+  ]);
   await Promise.race([all, pictures.waited()]);
-  return new Map(named);
+  return { inline: new Map(inline), files: new Map(files) };
 }
 
 export type GmailThreadReads = Pick<GmailClient, "getThread"> & Partial<Pick<GmailClient, "sendAsAddresses">>;
+
+const MAIL_THUMB_MAX_BYTES = 5 * 1024 * 1024;
+const MAIL_THUMB_BOX = { width: 360, height: 240 };
 
 export async function gmailThread(
   client: GmailThreadReads,
@@ -94,29 +118,58 @@ export async function gmailThread(
   const folded = foldReactions(thread.messages, (m) => (reactions ? reactions.saw(m) : reactionOf(m)), ownAddresses);
   const read = folded.mails.map((m) => {
     const { text, html } = mailParts(m);
-    const kept = html !== null && html.length <= MAIL_HTML_MAX ? html : null;
-    return { m, text, html: kept, wanted: pictures && kept !== null ? pastedPictures(m.id, kept, m.payload) : [] };
+    const droppedForSize = html !== null && html.length > MAIL_HTML_MAX;
+    const kept = droppedForSize ? null : html;
+    const wanted = pictures && kept !== null ? pastedPictures(m.id, kept, m.payload) : [];
+    const attachments = mailAttachments(m);
+    const wantedInlineIds = new Set(wanted.map((p) => p.part.body.attachmentId).filter(Boolean));
+    const fileThumbs: FileThumbnail[] =
+      pictures && !droppedForSize
+        ? attachments
+            .filter(
+              (f) => !wantedInlineIds.has(f.attachmentId) && !f.contentId && f.mimeType.toLowerCase().startsWith("image/") && f.size <= MAIL_THUMB_MAX_BYTES,
+            )
+            .slice(0, 8)
+            .map((f) => ({
+              message_id: m.id,
+              key: `gmail:${accountId}:${m.id}:att:${f.partId || f.attachmentId}`,
+              attachment_id: f.attachmentId,
+              mime_type: f.mimeType,
+            }))
+        : [];
+    return { m, text, html: kept, wanted, attachments, fileThumbs };
   });
   const named = pictures
     ? await namedPictures(
         accountId,
         read.flatMap((r) => r.wanted),
+        read.flatMap((r) => r.fileThumbs),
         pictures,
       )
-    : new Map<PastedPicture, string>();
-  const messages = read.map(({ m, text, html, wanted }): ThreadMessage => {
+    : { inline: new Map<PastedPicture, string>(), files: new Map<string, string>() };
+  const messages = read.map(({ m, text, html, wanted, attachments }): ThreadMessage => {
     const from = mailHeader(m, "from");
     const at = Number(m.internalDate);
     const to = mailHeader(m, "to");
     const cc = mailHeader(m, "cc");
     const shown = wanted.flatMap((p) => {
-      const name = named.get(p);
+      const name = named.inline.get(p);
       return name ? [{ picture: p, name }] : [];
     });
     const shownAttachments = new Set(shown.map((s) => s.picture.part.body.attachmentId));
-    const files = mailAttachments(m)
+    const files = attachments
       .filter((f) => !shownAttachments.has(f.attachmentId))
-      .map((f) => ({ name: f.filename, size: f.size }));
+      .map((f) => {
+        const previewName = named.files.get(`gmail:${accountId}:${m.id}:att:${f.partId || f.attachmentId}`);
+        return {
+          name: f.filename,
+          size: f.size,
+          id: f.attachmentId,
+          ...(f.partId ? { part: f.partId } : {}),
+          ...(f.mimeType ? { mime_type: f.mimeType } : {}),
+          ...(previewName ? { preview: { name: previewName, ...MAIL_THUMB_BOX } } : {}),
+        };
+      });
     const inlineImages = Object.fromEntries(shown.map((s) => [s.picture.content_id, s.name]));
     const reacted = folded.of.get(m.id);
     return {
@@ -165,16 +218,68 @@ export function mailParts(m: GmailMessage): { text: string; html: string | null 
   return { text: plain ? tidyMail(decoded(plain)) : markup !== null ? htmlToText(markup) : tidyMail(m.snippet), html: markup };
 }
 
-export function mailAttachments(m: GmailMessage): Array<{ filename: string; mimeType: string; attachmentId: string; size: number }> {
-  const out: Array<{ filename: string; mimeType: string; attachmentId: string; size: number }> = [];
+export interface GmailAttachmentMeta {
+  filename: string;
+  mimeType: string;
+  attachmentId: string;
+  size: number;
+  partId?: string;
+  contentId?: string;
+}
+
+export function mailAttachments(m: GmailMessage): GmailAttachmentMeta[] {
+  const out: GmailAttachmentMeta[] = [];
   const walk = (part: GmailMessagePart | null) => {
     if (!part) return;
-    if (part.filename && part.body.attachmentId)
-      out.push({ filename: part.filename, mimeType: part.mimeType, attachmentId: part.body.attachmentId, size: part.body.size });
+    if (part.filename && part.body.attachmentId) {
+      const cid = contentIdOf(part);
+      out.push({
+        filename: part.filename,
+        mimeType: part.mimeType,
+        attachmentId: part.body.attachmentId,
+        size: part.body.size,
+        ...(part.partId ? { partId: part.partId } : {}),
+        ...(cid ? { contentId: cid } : {}),
+      });
+    }
     part.parts.forEach(walk);
   };
   walk(m.payload);
   return out;
+}
+
+export async function readGmailAttachment(
+  client: Pick<GmailClient, "getMessage" | "attachment">,
+  messageId: string,
+  attachmentId: string,
+  partId?: string | null,
+  fallbackName?: string | null,
+): Promise<{ data: Buffer; name: string; mimeType: string }> {
+  const message = await client.getMessage(messageId);
+  const files = mailAttachments(message);
+  const matched =
+    files.find((f) => partId && f.partId === partId) ?? files.find((f) => f.attachmentId === attachmentId) ?? (files.length === 1 ? files[0] : undefined);
+  const targetId = matched?.attachmentId ?? attachmentId;
+  let data: Buffer;
+  try {
+    data = await client.attachment(messageId, targetId);
+  } catch (err) {
+    if (err instanceof GoogleError && (err.status === 400 || err.status === 404) && targetId !== attachmentId) {
+      data = await client.attachment(messageId, attachmentId);
+    } else if (err instanceof GoogleError && (err.status === 400 || err.status === 404) && partId) {
+      const fresh = await client.getMessage(messageId);
+      const retry = mailAttachments(fresh).find((f) => f.partId === partId);
+      if (!retry) throw err;
+      data = await client.attachment(messageId, retry.attachmentId);
+    } else {
+      throw err;
+    }
+  }
+  return {
+    data,
+    name: matched?.filename || fallbackName?.trim() || "attachment",
+    mimeType: matched?.mimeType || "application/octet-stream",
+  };
 }
 
 function addressOf(from: string): string {

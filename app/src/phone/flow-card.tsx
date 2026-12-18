@@ -401,6 +401,7 @@ export function Stack({
                 chats.readOutside && chats.replyOutside
                   ? {
                       readOutside: chats.readOutside,
+                      prepareOutsideAttachment: chats.prepareOutsideAttachment,
                       replyOutside: chats.replyOutside,
                       composeOutside: chats.composeOutside,
                       unsendOutside: chats.unsendOutside,

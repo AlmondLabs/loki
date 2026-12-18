@@ -21,6 +21,7 @@ export const paths = {
   data: lokiDir(),
   uploads: process.env.LOKI_UPLOADS_DIR ?? join(lokiDir(), "uploads"),
   chatImages: join(lokiDir(), "chat-images"),
+  outsideFiles: join(lokiDir(), "outside-files"),
   state: stateDir,
   lan: join(stateDir, "lan.json"),
   devices: join(stateDir, "devices.json"),

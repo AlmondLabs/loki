@@ -40,6 +40,7 @@ import type {
   OutsideReplied,
   OutsideWindow,
   PeerSummary,
+  PreparedOutsideFile,
   RecentFolders,
   ReflectionState,
   RefreshOutcome,
@@ -186,6 +187,7 @@ export interface Replies {
   account_people: { account_id: string; people: SlackPerson[] };
   account_labels: { account_id: string; labels: AccountLabel[] };
   account_thread: { account_id: string; thread_id: string; messages: OutsideMessage[]; window?: OutsideWindow; link?: string; ticket?: JiraCardTicket };
+  account_attachment_prepared: { account_id: string; thread_id: string; file: PreparedOutsideFile };
   account_move_kept: { account_id: string; thread_id: string; kept: boolean };
   account_thread_handoff_proposal: HandoffProposal;
   account_thread_handed_off: { account_id: string; thread_id: string; agent_id: string; conversation_id: string };

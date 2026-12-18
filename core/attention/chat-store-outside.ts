@@ -10,6 +10,7 @@ import type {
   OutsideMove,
   OutsideRead,
   OutsideWindowAsk,
+  PreparedOutsideFile,
   ReplyThen,
   SlackPerson,
 } from "../frame-types.ts";
@@ -76,6 +77,15 @@ export function createOutsideActions(host: OutsideActionsHost) {
       const o = card.outside;
       if (!o) return "this card is not from an account";
       return host.attempt((c) => c.readOutside(o.account_id, o.thread_id, card.home ?? null, ask));
+    },
+
+    prepareOutsideAttachment: async (
+      card: Pick<ConversationInfo, "outside" | "home">,
+      input: { attachment_id: string; message_id?: string | null; part?: string | null; name?: string | null },
+    ): Promise<PreparedOutsideFile | string> => {
+      const o = card.outside;
+      if (!o) return "this card is not from an account";
+      return host.attempt((c) => c.prepareOutsideAttachment(o.account_id, o.thread_id, card.home ?? null, input));
     },
 
     replyOutside: async (

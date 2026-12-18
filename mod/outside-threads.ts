@@ -11,6 +11,7 @@ import type {
   OutsideReplied,
   OutsideWindow,
   OutsideWindowAsk,
+  PreparedOutsideFile,
   ReplyThen,
   SlackPerson,
 } from "../core/frame-types.ts";
@@ -18,8 +19,9 @@ import type { AccountRecord, Accounts } from "./accounts.ts";
 import type { AccountThreads, ThreadRecord } from "./account-threads.ts";
 import { OUTBOX_HEADER, type GmailAttachment, type GmailClient, type GmailMessage, type GmailSendAs } from "./gmail.ts";
 import { JiraError, type JiraClient } from "./jira.ts";
-import { mailAttachments, mailParts } from "./account-ops/gmail.ts";
+import { mailAttachments, mailParts, readGmailAttachment } from "./account-ops/gmail.ts";
 import type { ThreadMessage, ThreadText } from "./account-ops/thread.ts";
+import type { OutsideFiles } from "./outside-files.ts";
 import type { CardView } from "./slack-view.ts";
 import { log } from "./log.ts";
 import { escapeHtml, forwardSubject, fromHeader, mailBody, signatureText } from "./mail-compose.ts";
@@ -35,11 +37,12 @@ import { SlackError, type SlackClient } from "./slack.ts";
 import { reactionEmoji, searchEmoji } from "./slack-markup.ts";
 import type { SlackPeople } from "./slack-people.ts";
 
-export type SendGmail = Pick<GmailClient, "getThread" | "sendAs" | "sendReply" | "attachment" | "listMessages">;
+export type SendGmail = Pick<GmailClient, "getThread" | "sendAs" | "sendReply" | "attachment" | "listMessages"> & Partial<Pick<GmailClient, "getMessage">>;
 
-export type SendSlack = Pick<SlackClient, "postReply" | "postWithFiles" | "react" | "emojiList" | "frequentEmoji" | "openDm">;
+export type SendSlack = Pick<SlackClient, "postReply" | "postWithFiles" | "react" | "emojiList" | "frequentEmoji" | "openDm"> &
+  Partial<Pick<SlackClient, "downloadFile">>;
 
-export type SendJira = Pick<JiraClient, "postComment" | "attachFiles" | "createIssue">;
+export type SendJira = Pick<JiraClient, "postComment" | "attachFiles" | "createIssue"> & Partial<Pick<JiraClient, "downloadAttachment">>;
 
 export type SendClient = { provider: "gmail"; client: SendGmail } | { provider: "slack"; client: SendSlack } | { provider: "jira"; client: SendJira };
 
@@ -86,6 +89,7 @@ export interface OutsideThreadsOptions {
   slackPeople?: Pick<SlackPeople, "search">;
   people?: Pick<MailPeople, "top" | "saw">;
   mailReactions?: (accountId: string) => Pick<MailReactions, "of">;
+  outsideFiles?: Pick<OutsideFiles, "prepare">;
   zone?: string;
   now?: () => Date;
 }
@@ -370,6 +374,42 @@ export class OutsideThreads {
       ...(m.slack_files?.length ? { slack_files: m.slack_files } : {}),
     }));
     return { messages, window: read.window, ...(read.link ? { link: read.link } : {}), ...(read.ticket ? { ticket: read.ticket } : {}) };
+  }
+
+  async prepareAttachment(
+    accountId: string,
+    threadId: string,
+    input: { attachment_id: string; message_id?: string | null; part?: string | null; name?: string | null },
+  ): Promise<PreparedOutsideFile> {
+    if (!this.opts.outsideFiles) throw new Error("attachment caching is not available in this mod");
+    const account = this.need(accountId);
+    if (account.status !== "connected") throw new Error("that account is not connected now: connect it again in Preferences › Accounts");
+    const sender = this.opts.clientFor(account);
+    switch (sender.provider) {
+      case "gmail": {
+        if (!sender.client.getMessage) throw new Error("reading mail attachments is not supported by this Gmail client");
+        const getMessage = sender.client.getMessage.bind(sender.client);
+        const attachment = sender.client.attachment.bind(sender.client);
+        const messageId = input.message_id?.trim() ?? "";
+        if (!messageId) throw new Error("a mail attachment needs its message_id");
+        const cacheId = input.part ? `gmail:${accountId}:${messageId}:part:${input.part}` : `gmail:${accountId}:${messageId}:${input.attachment_id}`;
+        return this.opts.outsideFiles.prepare(cacheId, () =>
+          readGmailAttachment({ getMessage, attachment }, messageId, input.attachment_id, input.part, input.name),
+        );
+      }
+      case "slack": {
+        if (!sender.client.downloadFile) throw new Error("reading Slack files is not supported by this Slack client");
+        const downloadFile = sender.client.downloadFile.bind(sender.client);
+        const cacheId = `slack:${accountId}:${input.attachment_id}`;
+        return this.opts.outsideFiles.prepare(cacheId, () => downloadFile(input.attachment_id));
+      }
+      case "jira": {
+        if (!sender.client.downloadAttachment) throw new Error("reading Jira attachments is not supported by this Jira client");
+        const downloadAttachment = sender.client.downloadAttachment.bind(sender.client);
+        const cacheId = `jira:${accountId}:${threadId}:${input.attachment_id}`;
+        return this.opts.outsideFiles.prepare(cacheId, () => downloadAttachment(input.attachment_id));
+      }
+    }
   }
 
   async reply(

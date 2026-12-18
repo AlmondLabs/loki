@@ -1,6 +1,7 @@
 import { messageOf } from "../core/errors.ts";
 import type { AccountStatus } from "../core/frame-types.ts";
 import type { Accounts } from "./accounts.ts";
+import { fetchHttpsWithRedirects, OUTSIDE_FILE_MAX_BYTES } from "./http-download.ts";
 import { textToAdf } from "./jira-text.ts";
 import type { JiraHistoryItem } from "./jira-text.ts";
 import { list, num, rec, str, strOrNull } from "./json-file.ts";
@@ -49,7 +50,7 @@ const EVENT_PAGE = 50;
 const SEARCH_FIELDS = "summary,updated,assignee";
 const META_PAGE = 50;
 const MAX_META_PAGES = 20;
-const ISSUE_FIELDS = "summary,issuetype,project,status,assignee,reporter,priority,labels,description,created";
+const ISSUE_FIELDS = "summary,issuetype,project,status,assignee,reporter,priority,labels,description,created,attachment";
 /** The name a Jira site gives its sprint field, whose id differs from site to site. */
 const SPRINT_NAME = "Sprint";
 const ID_DIGITS = 12;
@@ -158,6 +159,7 @@ export interface JiraIssue {
   labels: string[];
   description: unknown;
   created: string;
+  attachments?: JiraAttachment[];
 }
 
 export interface JiraTicketFacts {
@@ -338,6 +340,7 @@ function sprintOf(v: unknown): string | null {
 function parseIssue(v: unknown, sprintField: string | null): JiraIssue {
   const r = rec(v);
   const fields = rec(r.fields);
+  const attachments = list(fields.attachment).flatMap(parseAttachment);
   return {
     id: str(r.id),
     key: str(r.key),
@@ -352,6 +355,7 @@ function parseIssue(v: unknown, sprintField: string | null): JiraIssue {
     labels: list(fields.labels).filter((l): l is string => typeof l === "string" && l !== ""),
     description: fields.description ?? null,
     created: jiraTime(str(fields.created)),
+    ...(attachments.length ? { attachments } : {}),
   };
 }
 
@@ -456,6 +460,25 @@ export class JiraClient {
   async attachments(ticket: string): Promise<JiraAttachment[]> {
     const r = await this.call("GET", `/rest/api/3/issue/${encodeURIComponent(ticket)}`, { fields: "attachment" });
     return list(rec(r.fields).attachment).flatMap(parseAttachment);
+  }
+
+  async downloadAttachment(id: string, maxBytes = OUTSIDE_FILE_MAX_BYTES): Promise<{ data: Buffer; name: string; mimeType: string; size: number }> {
+    const meta = await this.call("GET", `/rest/api/3/attachment/${encodeURIComponent(id)}`);
+    const name = str(meta.filename) || "attachment";
+    const mimeType = str(meta.mimeType) || "application/octet-stream";
+    const size = num(meta.size);
+    if (size > maxBytes) throw new Error(`attachment is larger than ${Math.round(maxBytes / (1024 * 1024))} MB`);
+    const secret = await this.opts.secret();
+    if (!secret) return this.rejected("the account keeps no token", 0);
+    const got = await fetchHttpsWithRedirects({
+      url: `https://${secret.site}/rest/api/3/attachment/content/${encodeURIComponent(id)}`,
+      fetchFn: this.opts.fetch,
+      headersFor: (_url, hop): Record<string, string> => (hop === 0 ? { authorization: basicAuth(secret) } : {}),
+      timeoutMs: jiraUploadTimeoutMs(size),
+      maxBytes,
+      label: "Jira attachment",
+    });
+    return { data: got.data, name, mimeType: mimeType || got.contentType || "application/octet-stream", size: got.data.byteLength };
   }
 
   async thumbnail(id: string): Promise<JiraThumbnail | null> {

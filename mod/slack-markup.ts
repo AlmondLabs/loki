@@ -305,11 +305,15 @@ export function slackFileParts(m: Pick<SlackMessage, "raw">): Array<{ file: Slac
       continue;
     }
     const link = text("permalink");
+    const id = text("id");
+    const mimeType = text("mimetype");
     const file: SlackFile = {
       name: text("title") ?? text("name") ?? "file",
       kind: text("pretty_type") ?? text("filetype")?.toUpperCase() ?? null,
       size: typeof o.size === "number" && o.size >= 0 ? o.size : null,
       link: link?.startsWith("https://") ? link : null,
+      ...(id ? { id } : {}),
+      ...(mimeType ? { mime_type: mimeType } : {}),
     };
     parts.push({ file, thumb: text("mimetype")?.startsWith("image/") ? thumbOf(o) : null });
   }

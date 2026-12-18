@@ -136,7 +136,7 @@ describe("pictures pasted into a mail", () => {
     const p = pictures(() => Promise.resolve(null));
     const got = await read(threadOf('<img src="cid:ii_abc">', [picture("ii_abc", { mimeType: "image/svg+xml" })]), p.pictures);
     expect(got.messages[0].inline_images).toBeUndefined();
-    expect(got.messages[0].files).toEqual([{ name: "image.png", size: 2048 }]);
+    expect(got.messages[0].files).toEqual([{ id: "att-ii_abc", mime_type: "image/svg+xml", name: "image.png", size: 2048 }]);
   });
 
   test("a cid: link written percent-encoded names the same picture", async () => {
@@ -149,7 +149,7 @@ describe("pictures pasted into a mail", () => {
     const p = pictures();
     const got = await read(threadOf("<p>No picture here.</p>", [picture("ii_abc")]), p.pictures);
     expect(p.asked).toEqual([]);
-    expect(got.messages[0].files).toEqual([{ name: "image.png", size: 2048 }]);
+    expect(got.messages[0].files).toEqual([{ id: "att-ii_abc", mime_type: "image/png", name: "image.png", size: 2048 }]);
   });
 
   test("a cid: link the card would not draw, after the body or inside a dropped element, leaves its picture a file", async () => {
@@ -158,8 +158,8 @@ describe("pictures pasted into a mail", () => {
     const got = await read(threadOf(html, [picture("ii_hidden"), picture("ii_after")]), p.pictures);
     expect(p.asked).toEqual([]);
     expect(got.messages[0].files).toEqual([
-      { name: "image.png", size: 2048 },
-      { name: "image.png", size: 2048 },
+      { id: "att-ii_hidden", mime_type: "image/png", name: "image.png", size: 2048 },
+      { id: "att-ii_after", mime_type: "image/png", name: "image.png", size: 2048 },
     ]);
   });
 
@@ -168,14 +168,14 @@ describe("pictures pasted into a mail", () => {
     const got = await read(threadOf(`<img src="cid:ii_abc">${"x".repeat(MAIL_HTML_MAX)}`, [picture("ii_abc")]), p.pictures);
     expect(p.asked).toEqual([]);
     expect(got.messages[0].html).toBeUndefined();
-    expect(got.messages[0].files).toEqual([{ name: "image.png", size: 2048 }]);
+    expect(got.messages[0].files).toEqual([{ id: "att-ii_abc", mime_type: "image/png", name: "image.png", size: 2048 }]);
   });
 
   test("only the PDF stays a file beside a pasted picture, and a forward still carries both", async () => {
     const p = pictures();
     const thread = threadOf('<img src="cid:ii_abc">', [picture("ii_abc"), pdf]);
     const got = await read(thread, p.pictures);
-    expect(got.messages[0].files).toEqual([{ name: "terms.pdf", size: 4096 }]);
+    expect(got.messages[0].files).toEqual([{ id: "att-pdf", mime_type: "application/pdf", name: "terms.pdf", size: 4096 }]);
     expect(mailAttachments(thread.messages[0]).map((f) => f.filename)).toEqual(["image.png", "terms.pdf"]);
   });
 
@@ -183,7 +183,7 @@ describe("pictures pasted into a mail", () => {
     const p = pictures((key) => (key.endsWith(":ii_bad") ? Promise.reject(new Error("refused")) : Promise.resolve(NAME)));
     const got = await read(threadOf('<img src="cid:ii_bad"><img src="cid:ii_abc">', [picture("ii_bad"), picture("ii_abc")]), p.pictures);
     expect(got.messages[0].inline_images).toEqual({ ii_abc: NAME });
-    expect(got.messages[0].files).toEqual([{ name: "image.png", size: 2048 }]);
+    expect(got.messages[0].files).toEqual([{ id: "att-ii_bad", mime_type: "image/png", name: "image.png", size: 2048 }]);
   });
 
   test("the read answers when the wait runs out, with a slow picture left as a file", async () => {
@@ -192,7 +192,7 @@ describe("pictures pasted into a mail", () => {
     p.endWait();
     const got = await reading;
     expect(got.messages[0].inline_images).toEqual({ ii_abc: NAME });
-    expect(got.messages[0].files).toEqual([{ name: "image.png", size: 2048 }]);
+    expect(got.messages[0].files).toEqual([{ id: "att-ii_slow", mime_type: "image/png", name: "image.png", size: 2048 }]);
   });
 
   test("a malformed cid: link beside a real picture does not stop the read", async () => {
@@ -237,7 +237,7 @@ describe("pictures pasted into a mail", () => {
     const thread = threadOf('<img src="cid:ii_abc">', [picture("ii_abc")]);
     const [m] = await gmailThreadText(() => ({ getThread: () => Promise.resolve(thread) }))("gmail:sam@acme.test", "t1");
     expect(m.inline_images).toBeUndefined();
-    expect(m.files).toEqual([{ name: "image.png", size: 2048 }]);
+    expect(m.files).toEqual([{ id: "att-ii_abc", mime_type: "image/png", name: "image.png", size: 2048 }]);
   });
 });
 

@@ -36,6 +36,9 @@ export interface DesktopCommands {
   open_url: { args: { url: string }; result: undefined };
   reveal_item: { args: { path: string }; result: undefined };
   open_dialog: { args: OpenDialogOptions; result: string | string[] | null };
+  preview_file: { args: { path: string; displayName?: string }; result: { supported: boolean } };
+  open_file: { args: { path: string }; result: undefined };
+  save_file: { args: { path: string; defaultName?: string }; result: { saved: boolean; path?: string } };
 }
 
 /** The shell's events, by name, and what each carries. */
@@ -118,4 +121,16 @@ export function revealItemInDir(path: string): Promise<void> {
 
 export function openDialog(options: OpenDialogOptions): Promise<string | string[] | null> {
   return invoke("open_dialog", options);
+}
+
+export function previewFile(path: string, displayName?: string): Promise<{ supported: boolean }> {
+  return invoke("preview_file", { path, ...(displayName ? { displayName } : {}) });
+}
+
+export function openLocalFile(path: string): Promise<void> {
+  return invoke("open_file", { path });
+}
+
+export function saveLocalFile(path: string, defaultName?: string): Promise<{ saved: boolean; path?: string }> {
+  return invoke("save_file", { path, ...(defaultName ? { defaultName } : {}) });
 }

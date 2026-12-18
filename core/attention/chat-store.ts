@@ -653,6 +653,7 @@ export class ChatStore {
   restoreOutside = this.outsideActions.restoreOutside;
   labelsOf = this.outsideActions.labelsOf;
   readOutside = this.outsideActions.readOutside;
+  prepareOutsideAttachment = this.outsideActions.prepareOutsideAttachment;
   replyOutside = this.outsideActions.replyOutside;
   composeOutside = this.outsideActions.composeOutside;
   reactOutside = this.outsideActions.reactOutside;

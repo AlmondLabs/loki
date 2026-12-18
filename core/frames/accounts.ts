@@ -111,6 +111,20 @@ export const accountsFrames = {
     PHONE,
     { ...BY_HOME, timeout_ms: 30_000 },
   ),
+  account_attachment_prepare: request(
+    "account_attachment_prepared",
+    withThread((m) => {
+      if (!checkNonEmpty(m.attachment_id)) return "attachment_id required";
+      return {
+        attachment_id: m.attachment_id,
+        message_id: checkNonEmpty(m.message_id) ? m.message_id : null,
+        part: checkNonEmpty(m.part) ? m.part : null,
+        name: checkNonEmpty(m.name) ? m.name : null,
+      };
+    }),
+    PHONE,
+    { ...BY_HOME, timeout_ms: 30_000 },
+  ),
   account_thread_reply: request(
     "account_thread_replied",
     (m: Raw) => {

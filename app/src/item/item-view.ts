@@ -46,8 +46,8 @@ export type ItemPart =
   | { kind: "blocks"; blocks: SlackBlock[] }
   | { kind: "html"; html: string; inline_images?: Record<string, string> }
   | { kind: "attachments"; attachments: SlackAttachment[] }
-  | { kind: "files"; files: SlackFile[] }
-  | { kind: "mail_files"; files: MailFile[] };
+  | { kind: "files"; messageId?: string; files: SlackFile[] }
+  | { kind: "mail_files"; messageId?: string; files: MailFile[] };
 
 export type ItemEntry =
   | {
@@ -183,8 +183,8 @@ function partsOf(m: OutsideMessage): ItemPart[] {
   else if (m.body?.length) parts.push({ kind: "blocks", blocks: m.body });
   else if (m.text) parts.push({ kind: "text", text: m.text });
   if (m.attachments?.length) parts.push({ kind: "attachments", attachments: m.attachments });
-  if (m.slack_files?.length) parts.push({ kind: "files", files: m.slack_files });
-  if (m.files?.length) parts.push({ kind: "mail_files", files: m.files });
+  if (m.slack_files?.length) parts.push({ kind: "files", messageId: m.id, files: m.slack_files });
+  if (m.files?.length) parts.push({ kind: "mail_files", messageId: m.id, files: m.files });
   return parts;
 }
 

@@ -1491,15 +1491,29 @@ ticket in your browser. Under the header, in order:
    Rank, Story points · Ada Lovelace · 2h").
 3. **Description**, as plain text, folded after six lines with **show more**; an edit to it is marked new under its
    heading ("edited · Ada Lovelace · 1h").
-4. **Comments** with their count, oldest first: Slack's red **New** line sits before the first comment you have not
+4. **Attachments**, when the ticket has attached files, shown as clickable chips and image previews under Description.
+5. **Comments** with their count, oldest first: Slack's red **New** line sits before the first comment you have not
    read, **load earlier** brings older ones, and the comment box comes last. Field changes are not lines here. On the
    Mac the comments look like a Slack card's messages: each author's Jira picture and name over a run of their
    comments, the time beside the name and Slack's day pills, Jira's formatting (bold, lists, quotes, code, links by
    their words), mentions as pills, and a comment that mentions you on Slack's mention wash; there are no reactions.
    A comment's **files** show under it as chips with their kind and size, and a picture as itself, as on a Slack card;
-   press one to open it on your Jira site, where your own Jira sign-in reaches it. The Mac that holds the account fetches
-   a picture's small copy once and keeps it with your chats' pictures. A file loki cannot match to one of the ticket's
-   attachments by its name opens the ticket instead. On the phone, and in a hand-off, a file reads as `file: <name>`.
+   press one to open it inside loki (or open the ticket when an older attachment name cannot be matched). The Mac that
+   holds the account fetches a picture's small copy once and keeps it with your chats' pictures. On a hand-off,
+   attachments are listed with their ids so the agent can fetch them.
+
+**Viewing and saving attachments in Flow.** Mail, Slack and Jira attachments open inside loki on both the Mac and the
+phone instead of bouncing you to a browser tab. When you click or tap one, the account's Mac fetches the bytes on
+demand (up to 25 MB per file) and caches them under `~/.loki/outside-files/` (capped at 200 MB / 7 days):
+
+- **Images** open in a lightbox with **Actual Size** / **Fit to Window** zoom and **Previous** / **Next** navigation
+  (or `←` / `→` keys) across the card's attachments.
+- **PDFs** render inline in a slide-over sheet (with an **Open PDF** link on the phone).
+- **Markdown, text, CSV and code** open inline (up to 2 MB, with **Preview** / **Source** tabs for Markdown and **Copy**).
+- **Audio and video** play inline in the viewer sheet.
+- **Other files** (Office documents, archives and binaries) open in **macOS Quick Look** directly on the Mac, or show a
+  file sheet with **Open in App**, **Save As** / **Download**, and **Open in Gmail / Slack / Jira** when a web link is
+  available. Active content such as HTML or SVG never runs script on loki's origin.
 
 The phone shows the same parts in the same order, in sentence case and with no tag, as no card there has one. When the
 Jira site lives on a paired Mac still on an older loki, or an app on an older loki shows a card from this Mac, the card
@@ -1549,8 +1563,12 @@ while the account is disconnected.
 
 **What the owner can do.** In any of its chats, the owning agent reads its accounts with scripts (see Scripts):
 `flow_list` (the threads waiting in Flow for each account, with no message text; a Jira ticket with its key),
-`slack_read` (a DM or a thread), `jira_read` (a ticket by its key or id, with its comments and changes), and for a
-Google account the `google_*` tools (Gmail search and read among them; Slack and Jira cannot be searched yet). Its
+`slack_read` (a DM or a thread, with attachment metadata), `slack_attachment` (save a Slack file to disk),
+`jira_read` (a ticket by its key or id, with its comments, changes and attachments), `jira_attachment` (save a Jira
+attachment to disk), and for a Google account the `google_*` tools (`google_gmail_search`, `google_gmail_read`, and
+`google_gmail_attachment`; Slack and Jira cannot be searched yet). When `path` is omitted on a freshly handed-off chat
+with no folder set yet, the attachment tools save into a managed folder under `~/.loki/outside-files/chat/` so the
+agent can read the file at once. Its
 prompt lists its accounts. No other agent has these, and each call checks the account is still the caller's, so a
 chat with a different agent cannot read or draft there even if you ask it to. Until plan 097 (November 2026) these
 reads were three tools of their own, `account_list`, `account_read` and `account_search`; old chats show those calls as

@@ -33,20 +33,51 @@ async function fileOf(
   attachments: readonly JiraAttachment[],
   places: { site: string | null; ticket: string | null },
   preview: (attachmentId: string) => Promise<string | null>,
+  consumed?: Set<string>,
 ): Promise<SlackFile> {
   if (ref.type === "external" && ref.url) return { name: ref.name ?? ref.url, kind: null, size: null, link: ref.url };
   const named = ref.name ? attachments.filter((a) => a.filename === ref.name) : [];
-  const a = named.length === 1 ? named[0] : null;
+  const a = (consumed ? named.find((candidate) => !consumed.has(candidate.id)) : named[0]) ?? (named.length === 1 ? named[0] : null);
   if (!a || !places.site) return { name: ref.name ?? "attachment", kind: null, size: null, link: places.ticket };
+  consumed?.add(a.id);
   const file: SlackFile = {
     name: a.filename,
     kind: kindOf(a.filename),
     size: a.size || null,
     link: `https://${places.site}/rest/api/3/attachment/content/${encodeURIComponent(a.id)}`,
+    id: a.id,
+    ...(a.mime_type ? { mime_type: a.mime_type } : {}),
   };
   if (!a.mime_type.startsWith("image/") || ref.width === null || ref.height === null) return file;
   const name = await preview(a.id);
   return name ? { ...file, preview: { name, width: ref.width, height: ref.height } } : file;
+}
+
+const JIRA_THUMB_BOX = { width: 360, height: 240 };
+
+async function ticketFilesOf(
+  attachments: readonly JiraAttachment[],
+  site: string | null,
+  preview: (attachmentId: string) => Promise<string | null>,
+): Promise<SlackFile[]> {
+  if (!attachments.length) return [];
+  let thumbsLeft = 8;
+  return Promise.all(
+    attachments.map(async (a): Promise<SlackFile> => {
+      const file: SlackFile = {
+        name: a.filename,
+        kind: kindOf(a.filename),
+        size: a.size || null,
+        link: site ? `https://${site}/rest/api/3/attachment/content/${encodeURIComponent(a.id)}` : null,
+        id: a.id,
+        ...(a.mime_type ? { mime_type: a.mime_type } : {}),
+      };
+      if (!a.mime_type.startsWith("image/") || thumbsLeft <= 0) return file;
+      thumbsLeft -= 1;
+      const name = await preview(a.id);
+      return name ? { ...file, preview: { name, ...JIRA_THUMB_BOX } } : file;
+    }),
+  );
 }
 
 function unreadAttachments(err: unknown): JiraAttachment[] {
@@ -120,6 +151,14 @@ function ticketMessage(issue: JiraIssue): ThreadMessage {
     ["labels", issue.labels.length ? issue.labels.join(", ") : null],
   ];
   const description = adfText(issue.description).lines;
+  const slackFiles: SlackFile[] = (issue.attachments ?? []).map((a) => ({
+    name: a.filename,
+    kind: kindOf(a.filename),
+    size: a.size || null,
+    link: null,
+    id: a.id,
+    ...(a.mime_type ? { mime_type: a.mime_type } : {}),
+  }));
   return {
     sender: issue.reporter ?? "someone",
     at: issue.created,
@@ -128,6 +167,7 @@ function ticketMessage(issue: JiraIssue): ThreadMessage {
       ...fields.flatMap(([name, value]) => (value ? [`${name}: ${value}`] : [])),
       ...(description.length ? ["", "description:", ...description] : []),
     ].join("\n"),
+    ...(slackFiles.length ? { slack_files: slackFiles } : {}),
   };
 }
 
@@ -175,21 +215,50 @@ export function jiraCardView(
     const ticketUrl = kept && facts.place ? jiraTicketUrl(kept, facts.place) : null;
     const link = ticketUrl ? { link: ticketUrl } : {};
     const refs = new Map(shown.map((e) => [e.id, e.kind === "comment" ? adfFiles(e.body) : []]));
-    const attachments = [...refs.values()].some((r) => r.length) ? await c.attachments(threadId).catch(unreadAttachments) : [];
+    const attachments = ticket?.attachments?.length
+      ? ticket.attachments
+      : [...refs.values()].some((r) => r.length)
+        ? await c.attachments(threadId).catch(unreadAttachments)
+        : [];
+    const previewCache = new Map<string, Promise<string | null>>();
+    const cachedPreview = (id: string) => {
+      let pending = previewCache.get(id);
+      if (!pending) {
+        pending = preview(accountId, id);
+        previewCache.set(id, pending);
+      }
+      return pending;
+    };
     const places = { site: kept?.site ?? null, ticket: ticketUrl };
     const messages = await Promise.all(
       shown.map(async (e) => {
         const files = refs.get(e.id) ?? [];
         if (!files.length) return draw(e);
-        const slackFiles = await Promise.all(files.map((ref) => fileOf(ref, attachments, places, (id) => preview(accountId, id))));
+        const consumed = new Set<string>();
+        const slackFiles = await Promise.all(files.map((ref) => fileOf(ref, attachments, places, cachedPreview, consumed)));
         return { ...draw(e), slack_files: slackFiles };
       }),
     );
+    const ticketAttachments = ticket ? await ticketFilesOf(attachments, kept?.site ?? null, cachedPreview) : [];
+    const cardTicket: JiraCardTicket | undefined = ticket
+      ? {
+          key: ticket.key,
+          summary: ticket.summary,
+          type: ticket.type,
+          project: ticket.project,
+          fields: ticket.fields,
+          description: ticket.description,
+          changed: ticket.changed,
+          also_changed: ticket.also_changed,
+          comment_count: read.total,
+          ...(ticketAttachments.length ? { attachments: ticketAttachments } : {}),
+        }
+      : undefined;
     return {
       messages,
       window: { view: "channel", thread_ts: null, more_before: moreBefore, more_after: false },
       ...link,
-      ...(ticket ? { ticket: { ...ticket, comment_count: read.total } } : {}),
+      ...(cardTicket ? { ticket: cardTicket } : {}),
     };
   };
 }
@@ -233,7 +302,7 @@ async function ticketOf(
   mark: string | null,
   broughtIds: readonly string[],
   isNew: (e: JiraEvent) => boolean,
-): Promise<Omit<JiraCardTicket, "comment_count">> {
+): Promise<Omit<JiraCardTicket, "comment_count" | "attachments"> & { attachments?: JiraAttachment[] }> {
   const firstBrought = [...broughtIds].sort().at(0) ?? null;
   const since = (e: JiraEvent) => (mark !== null ? e.id > mark : firstBrought !== null && e.id >= firstBrought);
   const [issue, history] = await Promise.all([
@@ -269,5 +338,6 @@ async function ticketOf(
     description: adfText(issue.description).lines,
     changed: changes.filter((c) => SHOWN.has(c.field)).map((c) => (c.field === "description" ? { ...c, from: null, to: null } : c)),
     also_changed: changes.filter((c) => !SHOWN.has(c.field)).map(({ field, by, at }) => ({ field, by, at })),
+    ...(issue.attachments?.length ? { attachments: issue.attachments } : {}),
   };
 }
