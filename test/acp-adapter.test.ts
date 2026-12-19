@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { adapterFor, mcpServerFromTool, normalizeCapabilities, normalizeMcpToolName } from "../daemon/acp/adapter.ts";
+import { adapterFor, mcpServerFromTool, normalizeCapabilities, normalizeMcpToolName, normalizeOpenCodeMcpToolName } from "../daemon/acp/adapter.ts";
 
 describe("ACP adapter boundary and MCP tool normalization", () => {
   test("adapterFor isolates Claude Code, Antigravity, and strict-spec agents", () => {
@@ -65,5 +65,30 @@ describe("ACP adapter boundary and MCP tool normalization", () => {
 
     expect(claude.toolNameOf({ title: "Edit notes.txt", _meta: { claudeCode: { toolName: "Edit" } } })).toBe("Edit");
     expect(agy.toolNameOf({ title: "Edit notes.txt", _meta: { claudeCode: { toolName: "Edit" } } })).toBeUndefined();
+  });
+
+  test("OPENCODE_ADAPTER isolates OpenCode, normalizes unprefixed MCP names, and preserves single-word built-ins", () => {
+    const opencode = adapterFor("opencode");
+    expect(opencode.sessionMeta({ allowedTools: ["mcp__loki__memory_read"], pass: true })).toBeUndefined();
+    expect(opencode.permissionMeta({ allow: false, denyMessage: "Keep layout" })).toBeUndefined();
+    expect(opencode.usageModelOf({ _meta: { "_claude/model": "claude-sonnet-4-5" } })).toBeNull();
+    expect(opencode.capabilities({ protocolVersion: 1 }).mcpCapabilities?.http).toBeUndefined();
+
+    expect(normalizeOpenCodeMcpToolName("loki_memory_read")).toBe("mcp__loki__memory_read");
+    expect(normalizeOpenCodeMcpToolName("loki_script")).toBe("mcp__loki__script");
+    expect(normalizeOpenCodeMcpToolName("fmt-outline_list_documents", ["fmt-outline"])).toBe("mcp__fmt-outline__list_documents");
+    expect(normalizeOpenCodeMcpToolName("fmt_outline_list_documents", ["fmt-outline"])).toBe("mcp__fmt-outline__list_documents");
+    expect(normalizeOpenCodeMcpToolName("apply_patch", ["apply"])).toBe("apply_patch");
+
+    expect(opencode.toolNameOf({ title: "loki_memory_read" })).toBe("mcp__loki__memory_read");
+    expect(opencode.toolNameOf({ title: "loki_script" })).toBe("mcp__loki__script");
+    expect(opencode.toolNameOf({ title: "fmt-outline_list_documents" }, ["fmt-outline"])).toBe("mcp__fmt-outline__list_documents");
+    expect(opencode.toolNameOf({ title: "fmt_outline_list_documents" }, ["fmt-outline"])).toBe("mcp__fmt-outline__list_documents");
+    expect(opencode.toolNameOf({ title: "todowrite" })).toBe("todowrite");
+    expect(opencode.toolNameOf({ title: "webfetch" })).toBe("webfetch");
+    expect(opencode.toolNameOf({ title: "question" })).toBe("question");
+    expect(opencode.toolNameOf({ title: "execute" })).toBe("execute");
+    expect(opencode.toolNameOf({ title: "Edit notes.txt" })).toBeUndefined();
+    expect(opencode.toolNameOf({ title: "Run tests" })).toBeUndefined();
   });
 });

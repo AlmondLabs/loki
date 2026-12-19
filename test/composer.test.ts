@@ -285,6 +285,35 @@ describe("select model", () => {
     expect([...claude.matchAll(/role="radio"[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(["Low", "Max"]);
   });
 
+  test("an ACP harness with more than 12 models folds into More models with provider headings and search filtering", () => {
+    const bigOpenCode: ModelEntry[] = [
+      { id: "acp:opencode/default", handle: "acp:opencode/default", label: "OpenCode", is_featured: true },
+      ...Array.from({ length: 8 }, (_, i) => ({
+        id: `acp:opencode/anthropic/claude-${i}`,
+        handle: `acp:opencode/anthropic/claude-${i}`,
+        label: `OpenCode · Anthropic / Claude ${i}`,
+      })),
+      ...Array.from({ length: 7 }, (_, i) => ({
+        id: `acp:opencode/openai/gpt-${i}`,
+        handle: `acp:opencode/openai/gpt-${i}`,
+        label: `OpenCode · OpenAI / GPT ${i}`,
+      })),
+    ];
+    const compact = renderToStaticMarkup(ModelChoices({ ...props, entries: bigOpenCode, current: "acp:opencode/default", view: "models" }));
+    expect(compact).toContain(">More models<");
+    expect([...compact.matchAll(/data-model-name=""[^>]*>([^<]+)</g)].length).toBeLessThan(bigOpenCode.length);
+
+    const more = renderToStaticMarkup(ModelChoices({ ...props, entries: bigOpenCode, current: "acp:opencode/default", view: "more" }));
+    expect(more).toContain('role="presentation"');
+    expect(more).toContain(">anthropic<");
+    expect(more).toContain(">openai<");
+
+    const filtered = renderToStaticMarkup(ModelChoices({ ...props, entries: bigOpenCode, current: "acp:opencode/default", view: "more", query: "gpt-3" }));
+    expect(filtered).toContain(">openai<");
+    expect(filtered).toContain("OpenAI / GPT 3");
+    expect(filtered).not.toContain(">anthropic<");
+  });
+
   test("choosing a tab shows it without moving the chat; picking one of its models moves it, at the effort chosen", () => {
     const harnesses: Array<string | null> = [];
     const picked: unknown[] = [];

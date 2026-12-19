@@ -5,6 +5,7 @@ import { formatKeys } from "../shell/keymap";
 import { PHONE_SOLID_SHEET, PHONE_SOLID_SHEET_STYLE } from "../phone/ui";
 import {
   REASONING_EFFORTS,
+  acpPrefix,
   harnessOf,
   harnesses,
   selectionOf,
@@ -97,6 +98,7 @@ const stopEvent = (e: { stopPropagation: () => void }) => e.stopPropagation();
 
 const SHORT_MAX = 5;
 const SHORT_FALLBACK = 4;
+const ACP_FLAT_MAX = 12;
 const MORE_CAP = 160;
 const EFFORT_SUFFIX = /\s*[([]?\b(none|no reasoning|minimal|low|medium|high|x-?high|max)\b[)\]]?\s*$/i;
 
@@ -224,6 +226,13 @@ export interface ModelChoicesProps {
   onClose: () => void;
 }
 
+function providerHeading(handle: string): string {
+  const harness = harnessOf(handle);
+  const rest = harness ? handle.slice(acpPrefix(harness).length) : handle;
+  const slash = rest.indexOf("/");
+  return slash > 0 ? rest.slice(0, slash) : "";
+}
+
 export function ModelChoices({
   view,
   entries,
@@ -248,7 +257,8 @@ export function ModelChoices({
   const activeTab = tabs.find((t) => t.id === chatHarness);
   const shown = (requested && !requested.locked ? requested : activeTab) ?? tabs.at(0) ?? { id: null, name: "loki", locked: false };
   const inShown = (entries ?? []).filter((entry) => harnessOf(entry.handle) === shown.id);
-  const { short, more } = shown.id === null ? modelLists(inShown, current) : { short: groupModelEntries(inShown), more: [] };
+  const grouped = groupModelEntries(inShown);
+  const { short, more } = shown.id === null || grouped.length > ACP_FLAT_MAX ? modelLists(inShown, current) : { short: grouped, more: [] };
   const efforts = harnessOf(current) === shown.id ? effortEntriesFor(entries ?? [], current) : [];
   const title = view === "more" ? "More models" : "Select model";
   const glyph = touch ? 20 : 16;
@@ -302,10 +312,10 @@ export function ModelChoices({
         ) : (
           <div className={cardClass} role="group" aria-label="More models">
             {found.flatMap((group, i) => {
-              const provider = group.handle.split("/")[0];
-              const heading = i === 0 || found[i - 1].handle.split("/")[0] !== provider;
+              const provider = providerHeading(group.handle);
+              const heading = provider !== "" && (i === 0 || providerHeading(found[i - 1].handle) !== provider);
               return [
-                heading && provider !== group.handle && (
+                heading && (
                   <div key={`${provider}-label`} role="presentation" className="loki-label px-2 pt-2 pb-0.5 in-[.loki-phone]:pt-2 in-[.loki-phone]:px-4">
                     {provider}
                   </div>

@@ -252,6 +252,10 @@ export class AcpProcess {
     return (await this.started()).connection.agent.request(methods.agent.session.setConfigOption, { sessionId, configId, value });
   }
 
+  async setModel(sessionId: string, modelId: string): Promise<void> {
+    await (await this.started()).connection.agent.request<unknown, { sessionId: string; modelId: string }>("session/set_model", { sessionId, modelId });
+  }
+
   async close(): Promise<void> {
     const running = this.running;
     const kill = this.kill;

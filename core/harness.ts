@@ -231,8 +231,8 @@ const argsOf = (input: unknown): Record<string, unknown> | null => {
   }
 };
 
-const ARG_KEYS = ["command", "CommandLine", "file_path", "path", "Path", "TargetFile", "pattern", "query", "url", "skill", "prompt", "Prompt"];
-const PATH_KEYS: ReadonlySet<string> = new Set(["file_path", "path", "Path", "TargetFile"]);
+const ARG_KEYS = ["command", "CommandLine", "file_path", "filePath", "path", "Path", "TargetFile", "pattern", "query", "url", "skill", "prompt", "Prompt"];
+const PATH_KEYS: ReadonlySet<string> = new Set(["file_path", "filePath", "path", "Path", "TargetFile"]);
 const argKey = (args: Record<string, unknown>): string | undefined => ARG_KEYS.find((k) => typeof args[k] === "string" && args[k].trim());
 const argOf = (args: Record<string, unknown>): string | undefined => {
   const key = argKey(args);
@@ -254,6 +254,7 @@ const TITLED_BY: Partial<Record<string, readonly string[]>> = {
   send_message: ["Message", "message"],
   invoke_subagent: ["Role", "Prompt"],
   run_workflow: ["Description", "ScriptPath"],
+  skill: ["name"],
 };
 
 const PATCH_FILE = /^\*\*\* (?:Add|Update|Delete) File: (.+)$/m;
@@ -291,7 +292,7 @@ const titleOf = (name: string, args: Record<string, unknown>): string | undefine
   return undefined;
 };
 
-const QUESTION_TOOLS: ReadonlySet<string> = new Set(["user_ask", "AskUserQuestion", "ask_question"]);
+const QUESTION_TOOLS: ReadonlySet<string> = new Set(["user_ask", "AskUserQuestion", "ask_question", "question"]);
 const isQuestionTool = (name: string): boolean => QUESTION_TOOLS.has(canonicalToolName(name));
 
 const NAMED_BY_INSTEAD_OF_DESCRIPTION: Partial<Record<string, string>> = { ticket_propose: "title" };
@@ -420,7 +421,7 @@ export function withResult(step: ToolStep, raw: unknown, failed: boolean): ToolS
 
 export const PLAN_TOOL = "plan";
 
-const PLAN_TOOLS: ReadonlySet<string> = new Set([PLAN_TOOL, "update_steps", "TodoWrite", "UpdatePlan", "update_plan"]);
+const PLAN_TOOLS: ReadonlySet<string> = new Set([PLAN_TOOL, "update_steps", "TodoWrite", "UpdatePlan", "update_plan", "todowrite"]);
 export const isPlanTool = (name: string): boolean => PLAN_TOOLS.has(canonicalToolName(name));
 
 const PLAN_MARK: Partial<Record<string, PlanItem["status"]>> = {

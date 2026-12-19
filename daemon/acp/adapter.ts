@@ -72,6 +72,59 @@ function standardToolNameOf(call: AcpToolCallRef, mcpServers?: readonly string[]
   return raw ? normalizeMcpToolName(raw, mcpServers) : undefined;
 }
 
+const OPENCODE_BUILTIN_TOOLS: ReadonlySet<string> = new Set([
+  "bash",
+  "read",
+  "write",
+  "edit",
+  "patch",
+  "glob",
+  "grep",
+  "list",
+  "webfetch",
+  "websearch",
+  "todowrite",
+  "todoread",
+  "task",
+  "question",
+  "skill",
+  "codesearch",
+  "lsp",
+  "batch",
+  "execute",
+]);
+
+export function normalizeOpenCodeMcpToolName(raw: string, mcpServers?: readonly string[]): string {
+  const prefixed = normalizeMcpToolName(raw, mcpServers);
+  if (prefixed.startsWith("mcp__")) return prefixed;
+  if (OPENCODE_BUILTIN_TOOLS.has(raw) || raw === "apply_patch") return raw;
+  const servers = [...new Set([LOKI_TOOLS_SERVER, ...(mcpServers ?? [])].filter(Boolean))].sort((a, b) => b.length - a.length);
+  for (const server of servers) {
+    const prefix = `${server}_`;
+    if (raw.startsWith(prefix) && raw.length > prefix.length) {
+      return `mcp__${server}__${raw.slice(prefix.length)}`;
+    }
+  }
+  for (const server of servers) {
+    const safe = server.replace(/[^A-Za-z0-9_]+/g, "_");
+    if (safe === server) continue;
+    const prefix = `${safe}_`;
+    if (raw.startsWith(prefix) && raw.length > prefix.length) {
+      return `mcp__${server}__${raw.slice(prefix.length)}`;
+    }
+  }
+  return raw;
+}
+
+function openCodeToolNameOf(call: AcpToolCallRef, mcpServers?: readonly string[]): string | undefined {
+  const trimmedTitle = typeof call.title === "string" ? call.title.trim() : "";
+  const raw =
+    (typeof call.name === "string" && call.name.trim() ? call.name.trim() : undefined) ??
+    extractProgrammaticTitle(call.title) ??
+    (OPENCODE_BUILTIN_TOOLS.has(trimmedTitle) ? trimmedTitle : undefined);
+  return raw ? normalizeOpenCodeMcpToolName(raw, mcpServers) : undefined;
+}
+
 const CLAUDE_COMPAT_ADAPTER: AcpAdapter = {
   capabilities: (init) => normalizeCapabilities(init),
   sessionMeta: ({ allowedTools, pass }) => {
@@ -106,8 +159,17 @@ const STRICT_SPEC_ADAPTER: AcpAdapter = {
   usageModelOf: () => null,
 };
 
+const OPENCODE_ADAPTER: AcpAdapter = {
+  capabilities: (init) => init.agentCapabilities ?? {},
+  sessionMeta: () => undefined,
+  permissionMeta: () => undefined,
+  toolNameOf: openCodeToolNameOf,
+  usageModelOf: () => null,
+};
+
 export function adapterFor(agentId: string): AcpAdapter {
   if (agentId === "agy") return AGY_ADAPTER;
   if (agentId === "cursor" || agentId === "muse") return STRICT_SPEC_ADAPTER;
+  if (agentId === "opencode") return OPENCODE_ADAPTER;
   return CLAUDE_COMPAT_ADAPTER;
 }

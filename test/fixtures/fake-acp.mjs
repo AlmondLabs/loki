@@ -64,8 +64,29 @@ function open(sessionId, params) {
   const servers = (params.mcpServers ?? []).map((m) => `${m.name} ${m.url ?? m.command}`).join(", ") || "none";
   const allowed = params._meta?.claudeCode?.options?.allowedTools?.join(", ") || "none";
   const permissionMode = params._meta?.claudeCode?.options?.permissionMode ?? "none";
-  const s = { mode: MODES.currentModeId, model: "default", effort: "default", systemPrompt: prompt, firstPrompt: null, servers, allowed, permissionMode };
+  const s = {
+    mode: MODES.currentModeId,
+    model: process.env.FAKE_ACP_MODELS_ONLY ? "anthropic/claude-sonnet-4-5" : "default",
+    effort: "default",
+    systemPrompt: prompt,
+    firstPrompt: null,
+    servers,
+    allowed,
+    permissionMode,
+  };
   sessions.set(sessionId, s);
+  if (process.env.FAKE_ACP_MODELS_ONLY) {
+    return {
+      modes: { ...MODES },
+      models: {
+        currentModelId: s.model,
+        availableModels: [
+          { modelId: "anthropic/claude-sonnet-4-5", name: "Claude Sonnet 4.5" },
+          { modelId: "openai/gpt-5", name: "GPT-5" },
+        ],
+      },
+    };
+  }
   return { modes: { ...MODES }, configOptions: options(s) };
 }
 
@@ -263,6 +284,26 @@ async function prompt(params) {
   if (text.includes("thoughts")) {
     say(id, "thoughtful");
     return { stopReason: "end_turn", usage: { ...usage, thoughtTokens: 42 } };
+  }
+  if (text.includes("opencode-todowrite")) {
+    update(id, {
+      sessionUpdate: "tool_call",
+      toolCallId: "call-oc-todo",
+      title: "todowrite",
+      kind: "other",
+      status: "in_progress",
+      rawInput: { todos: [{ id: "1", content: "Check plan", status: "in_progress", priority: "high" }] },
+    });
+    update(id, {
+      sessionUpdate: "tool_call_update",
+      toolCallId: "call-oc-todo",
+      title: "1 todo",
+      status: "completed",
+      rawInput: null,
+      rawOutput: "ok",
+    });
+    say(id, "todos updated");
+    return { stopReason: "end_turn" };
   }
   if (text.includes("write")) {
     update(id, { sessionUpdate: "tool_call", toolCallId: "call-w", title: "Preparing file…", kind: "edit", status: "pending" });
@@ -478,6 +519,12 @@ async function prompt(params) {
   if (text.includes("agy-loki-ask")) return askOnceTool("call-agy-ask", "Run mcp_loki_user_ask", "other", { questions: [] });
   if (text.includes("agy-pass-mem")) return askOnceTool("call-agy-mem", "Run mcp_loki_memory_write", "other", { path: "note.md", content: "hi" });
   if (text.includes("agy-prose-once")) return askOnceTool("call-agy-prose", "Edit notes.txt", "edit", { path: "notes.txt" });
+  if (text.includes("opencode-mcp-read")) return askOnceTool("call-oc-loki-read", "loki_memory_read", "other", { path: "note.md" });
+  if (text.includes("opencode-ext-mcp-read")) return askOnceTool("call-oc-ext-read", "fmt-outline_list_documents", "other", { query: "CRM" });
+  if (text.includes("opencode-loki-ask")) return askOnceTool("call-oc-ask", "loki_user_ask", "other", { questions: [] });
+  if (text.includes("opencode-loki-script")) return askOnceTool("call-oc-script", "loki_script", "other", { code: "return 1" });
+  if (text.includes("opencode-ext-dir")) return askOnceTool("call-oc-ext", "external_directory", "other", { path: "/etc/hosts" });
+  if (text.includes("opencode-pass-mem")) return askOnceTool("call-oc-mem", "loki_memory_write", "other", { path: "note.md", content: "hi" });
   if (text.includes("edit")) {
     say(id, "Let me edit it.");
     const toolCall = { toolCallId: "call-1", title: "Edit notes.txt", kind: "edit", status: "pending", rawInput: { path: "notes.txt" } };
@@ -675,6 +722,11 @@ async function handle(msg) {
       if (p.configId === "model") Object.assign(s, { model: p.value, effort: "default" });
       else s.effort = p.value;
       return ok({ configOptions: options(s) });
+    }
+    case "session/set_model": {
+      const s = sessions.get(p.sessionId);
+      s.model = p.modelId;
+      return ok({});
     }
     default:
       if (msg.id !== undefined) send({ id: msg.id, error: { code: -32601, message: `no method ${msg.method}` } });
