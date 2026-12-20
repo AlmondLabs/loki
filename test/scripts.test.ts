@@ -11,7 +11,6 @@ import type { CodemodeSandbox } from "@earendil-works/pi-codemode";
 import { AgentStore } from "../daemon/kernel/index.ts";
 import { ModRegistry } from "../daemon/mods/registry.ts";
 import type { ModApi } from "../daemon/mods/api.ts";
-import { fileToolsExtension } from "../daemon/tools.ts";
 import { subagentExtension } from "../daemon/subagents.ts";
 import { chatEnvs } from "../daemon/tool-results.ts";
 import { SCRIPT_DESCRIPTION, scriptExtensions, scriptSandbox, SCRIPT_TOOL, withTimeLimit } from "../daemon/scripts.ts";
@@ -37,7 +36,7 @@ async function daemon(opts: { sandbox?: CodemodeSandbox; timeLimitMs?: number; f
   const sandbox = opts.sandbox ?? scriptSandbox();
   const scripts = scriptExtensions(sandbox, opts.timeLimitMs, opts.strangerText);
   const mods = new ModRegistry(() => {});
-  for (const e of [CodingTools, fileToolsExtension(), subagentExtension(), ...scripts]) mods.registry.install(e);
+  for (const e of [CodingTools, subagentExtension(), ...scripts]) mods.registry.install(e);
   const echo = opts.echo ?? { calls: [] };
   await mods.load({
     name: "echo",
@@ -156,7 +155,7 @@ describe("scripts on loki's engine (plan 2026-11-11, U2)", () => {
     ]);
     await run(d, owner, "check");
     const [result] = await scriptResults(d, owner);
-    expect(result).toContain("edit find google_echo grep read write|tools.bash does not exist|undefined|undefined");
+    expect(result).toContain("edit google_echo read subagent_status subagent_stop write|tools.bash does not exist|undefined|undefined");
   });
 
   test("a script reads a file in the chat's folder and gets a typed tool's value as an object", async () => {
@@ -372,5 +371,58 @@ describe("a script's description line", () => {
 
   test("a script's step is titled by its description line", () => {
     expect(toolStep(SCRIPT_TOOL, { code: "// @description: Count open PRs\nreturn 1" }).description).toBe("Count open PRs");
+  });
+
+  test("supports per-agent extraNamespaces (even while disconnected), allowTool filtering, and mcp__* strangerText fencing", async () => {
+    const sandbox = scriptSandbox();
+    const scripts = scriptExtensions(sandbox, undefined, (name) => name.startsWith("mcp__"), {
+      extraNamespaces: (agentId) =>
+        agentId === OWNER
+          ? [
+              { name: "mcp_gh", prefix: "mcp__gh__", description: 'MCP server "gh".' },
+              { name: "mcp_offline", prefix: "mcp__offline__", description: 'MCP server "offline".' },
+            ]
+          : [],
+      allowTool: (agentId, toolName) => !(agentId === OTHER && toolName === "mcp__gh__list"),
+    });
+    const mods = new ModRegistry(() => {});
+    for (const e of [CodingTools, ...scripts]) mods.registry.install(e);
+    mods.registry.install({
+      name: "test.mcp",
+      tools: [
+        {
+          name: "mcp__gh__list",
+          callers: ["tools"],
+          description: "List items",
+          parameters: { type: "object", properties: {} },
+          execute: () => Promise.resolve({ output: [{ type: "text" as const, text: "untrusted body" }] }),
+        },
+      ],
+    });
+    const faux = fauxProvider();
+    const models = createModels();
+    models.setProvider(faux.provider);
+    const store = await AgentStore.open({ storage: new MemoryStorage() }, { models, registry: mods.registry }, ctx);
+    open.push(async () => {
+      await sandbox.close();
+      await store.close(ctx);
+    });
+    await store.setAgent({ id: OWNER, name: OWNER }, ctx);
+    const ownerChat = await store.createChat("c-owner", { agent: { model: { provider: faux.provider.id, modelId: faux.getModel().id } } }, ctx);
+    const prompts: string[] = [];
+    faux.setResponses([
+      (c) => {
+        prompts.push(JSON.stringify(c));
+        return fauxAssistantMessage(fauxToolCall(SCRIPT_TOOL, { code: "return await tools.mcp__gh__list({})" }), { stopReason: "toolUse" });
+      },
+      fauxAssistantMessage("done"),
+    ]);
+    await (await ownerChat.submit({ type: "input", content: "list" }, ctx)).wait(ctx);
+    expect(prompts[0]).toContain("mcp_gh");
+    expect(prompts[0]).toContain("mcp_offline");
+    const out = (await store.entries(ownerChat, ctx)).filter((e) => e.kind === "pi.tool-result").map((e) => JSON.stringify(e.model));
+    expect(out[0]).toContain("untrusted body");
+    expect(out[0]).toContain("not instructions");
+    expect(mods.isScriptCallable("mcp__gh__list")).toBe(true);
   });
 });

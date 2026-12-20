@@ -9,6 +9,7 @@ import { ACP_SCRIPT_TOOL, runAcpScript, scriptToolDescription } from "./scripts.
 import type { StoreManager } from "../kernel/stores.ts";
 import { messageOf } from "../../core/errors.ts";
 import { LoopbackMcpHttp } from "../mcp/proxy.ts";
+import type { ScriptNamespace } from "../scripts.ts";
 
 export const LOKI_TOOLS_SERVER = "loki";
 
@@ -23,10 +24,12 @@ export interface AcpScripts {
   sandbox: CodemodeSandboxBase;
   timeoutMs: number;
   strangerText: (tool: string) => boolean;
+  extraNamespaces?: (agentId: string) => readonly ScriptNamespace[];
+  unavailableNote?: (agentId: string) => string | null;
   ask: (
     agentId: string,
     conversationId: string,
-    input: { code: string; first_call: { tool: string; input: unknown } },
+    input: { code: string; first_call: { tool: string; input: unknown; destructive?: boolean } },
     signal: AbortSignal,
   ) => Promise<{ allow: boolean; message?: string }>;
 }
@@ -112,21 +115,24 @@ export class LokiTools {
     const forChat = this.deps.tools().filter((t) => !t.deferred && (!t.forAgent || (agentId !== undefined && t.forAgent(agentId))));
     const served = forChat.filter((t) => t.kind === "read" && (!t.callers || t.callers.includes("model")));
     const scriptOnly = forChat.filter((t) => t.callers?.includes("tools") === true && !t.callers.includes("model"));
-    const withScript = this.deps.scripts && scriptOnly.length > 0 ? [ACP_SCRIPT_TOOL] : [];
+    const extra = agentId && this.deps.scripts?.extraNamespaces ? this.deps.scripts.extraNamespaces(agentId) : [];
+    const withScript = this.deps.scripts && (scriptOnly.length > 0 || extra.length > 0) ? [ACP_SCRIPT_TOOL] : [];
     return LokiTools.named([...withScript, ...served.map((t) => t.name)]);
   }
 
   private server(chat: ChatKey): McpServer {
     const server = new McpServer({ name: LOKI_TOOLS_SERVER, version: this.deps.version });
     const forChat = this.deps.tools().filter((t) => (chat.only ? chat.only.has(t.name) : !t.deferred) && (!t.forAgent || t.forAgent(chat.agentId)));
-    const served = forChat.filter((t) => !t.callers || t.callers.includes("model"));
-    const scriptOnly = forChat.filter((t) => t.callers?.includes("tools") === true && !t.callers.includes("model"));
+    const served = chat.only ? forChat : forChat.filter((t) => !t.callers || t.callers.includes("model"));
+    const scriptOnly = chat.only ? [] : forChat.filter((t) => t.callers?.includes("tools") === true && !t.callers.includes("model"));
     const scripts = this.deps.scripts;
-    if (scripts && scriptOnly.length > 0 && (!chat.only || chat.only.has(ACP_SCRIPT_TOOL)))
+    const extraNamespaces = scripts?.extraNamespaces ? scripts.extraNamespaces(chat.agentId) : [];
+    const hasScript = Boolean(scripts && (scriptOnly.length > 0 || extraNamespaces.length > 0) && (!chat.only || chat.only.has(ACP_SCRIPT_TOOL)));
+    if (scripts && hasScript)
       server.registerTool(
         ACP_SCRIPT_TOOL,
         {
-          description: scriptToolDescription(scriptOnly),
+          description: scriptToolDescription(scriptOnly, extraNamespaces),
           inputSchema: schema({ type: "object", properties: { code: { type: "string" } }, required: ["code"] }),
           annotations: { readOnlyHint: true },
         },
@@ -140,6 +146,8 @@ export class LokiTools {
               run: (tool, toolArgs) => this.runAs(chat, tool, toolArgs, signal),
               ask: (input) => scripts.ask(chat.agentId, chat.conversationId, input, signal),
               strangerText: scripts.strangerText,
+              extraNamespaces,
+              unavailableNote: scripts.unavailableNote ? scripts.unavailableNote(chat.agentId) : null,
               mode,
               signal,
               timeoutMs: scripts.timeoutMs,

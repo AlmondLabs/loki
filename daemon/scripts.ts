@@ -14,11 +14,12 @@ import { CODEMODE_TOOL_NAME, createCodemodeExtension } from "@earendil-works/pi-
 import { CODEMODE_OPTIONS_PREFIX, CodemodeSandbox, parseCodemodeSource, type CodemodeSandboxBase } from "@earendil-works/pi-codemode";
 import { isScriptDescriptionLine, SCRIPT_DESCRIPTION_PREFIX } from "../core/harness.ts";
 import { fenceScriptAnswer } from "../mod/account-ops/fence.ts";
+import { AgentInfoDoc } from "./kernel/index.ts";
 import { withKind } from "./tool-kinds.ts";
 
 export const SCRIPT_TOOL = CODEMODE_TOOL_NAME;
 
-export const SCRIPT_FILE_TOOLS: ReadonlySet<string> = new Set(["read", "write", "edit", "find", "grep"]);
+export const SCRIPT_FILE_TOOLS: ReadonlySet<string> = new Set(["read", "write", "edit"]);
 
 export const SCRIPT_TIMEOUT_MS = 10 * 60_000;
 
@@ -42,6 +43,11 @@ export const SCRIPT_NAMESPACES: readonly ScriptNamespace[] = [
   { name: "slack", prefix: "slack_", description: "Read the Slack workspaces this agent owns." },
   { name: "jira", prefix: "jira_", description: "Read tickets on the Jira sites this agent owns." },
   { name: "flow", prefix: "flow_", description: "The threads waiting in Flow for this agent's accounts." },
+  { name: "web", prefix: "web_", description: "Search the web and fetch pages." },
+  { name: "memory", prefix: "memory_", description: "Read, search, write and edit this agent's memory files and shared/ preferences." },
+  { name: "goals", prefix: "goal_", description: "List, create and update the person's short, medium and long term goals." },
+  { name: "suggestions", prefix: "suggestion_", description: "Suggest follow-up work for another chat." },
+  { name: "subagents", prefix: "subagent_", description: "Check status, wait on, or stop background subagents." },
   { name: "history", prefix: "history_", description: "Search and read this chat's whole history, compacted turns included." },
   { name: "schedule", prefix: "schedule_", description: "List, create and cancel this chat's scheduled prompts." },
   { name: "chat", prefix: "chat_", description: "List the person's agents and open chats." },
@@ -141,6 +147,7 @@ const isScript = (args: unknown): args is { code: string } => typeof args === "o
 function scriptNamespaceExtensions<Tool extends ToolRegistration>(
   callable: readonly Tool[],
   extensions: ReadonlyArray<Extension<Tool>>,
+  extraNamespaces: readonly ScriptNamespace[] = [],
 ): Array<Extension<Tool>> {
   const synthetic: Array<Extension<Tool>> = [];
   for (const ns of SCRIPT_NAMESPACES) {
@@ -149,22 +156,38 @@ function scriptNamespaceExtensions<Tool extends ToolRegistration>(
       synthetic.push({ name: `loki.namespace.${ns.name}`, namespace: { name: ns.name, description: ns.description }, tools: matching });
     }
   }
+  for (const ns of extraNamespaces) {
+    const matching = callable.filter((t) => t.name.startsWith(ns.prefix));
+    synthetic.push({ name: `loki.namespace.${ns.name}`, namespace: { name: ns.name, description: ns.description }, tools: matching });
+  }
   return [...synthetic, ...extensions];
 }
 
-function confined<Tool extends ToolRegistration>(agent: Agent<Tool>): Agent<Tool> {
-  const callable = agent.callable.filter(scriptMayCall);
-  return { ...agent, callable, extensions: scriptNamespaceExtensions(callable, agent.extensions) };
+export interface ScriptExtensionOptions {
+  extraNamespaces?: (agentId: string) => readonly ScriptNamespace[];
+  allowTool?: (agentId: string, toolName: string) => boolean;
+}
+
+function confined<Tool extends ToolRegistration>(agent: Agent<Tool>, agentId: string, opts: ScriptExtensionOptions): Agent<Tool> {
+  const allowTool = opts.allowTool;
+  const callable = agent.callable.filter((t) => scriptMayCall(t) && (allowTool ? allowTool(agentId, t.name) : true));
+  const extra = opts.extraNamespaces ? opts.extraNamespaces(agentId) : [];
+  return { ...agent, callable, extensions: scriptNamespaceExtensions(callable, agent.extensions, extra) };
 }
 
 /**
  * The tool api a script runs with: the same api, whose `agent()` lists only what scripts may call. Code Mode builds
  * `tools.*` from that list and resolves nested calls by name, so a tool left out is not a function in the script.
  */
-function confinedApi<Api extends ToolExecutionApi>(api: Api): Api {
+function confinedApi<Api extends ToolExecutionApi>(api: Api, opts: ScriptExtensionOptions): Api {
   return new Proxy(api, {
     get(target, prop) {
-      if (prop === "agent") return async (...args: Parameters<ToolExecutionApi["agent"]>) => confined(await target.agent(...args));
+      if (prop === "agent") {
+        return async (...args: Parameters<ToolExecutionApi["agent"]>) => {
+          const [agent, info] = await Promise.all([target.agent(...args), target.snapshot(AgentInfoDoc, args[0])]);
+          return confined(agent, info?.id ?? "", opts);
+        };
+      }
       const value: unknown = Reflect.get(target, prop, target);
       if (typeof value !== "function") return value;
       const method = value as (...a: unknown[]) => unknown;
@@ -177,6 +200,7 @@ export function scriptExtensions(
   sandbox: CodemodeSandboxBase,
   timeLimitMs = SCRIPT_TIMEOUT_MS,
   strangerText: (tool: string) => boolean = () => false,
+  opts: ScriptExtensionOptions = {},
 ): Extension[] {
   const codemode = createCodemodeExtension({ sandbox, inlineBudget: SCRIPT_LISTING_TOKENS, models: false });
   const tool = codemode.tools?.find((t) => t.name === SCRIPT_TOOL);
@@ -192,7 +216,7 @@ export function scriptExtensions(
         execute: async (args, api, context) => {
           const result = await t.execute(
             isScript(args) ? { ...args, code: withTimeLimit(withOptionsFirst(args.code), timeLimitMs) } : args,
-            confinedApi(api),
+            confinedApi(api, opts),
             context,
           );
           return result.kind === undefined ? fencedIfRead(result, strangerText) : result;
@@ -200,8 +224,11 @@ export function scriptExtensions(
       })),
       wrapSection(SCRIPT_TOOL, (s) => ({
         ...s,
-        render: (input, context) =>
-          input.agent.tools.some((t) => t.name === SCRIPT_TOOL) ? s.render({ ...input, agent: confined(input.agent) }, context) : undefined,
+        render: async (input, context) => {
+          if (!input.agent.tools.some((t) => t.name === SCRIPT_TOOL)) return undefined;
+          const info = await input.read.snapshot(AgentInfoDoc, context);
+          return s.render({ ...input, agent: confined(input.agent, info?.id ?? "", opts) }, context);
+        },
       })),
     ],
   });

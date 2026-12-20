@@ -56,7 +56,7 @@ export function goalsSection(store: GoalsStore, agentId: string, now = new Date(
   if (!active.length) {
     return [
       "The person has no active goals recorded yet.",
-      "Whenever they share an ambition, deadline, or priority for this week, quarter, or year, offer to save it with `goal_create` (confirming outcome, obstacle/fallback, and a small weekly commitment where helpful).",
+      "Whenever they share an ambition, deadline, or priority for this week, quarter, or year, offer to save it with `goal_create` via a script (confirming outcome, obstacle/fallback, and a small weekly commitment where helpful).",
       suggestedCount
         ? `There ${suggestedCount === 1 ? "is" : "are"} ${suggestedCount} suggested goal candidate${suggestedCount === 1 ? "" : "s"} waiting in Goals.`
         : null,
@@ -66,7 +66,7 @@ export function goalsSection(store: GoalsStore, agentId: string, now = new Date(
   }
 
   const lines: string[] = [
-    "These are the person's goals — treat them as your own. Connect everyday work to them, proactively propose the next step toward relevant goals, flag when urgent busywork pulls attention away from top short-term priorities, and keep progress current with `goal_update` (or capture newly stated goals with `goal_create`).",
+    "These are the person's goals — treat them as your own. Connect everyday work to them, proactively propose the next step toward relevant goals, flag when urgent busywork pulls attention away from top short-term priorities, and keep progress current with `goal_update` (or capture newly stated goals with `goal_create`) via a script.",
   ];
 
   const shortActive = active.filter((g) => g.horizon === "short");
@@ -112,6 +112,7 @@ export function goalTools(store: GoalsStore): ChatTool[] {
   return [
     {
       kind: "read",
+      callers: ["tools"],
       name: "goal_list",
       outputSchema: { type: "object" },
       description: "List the person's short, medium, and long term goals with progress, next steps, and health status.",
@@ -175,6 +176,7 @@ export function goalTools(store: GoalsStore): ChatTool[] {
     },
     {
       kind: "read",
+      callers: ["tools"],
       name: "goal_create",
       description:
         "Create a short, medium, or long term goal for the person. Use status='active' when the person explicitly confirms or asks for a goal, or status='suggested' when proposing an inferred candidate for their review.",
@@ -232,6 +234,7 @@ export function goalTools(store: GoalsStore): ChatTool[] {
     },
     {
       kind: "read",
+      callers: ["tools"],
       name: "goal_update",
       description: "Update a goal's status, next step, WOOP plan, progress note, or weekly lead habit and check-ins.",
       parameters: {

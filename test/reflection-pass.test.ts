@@ -14,7 +14,7 @@ import { memoryExtension, memoryRoot, sharedMemoryRoot } from "../daemon/memory.
 import { policiesExtension, PolicyTracker } from "../daemon/policies.ts";
 import { PoliciesStore } from "../daemon/policies-store.ts";
 import { FRICTION_LEDGER_FILE } from "../daemon/friction-signals.ts";
-import { PassRunner, type PassSummary } from "../daemon/passes.ts";
+import { PassRunner, passToolsExtension, type PassSummary } from "../daemon/passes.ts";
 import { PassState } from "../daemon/passes-state.ts";
 import { reflectionJob } from "../daemon/reflection.ts";
 import { createAgent } from "../daemon/store/agents.ts";
@@ -34,6 +34,7 @@ async function setup(opts: { quietMs?: number; enabled?: boolean; collectSignals
   const tracker = new PolicyTracker(policies);
   const stateDir = join(dir, "state");
   registry.install(memoryExtension(dir));
+  registry.install(passToolsExtension());
   const stores = new StoreManager(
     join(dir, "stores"),
     { models, registry },

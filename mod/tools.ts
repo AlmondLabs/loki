@@ -118,6 +118,7 @@ function registerChatTools(api: ModApi, deps: ChatToolDeps): Array<() => void> {
 
   const create: ModTool = {
     name: "suggestion_create",
+    callers: SCRIPTS_ONLY,
     annotations: { readOnly: true },
     description:
       "Suggest a message for another chat; the person sends it, saves it as a draft there, or rejects it, and you never " +
@@ -125,7 +126,7 @@ function registerChatTools(api: ModApi, deps: ChatToolDeps): Array<() => void> {
       "be done better in another chat: a themed chat it belongs to, another agent, or a new chat running in parallel. " +
       "Suggest never for work you can do in this chat. One piece of work per suggestion. The text must stand alone, " +
       "as if the person typed it there: what to do and why, with absolute paths, since it may go to another agent or " +
-      "folder. Pick the target with chat_list, in a script, first. The " +
+      "folder. Pick the target with chat_list and call suggestion_create in the same script. The " +
       "target is an open chat { agent_id, conversation_id } or a new chat { agent_id, folder }. It returns the " +
       "suggestion's id at once; name the suggestion in one line of your reply.",
     parameters: {

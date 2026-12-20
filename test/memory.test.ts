@@ -6,7 +6,9 @@ import { join } from "node:path";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
-import { createRegistry, MemoryStorage } from "@earendil-works/pi-durable";
+import { createRegistry, defineExtension, MemoryStorage, type Extension } from "@earendil-works/pi-durable";
+
+const directTools = (ext: Extension): Extension => defineExtension({ ...ext, tools: ext.tools?.map((t) => ({ ...t, callers: ["model", "tools"] })) });
 import { createAgent } from "../daemon/store/agents.ts";
 import { AgentStore } from "../daemon/kernel/index.ts";
 import { must } from "./fixtures/must.ts";
@@ -56,7 +58,7 @@ describe("an agent's memory", () => {
       const models = createModels();
       models.setProvider(faux.provider);
       const registry = createRegistry();
-      registry.install(memoryExtension(dir));
+      registry.install(directTools(memoryExtension(dir)));
       const store = await AgentStore.open({ storage: new MemoryStorage() }, { models, registry }, ctx);
       await store.setAgent({ id: agentId, name: "Ada" }, ctx);
       const chat = await store.createChat("c", { agent: { model: { provider: faux.provider.id, modelId: faux.getModel().id } } }, ctx);
@@ -217,7 +219,7 @@ describe("an agent's memory", () => {
       const models = createModels();
       models.setProvider(faux.provider);
       const registry = createRegistry();
-      registry.install(memoryExtension(dir));
+      registry.install(directTools(memoryExtension(dir)));
       const store = await AgentStore.open({ storage: new MemoryStorage() }, { models, registry }, ctx);
       await store.setAgent({ id: agentId, name: "Ada" }, ctx);
       const model = { provider: faux.provider.id, modelId: faux.getModel().id };
@@ -294,7 +296,7 @@ describe("an agent's memory", () => {
       const models = createModels();
       models.setProvider(faux.provider);
       const registry = createRegistry();
-      registry.install(memoryExtension(dir));
+      registry.install(directTools(memoryExtension(dir)));
       const store = await AgentStore.open({ storage: new MemoryStorage() }, { models, registry }, ctx);
       await store.setAgent({ id: agentId, name: "Ada" }, ctx);
       const chat = await store.createChat("c", { agent: { model: { provider: faux.provider.id, modelId: faux.getModel().id } } }, ctx);

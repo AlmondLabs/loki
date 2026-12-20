@@ -4,13 +4,18 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { createRegistry } from "@earendil-works/pi-durable";
+import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import { createModels } from "@earendil-works/pi-ai/models";
+import { fauxProvider } from "@earendil-works/pi-ai/providers/faux";
+import { createRegistry, MemoryStorage } from "@earendil-works/pi-durable";
+import { AgentStore } from "../daemon/kernel/index.ts";
 import { McpTools } from "../daemon/mcp/index.ts";
 import { EXPIRY_MARGIN_MS, OauthStore, oauthKey } from "../daemon/mcp/oauth.ts";
 import { oauthCallbackRoute, oauthPage, startServer } from "../mod/server.ts";
 import { answer, TOOLS } from "./fixtures/fake-mcp.mjs";
 import { must } from "./fixtures/must.ts";
+
+const ctx = BACKGROUND_CONTEXT;
 
 const until = async (check: () => boolean, ms = 8000) => {
   const end = Date.now() + ms;
@@ -206,7 +211,8 @@ describe("signing in to a remote MCP server (OAuth)", () => {
       const waiting = mcp.view().servers[0];
       expect(waiting).toMatchObject({ state: "signin", sign_in: { signed_in: false } });
       expect(fake.seen.registrations).toBe(1);
-      expect(mcp.sectionText()).toContain("- issues: needs the person to sign in");
+      expect(mcp.unavailableNote()).toContain("issues (needs sign-in");
+      expect(mcp.scriptNamespaces()).toEqual([expect.objectContaining({ name: "mcp_issues", prefix: "mcp__issues__" })]);
       const page = new URL(must(waiting.sign_in?.url, "the sign-in page"));
       expect(page.origin + page.pathname).toBe(`${fake.base}/authorize`);
       expect(page.searchParams.get("code_challenge_method")).toBe("S256");
@@ -535,7 +541,7 @@ describe("signing in to a remote MCP server (OAuth)", () => {
     }
   });
 
-  test("an earlier sign-in tab still completes after a restart generates a new sign-in URL, and toggling alwaysLoad does not reconnect", async () => {
+  test("an earlier sign-in tab still completes after a restart generates a new sign-in URL", async () => {
     const fake = await oauthServer();
     const dir = mkdtempSync(join(tmpdir(), "loki-mcp-oauth-"));
     const { secrets } = memoryKeychain();
@@ -560,14 +566,9 @@ describe("signing in to a remote MCP server (OAuth)", () => {
 
       expect(await mcp.finishAuth(Object.fromEntries(firstBack.searchParams))).toMatchObject({ ok: true, server: "issues" });
       await until(() => mcp.view().servers[0]?.state === "connected");
-      const initializesBefore = fake.seen.initializes;
-
-      mcp.setAlwaysLoad("issues", ["list_issues"]);
-      expect(mcp.view().servers[0]?.tools.find((t) => t.name === "list_issues")?.always_load).toBe(true);
-      expect((await mcp.servers.call("mcp__issues__list_issues", { repo: "after-always-load" })).content).toEqual([
-        { type: "text", text: 'list_issues {"repo":"after-always-load"}' },
+      expect((await mcp.servers.call("mcp__issues__list_issues", { repo: "after-restart" })).content).toEqual([
+        { type: "text", text: 'list_issues {"repo":"after-restart"}' },
       ]);
-      expect(fake.seen.initializes).toBe(initializesBefore);
     } finally {
       await mcp.close();
       await fake.close();
@@ -575,52 +576,54 @@ describe("signing in to a remote MCP server (OAuth)", () => {
     }
   });
 
-  test("signed-in OAuth remote servers are served to ACP chats over a local proxy that shares refresh and revokes on signOut", async () => {
+  test("signed-in OAuth remote servers are served to ACP chats via chatTools(), sharing token refresh and clearing on signOut", async () => {
     const fake = await oauthServer({ rotateRefresh: true });
     const dir = mkdtempSync(join(tmpdir(), "loki-mcp-oauth-"));
     const { secrets } = memoryKeychain();
+    const registry = createRegistry();
     const mcp = new McpTools({
-      registry: createRegistry(),
+      registry,
       configPath: join(dir, "mcp.json"),
       lokiDir: dir,
       redirect: "http://127.0.0.1:41414/mcp/oauth/callback",
       secrets,
     });
-    const acpClient = new Client({ name: "acp-test", version: "1.0.0" });
+    const faux = fauxProvider();
+    const models = createModels();
+    models.setProvider(faux.provider);
+    const store = await AgentStore.open({ storage: new MemoryStorage() }, { models, registry }, ctx);
     try {
+      await store.setAgent({ id: "agent-a", name: "Ada" }, ctx);
+      const chat = await store.createChat("c", { agent: { model: { provider: faux.provider.id, modelId: faux.getModel().id } } }, ctx);
       mcp.setServer("issues", { url: `${fake.base}/mcp`, headers: {} });
       await until(() => mcp.view().servers[0]?.sign_in?.url != null);
-      expect(await mcp.acpServers("agent-a")).toEqual([{ type: "http", name: "issues", url: `${fake.base}/mcp`, headers: [] }]);
+      expect(mcp.chatTools()).toEqual([]);
+      expect(mcp.unavailableNote("agent-a")).toContain("issues (needs sign-in");
 
       await signInServer(mcp);
-      const [proxied] = await mcp.acpServers("agent-a");
-      expect(proxied).toMatchObject({ type: "http", name: "issues" });
-      if (!("type" in proxied) || proxied.type !== "http") throw new Error("expected http MCP server");
-      expect(proxied.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp$/);
-      const authHeader = must(
-        proxied.headers.find((h) => h.name === "authorization"),
-        "proxy authorization header",
+      const tools = mcp.chatTools();
+      expect(tools).toHaveLength(TOOLS.length);
+      const listIssues = must(
+        tools.find((t) => t.name === "mcp__issues__list_issues"),
+        "list_issues chatTool",
       );
-
-      const transport = new StreamableHTTPClientTransport(new URL(proxied.url), {
-        requestInit: { headers: { authorization: authHeader.value } },
-      });
-      await acpClient.connect(transport);
-      const listed = await acpClient.listTools();
-      expect(listed.tools).toHaveLength(TOOLS.length);
+      expect(listIssues.callers).toEqual(["tools"]);
 
       fake.expireAccessTokens();
-      const called = await acpClient.callTool({ name: "list_issues", arguments: { repo: "acp" } });
-      expect(called.content).toEqual([{ type: "text", text: 'list_issues {"repo":"acp"}' }]);
+      const called = await listIssues.run(
+        { repo: "acp" },
+        { read: store.harness, conversationId: chat.id, callId: "c1", signal: new AbortController().signal, output: () => {} },
+        ctx,
+      );
+      expect(called.output).toEqual([{ type: "text", text: 'list_issues {"repo":"acp"}' }]);
       expect(fake.seen.refreshes).toBe(1);
 
-      await acpClient.close();
       await mcp.signOut("issues");
-      const revoked = await fetch(proxied.url, { method: "POST", headers: { authorization: authHeader.value } });
-      expect(revoked.status).toBe(401);
-      expect(await mcp.acpServers("agent-a")).toEqual([{ type: "http", name: "issues", url: `${fake.base}/mcp`, headers: [] }]);
+      await until(() => mcp.view().servers[0]?.state === "signin");
+      expect(mcp.chatTools()).toEqual([]);
+      expect(mcp.unavailableNote("agent-a")).toContain("issues (needs sign-in");
     } finally {
-      await acpClient.close().catch(() => {});
+      await store.close(ctx);
       await mcp.close();
       await fake.close();
       rmSync(dir, { recursive: true, force: true });

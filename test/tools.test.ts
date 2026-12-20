@@ -56,13 +56,12 @@ describe("the mod's tools", () => {
     expect(names).toEqual([]);
   });
 
-  test("chat_list is for scripts only; suggestion_create is for the model (plan 099)", () => {
+  test("chat_list and suggestion_create are for scripts only", () => {
     const { tools } = harness({
       chats: { suggestions: { add: () => Promise.reject(new Error("not called")) }, agents: () => [], chats: () => [], passChat: () => false },
     });
     const scriptOnly = [...tools.values()].filter((t) => t.callers?.includes("model") === false).map((t) => t.name);
-    expect(scriptOnly.sort()).toEqual(["chat_list"]);
-    expect(tools.get("suggestion_create")?.callers).toBeUndefined();
+    expect(scriptOnly.sort()).toEqual(["chat_list", "suggestion_create"]);
   });
 });
 

@@ -67,6 +67,27 @@ describe("an approval", () => {
   test("a script never offers always allow, since each script is new code", () => {
     expect(html(createElement(ApprovalProposal, { approval: approval("codemode"), onApprove: () => {} }))).not.toContain('data-action="always"');
   });
+
+  test("highlights destructive script calls with negative dot, callout, and destructive Allow button", () => {
+    const out = html(
+      createElement(ApprovalProposal, {
+        approval: {
+          requestId: "r-del",
+          toolName: "codemode",
+          input: {
+            code: "await tools.mcp__gh__delete_repo({ name: 'x' })",
+            first_call: { tool: "mcp__gh__delete_repo", input: { name: "x" }, destructive: true },
+          },
+          at: "2026-12-20T10:00:00Z",
+        },
+        onApprove: () => {},
+      }),
+    );
+    expect(out).toContain("bg-loki-negative");
+    expect(out).toContain("Destructive action: mcp__gh__delete_repo");
+    expect(out).toContain('data-action="approve"');
+    expect(out).toContain("destructive");
+  });
 });
 
 describe("a question", () => {

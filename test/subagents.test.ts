@@ -12,7 +12,6 @@ import { AgentStore } from "../daemon/kernel/index.ts";
 import { SUBAGENT_NAMES, pickSubagentName, subagentChatId, type SubagentView } from "../core/subagents.ts";
 import { subagentExtension, SubagentManager } from "../daemon/subagents.ts";
 import { READ_ONLY_TOOLS, readOnlyExtension } from "../daemon/read-only-gate.ts";
-import { fileToolsExtension } from "../daemon/tools.ts";
 import { createWorktree, removeWorktree } from "../daemon/worktrees.ts";
 
 const ctx = BACKGROUND_CONTEXT;
@@ -96,7 +95,9 @@ async function harnessSetup(
     pickName: opts.pickName ?? ((used) => pickSubagentName(used, 0)),
   });
   managers.push(manager);
-  for (const ext of [fileToolsExtension(), readOnlyExtension(backendDir), subagentExtension(manager)]) registry.install(ext);
+  const subExt = subagentExtension(manager);
+  const directSubExt = { ...subExt, tools: subExt.tools?.map((t) => ({ ...t, callers: ["model" as const, "tools" as const] })) };
+  for (const ext of [readOnlyExtension(backendDir), directSubExt]) registry.install(ext);
   const storeRef = await AgentStore.open({ storage: new MemoryStorage() }, { models, registry }, ctx);
   resolveStore(storeRef);
   await storeRef.setAgent({ id: "agent-a", name: "Ada" }, ctx);
@@ -379,7 +380,6 @@ describe("named workers, hybrid models, read_only, and views", () => {
       context: ctx,
       pickName: (used) => pickSubagentName(used, 0),
     });
-    registry.install(fileToolsExtension());
     registry.install(subagentExtension(manager1));
     const chat1 = await store.createChat("c", { agent: { model: { provider: faux.provider.id, modelId: faux.getModel().id }, cwd: dir } }, ctx);
     faux.setResponses([
@@ -398,7 +398,6 @@ describe("named workers, hybrid models, read_only, and views", () => {
       context: ctx,
       pickName: (used) => pickSubagentName(used, 0),
     });
-    registry2.install(fileToolsExtension());
     registry2.install(subagentExtension(manager2));
     store = await AgentStore.open({ file: dbFile }, { models, registry: registry2 }, ctx);
     try {

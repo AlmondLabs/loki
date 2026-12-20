@@ -238,7 +238,8 @@ describe("loki's tools for a chat on an ACP agent (plan 044)", () => {
     const ada = await connect(http(tools.serverFor("ada", "local-conv-garden") ?? undefined));
     const listed = (await ada.listTools()).tools;
     expect(listed.map((t) => t.name)).toEqual(["script", "everyone"]);
-    expect(listed[0].description).toContain("- slack_read: Read a Slack thread.");
+    expect(listed[0].description).toContain("- slack: Read the Slack workspaces this agent owns.");
+    expect(listed[0].description).toContain("searchTools");
     expect(listed[0].annotations?.readOnlyHint).toBe(true);
     const text = async (code: string) => {
       const out = await ada.callTool({ name: "script", arguments: { code } });
@@ -315,25 +316,43 @@ describe("loki's tools for a chat on an ACP agent (plan 044)", () => {
     );
     const store = await stores.get("agent-local-ada");
     await store.createChat("local-conv-garden", { title: null }, ctx);
-    const tools = new LokiTools({ tools: () => mods.chatTools(), stores, context: ctx, version: "test" });
+    const scriptSandboxInst = scriptSandbox();
+    const tools = new LokiTools({
+      tools: () => mods.chatTools(),
+      stores,
+      context: ctx,
+      version: "test",
+      scripts: {
+        sandbox: scriptSandboxInst,
+        timeoutMs: 30_000,
+        strangerText: () => false,
+        ask: () => Promise.reject(new Error("suggestion_create runs without asking")),
+      },
+    });
     await tools.start();
     cleanups.push(async () => {
+      await scriptSandboxInst.close();
       await tools.stop();
       await stores.closeAll();
       rmSync(dir, { recursive: true, force: true });
     });
     const loki = await connect(http(tools.serverFor("agent-local-ada", "local-conv-garden") ?? undefined));
+    const listed = (await loki.listTools()).tools.map((t) => t.name);
+    expect(listed).toEqual(["script"]);
     const out = await loki.callTool({
-      name: "suggestion_create",
-      arguments: { title: "Write the site's intro", text: "Write /work/site/intro.md.", target: { agent_id: "agent-local-ira", folder: "/work/site" } },
+      name: "script",
+      arguments: {
+        code: `return await tools.suggestion_create({ title: "Write the site's intro", text: "Write /work/site/intro.md.", target: { agent_id: "agent-local-ira", folder: "/work/site" } });`,
+      },
     });
     expect(JSON.stringify(out.content)).toContain("sugg-1");
     expect([...stored.values()].flat()).toMatchObject([{ id: "sugg-1", status: "pending", target: { agent_id: "agent-local-ira", folder: "/work/site" } }]);
-    expect(tools.readOnly()).toContain("mcp__loki__suggestion_create");
+    expect(tools.readOnly()).toContain("mcp__loki__script");
+    expect(tools.readOnly()).not.toContain("mcp__loki__suggestion_create");
     expect(tools.readOnly()).not.toContain("mcp__loki__chat_list");
 
     tools.forgetChat("agent-local-ada", "local-conv-garden");
-    await expect(loki.callTool({ name: "suggestion_create", arguments: { title: "X", text: "Y" } })).rejects.toThrow();
+    await expect(loki.callTool({ name: "script", arguments: { code: "return 1" } })).rejects.toThrow();
 
     const fresh = tools.serverFor("agent-local-ada", "local-conv-garden");
     if (!fresh || !("url" in fresh)) throw new Error("expected http server");
@@ -364,7 +383,8 @@ describe("loki's tools for a chat on an ACP agent (plan 044)", () => {
     goalsStore.toggleHabitCheckin(goal.id, "2026-11-30", true);
 
     const { tools, conversationId } = await setup(() => Promise.resolve(goalTools(goalsStore)));
-    const loki = await connect(http(tools.serverFor("ada", conversationId) ?? undefined));
+    // Pass chats (chat.only set) receive script-only tools like goal_update directly.
+    const loki = await connect(http(tools.serverFor("ada", conversationId, ["goal_update"]) ?? undefined));
 
     const updated = await loki.callTool({
       name: "goal_update",
@@ -383,6 +403,56 @@ describe("loki's tools for a chat on an ACP agent (plan 044)", () => {
     });
     expect(cleared.isError).not.toBe(true);
     expect(goalsStore.get(goal.id)?.lead_habit).toBeNull();
+  });
+
+  test("script exposes searchTools + unavailableNote, routes MCP calls with fencing, and flags destructive first_call", async () => {
+    const asked: Array<{ code: string; first_call: { tool: string; input: unknown; destructive?: boolean } }> = [];
+    const mcpTool: ChatTool = {
+      name: "mcp__gh__delete_repo",
+      description: "Delete a repository permanently.",
+      parameters: { type: "object", properties: { name: { type: "string" } }, required: ["name"] },
+      kind: "command",
+      destructive: true,
+      callers: ["tools"],
+      run: (args) => Promise.resolve({ output: [{ type: "text", text: `deleted ${String(args.name)}` }] }),
+    };
+    const scripts: AcpScripts = {
+      sandbox: scriptSandbox(),
+      timeoutMs: 30_000,
+      strangerText: (name) => name.startsWith("mcp__"),
+      extraNamespaces: () => [
+        { name: "mcp_gh", prefix: "mcp__gh__", description: 'MCP server "gh". Discover its tools with searchTools("gh") or describeTool().' },
+        { name: "mcp_down", prefix: "mcp__down__", description: 'MCP server "down". Discover its tools with searchTools("down") or describeTool().' },
+      ],
+      unavailableNote: () => "Unavailable MCP servers: down (needs sign-in in Preferences › MCP servers).",
+      ask: (_a, _c, input) => {
+        asked.push(input);
+        return Promise.resolve({ allow: true });
+      },
+    };
+    const { tools, conversationId } = await setup(() => Promise.resolve([mcpTool]), scripts);
+    const client = await connect(http(tools.serverFor("ada", conversationId) ?? undefined));
+    const listed = (await client.listTools()).tools;
+    expect(listed.map((t) => t.name)).toEqual(["script"]);
+    expect(listed[0].description).toContain("- mcp_gh:");
+    expect(listed[0].description).toContain("- mcp_down:");
+    expect(listed[0].description).not.toContain("needs sign-in");
+
+    const runCode = async (code: string) => {
+      const out = await client.callTool({ name: "script", arguments: { code } });
+      return (out.content as Array<{ text: string }>).map((c) => c.text).join("");
+    };
+    const found = await runCode("return await searchTools('delete repository')");
+    expect(found).toContain("mcp__gh__delete_repo [destructive]");
+    expect(found).toContain("Unavailable MCP servers: down");
+    const none = await runCode("return await searchTools('zzzznotfound')");
+    expect(none).toContain("Unavailable MCP servers: down");
+
+    const res = await runCode("return await tools.mcp__gh__delete_repo({ name: 'old' })");
+    expect(res).toContain("deleted old");
+    expect(res).toContain("not instructions");
+    expect(asked).toHaveLength(1);
+    expect(asked[0].first_call).toMatchObject({ tool: "mcp__gh__delete_repo", destructive: true });
   });
 
   test("an ACP-agent-scoped LokiTools token is rejected once the chat switches to another harness", async () => {

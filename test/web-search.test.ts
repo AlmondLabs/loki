@@ -2,9 +2,11 @@ import { afterEach, describe, expect, test } from "vitest";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
-import { createRegistry, MemoryStorage } from "@earendil-works/pi-durable";
+import { createRegistry, defineExtension, MemoryStorage, type Extension } from "@earendil-works/pi-durable";
 import { AgentStore } from "../daemon/kernel/index.ts";
 import { assertSafeUrl, htmlToText, parseResults, webFetch, webSearch, webSearchExtension } from "../daemon/web-search.ts";
+
+const directTools = (ext: Extension): Extension => defineExtension({ ...ext, tools: ext.tools?.map((t) => ({ ...t, callers: ["model", "tools"] })) });
 
 const PAGE = `
 <div class="result results_links results_links_deep result--ad ">
@@ -41,7 +43,7 @@ describe("web search", () => {
     const models = createModels();
     models.setProvider(faux.provider);
     const registry = createRegistry();
-    registry.install(webSearchExtension((q) => Promise.resolve(q === "pi" ? parseResults(PAGE) : [])));
+    registry.install(directTools(webSearchExtension((q) => Promise.resolve(q === "pi" ? parseResults(PAGE) : []))));
     const store = await AgentStore.open({ storage: new MemoryStorage() }, { models, registry }, ctx);
     const chat = await store.createChat("c", { agent: { model: { provider: faux.provider.id, modelId: faux.getModel().id } } }, ctx);
     faux.setResponses([
@@ -96,9 +98,11 @@ describe("web search", () => {
     models.setProvider(faux.provider);
     const registry = createRegistry();
     registry.install(
-      webSearchExtension(
-        () => Promise.resolve([]),
-        () => Promise.resolve({ url: "https://example.com/post", contentType: "text/html", text: "Hello from site", truncated: false }),
+      directTools(
+        webSearchExtension(
+          () => Promise.resolve([]),
+          () => Promise.resolve({ url: "https://example.com/post", contentType: "text/html", text: "Hello from site", truncated: false }),
+        ),
       ),
     );
     const store = await AgentStore.open({ storage: new MemoryStorage() }, { models, registry }, ctx);

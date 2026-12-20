@@ -41,15 +41,16 @@ describe("an agent's prompt for an ACP agent (plan 020, KD5)", () => {
       expect(prompt).toContain("<loki-replies>");
       expect(agentPrompt(dir, "agent-nobody", null, false, globalSkills)).toContain("<loki-replies>");
       const withTools = must(agentPrompt(dir, id, "Ada", true, globalSkills, undefined, policies));
-      expect(withTools).toContain("mcp__loki__memory_read");
-      expect(withTools).toContain("never by editing the files");
-      expect(withTools).toContain("read one with memory_read");
+      expect(withTools).toContain("mcp__loki__script");
+      expect(withTools).toContain("searchTools and describeTool");
+      expect(withTools).toContain("never edit memory files directly");
+      expect(withTools).toContain("read one with memory_read in a script");
       expect(withTools).not.toContain("do not edit them");
-      expect(withTools).toContain("suggestion_create");
-      expect(prompt).not.toContain("suggestion_create");
-      expect(withTools).toContain("mcp__loki__script calling history_search");
+      expect(withTools).toContain("suggest work for another chat");
+      expect(prompt).not.toContain("suggest work for another chat");
+      expect(withTools).toContain("history_search, history_read");
       expect(prompt).not.toContain("history_search");
-      expect(agentPrompt(dir, "agent-nobody", null, true, globalSkills)).toContain("suggestion_create");
+      expect(agentPrompt(dir, "agent-nobody", null, true, globalSkills)).toContain("mcp__loki__script");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

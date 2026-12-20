@@ -144,7 +144,7 @@ function listed(root: string, path: string, shown: string): string {
 }
 
 const MEMORY_INTRO = {
-  tools: "This is your memory, kept as files you can change with the memory tools.",
+  tools: "This is your memory, kept as files you can change with the memory tools (via scripts in codemode, or directly in reflection and /doctor).",
   read: "This is your memory. You are advising here, so read it with memory_read but never change it: what you see while advising stays out of memory.",
   files: "This is your memory, kept as files by loki, which updates them from your conversations; read them, but do not edit them.",
 };
@@ -167,7 +167,7 @@ export function memorySection(root: string, how: keyof typeof MEMORY_INTRO = "to
     const rest = all.filter((f) => !coreSet.has(f) && !f.startsWith("skills/") && !isBinaryFile(join(root, f)));
     if (rest.length)
       parts.push(
-        `Other memory files (${how === "files" ? "read one at its path" : "read one with memory_read"} when its description fits what you are doing):\n${rest
+        `Other memory files (${how === "files" ? "read one at its path" : how === "read" ? "read one with memory_read" : "read one with memory_read in a script"} when its description fits what you are doing):\n${rest
           .slice(0, LISTED)
           .map((f) => listed(root, f, how === "files" ? join(root, f) : f))
           .join("\n")}${rest.length > LISTED ? `\n- … and ${rest.length - LISTED} more` : ""}`,
@@ -391,6 +391,7 @@ export function memoryTools(backendDir: string): ChatTool[] {
   return [
     {
       kind: "read",
+      callers: ["tools"],
       name: "memory_read",
       description: "Read a memory or shared/ file by path, with optional line offset and limit.",
       parameters: {
@@ -413,6 +414,7 @@ export function memoryTools(backendDir: string): ChatTool[] {
     },
     {
       kind: "read",
+      callers: ["tools"],
       name: "memory_search",
       description: "Search memory and shared/ by keywords or phrase, optionally under path.",
       parameters: {
@@ -445,6 +447,7 @@ export function memoryTools(backendDir: string): ChatTool[] {
     },
     {
       kind: "read",
+      callers: ["tools"],
       name: "memory_write",
       description: "Write a memory or shared/ file (content: null deletes); committed with message.",
       parameters: {
@@ -473,6 +476,7 @@ export function memoryTools(backendDir: string): ChatTool[] {
     },
     {
       kind: "read",
+      callers: ["tools"],
       name: "memory_edit",
       description: "Replace an exact passage in a memory or shared/ file; committed with message.",
       parameters: {

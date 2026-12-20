@@ -793,3 +793,72 @@ describe("a read-only subagent chat's gate", () => {
     }
   });
 });
+
+describe("script approval flags and per-agent MCP gating", () => {
+  test("attaches destructive: true to first_call on script approval cards and blocks tools turned off for the agent", async () => {
+    const approvals = new Approvals({
+      kindOfTool: (name) => (name === "codemode" ? "read" : "command"),
+      scriptMayCall: (name) => name.startsWith("mcp__"),
+      isToolAllowedForAgent: (agentId, name) => !(agentId === "agent-local-a" && name === "mcp__off__run"),
+      isDestructive: (name) => name === "mcp__gh__delete_repo",
+    });
+    const pushed: ChatEvent[] = [];
+    approvals.attach((_a, _c, events) => pushed.push(...events));
+    const sandbox = scriptSandbox();
+    const scripts = scriptExtensions(sandbox);
+    const registry = createRegistry();
+    const faux = fauxProvider();
+    const models = createModels();
+    models.setProvider(faux.provider);
+    registry.install(approvals.extension());
+    registry.install(
+      defineExtension({
+        name: "test.mcp",
+        tools: [
+          defineTool({
+            name: "mcp__gh__delete_repo",
+            callers: ["tools"],
+            description: "Delete a repository",
+            parameters: { type: "object", properties: { name: { type: "string" } } } as never,
+            execute: () => Promise.resolve({ output: [{ type: "text", text: "deleted" }] }),
+          }),
+          defineTool({
+            name: "mcp__off__run",
+            callers: ["tools"],
+            description: "Disabled tool",
+            parameters: { type: "object", properties: {} } as never,
+            execute: () => Promise.resolve({ output: [{ type: "text", text: "nope" }] }),
+          }),
+        ],
+      }),
+    );
+    for (const e of scripts) registry.install(e);
+    const store = await AgentStore.open({ storage: new MemoryStorage() }, { models, registry }, ctx);
+    try {
+      await store.setAgent({ id: "agent-local-a", name: "Ada" }, ctx);
+      const chat = await store.createChat("c", { agent: { model: { provider: faux.provider.id, modelId: faux.getModel().id } } }, ctx);
+      await store.updateChat("c", { mode: "standard" }, ctx);
+      faux.setResponses([
+        fauxAssistantMessage(fauxToolCall("codemode", { code: "return await tools.mcp__off__run({})" }), { stopReason: "toolUse" }),
+        fauxAssistantMessage(fauxToolCall("codemode", { code: "return await tools.mcp__gh__delete_repo({ name: 'old' })" }), { stopReason: "toolUse" }),
+        fauxAssistantMessage("done"),
+      ]);
+      const turn = (await chat.submit({ type: "input", content: "run" }, ctx)).wait(ctx);
+      await until(() => approvalIds(pushed).length === 1);
+      const card = pushed.find((e) => e.kind === "approval");
+      expect(card).toMatchObject({
+        kind: "approval",
+        tool_name: "codemode",
+        input: { first_call: { tool: "mcp__gh__delete_repo", input: { name: "old" }, destructive: true } },
+      });
+      if (card?.kind === "approval") approvals.decide(card.request_id, true);
+      await turn;
+      const results = (await store.entries(chat, ctx)).filter((e) => e.kind === "pi.tool-result").map((e) => JSON.stringify(e.model));
+      expect(results[0]).toContain("turned off for this agent");
+      expect(results[1]).toContain("deleted");
+    } finally {
+      await sandbox.close();
+      await store.close(ctx);
+    }
+  });
+});

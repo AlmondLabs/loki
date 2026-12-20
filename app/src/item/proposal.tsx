@@ -233,6 +233,96 @@ const inputLine = (input: unknown): string =>
     .map((l) => l.trim())
     .find((l) => l && l !== "{" && l !== "[") ?? "";
 
+function destructiveFirstCall(input: unknown): string | null {
+  if (!input || typeof input !== "object" || !("first_call" in input)) return null;
+  const fc = (input as { first_call?: unknown }).first_call;
+  if (!fc || typeof fc !== "object") return null;
+  const info = fc as { destructive?: unknown; tool?: unknown };
+  if (info.destructive !== true) return null;
+  return typeof info.tool === "string" && info.tool.trim() ? info.tool.trim() : "a tool";
+}
+
+type ApprovalOption = NonNullable<PendingApproval["options"]>[number];
+
+function optionButtonMeta(
+  opt: ApprovalOption,
+  destructive: boolean,
+): { behavior: "allow" | "deny" | "always"; variant: "ghost" | "secondary" | "destructive" | "default" } {
+  if (opt.kind.startsWith("reject")) return { behavior: "deny", variant: "ghost" };
+  if (opt.kind === "allow_always") return { behavior: "always", variant: "secondary" };
+  return { behavior: "allow", variant: destructive ? "destructive" : "default" };
+}
+
+function ApprovalButtons({
+  approval,
+  onApprove,
+  onConfirmAlways,
+  hints,
+  touch,
+  destructiveTool,
+}: {
+  approval: PendingApproval;
+  onApprove: (behavior: "allow" | "deny" | "always", optionId?: string) => void;
+  onConfirmAlways: () => void;
+  hints?: { approve?: string; deny?: string };
+  touch: boolean;
+  destructiveTool: string | null;
+}) {
+  const tip = (word: string, key: string | undefined) => (key ? `${word} (${key})` : word);
+  const touchCls = touch ? "min-h-11 rounded-xl px-4" : "rounded-md";
+  if (approval.options?.length) {
+    return (
+      <div className={cn("flex items-center gap-2", touch && "w-full flex-wrap justify-end")}>
+        {approval.options.map((opt) => {
+          const { behavior, variant } = optionButtonMeta(opt, destructiveTool !== null);
+          return (
+            <Button
+              key={opt.id}
+              size="sm"
+              variant={variant}
+              className={touchCls}
+              onClick={() => onApprove(behavior, opt.id)}
+              data-action={behavior === "allow" ? "approve" : behavior}
+              data-option-id={opt.id}
+            >
+              {opt.label}
+            </Button>
+          );
+        })}
+      </div>
+    );
+  }
+  return (
+    <div className={cn("flex items-center gap-2", touch && "w-full flex-wrap justify-end")}>
+      <Button size="sm" variant="ghost" className={touchCls} onClick={() => onApprove("deny")} data-action="deny" title={tip("Deny", hints?.deny)}>
+        Deny
+      </Button>
+      {offersAlways(approval) && (
+        <Button
+          size="sm"
+          variant="secondary"
+          className={touchCls}
+          onClick={onConfirmAlways}
+          title="Allow this tool from now on, in every chat (Preferences › Chat takes it back)"
+          data-action="always"
+        >
+          Always Allow…
+        </Button>
+      )}
+      <Button
+        size="sm"
+        variant={destructiveTool ? "destructive" : "default"}
+        className={touchCls}
+        onClick={() => onApprove("allow")}
+        data-action="approve"
+        title={tip("Allow", hints?.approve)}
+      >
+        Allow
+      </Button>
+    </div>
+  );
+}
+
 export function ApprovalProposal({
   approval,
   onApprove,
@@ -249,58 +339,26 @@ export function ApprovalProposal({
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const line = inputLine(approval.input);
-  const tip = (word: string, key: string | undefined) => (key ? `${word} (${key})` : word);
-  const touchCls = touch ? "min-h-11 rounded-xl px-4" : "rounded-md";
-  const buttons = approval.options?.length ? (
-    <div className={cn("flex items-center gap-2", touch && "w-full flex-wrap justify-end")}>
-      {approval.options.map((opt) => {
-        const behavior = opt.kind.startsWith("reject") ? "deny" : opt.kind === "allow_always" ? "always" : "allow";
-        const variant = opt.kind.startsWith("reject") ? "ghost" : opt.kind === "allow_always" ? "secondary" : "default";
-        return (
-          <Button
-            key={opt.id}
-            size="sm"
-            variant={variant}
-            className={touchCls}
-            onClick={() => onApprove(behavior, opt.id)}
-            data-action={behavior === "allow" ? "approve" : behavior}
-            data-option-id={opt.id}
-          >
-            {opt.label}
-          </Button>
-        );
-      })}
-    </div>
-  ) : (
-    <div className={cn("flex items-center gap-2", touch && "w-full flex-wrap justify-end")}>
-      <Button size="sm" variant="ghost" className={touchCls} onClick={() => onApprove("deny")} data-action="deny" title={tip("Deny", hints?.deny)}>
-        Deny
-      </Button>
-      {offersAlways(approval) && (
-        <Button
-          size="sm"
-          variant="secondary"
-          className={touchCls}
-          onClick={() => setConfirming(true)}
-          title="Allow this tool from now on, in every chat (Preferences › Chat takes it back)"
-          data-action="always"
-        >
-          Always Allow…
-        </Button>
-      )}
-      <Button size="sm" className={touchCls} onClick={() => onApprove("allow")} data-action="approve" title={tip("Allow", hints?.approve)}>
-        Allow
-      </Button>
-    </div>
+  const destructiveTool = destructiveFirstCall(approval.input);
+  const buttons = (
+    <ApprovalButtons
+      approval={approval}
+      onApprove={onApprove}
+      onConfirmAlways={() => setConfirming(true)}
+      hints={hints}
+      touch={touch}
+      destructiveTool={destructiveTool}
+    />
   );
   return (
     <section data-proposal="approval" aria-label={`${who ?? "the agent"} needs your approval`} className="flex flex-col gap-2 px-4 py-3 text-sm">
       <div className={cn("flex min-w-0 items-center gap-3", touch && "flex-wrap")}>
-        <span aria-hidden className="size-2 shrink-0 rounded-full bg-loki-attention" />
+        <span aria-hidden className={cn("size-2 shrink-0 rounded-full", destructiveTool ? "bg-loki-negative" : "bg-loki-attention")} />
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="font-semibold text-foreground">
             Allow {who ?? "the agent"} to run “{approval.toolName}”?
           </span>
+          {destructiveTool && <span className="text-xs font-semibold text-loki-negative">Destructive action: {destructiveTool}</span>}
           {line && (
             <button
               type="button"

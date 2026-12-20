@@ -29,20 +29,20 @@ export const READ_ONLY_TOOLS: readonly string[] = [
 ];
 const READ_ONLY_TOOL_SET: ReadonlySet<string> = new Set(READ_ONLY_TOOLS);
 
-const DIRECT_HISTORY = ["history_search", "history_read"];
-const LEFT_OUT_SECTIONS: readonly string[] = ["replies", "accounts", "mcp"];
+const DIRECT_READ_ONLY_TOOLS = ["history_search", "history_read", "web_search", "web_fetch", "memory_read", "memory_search", "goal_list"];
+const LEFT_OUT_SECTIONS: readonly string[] = ["replies", "accounts"];
 
 const READ_ONLY_PROMPT = [
   "You are a read-only helper subagent. You read and never change anything: you may inspect files, run read-only shell commands, read git changes with changes_read, search the web, and read memory and history. Any call that modifies files or state is refused.",
 ].join("\n");
 
 export function readOnlyExtension(backendDir: string): Extension {
-  const history = DIRECT_HISTORY.map((name): Wrap => ({
+  const direct = DIRECT_READ_ONLY_TOOLS.map((name): Wrap => ({
     kind: "tool",
     tool: name,
     wrap: (tool: ToolRegistration): ToolRegistration => ({ ...tool, callers: ["model", "tools"] }),
   }));
-  const files = fileTools({ followLinks: false }).map((own): Wrap => ({ kind: "tool", tool: own.name, wrap: (): ToolRegistration => own }));
+  const files = fileTools({ followLinks: false });
   const leftOut = LEFT_OUT_SECTIONS.map((key) => wrapSection(key, (s) => ({ ...s, render: () => undefined })));
   const memory = wrapSection("memory", (s) => ({
     ...s,
@@ -56,8 +56,9 @@ export function readOnlyExtension(backendDir: string): Extension {
   }));
   return defineExtension({
     name: READ_ONLY_EXTENSION,
+    tools: files,
     sections: [section("read_only", () => READ_ONLY_PROMPT)],
-    wraps: [...history, ...files, ...leftOut, memory],
+    wraps: [...direct, ...leftOut, memory],
   });
 }
 

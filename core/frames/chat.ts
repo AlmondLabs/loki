@@ -358,7 +358,6 @@ export const chatFrames = {
     const edit = mcpEdit(m.edit);
     return typeof edit === "string" ? edit : { entry: m.entry, edit, rename: strOr(m.rename, null) };
   }),
-  chat_mcp_always_load: request("chat_mcp", (m: Raw) => (checkNonEmpty(m.entry) ? { entry: m.entry, tools: strings(m.tools) } : "entry required")),
   chat_mcp_restart: request("chat_mcp", reqNonEmpty("name")),
   chat_mcp_signout: request("chat_mcp", reqNonEmpty("name")),
   chat_mcp_agent: request(

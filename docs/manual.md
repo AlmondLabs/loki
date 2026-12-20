@@ -167,7 +167,7 @@ ChatGPT's provider and kept their effort as `reasoning_effort`, memory files tha
 were hidden, and a helper agent Letta made was moved to `~/.loki/backend/backup-letta-<date>/`. loki no longer moves
 or links `~/.letta/loki`, and it never deletes `~/.letta`, which is Letta's. The other files those steps left, such as the `backup-letta-<date>` folders, are no
 longer read and can be deleted.
-(Later updates moved `find` and `grep` back to the model's tools too, while folding `ls` into `find`'s `max_depth` and `memory_delete` into writing `null` with `memory_write`.)
+(In December 2026, `find` and `grep` were removed from normal chats and `codemode` and kept only for read-only subagents; `web_*`, `memory_*`, `goal_*`, `suggestion_create`, `subagent_status`, `subagent_stop`, and all MCP tools moved behind `codemode` and ACP's `script` tool, removing `mcp_search` and `alwaysLoad`.)
 
 ### Uninstall
 
@@ -1667,13 +1667,17 @@ scripts read and return. Showing a card, ranking it and archiving it send nothin
 
 Every agent on loki's own engine can write a short JavaScript program and run it with its `codemode` tool. A script
 runs in a sandbox with no files, network or programs of its own; it reaches anything only by calling the tools only
-scripts may call and loki's file tools (`read`, `write`, `edit`, `find` including `max_depth` directory listings, and `grep`, which both the model and scripts have), never `bash`. A script's first line may set its limits (`// @options: {"timeout_ms": 60000}`),
+scripts may call and loki's core file tools (`read`, `write` and `edit`), never `bash`. (`find` and `grep` are kept only
+for read-only subagents, which have no `codemode` and forbid shell wildcards.) A script's first line may set its limits
+(`// @options: {"timeout_ms": 60000}`),
 and the next says in a few words what it does (`// @description: Count open PRs`), which titles its step. The tools only
 scripts may call are:
 
-- every agent's: its chat's history (`history_search`, `history_read`), its scheduled tasks (`schedule_create`,
-  `schedule_list`, `schedule_delete`) and the list of your agents and
-  chats (`chat_list`);
+- every agent's: web search and page fetching (`web_search`, `web_fetch`), memory (`memory_read`, `memory_search`,
+  `memory_write`, `memory_edit`), goals (`goal_list`, `goal_create`, `goal_update`), follow-up suggestions
+  (`suggestion_create`), subagent status and stopping (`subagent_status`, `subagent_stop`), its chat's history
+  (`history_search`, `history_read`), its scheduled tasks (`schedule_create`, `schedule_list`, `schedule_delete`),
+  the list of your agents and chats (`chat_list`), and every enabled MCP server's tools (`mcp__<server>__<tool>`);
 - an account owner's: the Google tools for the Google accounts it owns on this Mac, and the Slack, Jira and Flow reads
   for any account it owns.
 
@@ -1865,28 +1869,24 @@ loki connects your agents to MCP (Model Context Protocol) servers listed in `~/.
 {
   "mcpServers": {
     "github": { "command": "github-mcp-server", "args": ["stdio"], "env": { "GITHUB_PERSONAL_ACCESS_TOKEN": "…" } },
-    "linear": { "url": "https://mcp.linear.app/mcp", "headers": { "Authorization": "Bearer …" }, "alwaysLoad": ["list_issues"] }
+    "linear": { "url": "https://mcp.linear.app/mcp", "headers": { "Authorization": "Bearer …" } }
   }
 }
 ```
 
-**Preferences › MCP servers** shows every server: its state (connected, starting, or down with its last error), its tools with
-their read-only and destructive marks, and what loading each tool, and all of them, would cost in tokens. Add, edit
-(rename too), restart and remove servers there; check the few tools to load always. "keep … values in this computer's keychain" (environment values for a local
+**Preferences › MCP servers** shows every server: its state (connected, starting, needs sign-in, or down with its last error), its tools with
+their read-only and destructive marks, and each tool's schema size in tokens. Add, edit
+(rename too), restart and remove servers there. "keep … values in this computer's keychain" (environment values for a local
 server, header values for a remote one) stores each environment or header value in the keychain and writes `${keychain:<server>.<name>}` in the file
 in its place, filled in only when the server starts. Edits keep whatever else the file holds. **Agents › Profile ›
 MCP servers** switches a server off (or on again) for one agent: its chats stop seeing it from their next message,
-and switched back on, a chat searches again for what it needs.
-
-An agent on loki's own engine gives each MCP call a few words on what it does, which title its step in the chat; loki
-takes them off before the call reaches the server. A tool whose own arguments already have a `description` keeps it
-as its own, and its step is titled by it.
+and switched back on, a script can discover and call it again.
 
 A **local** server (`command`, `args`, `env`, `cwd`) is a program loki starts with the daemon and starts again, after
 a growing pause, when it exits; its `env` adds to the usual environment (PATH, HOME…). A **remote** server (`url`,
 `headers`) is reached over Streamable HTTP, with a token in its headers if you give it one, and reconnects on its own
-when an idle remote session expires. `"disabled": true` skips an entry. loki reads the file again when it changes
-and reconnects only the servers whose connection settings changed (changing `alwaysLoad` keeps the connection open).
+when an idle remote session expires. `"disabled": true` skips an entry, and any legacy `"alwaysLoad"` key is ignored.
+loki reads the file again when it changes and reconnects only the servers whose connection settings changed.
 
 **Signing in (OAuth).** A remote server with no `Authorization` header of its own signs in the way MCP's
 authorization spec describes, if it asks to. Its row in Preferences › MCP servers says **needs sign-in**; **sign in to …** opens the
@@ -1896,32 +1896,27 @@ connects. loki registers itself with the server's authorization server for a sig
 that registration later only once the sign-in has finished, so a sign-in left unfinished never leaves one behind that
 the server may since have forgotten. It keeps the tokens in the system keychain, never in `mcp.json`, renews them
 proactively before they expire without double-spending single-use refresh tokens across concurrent requests, and retries
-transient network or server errors without signing you out. Signed-in remote servers are also shared with ACP chats
-(Claude Code, Cursor, Antigravity, Muse Code, OpenCode) through a local loopback proxy so they share loki's sign-in and token refresh.
+transient network or server errors without signing you out. ACP chats (Claude Code, Cursor, Antigravity, Muse Code,
+OpenCode) call MCP tools through loki's `script` tool, so they share loki's sign-in and token refresh automatically.
 **sign out** forgets the tokens and loki's registration; the server then asks again, and the next sign-in registers
 anew. If the server's sign-in page says it does not know loki ("the OAuth client could not be found"), restart loki
 for a fresh sign-in page, or, when signed in, sign out and sign in again. Removing a
-server, renaming it or giving it a new address forgets its old sign-in too. While a server waits for a sign-in, agents see that in their server list and none
-of its tools.
+server, renaming it or giving it a new address forgets its old sign-in too.
 
-**Tools wait until they are needed.** Every agent sees one short list: each server, what it is for, and the names of
-its tools. None of the tools themselves is in the agent's context until it asks for them with `mcp_search` (a
-description of what it wants, or `select:server.tool` for exact ones); the few best matches are loaded, as ordinary
-tools named `mcp__<server>__<tool>`, from its next step, and stay for the rest of the chat. `/clear` and a compaction
-unload them. A server's `alwaysLoad` tools skip the search. So adding servers costs a line or two each, not their
-tools' full definitions on every turn (the approach Claude Code and Cursor took after many MCP tools crowded out the
-work).
+**Tools wait inside scripts.** Every chat sees only a stable namespace line per enabled configured server (no tool schemas
+or live connection churn in the prompt prefix). Scripts discover MCP tools with `searchTools(query)` and inspect their
+parameters with `describeTool(name)`, then call `await tools.mcp__<server>__<tool>({ ... })`. Large text responses stay
+inside the script sandbox (bounded by QuickJS's memory limit and the script's output cap) so the script can filter them
+without bloating chat context. Image blocks returned by an MCP tool are saved to `~/.loki/tool-results/<chat>/` and
+their paths are returned so the agent can inspect them with `read`. Outputs from scripts that call MCP tools are fenced
+as untrusted content.
 
-**Permissions** follow the tools' own hints: one marked read-only runs freely in standard mode; any other is a
-command and asks, as a shell command does.
+**Permissions** follow the tools' own hints: a script calling only read-only MCP tools runs freely in standard mode;
+on the first non-read-only call, loki asks once for the script and highlights calls marked destructive on the approval
+card.
 
-**Big results** (past 50,000 characters, about 12,500 tokens) are saved whole to `~/.loki/tool-results/<chat>/`;
-the agent gets the path, the size and the start, and reads more with its file tools when it needs to. An error keeps
-its first and last 5,000 characters. A shell command's output goes to the same folder once it passes 50KB or 2,000
-lines; the agent sees its last part and the file's path.
-
-A server that cannot start, or stops, shows as down (with its last error output) in the list the agent sees, and is
-tried again.
+A server that cannot start, stops, or needs sign-in is reported dynamically when a script calls `searchTools` or tries
+to invoke one of its tools.
 
 ## Environment variables
 

@@ -72,6 +72,8 @@ export class Approvals {
   private readonly scriptRuns = new Map<string, { code: string; answer?: Promise<Decision> }>();
 
   private readonly scriptMayCall: ((name: string) => boolean) | undefined;
+  private readonly isToolAllowedForAgent: ((agentId: string, name: string) => boolean) | undefined;
+  private readonly isDestructive: ((name: string) => boolean) | undefined;
   private readonly readOnlyFolders: ReadOnlyFolders | undefined;
 
   constructor(
@@ -79,11 +81,15 @@ export class Approvals {
       kindOfTool?: (name: string) => ToolKind;
       alwaysPath?: string;
       scriptMayCall?: (name: string) => boolean;
+      isToolAllowedForAgent?: (agentId: string, name: string) => boolean;
+      isDestructive?: (name: string) => boolean;
       readOnlyFolders?: ReadOnlyFolders;
     } = {},
   ) {
     this.readOnlyFolders = opts.readOnlyFolders;
     this.scriptMayCall = opts.scriptMayCall;
+    this.isToolAllowedForAgent = opts.isToolAllowedForAgent;
+    this.isDestructive = opts.isDestructive;
     this.alwaysPath = opts.alwaysPath ?? null;
     const stored = this.alwaysPath ? readAlways(this.alwaysPath) : [];
     this.alwaysAllowed = new Set(stored.filter((name) => !isNeverAlways(name)));
@@ -180,6 +186,12 @@ export class Approvals {
             }
             const mayCall = call.parent === undefined ? undefined : this.scriptMayCall;
             if (mayCall && !mayCall(call.name)) return { block: `A script may not call ${call.name}.` };
+            if (call.parent !== undefined && this.isToolAllowedForAgent) {
+              const agentId = (await api.snapshot(AgentInfoDoc, context))?.id ?? "";
+              if (!this.isToolAllowedForAgent(agentId, call.name)) {
+                return { block: `${call.name} is turned off for this agent.` };
+              }
+            }
             if (call.parent === undefined && call.name === SCRIPT_TOOL) this.scriptRuns.set(call.id, { code: scriptCode(call.arguments) });
             const memoName = `approval:${call.id}`;
             const decided = await api.memo<Decision>(memoName, context);
@@ -226,6 +238,7 @@ export class Approvals {
     if (script !== undefined && mode !== "strict") {
       const run = this.scriptRuns.get(script) ?? { code: "" };
       this.scriptRuns.set(script, run);
+      const destructive = this.isDestructive?.(name) === true;
       run.answer ??= this.ask<Decision>(
         agentId,
         conversationId,
@@ -233,7 +246,7 @@ export class Approvals {
           kind: "approval",
           request_id: `approval-script-${script}`,
           tool_name: SCRIPT_TOOL,
-          input: { code: run.code, first_call: { tool: name, input: args } },
+          input: { code: run.code, first_call: { tool: name, input: args, ...(destructive ? { destructive: true } : {}) } },
         },
         context.abortSignal,
       ).catch((error: unknown) => {

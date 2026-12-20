@@ -9,6 +9,7 @@ import type { GoalsStore } from "./goals-store.ts";
 import { shrinkingProcessor } from "./image-shrink.ts";
 import { historyExtension, type ChatHistory } from "./history-tools.ts";
 import { memoryExtension } from "./memory.ts";
+import { passToolsExtension } from "./passes.ts";
 import { planExtension } from "./plan.ts";
 import { policiesExtension, PolicyTracker } from "./policies.ts";
 import { PoliciesStore } from "./policies-store.ts";
@@ -19,7 +20,6 @@ import { skillsExtension } from "./skills.ts";
 import { withStepDescription } from "./step-description.ts";
 import { subagentExtension, type SubagentManager } from "./subagents.ts";
 import { CODING_TOOL_KINDS, declaredKind, type ToolKind } from "./tool-kinds.ts";
-import { fileToolsExtension } from "./tools.ts";
 import { webSearchExtension } from "./web-search.ts";
 
 export interface BuiltinDeps {
@@ -55,7 +55,6 @@ export function builtinExtensions(deps: BuiltinDeps): Extension[] {
     askExtension(deps.approvals),
     planExtension(),
     ...describedCodingTools(deps.background),
-    fileToolsExtension(),
     memoryExtension(deps.backendDir),
     policiesExtension(policyStore, policyTracker, deps.history),
     skillsExtension(deps.backendDir),
@@ -68,6 +67,7 @@ export function builtinExtensions(deps: BuiltinDeps): Extension[] {
     repliesExtension(),
     ...(deps.goals ? [goalsExtension(deps.goals)] : []),
     readOnlyExtension(deps.backendDir),
+    passToolsExtension(),
     ...(deps.scripts ?? []),
   ];
 }
