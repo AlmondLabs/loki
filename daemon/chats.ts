@@ -74,9 +74,10 @@ const LOAD_AT_ONCE = 4;
 const HYDRATE_PAGE_SIZE = 50;
 
 // Outside (node:sqlite): `DatabaseSync` resolves reads in microtasks, so multi-page hydration starves libuv I/O unless each slice yields a macrotask.
+// Keep the immediate ref'd: an unref'd `setImmediate` does not force libuv's poll timeout to 0, so awaiting hydration with no other ref'd handles stalls until the next ref'd timer.
 const yieldToEventLoop = (): Promise<void> =>
   new Promise((resolve) => {
-    setImmediate(resolve).unref();
+    setImmediate(resolve);
   });
 
 export class ChatProjection implements ChatSource {
@@ -132,7 +133,10 @@ export class ChatProjection implements ChatSource {
   }
 
   async loaded(): Promise<void> {
-    while (this.attaching.size || this.hydrating.size) await Promise.allSettled([...this.attaching, ...this.hydrating.values()]);
+    while (this.attaching.size || this.hydrating.size) {
+      for (const timer of this.hydrationTimers.values()) timer.ref();
+      await Promise.allSettled([...this.attaching, ...this.hydrating.values()]);
+    }
   }
 
   ensureLoaded(conversationId: string, agentId?: string | null): Promise<void> | void {
