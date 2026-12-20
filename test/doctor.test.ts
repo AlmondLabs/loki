@@ -10,7 +10,7 @@ import { createRegistry, MemoryStorage } from "@earendil-works/pi-durable";
 import { AgentStore } from "../daemon/kernel/index.ts";
 import { StoreManager } from "../daemon/kernel/stores.ts";
 import { ChatProjection } from "../daemon/chats.ts";
-import { PassRunner, type PassSummary } from "../daemon/passes.ts";
+import { PassRunner, passToolsExtension, type PassSummary } from "../daemon/passes.ts";
 import { PassState } from "../daemon/passes-state.ts";
 import { createAgent } from "../daemon/store/agents.ts";
 import { editMemoryFile, memoryExtension, memoryRoot, sharedMemoryRoot } from "../daemon/memory.ts";
@@ -32,6 +32,7 @@ async function setup() {
   const policies = new PoliciesStore(dir);
   const tracker = new PolicyTracker(policies);
   registry.install(memoryExtension(dir));
+  registry.install(passToolsExtension());
   const open = () => AgentStore.open({ storage: new MemoryStorage() }, { models, registry }, ctx);
   const stores = new StoreManager(join(dir, "stores"), { models, registry }, ctx, () => {}, open);
   const chats = new ChatProjection(ctx, () => "Ada");

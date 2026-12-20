@@ -72,7 +72,26 @@ describe("the built-in tools", () => {
         ].sort(),
       );
       const scriptsOnly = extensions.flatMap((e) => e.tools ?? []).filter((t) => t.callers?.includes("model") === false);
-      expect(scriptsOnly.map((t) => t.name).sort()).toEqual(["history_read", "history_search", "schedule_create", "schedule_delete", "schedule_list"].sort());
+      expect(scriptsOnly.map((t) => t.name).sort()).toEqual(
+        [
+          "goal_create",
+          "goal_list",
+          "goal_update",
+          "history_read",
+          "history_search",
+          "memory_edit",
+          "memory_read",
+          "memory_search",
+          "memory_write",
+          "schedule_create",
+          "schedule_delete",
+          "schedule_list",
+          "subagent_status",
+          "subagent_stop",
+          "web_fetch",
+          "web_search",
+        ].sort(),
+      );
       const deferred = extensions.flatMap((e) => e.tools ?? []).filter((t) => t.deferred);
       expect(deferred.map((t) => t.name).sort()).toEqual(["changes_read", "policy_feedback", "policy_list", "policy_retire", "policy_upsert"].sort());
     } finally {

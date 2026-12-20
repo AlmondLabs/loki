@@ -14,7 +14,6 @@ import { ChatEventConverter } from "./chat-events.ts";
 import { lokiSwitchReminder, pendingSwitchView, priorThreadRowCount, type Delivery, type Engine, type EngineChat } from "./engine.ts";
 import type { ChatHistory } from "./history-tools.ts";
 import type { AgentStore, ChatEngine } from "./kernel/index.ts";
-import type { McpTools } from "./mcp/index.ts";
 import type { ModRegistry } from "./mods/registry.ts";
 
 export function modelRef(handle: string): { provider: string; modelId: string } | undefined {
@@ -32,7 +31,6 @@ const keyOf = (agentId: string, conversationId: string) => `${agentId}\u0000${co
 export class LokiEngine implements Engine {
   private readonly deps: {
     approvals: Approvals;
-    mcp?: McpTools;
     mods: ModRegistry;
     models: Models;
     history?: ChatHistory;
@@ -168,7 +166,6 @@ export class LokiEngine implements Engine {
         const flushed = await this.flushPendingSwitch(c);
         if (!flushed) {
           await c.chat.reset(undefined, this.deps.context);
-          await this.deps.mcp?.forget(c.chat, this.deps.context);
         }
         return { success: true, output: "the agent starts this chat afresh; what was said stays in the thread" };
       }
@@ -215,7 +212,6 @@ export class LokiEngine implements Engine {
     });
     if (!ps.divider_committed) {
       await c.chat.reset(undefined, this.deps.context);
-      await this.deps.mcp?.forget(c.chat, this.deps.context);
       await c.store.appendBranch(c.chat, switchedMark(ps.from_name, ps.to_name), this.deps.context, (this.deps.now ?? Date.now)());
       await c.store.updateChat(c.conversationId, { switched: true, pending_switch: { ...ps, divider_committed: true } }, this.deps.context);
       this.deps.push(c.agentId, c.conversationId, [{ kind: "device", pending_switch: null }]);
@@ -227,7 +223,6 @@ export class LokiEngine implements Engine {
   }
 
   private async ready(c: EngineChat): Promise<void> {
-    await this.deps.mcp?.prepare(c.store, c.chat, this.deps.context);
     await this.deps.mods.prepare(c.store, c.chat, this.deps.context);
     await this.watch(c);
   }
@@ -256,7 +251,6 @@ export class LokiEngine implements Engine {
       if (current?.engine?.kind === "acp") return;
       const events = converter.convert(call.value);
       if (events.length) this.deps.push(agentId, conversationId, events);
-      if (converter.compactionEnded()) await this.deps.mcp?.forget(chat, this.deps.context).catch(() => {});
     });
     return watch;
   }

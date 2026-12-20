@@ -5,7 +5,9 @@ import { join } from "node:path";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
-import { createRegistry, MemoryStorage } from "@earendil-works/pi-durable";
+import { createRegistry, defineExtension, MemoryStorage, type Extension } from "@earendil-works/pi-durable";
+
+const directTools = (ext: Extension): Extension => defineExtension({ ...ext, tools: ext.tools?.map((t) => ({ ...t, callers: ["model", "tools"] })) });
 import { GoalsStore } from "../daemon/goals-store.ts";
 import { goalsExtension, goalsSection } from "../daemon/goals.ts";
 import { AgentStore } from "../daemon/kernel/index.ts";
@@ -86,7 +88,7 @@ describe("GoalsStore", () => {
     const models = createModels();
     models.setProvider(faux.provider);
     const registry = createRegistry();
-    registry.install(goalsExtension(store));
+    registry.install(directTools(goalsExtension(store)));
     const agentStore = await AgentStore.open({ storage: new MemoryStorage() }, { models, registry }, ctx);
     try {
       const seenPrompts: string[] = [];
@@ -180,7 +182,7 @@ describe("GoalsStore", () => {
     const models = createModels();
     models.setProvider(faux.provider);
     const registry = createRegistry();
-    registry.install(goalsExtension(store));
+    registry.install(directTools(goalsExtension(store)));
     const agentStore = await AgentStore.open({ storage: new MemoryStorage() }, { models, registry }, ctx);
     try {
       await agentStore.setAgent({ id: "ira", name: "Ira" }, ctx);
@@ -221,7 +223,7 @@ describe("GoalsStore", () => {
     const models = createModels();
     models.setProvider(faux.provider);
     const registry = createRegistry();
-    registry.install(goalsExtension(store));
+    registry.install(directTools(goalsExtension(store)));
     const agentStore = await AgentStore.open({ storage: new MemoryStorage() }, { models, registry }, ctx);
     try {
       faux.setResponses([

@@ -146,6 +146,8 @@ const approvals = new Approvals({
   alwaysPath: join(args.dir, "state", "approvals.json"),
   readOnlyFolders: { dataDir: args.dir, backendDir: backend, home: homedir() },
   scriptMayCall: (name) => mods.isScriptCallable(name),
+  isToolAllowedForAgent: (agentId, name) => mcp.isEnabledFor(agentId, name),
+  isDestructive: (name) => mcp.annotations(name)?.destructive === true || mods.annotations(name)?.destructive === true,
 });
 const chatImages = new ChatImages(join(args.dir, "chat-images"));
 const nameImage = (image: { data: string; mimeType: string }) => chatImages.name(image);
@@ -154,6 +156,7 @@ const goals = new GoalsStore(join(stateDir, "goals.json"));
 const policies = new PoliciesStore(backend, { onCapHit: (e) => appendFrictionRecords(stateDir, [e]) });
 const policyTracker = new PolicyTracker(policies, { onCapHit: (e) => appendFrictionRecords(stateDir, [e]) });
 const sandbox = scriptSandbox({}, (running) => report(`a script was refused: ${running} scripts were already running, the most at once (plan 099, R8)`));
+const isStrangerText = (name: string) => name.startsWith("mcp__") || mods.annotations(name)?.strangerText === true;
 const builtins = builtinExtensions({
   approvals,
   backendDir: backend,
@@ -163,7 +166,10 @@ const builtins = builtinExtensions({
   subagents,
   goals,
   policies: { store: policies, tracker: policyTracker },
-  scripts: scriptExtensions(sandbox, undefined, (name) => mods.annotations(name)?.strangerText === true),
+  scripts: scriptExtensions(sandbox, undefined, isStrangerText, {
+    extraNamespaces: (agentId) => mcp.scriptNamespaces(agentId),
+    allowTool: (agentId, name) => mcp.isEnabledFor(agentId, name),
+  }),
 });
 const builtinToolKinds = builtinKinds(builtins);
 for (const extension of builtins) mods.registry.install(extension);
@@ -234,6 +240,7 @@ const lokiTools = new LokiTools({
     ...scheduleTools(schedules),
     askTool(approvals),
     ...mods.chatTools(),
+    ...mcp.chatTools(),
   ],
   stores,
   context,
@@ -241,7 +248,9 @@ const lokiTools = new LokiTools({
   scripts: {
     sandbox,
     timeoutMs: SCRIPT_TIMEOUT_MS,
-    strangerText: (name) => mods.annotations(name)?.strangerText === true,
+    strangerText: isStrangerText,
+    extraNamespaces: (agentId) => mcp.scriptNamespaces(agentId),
+    unavailableNote: (agentId) => mcp.unavailableNote(agentId),
     ask: (agentId, conversationId, input, signal) =>
       approvals.ask<{ allow: boolean; message?: string }>(
         agentId,
@@ -264,11 +273,11 @@ const acp = new AcpChats({
   clientVersion: appVersion(paths.root) ?? "1",
   mods,
   history: chats,
-  mcpServers: async (agentId, conversationId, engineEnv, acpAgentId) => {
+  mcpServers: (agentId, conversationId, _engineEnv, acpAgentId) => {
     const own = lokiTools.serverFor(agentId, conversationId, undefined, acpAgentId);
-    return [...(own ? [own] : []), ...(await mcp.acpServers(agentId, engineEnv))];
+    return Promise.resolve(own ? [own] : []);
   },
-  allowedTools: (agentId) => [...lokiTools.readOnly(agentId), ...mcp.acpReadOnly(agentId)],
+  allowedTools: (agentId) => lokiTools.readOnly(agentId),
   passServer: (agentId, conversationId, tools) => lokiTools.serverFor(agentId, conversationId, tools),
   forgetChat: (agentId, conversationId) => lokiTools.forgetChat(agentId, conversationId),
   forgetChatAgent: (agentId, conversationId, acpAgentId) => lokiTools.forgetChatAgent(agentId, conversationId, acpAgentId),

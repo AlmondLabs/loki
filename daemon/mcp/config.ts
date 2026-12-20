@@ -5,7 +5,7 @@ import { writeJsonAtomic } from "../../mod/json-file.ts";
 /**
  * MCP servers as the person configures them: `<loki>/mcp.json`, in the `mcpServers` shape Claude Code, Claude Desktop
  * and Cursor use, so an entry copies across as it is. A local server is a command loki starts (stdio); a remote one is
- * a URL (Streamable HTTP) with headers for its token. `alwaysLoad` names the few tools that skip search.
+ * a URL (Streamable HTTP) with headers for its token. Legacy `alwaysLoad` fields are ignored.
  */
 
 export interface LocalServer {
@@ -16,7 +16,6 @@ export interface LocalServer {
   args: string[];
   env: Record<string, string>;
   cwd: string | null;
-  alwaysLoad: string[];
 }
 export interface RemoteServer {
   kind: "remote";
@@ -24,7 +23,6 @@ export interface RemoteServer {
   entry: string;
   url: string;
   headers: Record<string, string>;
-  alwaysLoad: string[];
 }
 export type ServerConfig = LocalServer | RemoteServer;
 
@@ -62,7 +60,6 @@ export function parseConfig(text: string): McpConfig {
       problems.push(`${given}: another server already has the name ${name}`);
       continue;
     }
-    const alwaysLoad = strings(v.alwaysLoad);
     if (typeof v.command === "string" && v.command.trim()) {
       servers.push({
         kind: "local",
@@ -72,13 +69,12 @@ export function parseConfig(text: string): McpConfig {
         args: strings(v.args),
         env: record(v.env),
         cwd: typeof v.cwd === "string" ? v.cwd : null,
-        alwaysLoad,
       });
     } else if (typeof v.url === "string" && v.url.trim()) {
       try {
         const url = new URL(v.url);
         if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("not http(s)");
-        servers.push({ kind: "remote", name, entry: given, url: url.href, headers: record(v.headers), alwaysLoad });
+        servers.push({ kind: "remote", name, entry: given, url: url.href, headers: record(v.headers) });
       } catch {
         problems.push(`${given}: "${v.url}" is not an http(s) URL`);
         continue;
@@ -103,12 +99,7 @@ export function readConfig(path: string): McpConfig {
   return parseConfig(text);
 }
 
-const connectionOf = (c: ServerConfig) => {
-  const { alwaysLoad: _always, ...rest } = c;
-  return rest;
-};
-
-export const sameServer = (a: ServerConfig, b: ServerConfig): boolean => JSON.stringify(connectionOf(a)) === JSON.stringify(connectionOf(b));
+export const sameServer = (a: ServerConfig, b: ServerConfig): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 export type ServerEdit =
   | { command: string; args: string[]; env: Record<string, string>; cwd: string | null }
@@ -158,15 +149,6 @@ export function editServer(path: string, entry: string, edit: ServerEdit | null,
     }
     others[key] = next;
   }
-  writeRaw(path, raw);
-}
-
-export function setAlwaysLoad(path: string, entry: string, tools: string[]): void {
-  const raw = readRaw(path);
-  const server = (raw.mcpServers as Partial<Record<string, Record<string, unknown>>>)[entry];
-  if (!server) throw new Error(`no server named ${entry}`);
-  if (tools.length) server.alwaysLoad = [...new Set(tools)];
-  else delete server.alwaysLoad;
   writeRaw(path, raw);
 }
 

@@ -8,17 +8,17 @@ import { createModels } from "@earendil-works/pi-ai/models";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import { createRegistry, MemoryStorage, type ToolExecutionApi } from "@earendil-works/pi-durable";
 import { AgentStore } from "../daemon/kernel/index.ts";
-import { fileToolsExtension } from "../daemon/tools.ts";
+import { readOnlyExtension } from "../daemon/read-only-gate.ts";
 import { skillsExtension, skillsOf } from "../daemon/skills.ts";
 import { subagentExtension } from "../daemon/subagents.ts";
 import { createAgent } from "../daemon/store/agents.ts";
 import { memoryRoot } from "../daemon/memory.ts";
-import { isScriptOnly } from "../daemon/scripts.ts";
+import { SCRIPT_FILE_TOOLS } from "../daemon/scripts.ts";
 import { must } from "./fixtures/must.ts";
 
 const ctx = BACKGROUND_CONTEXT;
 
-async function chatWith(cwd: string, extensions: Array<ReturnType<typeof fileToolsExtension>>, agent?: { id: string; name: string }) {
+async function chatWith(cwd: string, extensions: Array<ReturnType<typeof readOnlyExtension>>, agent?: { id: string; name: string }) {
   const faux = fauxProvider();
   const models = createModels();
   models.setProvider(faux.provider);
@@ -34,7 +34,7 @@ async function chatWith(cwd: string, extensions: Array<ReturnType<typeof fileToo
 }
 
 describe("file tools", () => {
-  test("find and grep work in the chat's folder and are offered to the model directly (no standalone ls)", async () => {
+  test("find and grep live only on read-only subagents and are excluded from normal chats and codemode", async () => {
     const dir = mkdtempSync(join(tmpdir(), "loki-tools-"));
     try {
       mkdirSync(join(dir, "src"));
@@ -42,14 +42,15 @@ describe("file tools", () => {
       writeFileSync(join(dir, "src", "a.ts"), "export const answer = 42;\n");
       writeFileSync(join(dir, "README.md"), "# hello\n");
       writeFileSync(join(dir, "node_modules", "x.ts"), "answer");
-      const extension = fileToolsExtension();
+      expect(SCRIPT_FILE_TOOLS.has("find")).toBe(false);
+      expect(SCRIPT_FILE_TOOLS.has("grep")).toBe(false);
+      const extension = readOnlyExtension(dir);
       const api = { agent: () => Promise.resolve({ cwd: dir }) } as unknown as ToolExecutionApi;
       const run = async (name: string, args: Record<string, unknown>) => {
         const tool = must(
           extension.tools?.find((t) => t.name === name),
           name,
         );
-        expect(isScriptOnly(tool), name).toBe(false);
         return JSON.stringify(await tool.execute(args, api, ctx));
       };
       expect(await run("find", { max_depth: 1 })).toContain("README.md\\nsrc/");
@@ -62,9 +63,10 @@ describe("file tools", () => {
       const t = await chatWith(dir, [extension]);
       t.faux.setResponses([t.reply(fauxAssistantMessage("hi"))]);
       await (await t.chat.submit({ type: "input", content: "look" }, ctx)).wait(ctx);
-      expect(t.sent[0]).toContain('"name":"find"');
-      expect(t.sent[0]).toContain('"name":"grep"');
+      expect(t.sent[0]).not.toContain('"name":"find"');
+      expect(t.sent[0]).not.toContain('"name":"grep"');
       expect(t.sent[0]).not.toContain('"name":"ls"');
+      expect(extension.tools?.map((tool) => tool.name).sort()).toEqual(["find", "grep"]);
       await t.store.close(ctx);
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -86,7 +88,7 @@ describe("grep when ripgrep cannot search all of the folder", () => {
       writeFileSync(join(locked, "b.ts"), "answer");
       chmodSync(locked, 0o000);
       const tool = must(
-        fileToolsExtension().tools?.find((t) => t.name === "grep"),
+        readOnlyExtension(dir).tools?.find((t) => t.name === "grep"),
         "grep",
       );
       const api = { agent: () => Promise.resolve({ cwd: dir }) } as unknown as ToolExecutionApi;
@@ -144,7 +146,8 @@ describe("subagents", () => {
     mkdirSync(subDir, { recursive: true });
     writeFileSync(join(subDir, "note.txt"), "inside sub\n");
     try {
-      const t = await chatWith(dir, [fileToolsExtension(), subagentExtension()]);
+      const files = { name: "test.files", tools: readOnlyExtension(dir).tools };
+      const t = await chatWith(dir, [files, subagentExtension()]);
       t.faux.setResponses([
         t.reply(
           fauxAssistantMessage(fauxToolCall("subagent", { description: "inspect sub", prompt: "Inspect note.txt.", cwd: "packages/sub" }), {

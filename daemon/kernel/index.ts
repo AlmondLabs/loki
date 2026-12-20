@@ -61,12 +61,6 @@ export type ChatInfo = {
    */
   turn_cap?: string | null;
   /**
-   * The MCP tools that existed when loki last set this chat's tool filter (daemon/mcp/index.ts). One missing from the
-   * filter's hidden list and in here was loaded by mcp_search; one not in here is new, and starts hidden. Emptied by
-   * /clear and a compaction, which unloads every MCP tool the chat had.
-   */
-  mcpKnown?: string[];
-  /**
    * Where the chat runs (plan 020): absent, on loki's own engine (pi-durable and a provider's model); `acp`, on an ACP
    * agent loki starts (daemon/acp/), with the model it was given and the agent's session once one is open. Can switch
    * in place while idle.
@@ -185,7 +179,8 @@ export interface UsageAdd {
 const AFTER_FAILED_RUN: HarnessSettings = { afterFailedRun: "continue" };
 
 export const READ_ONLY_EXTENSION = "loki.read-only";
-const ADDED_ONLY: ReadonlySet<string> = new Set([READ_ONLY_EXTENSION]);
+export const PASS_TOOLS_EXTENSION = "loki.pass-tools";
+const ADDED_ONLY: ReadonlySet<string> = new Set([READ_ONLY_EXTENSION, PASS_TOOLS_EXTENSION]);
 
 const chosenByDefault = (registry: StoreOptions["registry"]): HarnessSettings["extensions"] =>
   registry

@@ -228,10 +228,11 @@ scripts may call. It asks by what it does, once a run, at its first call that wo
 allow", and resumes after a restart. _Avoid_: code
 execution, exec.
 
-**Script-only tool** (`callers: ["tools"]` on a tool, `ModTool.callers`): a tool only scripts call, never offered to the
-model or to an ACP chat, grouped under a namespace the script section names (the `google_*` tools in `google`;
-loki's own history, schedule and `chat_list` tools in `history`, `schedule` and `chat`, plan 099). A
-script finds one with `searchTools()` and reads it with `describeTool()`. _Avoid_: hidden tool, internal tool.
+**Script-only tool** (`callers: ["tools"]` on a tool, `ModTool.callers`): a tool only scripts call, never offered directly
+to the model or to an ACP chat (except inside `loki.read-only` or `loki.pass-tools` where wrapped back for workers and
+passes), grouped under a namespace the script section names (`web`, `memory`, `goals`, `suggestions`, `subagents`,
+`google`, `slack`, `jira`, `flow`, `history`, `schedule`, `chat`, and `mcp_<server>`). A script finds one with
+`searchTools()` and reads it with `describeTool()`. _Avoid_: hidden tool, internal tool.
 
 **Item** (`app/src/item/`, plan 097): one thing the new chat pane draws, whatever its source: a chat, a Slack thread,
 an email or a Jira ticket, each turned into one `ItemView` by `item-view.ts`. It has a header (its title, flags and
@@ -319,8 +320,9 @@ Each of loki's tools declares its kind on its own definition (`withKind`, or `ki
 or an MCP server's says so with a `readOnly` annotation, and `daemon/tool-kinds.ts` names only pi-durable's coding
 tools, which loki cannot annotate. A tool that says nothing is a command. Reads are `read`, scripts' `grep`, `find`
 and `ls`, `web_search`, `background_watch` (but one that types into its task or stops it is a command),
-`schedule_list`, `history_search`, `history_read`, `user_ask`, `mcp_search`, and a mod's or an MCP server's tools
-marked read-only; the memory tools and `subagent` (a helper, whose own calls are asked about) count as reads too.
+`schedule_list`, `history_search`, `history_read`, `user_ask`, and a mod's or an MCP server's tools
+marked read-only; the memory tools, goal tools, `suggestion_create`, and `subagent` (a helper, whose own calls are
+asked about) count as reads too.
 Edits are `write` and `edit`; anything else is a command, but a `bash` command made only of read-only programs
 (`ls`, `find`, `rg`, `grep`, `cat`, `head`, `tail`, `wc`, `pwd`, perhaps piped, with no flag that writes or runs
 another program) is a read (`daemon/read-only-command.ts`).

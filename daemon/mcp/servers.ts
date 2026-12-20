@@ -24,6 +24,7 @@ export interface McpTool {
   title: string | null;
   description: string;
   inputSchema: Record<string, unknown>;
+  outputSchema?: Record<string, unknown>;
   readOnly: boolean;
   destructive: boolean;
 }
@@ -109,7 +110,6 @@ export class McpServers {
   private closed = false;
   private cachedTools: McpTool[] | null = null;
   private cachedToolsByKey: Map<string, McpTool> | null = null;
-  private cachedAlwaysLoaded: Set<string> | null = null;
   private readonly reconnectingSession = new WeakMap<Client, Promise<void>>();
 
   private isClosed(): boolean {
@@ -139,7 +139,6 @@ export class McpServers {
   private changed(): void {
     this.cachedTools = null;
     this.cachedToolsByKey = null;
-    this.cachedAlwaysLoaded = null;
     this.listeners.emit();
   }
 
@@ -385,6 +384,7 @@ export class McpServers {
       title: t.title ?? t.annotations?.title ?? null,
       description: (t.description ?? "").trim(),
       inputSchema: t.inputSchema,
+      ...(t.outputSchema && typeof t.outputSchema === "object" && !Array.isArray(t.outputSchema) ? { outputSchema: t.outputSchema } : {}),
       readOnly: t.annotations?.readOnlyHint === true,
       destructive: t.annotations?.destructiveHint === true,
     }));
@@ -419,18 +419,6 @@ export class McpServers {
       this.cachedToolsByKey = map;
     }
     return this.cachedToolsByKey.get(key);
-  }
-
-  alwaysLoaded(): Set<string> {
-    if (!this.cachedAlwaysLoaded) {
-      const out = new Set<string>();
-      for (const e of this.entries.values()) {
-        const always = new Set(e.config.alwaysLoad);
-        for (const t of e.tools) if (always.has(t.name)) out.add(t.key);
-      }
-      this.cachedAlwaysLoaded = out;
-    }
-    return this.cachedAlwaysLoaded;
   }
 
   status(): ServerStatus[] {

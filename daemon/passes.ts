@@ -1,6 +1,6 @@
 import type { Context } from "@earendil-works/chord/context";
 import { withCancel } from "@earendil-works/chord/context";
-import type { EntryRecord, Registry } from "@earendil-works/pi-durable";
+import { defineExtension, type EntryRecord, type Extension, type Registry, type ToolRegistration, type Wrap } from "@earendil-works/pi-durable";
 import { readLocalAgent } from "../mod/agents.ts";
 import { formatTranscript } from "../mod/learn-worker.ts";
 import { isWriterChat } from "../core/learn/model.ts";
@@ -10,7 +10,8 @@ import type { ChatProjection } from "./chats.ts";
 import { unansweredWhy } from "./chat-events.ts";
 import type { StoreManager } from "./kernel/stores.ts";
 import { ACP_PASS_SUFFIX, isDoctorChat, isReflectionChat, memoryDump, memoryRoot, MEMORY_TOOLS, overBudget, sharedMemoryRoot } from "./memory.ts";
-import type { ChatEngine } from "./kernel/index.ts";
+import { GOALS_TOOLS } from "./goals.ts";
+import { PASS_TOOLS_EXTENSION, type ChatEngine } from "./kernel/index.ts";
 import { DOCTOR_INSTRUCTIONS, DOCTOR_TOOLS, doctorChatId, doctorPrompt } from "./doctor.ts";
 import { analyzeChatFriction, appendFrictionRecords, formatChatFrictionSignal, readRecentCapHits } from "./friction-signals.ts";
 import { modelRef } from "./loki-engine.ts";
@@ -20,6 +21,18 @@ import { createHash } from "node:crypto";
 import type { JobName, PassSettings, PassState } from "./passes-state.ts";
 import { messageOf } from "../core/errors.ts";
 import { PASS_RUN_TIMEOUT_MS } from "../core/frames.ts";
+
+export function passToolsExtension(): Extension {
+  const names = [...MEMORY_TOOLS, ...GOALS_TOOLS];
+  return defineExtension({
+    name: PASS_TOOLS_EXTENSION,
+    wraps: names.map((name): Wrap => ({
+      kind: "tool",
+      tool: name,
+      wrap: (tool: ToolRegistration): ToolRegistration => ({ ...tool, callers: ["model", "tools"] }),
+    })),
+  });
+}
 
 export interface DoctorResult {
   outcome: RunOutcome;
@@ -453,7 +466,9 @@ export class PassRunner {
       .filter((t) => tools.has(t.tool.name))
       .map((t) => t.tool);
     const deferredTools = selectedTools.filter((t) => t.deferred === true);
+    const passToolsExt = this.deps.registry.snapshot().extension(PASS_TOOLS_EXTENSION);
     const agent = {
+      ...(passToolsExt ? { extensions: { add: [passToolsExt] } } : {}),
       tools: selectedTools,
       modelTools: deferredTools.length > 0 ? { add: deferredTools } : null,
       instructions: spec.instructions,

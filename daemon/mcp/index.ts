@@ -1,39 +1,26 @@
-import type { Context } from "@earendil-works/chord/context";
-import {
-  configure,
-  defineExtension,
-  defineTool,
-  section,
-  type Conversation,
-  type Extension,
-  type Registry,
-  type ToolRegistration,
-} from "@earendil-works/pi-durable";
+import { defineExtension, defineTool, type Extension, type Registry, type ToolRegistration } from "@earendil-works/pi-durable";
 import { existsSync, mkdirSync, readFileSync, unwatchFile, watchFile, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { McpServerView, McpView } from "../../core/frame-types.ts";
-import { AgentInfoDoc, ChatDoc, type AgentStore } from "../kernel/index.ts";
+import { AgentInfoDoc } from "../kernel/index.ts";
 import { auth, type FetchLike } from "@modelcontextprotocol/client";
-import type * as acp from "@agentclientprotocol/sdk/unstable";
-import { commandPath } from "../acp/agents.ts";
-import { editServer, keychainRef, readConfig, setAlwaysLoad, withSecrets, type ServerConfig, type ServerEdit } from "./config.ts";
+import type { ChatTool } from "../chat-tools.ts";
+import { editServer, keychainRef, readConfig, withSecrets, type ServerConfig, type ServerEdit } from "./config.ts";
 import { OauthStore, ServerOauth, callbackUrl, oauthKey } from "./oauth.ts";
-import { McpProxy } from "./proxy.ts";
 import { toolResultsDir } from "../tool-results.ts";
-import { withStepDescription } from "../step-description.ts";
-import { isRecord } from "../tool-kinds.ts";
-import { mapResult } from "./results.ts";
-import { rank, selected } from "./search.ts";
+import { mapScriptResult } from "./results.ts";
 import { McpServers, type McpTool } from "./servers.ts";
 import { coalesce } from "../../core/timers.ts";
 import { messageOf } from "../../core/errors.ts";
+import type { ScriptNamespace } from "../scripts.ts";
 
-const NAMES_LISTED = 60;
-const SEARCH_LIMIT = 5;
 const PENDING_SIGN_IN_MS = 15 * 60_000;
 const MAX_PENDING_PER_SERVER = 4;
+const MCP_SCRIPT_MAX_BYTES = 16 * 1024 * 1024;
+const MCP_SCRIPT_MAX_LINES = 500_000;
+const MCP_CANONICAL_RE = /^mcp__(.+?)__(.+)$/;
 
-export const SEARCH_TOOL = "mcp_search";
+export const mcpServerOfTool = (toolName: string): string | undefined => MCP_CANONICAL_RE.exec(toolName)?.[1];
 
 export interface Secrets {
   get(account: string): Promise<string | null>;
@@ -42,8 +29,6 @@ export interface Secrets {
 }
 
 export const usesOauth = (c: ServerConfig): boolean => c.kind === "remote" && !Object.keys(c.headers).some((h) => h.toLowerCase() === "authorization");
-
-const takesStepDescription = (schema: Record<string, unknown>): boolean => isRecord(schema.properties) && !("description" in schema.properties);
 
 const tokenCache = new WeakMap<McpTool, number>();
 
@@ -76,7 +61,6 @@ export class McpTools {
   private readonly redirect: string;
   private readonly now: () => number;
   private readonly oauthFetch: FetchLike | undefined;
-  private readonly proxy: McpProxy;
 
   constructor(opts: {
     registry: Registry;
@@ -110,7 +94,6 @@ export class McpTools {
         resolve: (c) => withSecrets(c, (name) => (secrets ? secrets.get(`mcp.${name}`) : Promise.resolve(null))),
         oauthFor: (c) => this.oauthFor(c),
       });
-    this.proxy = new McpProxy({ servers: this.servers, version: opts.version ?? "0" });
     this.servers.onChange(() => {
       this.installing.schedule();
     });
@@ -135,11 +118,10 @@ export class McpTools {
     if (this.watching) unwatchFile(this.configPath);
     this.watching = false;
     this.installing.cancel();
-    await Promise.all([this.servers.close(), this.proxy.stop()]);
+    await this.servers.close();
   }
 
   annotations(name: string): { readOnly?: boolean; destructive?: boolean } | undefined {
-    if (name === SEARCH_TOOL) return { readOnly: true };
     if (!name.startsWith("mcp__")) return undefined;
     const tool = this.servers.tool(name);
     return tool ? { readOnly: tool.readOnly, destructive: tool.destructive } : undefined;
@@ -149,70 +131,71 @@ export class McpTools {
     return new Set(agentId ? (this.off[agentId] ?? []) : []);
   }
 
-  async acpServers(agentId: string, extraEnv?: Record<string, string>): Promise<acp.McpServer[]> {
+  isEnabledFor(agentId: string | null | undefined, toolName: string): boolean {
+    const server = mcpServerOfTool(toolName);
+    if (!server) return true;
+    return !this.offFor(agentId).has(server);
+  }
+
+  /**
+   * Stable per-server namespaces derived from `mcp.json` configuration (not live connection state or tool lists),
+   * so reconnecting or reloading a server never mutates the chat's prompt prefix.
+   */
+  scriptNamespaces(agentId?: string | null): ScriptNamespace[] {
     const off = this.offFor(agentId);
-    const secrets = this.secrets;
-    const pathEnv = extraEnv ? { ...process.env, ...extraEnv } : process.env;
-    const out: acp.McpServer[] = [];
-    for (const config of this.servers.configs().filter((c) => !off.has(c.name))) {
-      try {
-        const c = await withSecrets(config, (name) => (secrets ? secrets.get(`mcp.${name}`) : Promise.resolve(null)));
-        const pairs = (values: Record<string, string>) => Object.entries(values).map(([name, value]) => ({ name, value }));
-        if (c.kind === "remote") {
-          if (usesOauth(c)) {
-            const hasTokens = Boolean(
-              await this.oauthFor(c)
-                ?.tokens()
-                .catch(() => undefined),
-            );
-            if (hasTokens) {
-              out.push(await this.proxy.serverFor(c.name));
-              continue;
-            }
-          }
-          out.push({ type: "http", name: c.name, url: c.url, headers: pairs(c.headers) });
-          continue;
+    return this.servers
+      .configs()
+      .filter((c) => !off.has(c.name))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((c) => ({
+        name: `mcp_${c.name}`,
+        prefix: `mcp__${c.name}__`,
+        description: `MCP server "${c.entry}". Discover its tools with searchTools("${c.entry}") or describeTool().`,
+      }));
+  }
+
+  /** Dynamic note for `searchTools` or error output describing enabled servers that are not currently connected. */
+  unavailableNote(agentId?: string | null): string | null {
+    const off = this.offFor(agentId);
+    const unavailable = this.servers
+      .status()
+      .filter((s) => !off.has(s.name) && s.state !== "connected")
+      .map((s) =>
+        s.state === "signin"
+          ? `${s.name} (needs sign-in in Preferences › MCP servers)`
+          : s.state === "down"
+            ? `${s.name} (down: ${s.error ?? "not connected"})`
+            : `${s.name} (starting)`,
+      );
+    return unavailable.length ? `Unavailable MCP servers: ${unavailable.join(", ")}.` : null;
+  }
+
+  chatTools(): ChatTool[] {
+    return this.servers.tools().map((t) => ({
+      name: t.key,
+      description: `[${t.server}] ${t.title && !t.description.startsWith(t.title) ? `${t.title}: ` : ""}${t.description || t.name}`,
+      parameters: t.inputSchema,
+      kind: t.readOnly ? "read" : "command",
+      destructive: t.destructive,
+      callers: ["tools"],
+      forAgent: (agentId) => !this.offFor(agentId).has(t.server),
+      ...(t.outputSchema ? { outputSchema: t.outputSchema } : {}),
+      run: async (args, call, context) => {
+        const agentId = (await call.read.snapshot(AgentInfoDoc, context))?.id;
+        if (this.offFor(agentId).has(t.server)) throw new Error(`MCP server "${t.server}" is turned off for this agent.`);
+        const spillDir = await toolResultsDir(this.lokiDir, call.read, call.conversationId, context);
+        const result = await this.servers.call(t.key, args, call.signal);
+        const mapped = mapScriptResult(result, { spillDir, name: t.key, hasOutputSchema: t.outputSchema !== undefined });
+        if (mapped.isError) {
+          const text = mapped.output.map((p) => p.text).join("\n") || `${t.key} failed`;
+          throw new Error(text);
         }
-        if (c.cwd) throw new Error("it runs in its own folder, which an ACP agent cannot be told");
-        const command = commandPath(c.command, pathEnv);
-        if (!command) throw new Error(`${c.command} is not on the PATH`);
-        out.push({ name: c.name, command, args: c.args, env: pairs(c.env) });
-      } catch (e) {
-        this.report(`MCP server ${config.name} left out of ACP chats: ${messageOf(e)}`);
-      }
-    }
-    return out;
-  }
-
-  acpReadOnly(agentId: string): string[] {
-    return this.toolsFor(agentId)
-      .filter((t) => t.readOnly)
-      .map((t) => `mcp__${t.server}__${t.name}`);
-  }
-
-  private toolsFor(agentId: string | null | undefined): McpTool[] {
-    const off = this.offFor(agentId);
-    return this.servers.tools().filter((t) => !off.has(t.server));
-  }
-
-  sectionText(agentId?: string | null): string | undefined {
-    const off = this.offFor(agentId);
-    const status = this.servers.status().filter((s) => !off.has(s.name));
-    if (!status.length && !this.problems.length) return undefined;
-    const tools = this.toolsFor(agentId);
-    const lines = status.map((s) => {
-      if (s.state === "down") return `- ${s.name}: down (${s.error ?? "not connected"})`;
-      if (s.state === "signin") return `- ${s.name}: needs the person to sign in (Preferences › MCP servers); its tools are not available until then`;
-      if (s.state === "starting") return `- ${s.name}: starting`;
-      const names = tools.filter((t) => t.server === s.name).map((t) => t.name);
-      const listed = names.slice(0, NAMES_LISTED).join(", ") + (names.length > NAMES_LISTED ? `, … and ${names.length - NAMES_LISTED} more` : "");
-      return `- ${s.name}${s.purpose ? `: ${s.purpose}` : ""} (${names.length} tool${names.length === 1 ? "" : "s"}): ${listed}`;
-    });
-    return [
-      `MCP servers connected to loki. Their tools are not loaded until you need them: call ${SEARCH_TOOL} with what you want to do, or "select:server.tool" for one you know, and the tools it finds become available from your next step.`,
-      ...lines,
-      ...this.problems.map((p) => `- config problem: ${p}`),
-    ].join("\n");
+        return {
+          ...(mapped.output.length ? { output: mapped.output } : {}),
+          ...(mapped.structuredOutput !== undefined ? { structuredOutput: mapped.structuredOutput } : {}),
+        };
+      },
+    }));
   }
 
   install(): void {
@@ -222,100 +205,34 @@ export class McpTools {
   private extension(): Extension {
     return defineExtension({
       name: "loki.mcp",
-      sections: [section("mcp", async (input, context) => this.sectionText((await input.read.snapshot(AgentInfoDoc, context))?.id))],
-      tools: [this.searchTool(), ...this.servers.tools().map((t) => this.callTool(t))],
+      tools: this.servers.tools().map((t) => this.serverTool(t)),
     });
-  }
-
-  private searchTool(): ToolRegistration {
-    return defineTool({
-      name: SEARCH_TOOL,
-      description:
-        'Load MCP tools before using them. Describe what you want to do ("open pull requests on GitHub") and the best matching tools are loaded, or name exact ones with "select:server.tool" (comma-separated). Loaded tools are available from your next step and stay for this chat.',
-      parameters: {
-        type: "object",
-        properties: { query: { type: "string", description: 'What you need, or "select:server.tool, …"' } },
-        required: ["query"],
-      } as never,
-      execute: async (args, api, context) => {
-        const asked = (args as { query?: unknown }).query;
-        const query = typeof asked === "string" ? asked : "";
-        const all = this.toolsFor((await api.snapshot(AgentInfoDoc, context))?.id);
-        const found = selected(query, all) ?? rank(query, all, SEARCH_LIMIT);
-        if (!found.length) {
-          const servers = this.servers
-            .status()
-            .map((s) => `${s.name} (${s.state === "connected" ? `${s.tools} tools` : s.state})`)
-            .join(", ");
-          return {
-            output: [
-              {
-                type: "text",
-                text: `No MCP tool matches "${query}". Servers: ${servers || "none"}. Try other words, or "select:server.tool" with a name from the mcp section.`,
-              },
-            ],
-          };
-        }
-        const lines = found.map((t) => `- ${t.key}: ${summary(t)}`);
-        return {
-          output: [{ type: "text", text: `Loaded ${found.length} tool${found.length === 1 ? "" : "s"}, available from your next step:\n${lines.join("\n")}` }],
-          control: { addTools: found.map((t) => t.key) },
-        };
-      },
-    });
-  }
-
-  private callTool(t: McpTool): ToolRegistration {
-    const tool = this.serverTool(t);
-    return takesStepDescription(t.inputSchema) ? withStepDescription(tool, { drop: true }) : tool;
   }
 
   private serverTool(t: McpTool): ToolRegistration {
     return defineTool({
       name: t.key,
+      callers: ["tools"],
       description: `[${t.server}] ${t.title && !t.description.startsWith(t.title) ? `${t.title}: ` : ""}${t.description || t.name}`,
       parameters: t.inputSchema as never,
+      ...(t.outputSchema ? { structuredOutputSchema: t.outputSchema } : {}),
+      outputLimits: { maxBytes: MCP_SCRIPT_MAX_BYTES, maxLines: MCP_SCRIPT_MAX_LINES },
       execute: async (args, api, context) => {
+        const agentId = (await api.snapshot(AgentInfoDoc, context))?.id;
+        if (this.offFor(agentId).has(t.server)) {
+          return { output: [{ type: "text" as const, text: `MCP server "${t.server}" is turned off for this agent.` }], isError: true };
+        }
         const spillDir = await toolResultsDir(this.lokiDir, api, api.conversationId, context);
         const input: unknown = args;
         const result = await this.servers.call(t.key, (input ?? {}) as Record<string, unknown>, context.abortSignal);
-        const mapped = mapResult(result, { spillDir, name: t.key });
-        return { output: mapped.content, isError: mapped.isError };
+        const mapped = mapScriptResult(result, { spillDir, name: t.key, hasOutputSchema: t.outputSchema !== undefined });
+        return {
+          output: mapped.output,
+          ...(mapped.structuredOutput !== undefined ? { structuredOutput: mapped.structuredOutput } : {}),
+          isError: mapped.isError,
+        };
       },
     });
-  }
-
-  async prepare(store: AgentStore, chat: Conversation, context: Context): Promise<void> {
-    const [agent, settingsRaw] = await Promise.all([store.harness.snapshot(AgentInfoDoc, context), store.agentSettings(chat.id, context)]);
-    const off = this.offFor(agent?.id);
-    const serverTools = this.servers.tools();
-    const all = serverTools.map((t) => t.key);
-    const usable = new Set(serverTools.filter((t) => !off.has(t.server)).map((t) => t.key));
-    // oxlint-disable-next-line typescript/no-unnecessary-type-assertion -- tsgolint 7.0.2005 calls this a no-op, but tsc needs it: agentSettings returns object, which has no fields to read.
-    const settings = settingsRaw as { tools?: string[] | { remove: string[] } } | undefined;
-    if (Array.isArray(settings?.tools)) return;
-    const removed = settings?.tools?.remove ?? [];
-    if (!all.length && !removed.some((n) => n.startsWith("mcp__"))) return;
-    const info = await store.chatInfo(chat.id, context);
-    const known = new Set(info?.mcpKnown ?? []);
-    const hidden = new Set(removed);
-    const always = this.servers.alwaysLoaded();
-    const hide = all.filter((k) => !usable.has(k) || (!always.has(k) && !(known.has(k) && !hidden.has(k))));
-    const next = [...removed.filter((n) => !n.startsWith("mcp__")), ...hide];
-    const nowKnown = all.filter((k) => usable.has(k));
-    const unchanged = sameSet(next, removed) && sameSet(nowKnown, [...known]);
-    if (unchanged) return;
-    const registered = new Map(
-      this.registry
-        .snapshot()
-        .tools()
-        .map(({ tool }) => [tool.name, tool]),
-    );
-    await chat.commit(async (tx) => {
-      await configure(tx, chat.id, { tools: { remove: next.map((n) => registered.get(n) ?? ({ name: n } as ToolRegistration)) } });
-      const doc = await tx.doc(ChatDoc, chat.id);
-      doc.mcpKnown = nowKnown;
-    }, context);
   }
 
   view(): McpView {
@@ -330,7 +247,6 @@ export class McpTools {
           description: t.description,
           read_only: t.readOnly,
           destructive: t.destructive,
-          always_load: c.alwaysLoad.includes(t.name),
           tokens: toolTokens(t),
         }));
       return {
@@ -362,18 +278,11 @@ export class McpTools {
       this.providers.delete(`${old.name}\u0000${old.url}`);
       this.signedIn.delete(old.name);
       this.signInUrls.delete(old.name);
-      this.proxy.forget(old.name);
       for (const [s, pending] of this.pendingStates) if (pending.server === old.name) this.pendingStates.delete(s);
       void this.oauthStore
         .delete(oauthKey(old.name, old.url))
         .catch((e: unknown) => this.report(`mcp: could not forget ${old.name}'s sign-in: ${messageOf(e)}`));
     }
-    return this.view();
-  }
-
-  setAlwaysLoad(entry: string, tools: string[]): McpView {
-    setAlwaysLoad(this.configPath, entry, tools);
-    this.reload();
     return this.view();
   }
 
@@ -476,7 +385,6 @@ export class McpTools {
     const config = this.servers.configs().find((c) => c.name === name);
     await (config && this.oauthFor(config))?.signOut();
     this.signedIn.delete(name);
-    this.proxy.forget(name);
     this.servers.restart(name);
     return this.view();
   }
@@ -495,30 +403,6 @@ export class McpTools {
     this.install();
     return this.view();
   }
-
-  async forget(chat: Conversation, context: Context): Promise<void> {
-    await chat.commit(async (tx) => {
-      const doc = await tx.doc(ChatDoc, chat.id);
-      if (doc.mcpKnown?.length) doc.mcpKnown = [];
-    }, context);
-  }
-}
-
-const sameSet = (a: readonly string[], b: readonly string[]): boolean => {
-  if (a.length === 0 && b.length === 0) return true;
-  const setA = new Set(a);
-  if (setA.size !== b.length && new Set(b).size !== setA.size) return false;
-  const setB = new Set(b);
-  if (setA.size !== setB.size) return false;
-  for (const x of setA) if (!setB.has(x)) return false;
-  return true;
-};
-
-function summary(t: McpTool): string {
-  const props = Object.keys(t.inputSchema.properties ?? {});
-  const required = new Set(Array.isArray(t.inputSchema.required) ? (t.inputSchema.required as string[]) : []);
-  const desc = (t.description || t.title || t.name).split("\n")[0].slice(0, 200);
-  return `${desc}${props.length ? ` (${props.map((p) => (required.has(p) ? p : `${p}?`)).join(", ")})` : ""}`;
 }
 
 function readOff(path: string): Record<string, string[]> {

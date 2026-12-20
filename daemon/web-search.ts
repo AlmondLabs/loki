@@ -231,6 +231,7 @@ export function webSearchExtension(
         "read",
         defineTool({
           name: "web_search",
+          callers: ["tools"],
           description: "Search the web; you get titles, links and short snippets of the top results.",
           parameters: { type: "object", properties: { query: { type: "string" } }, required: ["query"] } as never,
           execute: async (args, _api, context) => {
@@ -247,6 +248,7 @@ export function webSearchExtension(
         "read",
         defineTool({
           name: "web_fetch",
+          callers: ["tools"],
           description: "Fetch an http/https URL and read its extracted text content.",
           parameters: {
             type: "object",

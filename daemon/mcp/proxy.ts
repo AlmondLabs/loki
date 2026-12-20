@@ -1,9 +1,5 @@
-import type * as acp from "@agentclientprotocol/sdk/unstable";
-import { createMcpHandler, fromJsonSchema, McpServer, type CallToolResult as ServedResult } from "@modelcontextprotocol/server";
-import { randomUUID } from "node:crypto";
+import { createMcpHandler, type McpServer } from "@modelcontextprotocol/server";
 import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from "node:http";
-import { messageOf } from "../../core/errors.ts";
-import type { McpServers } from "./servers.ts";
 
 const MAX_BODY_BYTES = 4 * 1024 * 1024;
 
@@ -194,69 +190,5 @@ export class LoopbackMcpHttp<T> {
       }
       await handler.close();
     }
-  }
-}
-
-export class McpProxy {
-  private readonly servers: McpServers;
-  private readonly version: string;
-  private readonly tokensByServer = new Map<string, string>();
-  private readonly serversByToken = new Map<string, string>();
-  private readonly http: LoopbackMcpHttp<string>;
-
-  constructor(opts: { servers: McpServers; version: string }) {
-    this.servers = opts.servers;
-    this.version = opts.version;
-    this.http = new LoopbackMcpHttp({
-      resolve: (token) => this.serversByToken.get(token),
-      server: (name) => this.server(name),
-      noPortError: "MCP proxy endpoint has no port",
-    });
-  }
-
-  async serverFor(name: string): Promise<acp.McpServer> {
-    const url = await this.http.start();
-    let token = this.tokensByServer.get(name);
-    if (!token) {
-      token = randomUUID();
-      this.tokensByServer.set(name, token);
-      this.serversByToken.set(token, name);
-    }
-    return { type: "http", name, url, headers: [{ name: "authorization", value: `Bearer ${token}` }] };
-  }
-
-  forget(name: string): void {
-    const token = this.tokensByServer.get(name);
-    this.tokensByServer.delete(name);
-    if (token) this.serversByToken.delete(token);
-  }
-
-  async stop(): Promise<void> {
-    this.tokensByServer.clear();
-    this.serversByToken.clear();
-    await this.http.stop();
-  }
-
-  private server(name: string): McpServer {
-    const server = new McpServer({ name, version: this.version });
-    for (const tool of this.servers.tools().filter((t) => t.server === name)) {
-      server.registerTool(
-        tool.name,
-        {
-          ...(tool.title ? { title: tool.title } : {}),
-          description: tool.description || tool.name,
-          inputSchema: fromJsonSchema<Record<string, unknown>>(tool.inputSchema),
-          annotations: { readOnlyHint: tool.readOnly, destructiveHint: tool.destructive },
-        },
-        async (args, ctx): Promise<ServedResult> => {
-          try {
-            return await this.servers.call(tool.key, args, ctx.mcpReq.signal);
-          } catch (e) {
-            return { content: [{ type: "text", text: messageOf(e) }], isError: true };
-          }
-        },
-      );
-    }
-    return server;
   }
 }

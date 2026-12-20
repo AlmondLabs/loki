@@ -217,10 +217,6 @@ export class DaemonChats implements ChatBackend {
     return this.mcpTools.setServer(p.entry, p.edit, p.rename ?? undefined);
   }
 
-  mcpAlwaysLoad(p: PayloadOf<"chat_mcp_always_load">): McpView {
-    return this.mcpTools.setAlwaysLoad(p.entry, p.tools);
-  }
-
   mcpRestart(name: string): McpView {
     return this.mcpTools.restart(name);
   }

@@ -233,6 +233,15 @@ const inputLine = (input: unknown): string =>
     .map((l) => l.trim())
     .find((l) => l && l !== "{" && l !== "[") ?? "";
 
+function destructiveFirstCall(input: unknown): string | null {
+  if (!input || typeof input !== "object" || !("first_call" in input)) return null;
+  const fc = (input as { first_call?: unknown }).first_call;
+  if (!fc || typeof fc !== "object") return null;
+  const info = fc as { destructive?: unknown; tool?: unknown };
+  if (info.destructive !== true) return null;
+  return typeof info.tool === "string" && info.tool.trim() ? info.tool.trim() : "a tool";
+}
+
 export function ApprovalProposal({
   approval,
   onApprove,
@@ -249,13 +258,14 @@ export function ApprovalProposal({
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const line = inputLine(approval.input);
+  const destructiveTool = destructiveFirstCall(approval.input);
   const tip = (word: string, key: string | undefined) => (key ? `${word} (${key})` : word);
   const touchCls = touch ? "min-h-11 rounded-xl px-4" : "rounded-md";
   const buttons = approval.options?.length ? (
     <div className={cn("flex items-center gap-2", touch && "w-full flex-wrap justify-end")}>
       {approval.options.map((opt) => {
         const behavior = opt.kind.startsWith("reject") ? "deny" : opt.kind === "allow_always" ? "always" : "allow";
-        const variant = opt.kind.startsWith("reject") ? "ghost" : opt.kind === "allow_always" ? "secondary" : "default";
+        const variant = opt.kind.startsWith("reject") ? "ghost" : opt.kind === "allow_always" ? "secondary" : destructiveTool ? "destructive" : "default";
         return (
           <Button
             key={opt.id}
@@ -288,7 +298,14 @@ export function ApprovalProposal({
           Always Allow…
         </Button>
       )}
-      <Button size="sm" className={touchCls} onClick={() => onApprove("allow")} data-action="approve" title={tip("Allow", hints?.approve)}>
+      <Button
+        size="sm"
+        variant={destructiveTool ? "destructive" : "default"}
+        className={touchCls}
+        onClick={() => onApprove("allow")}
+        data-action="approve"
+        title={tip("Allow", hints?.approve)}
+      >
         Allow
       </Button>
     </div>
@@ -296,11 +313,12 @@ export function ApprovalProposal({
   return (
     <section data-proposal="approval" aria-label={`${who ?? "the agent"} needs your approval`} className="flex flex-col gap-2 px-4 py-3 text-sm">
       <div className={cn("flex min-w-0 items-center gap-3", touch && "flex-wrap")}>
-        <span aria-hidden className="size-2 shrink-0 rounded-full bg-loki-attention" />
+        <span aria-hidden className={cn("size-2 shrink-0 rounded-full", destructiveTool ? "bg-loki-negative" : "bg-loki-attention")} />
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="font-semibold text-foreground">
             Allow {who ?? "the agent"} to run “{approval.toolName}”?
           </span>
+          {destructiveTool && <span className="text-xs font-semibold text-loki-negative">Destructive action: {destructiveTool}</span>}
           {line && (
             <button
               type="button"

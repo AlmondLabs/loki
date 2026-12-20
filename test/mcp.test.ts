@@ -1,17 +1,18 @@
 import { describe, expect, test, vi } from "vitest";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { InMemoryTransport, type Transport } from "@modelcontextprotocol/client";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { createModels } from "@earendil-works/pi-ai/models";
-import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
+import { fauxAssistantMessage, fauxProvider } from "@earendil-works/pi-ai/providers/faux";
 import { getCurrentTools } from "@earendil-works/pi-ai/utils/transcript";
 import { createRegistry, MemoryStorage } from "@earendil-works/pi-durable";
-import { editServer, parseConfig, readConfig, serverKey, setAlwaysLoad, withSecrets, type ServerConfig } from "../daemon/mcp/config.ts";
+import { editServer, parseConfig, readConfig, serverKey, withSecrets, type ServerConfig } from "../daemon/mcp/config.ts";
 import { backoffMs, McpServers, toolKey, type Connector, type McpTool } from "../daemon/mcp/servers.ts";
 import { rank, selected, words } from "../daemon/mcp/search.ts";
-import { ERROR_KEEP, mapResult, START_CHARS } from "../daemon/mcp/results.ts";
+import { ERROR_KEEP, mapResult, mapScriptResult, START_CHARS } from "../daemon/mcp/results.ts";
+import { isScriptOnly } from "../daemon/scripts.ts";
 import { McpTools } from "../daemon/mcp/index.ts";
 import { AgentStore } from "../daemon/kernel/index.ts";
 import { kindOf } from "../daemon/approvals.ts";
@@ -56,9 +57,8 @@ describe("MCP config", () => {
         args: ["stdio"],
         env: { GITHUB_TOKEN: "t" },
         cwd: null,
-        alwaysLoad: ["list_issues"],
       },
-      { kind: "remote", name: "my_linear", entry: "my linear", url: "https://mcp.linear.app/mcp", headers: { Authorization: "Bearer x" }, alwaysLoad: [] },
+      { kind: "remote", name: "my_linear", entry: "my linear", url: "https://mcp.linear.app/mcp", headers: { Authorization: "Bearer x" } },
     ]);
     expect(c.problems).toEqual(['nothing: needs a "command" (a local server) or a "url" (a remote one)', 'ftp: "ftp://nope" is not an http(s) URL']);
     expect(parseConfig("{not json").problems[0]).toMatch(/not valid JSON/);
@@ -158,7 +158,7 @@ describe("MCP tool names, search and results", () => {
   });
 });
 
-const fakeServer: ServerConfig = { kind: "local", name: "fake", entry: "fake", command: "x", args: [], env: {}, cwd: null, alwaysLoad: [] };
+const fakeServer: ServerConfig = { kind: "local", name: "fake", entry: "fake", command: "x", args: [], env: {}, cwd: null };
 
 const stateOf = (servers: McpServers, state: string) =>
   new Promise<void>((resolve) => {
@@ -215,7 +215,7 @@ describe("MCP servers", () => {
     const mem = inMemory();
     const servers = new McpServers({ connect: mem.connect });
     try {
-      servers.configure([{ kind: "local", name: "fake", entry: "fake", command: "x", args: [], env: {}, cwd: null, alwaysLoad: ["list_issues"] }]);
+      servers.configure([{ kind: "local", name: "fake", entry: "fake", command: "x", args: [], env: {}, cwd: null }]);
       await until(() => servers.status()[0]?.state === "connected");
       expect(servers.status()[0]).toMatchObject({ name: "fake", state: "connected", tools: TOOLS.length, purpose: "A fake issue tracker for tests" });
       const list = must(
@@ -224,7 +224,6 @@ describe("MCP servers", () => {
       );
       expect(list).toMatchObject({ key: "mcp__fake__list_issues", readOnly: true, destructive: false });
       expect(servers.tools().find((t) => t.name === "delete_repo")).toMatchObject({ readOnly: false, destructive: true });
-      expect([...servers.alwaysLoaded()]).toEqual(["mcp__fake__list_issues"]);
       const r = await servers.call("mcp__fake__list_issues", { repo: "loki" });
       expect(r.content).toEqual([{ type: "text", text: 'list_issues {"repo":"loki"}' }]);
       await mem.drop("fake");
@@ -244,7 +243,7 @@ describe("MCP servers", () => {
     const connects: Array<Promise<void>> = [];
     const servers = new McpServers({ connect: (c, client, err) => (connects.push(mem.connect(c, client, err)), connects[connects.length - 1]) });
     try {
-      servers.configure([{ kind: "local", name: "fake", entry: "fake", command: "x", args: [], env: {}, cwd: null, alwaysLoad: [] }]);
+      servers.configure([{ kind: "local", name: "fake", entry: "fake", command: "x", args: [], env: {}, cwd: null }]);
       await until(() => servers.status()[0]?.state === "connected");
       servers.restart("fake");
       servers.restart("fake");
@@ -321,8 +320,8 @@ describe("MCP servers", () => {
     const servers = new McpServers();
     try {
       servers.configure([
-        { kind: "local", name: "fake", entry: "fake", command: process.execPath, args: [script], env: {}, cwd: null, alwaysLoad: [] },
-        { kind: "local", name: "missing", entry: "missing", command: join(tmpdir(), "no-such-mcp-server"), args: [], env: {}, cwd: null, alwaysLoad: [] },
+        { kind: "local", name: "fake", entry: "fake", command: process.execPath, args: [script], env: {}, cwd: null },
+        { kind: "local", name: "missing", entry: "missing", command: join(tmpdir(), "no-such-mcp-server"), args: [], env: {}, cwd: null },
       ]);
       await until(() => servers.status().every((s) => s.state !== "starting"), 10_000);
       const [fake, missing] = servers.status();
@@ -341,10 +340,10 @@ describe("MCP servers", () => {
   });
 });
 
-describe("loki.mcp in a chat", () => {
-  async function setup(opts: { alwaysLoad?: string[]; tools?: unknown[] } = {}) {
+describe("loki.mcp in a chat (script-only via codemode)", () => {
+  async function setup(opts: { tools?: unknown[] } = {}) {
     const dir = mkdtempSync(join(tmpdir(), "loki-mcp-chat-"));
-    writeFileSync(join(dir, "mcp.json"), JSON.stringify({ mcpServers: { fake: { command: "x", alwaysLoad: opts.alwaysLoad ?? [] } } }));
+    writeFileSync(join(dir, "mcp.json"), JSON.stringify({ mcpServers: { fake: { command: "x" } } }));
     const mem = inMemory({ tools: opts.tools });
     const registry = createRegistry();
     const mcp = new McpTools({ registry, configPath: join(dir, "mcp.json"), lokiDir: dir, servers: new McpServers({ connect: mem.connect }) });
@@ -362,7 +361,6 @@ describe("loki.mcp in a chat", () => {
     const store = await AgentStore.open({ storage: new MemoryStorage() }, { models, registry }, ctx);
     const chat = await store.createChat("c", { agent: { model: { provider: faux.provider.id, modelId: faux.getModel().id } } }, ctx);
     const asked: string[] = [];
-    // Outside (pi-ai): the tools a request offers travel in the transcript's system messages.
     const reply = (m: ReturnType<typeof fauxAssistantMessage>) => (c: { messages: unknown[] }) => (
       asked.push(
         getCurrentTools(c.messages as never)
@@ -380,176 +378,76 @@ describe("loki.mcp in a chat", () => {
     return { dir, registry, mcp, store, chat, faux, reply, asked, results, cleanup };
   }
 
-  test("the section names every server and tool; no MCP tool is offered until mcp_search loads it, then it is a real tool", async () => {
+  test("all MCP tools are script-only, never offered directly, and expose stable config-derived namespaces", async () => {
     const s = await setup();
     try {
-      expect(s.mcp.sectionText()).toContain(
-        "- fake: A fake issue tracker for tests (6 tools): list_issues, create_issue, delete_repo, dump_logs, always_fails, crash",
-      );
-      await s.mcp.prepare(s.store, s.chat, ctx);
-      s.faux.setResponses([
-        s.reply(fauxAssistantMessage(fauxToolCall("mcp_search", { query: "list open issues of a repository" }), { stopReason: "toolUse" })),
-        s.reply(fauxAssistantMessage(fauxToolCall("mcp__fake__list_issues", { repo: "loki" }), { stopReason: "toolUse" })),
-        s.reply(fauxAssistantMessage("two open issues")),
+      const registered = s.registry
+        .snapshot()
+        .tools()
+        .filter(({ tool }) => tool.name.startsWith("mcp__"));
+      expect(registered.length).toBe(TOOLS.length);
+      for (const { tool } of registered) {
+        expect(isScriptOnly(tool), tool.name).toBe(true);
+      }
+      expect(s.mcp.scriptNamespaces()).toEqual([
+        {
+          name: "mcp_fake",
+          prefix: "mcp__fake__",
+          description: 'MCP server "fake". Discover its tools with searchTools("fake") or describeTool().',
+        },
       ]);
-      await (await s.chat.submit({ type: "input", content: "what's open on loki?" }, ctx)).wait(ctx);
-      expect(s.asked[0]).toContain("mcp_search");
-      expect(s.asked[0]).not.toContain("mcp__fake__");
-      expect(s.asked[1]).toContain("mcp__fake__list_issues");
-      expect(s.asked[1]).not.toContain("mcp__fake__delete_repo");
-      const r = await s.results();
-      expect(r[0]).toContain("Loaded");
-      expect(r[1]).toContain('list_issues {\\"repo\\":\\"loki\\"}');
-      await s.mcp.prepare(s.store, s.chat, ctx);
-      s.faux.setResponses([s.reply(fauxAssistantMessage("still here"))]);
-      await (await s.chat.submit({ type: "input", content: "again" }, ctx)).wait(ctx);
-      expect(s.asked[3]).toContain("mcp__fake__list_issues");
-      await s.mcp.forget(s.chat, ctx);
-      await s.mcp.prepare(s.store, s.chat, ctx);
-      s.faux.setResponses([s.reply(fauxAssistantMessage("gone"))]);
-      await (await s.chat.submit({ type: "input", content: "and now" }, ctx)).wait(ctx);
-      expect(s.asked[4]).not.toContain("mcp__fake__");
-    } finally {
-      await s.cleanup();
-    }
-  });
-
-  test("a hidden tool called by name without searching is refused, and the server is never asked", async () => {
-    const s = await setup();
-    try {
-      await s.mcp.prepare(s.store, s.chat, ctx);
-      s.faux.setResponses([
-        s.reply(fauxAssistantMessage(fauxToolCall("mcp__fake__create_issue", { repo: "loki", title: "sneaky" }), { stopReason: "toolUse" })),
-        s.reply(fauxAssistantMessage("could not")),
-      ]);
-      await (await s.chat.submit({ type: "input", content: "open an issue" }, ctx)).wait(ctx);
-      const [r] = await s.results();
-      expect(r).not.toContain("create_issue {");
-      expect(JSON.parse(r)).toMatchObject({ isError: true });
-    } finally {
-      await s.cleanup();
-    }
-  });
-
-  test("a server's alwaysLoad tools are offered from the start; a tool that appears later starts hidden", async () => {
-    const s = await setup({ alwaysLoad: ["list_issues"] });
-    try {
-      await s.mcp.prepare(s.store, s.chat, ctx);
+      expect(s.mcp.unavailableNote()).toBeNull();
+      expect(
+        s.registry
+          .snapshot()
+          .tools()
+          .some(({ tool }) => tool.name === "mcp_search"),
+      ).toBe(false);
       s.faux.setResponses([s.reply(fauxAssistantMessage("ok"))]);
       await (await s.chat.submit({ type: "input", content: "hi" }, ctx)).wait(ctx);
-      expect(s.asked[0]).toContain("mcp__fake__list_issues");
-      expect(s.asked[0]).not.toContain("mcp__fake__create_issue");
-      const before = await s.store.chatInfo(s.chat.id, ctx);
-      expect(before?.mcpKnown).toHaveLength(6);
-    } finally {
-      await s.cleanup();
-    }
-  });
-
-  test("a big result spills to the chat's folder; a failing tool says why; permissions follow the tools' hints", async () => {
-    const s = await setup({ alwaysLoad: ["dump_logs", "always_fails"] });
-    try {
-      await s.mcp.prepare(s.store, s.chat, ctx);
-      s.faux.setResponses([
-        s.reply(fauxAssistantMessage(fauxToolCall("mcp__fake__dump_logs", {}), { stopReason: "toolUse" })),
-        s.reply(fauxAssistantMessage(fauxToolCall("mcp__fake__always_fails", {}), { stopReason: "toolUse" })),
-        s.reply(fauxAssistantMessage("done")),
-      ]);
-      await (await s.chat.submit({ type: "input", content: "logs?" }, ctx)).wait(ctx);
-      const [dump, fail] = await s.results();
-      expect(dump).toContain("too large for the conversation");
-      const folder = join(s.dir, "tool-results", "c");
-      const files = readdirSync(folder);
-      expect(files).toHaveLength(1);
-      expect(readFileSync(join(folder, files[0]), "utf8")).toBe("log line\n".repeat(8000));
-      expect(dump).toContain(files[0]);
-      expect(fail).toContain("the tracker is read-only today");
+      expect(s.asked[0]).not.toContain("mcp__fake__");
+      expect(s.asked[0]).not.toContain("mcp_search");
       expect(kindOf("mcp__fake__list_issues", s.mcp.annotations("mcp__fake__list_issues"))).toBe("read");
       expect(kindOf("mcp__fake__create_issue", s.mcp.annotations("mcp__fake__create_issue"))).toBe("command");
       expect(kindOf("mcp__fake__delete_repo", s.mcp.annotations("mcp__fake__delete_repo"))).toBe("command");
-      expect(kindOf("mcp_search", s.mcp.annotations("mcp_search"))).toBe("read");
+      expect(s.mcp.annotations("mcp__fake__delete_repo")?.destructive).toBe(true);
     } finally {
       await s.cleanup();
     }
   });
 
-  describe("an MCP tool's step description", () => {
-    const STRICT = {
-      name: "strict_search",
-      description: "Search with no extra fields",
-      inputSchema: { type: "object", properties: { q: { type: "string" } }, required: ["q"], additionalProperties: false },
-    };
-    const NOTE = {
-      name: "create_note",
-      description: "Write a note",
-      inputSchema: { type: "object", properties: { title: { type: "string" }, description: { type: "string" } }, required: ["title"] },
-    };
-    const EITHER = {
-      name: "find_either",
-      description: "Find by id or by name",
-      inputSchema: { type: "object", oneOf: [{ properties: { id: { type: "string" } } }, { properties: { name: { type: "string" } } }] },
-    };
-    const tools = [...TOOLS, STRICT, NOTE, EITHER];
-
-    async function chatWith() {
-      const s = await setup({ tools, alwaysLoad: ["list_issues", "strict_search", "create_note", "find_either"] });
-      await until(() =>
-        s.registry
-          .snapshot()
-          .tools()
-          .some(({ tool }) => tool.name === "mcp__fake__find_either"),
+  test("mapScriptResult saves image blocks to tool-results/, keeps full >50KB text for scripts, trims errors, and gates structuredOutput", () => {
+    const dir = mkdtempSync(join(tmpdir(), "loki-mcp-script-res-"));
+    try {
+      const big = "log line\n".repeat(8000);
+      const pngBytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+      const mapped = mapScriptResult(
+        {
+          content: [
+            { type: "text", text: big },
+            { type: "image", data: pngBytes.toString("base64"), mimeType: "image/png" },
+          ],
+          structuredContent: { ok: true, count: 8000 },
+        },
+        { spillDir: dir, name: "mcp__fake__shot", hasOutputSchema: true },
       );
-      const parameters = (name: string): unknown =>
-        s.registry
-          .snapshot()
-          .tools()
-          .find(({ tool }) => tool.name === name)?.tool.parameters;
-      return { ...s, parameters };
+      expect(mapped.isError).toBe(false);
+      expect(mapped.output[0].text).toContain(big);
+      expect(mapped.savedImages).toHaveLength(1);
+      expect(readFileSync(mapped.savedImages[0])).toEqual(pngBytes);
+      expect(mapped.output[0].text).toContain(mapped.savedImages[0]);
+      expect(mapped.structuredOutput).toEqual({ ok: true, count: 8000 });
+
+      const noSchema = mapScriptResult({ content: [], structuredContent: { ok: true } }, { spillDir: dir, name: "mcp__fake__data", hasOutputSchema: false });
+      expect(noSchema.structuredOutput).toBeUndefined();
+      expect(noSchema.output[0].text).toContain('"ok": true');
+
+      const err = mapScriptResult({ content: [{ type: "text", text: "A".repeat(30_000) }], isError: true }, { spillDir: dir, name: "mcp__fake__fail" });
+      expect(err.isError).toBe(true);
+      expect(err.output[0].text).toContain("characters cut");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
-
-    test("a tool without a description of its own asks for one as required, and its server never receives it", async () => {
-      const s = await chatWith();
-      try {
-        expect(s.parameters("mcp__fake__list_issues")).toMatchObject({
-          properties: { description: { type: "string" }, repo: { type: "string" } },
-          required: ["description", "repo"],
-        });
-        await s.mcp.prepare(s.store, s.chat, ctx);
-        s.faux.setResponses([
-          s.reply(fauxAssistantMessage(fauxToolCall("mcp__fake__list_issues", { repo: "loki", description: "List open issues" }), { stopReason: "toolUse" })),
-          s.reply(
-            fauxAssistantMessage(fauxToolCall("mcp__fake__strict_search", { q: "flaky", description: "Search for flaky tests" }), { stopReason: "toolUse" }),
-          ),
-          s.reply(fauxAssistantMessage(fauxToolCall("mcp__fake__list_issues", { repo: "loki" }), { stopReason: "toolUse" })),
-          s.reply(fauxAssistantMessage("done")),
-        ]);
-        await (await s.chat.submit({ type: "input", content: "what's open?" }, ctx)).wait(ctx);
-        const [described, strict, bare] = await s.results();
-        expect(described).toContain('list_issues {\\"repo\\":\\"loki\\"}');
-        expect(strict).toContain('strict_search {\\"q\\":\\"flaky\\"}');
-        expect(bare).toContain('list_issues {\\"repo\\":\\"loki\\"}');
-      } finally {
-        await s.cleanup();
-      }
-    });
-
-    test("a tool with its own description, or without top-level properties, keeps its schema, and its server gets its description", async () => {
-      const s = await chatWith();
-      try {
-        expect(s.parameters("mcp__fake__create_note")).toEqual(NOTE.inputSchema);
-        expect(s.parameters("mcp__fake__find_either")).toEqual(EITHER.inputSchema);
-        await s.mcp.prepare(s.store, s.chat, ctx);
-        s.faux.setResponses([
-          s.reply(fauxAssistantMessage(fauxToolCall("mcp__fake__create_note", { title: "Tea", description: "At four" }), { stopReason: "toolUse" })),
-          s.reply(fauxAssistantMessage("done")),
-        ]);
-        await (await s.chat.submit({ type: "input", content: "note it" }, ctx)).wait(ctx);
-        const [note] = await s.results();
-        expect(note).toContain('create_note {\\"title\\":\\"Tea\\",\\"description\\":\\"At four\\"}');
-      } finally {
-        await s.cleanup();
-      }
-    });
   });
 });
 
@@ -569,8 +467,6 @@ describe("MCP settings: the file, secrets, and per-agent switches", () => {
       editServer(path, "gh", { url: "https://x.example/mcp", headers: {} }, { rename: "github" });
       raw = read();
       expect(raw.mcpServers).toEqual({ github: { timeout: 30, alwaysLoad: ["a"], url: "https://x.example/mcp" } });
-      setAlwaysLoad(path, "github", ["b", "b"]);
-      expect(read().mcpServers.github.alwaysLoad).toEqual(["b"]);
       editServer(path, "linear", { url: "https://l.example/mcp", headers: { A: "1" } });
       expect(() => editServer(path, "linear", { url: "https://l.example/mcp", headers: {} }, { rename: "github" })).toThrow(/already a server named github/);
       editServer(path, "github", null);
@@ -594,7 +490,6 @@ describe("MCP settings: the file, secrets, and per-agent switches", () => {
       args: [],
       env: { TOKEN: "Bearer ${keychain:gh.TOKEN}", PLAIN: "p" },
       cwd: null,
-      alwaysLoad: [],
     };
     const filled = await withSecrets(config, (n) => Promise.resolve(n === "gh.TOKEN" ? "s3cret" : null));
     expect(filled).toMatchObject({ env: { TOKEN: "Bearer s3cret", PLAIN: "p" } });
@@ -615,7 +510,7 @@ describe("MCP settings: the file, secrets, and per-agent switches", () => {
     }
   });
 
-  test("Settings sees each server with its tools and costs; edits, always-load and secrets go through; a switched-off server is gone for that agent", async () => {
+  test("Settings sees each server with its tools and costs; edits and secrets go through; a switched-off server is gone for that agent", async () => {
     const dir = mkdtempSync(join(tmpdir(), "loki-mcp-view-"));
     const secrets = new Map<string, string>();
     const registry = createRegistry();
@@ -639,87 +534,42 @@ describe("MCP settings: the file, secrets, and per-agent switches", () => {
       const v = mcp.view();
       expect(v.servers[0]).toMatchObject({ name: "fake", entry: "fake", kind: "local", purpose: "A fake issue tracker for tests", off_for: [] });
       expect(v.servers[0].tools).toHaveLength(6);
-      expect(v.servers[0].tools[0]).toMatchObject({ name: "list_issues", read_only: true, always_load: false });
+      expect(v.servers[0].tools[0]).toMatchObject({ name: "list_issues", read_only: true });
       expect(v.servers[0].tokens).toBe(v.servers[0].tools.reduce((n, t) => n + t.tokens, 0));
-      expect(v.servers[0].tools[0].tokens).toBeGreaterThan(10);
-      mcp.setAlwaysLoad("fake", ["list_issues"]);
-      await until(() => mcp.view().servers[0]?.tools[0]?.always_load);
+      expect(v.servers[0].tokens).toBeGreaterThan(10);
       expect(await mcp.storeSecret("fake.TOKEN", "s3cret")).toBe("${keychain:fake.TOKEN}");
       expect(secrets.get("mcp.fake.TOKEN")).toBe("s3cret");
       mcp.setAgentServer("agent-local-a", "fake", false);
       expect(mcp.view().servers[0].off_for).toEqual(["agent-local-a"]);
-      expect(mcp.sectionText("agent-local-a")).toBeUndefined();
-      expect(mcp.sectionText("agent-local-b")).toContain("- fake");
+      expect(mcp.scriptNamespaces("agent-local-a")).toEqual([]);
+      expect(mcp.scriptNamespaces("agent-local-b")).toEqual([expect.objectContaining({ name: "mcp_fake", prefix: "mcp__fake__" })]);
+      expect(mcp.isEnabledFor("agent-local-a", "mcp__fake__list_issues")).toBe(false);
+      expect(mcp.isEnabledFor("agent-local-b", "mcp__fake__list_issues")).toBe(true);
       expect(JSON.parse(readFileSync(join(dir, "state", "mcp-agents.json"), "utf8"))).toEqual({ off: { "agent-local-a": ["fake"] } });
+
       const faux = fauxProvider();
       const models = createModels();
       models.setProvider(faux.provider);
       const store = await AgentStore.open({ storage: new MemoryStorage() }, { models, registry }, ctx);
       await store.setAgent({ id: "agent-local-a", name: "Ada" }, ctx);
       const chat = await store.createChat("c", { agent: { model: { provider: faux.provider.id, modelId: faux.getModel().id } } }, ctx);
-      await mcp.prepare(store, chat, ctx);
-      const hidden = ((await store.agentSettings(chat.id, ctx)) as { tools: { remove: string[] } }).tools.remove;
-      expect(hidden).toContain("mcp__fake__list_issues");
+      const tool = must(
+        mcp.chatTools().find((t) => t.name === "mcp__fake__list_issues"),
+        "chatTool list_issues",
+      );
+      await expect(
+        tool.run({}, { read: store.harness, conversationId: chat.id, callId: "1", signal: new AbortController().signal, output: () => {} }, ctx),
+      ).rejects.toThrow(/turned off/);
       mcp.setAgentServer("agent-local-a", "fake", true);
-      await mcp.prepare(store, chat, ctx);
-      const after = ((await store.agentSettings(chat.id, ctx)) as { tools: { remove: string[] } }).tools.remove;
-      expect(after).not.toContain("mcp__fake__list_issues");
-      expect(after).toContain("mcp__fake__create_issue");
+      const out = await tool.run(
+        { repo: "loki" },
+        { read: store.harness, conversationId: chat.id, callId: "2", signal: new AbortController().signal, output: () => {} },
+        ctx,
+      );
+      expect(out.output?.[0]?.text).toContain('list_issues {"repo":"loki"}');
       await store.close(ctx);
       mcp.setServer("fake", null);
       expect(mcp.view().servers).toEqual([]);
-    } finally {
-      await mcp.close();
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-});
-
-describe("the servers an agent has on, for its chats on an ACP agent (plan 044)", () => {
-  test("each passed as itself with its secrets filled in; one switched off, in its own folder or not found is left out", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "loki-mcp-acp-"));
-    const reported: string[] = [];
-    writeFileSync(
-      join(dir, "mcp.json"),
-      JSON.stringify({
-        mcpServers: {
-          tracker: { command: process.execPath, args: ["server.js"], env: { TOKEN: "${keychain:tracker.TOKEN}" } },
-          notion: { url: "https://mcp.example.com/mcp", headers: { Authorization: "Bearer ${keychain:notion.TOKEN}" } },
-          signin: { url: "https://signin.example.com/mcp" },
-          folder: { command: process.execPath, cwd: dir },
-          missing: { command: "no-such-command-anywhere" },
-          quiet: { command: process.execPath },
-        },
-      }),
-    );
-    const secrets = new Map([
-      ["mcp.tracker.TOKEN", "t0ken"],
-      ["mcp.notion.TOKEN", "n0tion"],
-    ]);
-    const mcp = new McpTools({
-      registry: createRegistry(),
-      configPath: join(dir, "mcp.json"),
-      lokiDir: dir,
-      report: (m) => reported.push(m),
-      servers: new McpServers({ connect: inMemory().connect }),
-      secrets: { get: (a) => Promise.resolve(secrets.get(a) ?? null), set: () => Promise.resolve() },
-    });
-    try {
-      mcp.start();
-      await until(() => mcp.servers.tools().some((t) => t.server === "tracker"));
-      mcp.setAgentServer("agent-local-a", "quiet", false);
-      const servers = await mcp.acpServers("agent-local-a");
-      expect(servers).toEqual([
-        { name: "tracker", command: process.execPath, args: ["server.js"], env: [{ name: "TOKEN", value: "t0ken" }] },
-        { type: "http", name: "notion", url: "https://mcp.example.com/mcp", headers: [{ name: "Authorization", value: "Bearer n0tion" }] },
-        { type: "http", name: "signin", url: "https://signin.example.com/mcp", headers: [] },
-      ]);
-      expect(reported.filter((m) => m.includes("left out of ACP chats"))).toEqual([
-        "MCP server folder left out of ACP chats: it runs in its own folder, which an ACP agent cannot be told",
-        "MCP server missing left out of ACP chats: no-such-command-anywhere is not on the PATH",
-      ]);
-      expect(mcp.acpReadOnly("agent-local-a")).toContain("mcp__tracker__list_issues");
-      expect(mcp.acpReadOnly("agent-local-a").some((t) => t.startsWith("mcp__quiet__"))).toBe(false);
     } finally {
       await mcp.close();
       rmSync(dir, { recursive: true, force: true });

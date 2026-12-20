@@ -117,6 +117,7 @@ export class ModRegistry {
   private readonly report: Report;
   private cachedChatTools: ChatTool[] | null = null;
   private cachedAnnotations: Map<string, ModTool["annotations"] | undefined> | null = null;
+  private cachedScriptSnap: ReturnType<Registry["snapshot"]> | null = null;
   private cachedScriptCallable: Set<string> | null = null;
 
   constructor(report: Report) {
@@ -211,11 +212,13 @@ export class ModRegistry {
   }
 
   isScriptCallable(name: string): boolean {
-    if (!this.cachedScriptCallable) {
+    const snap = this.registry.snapshot();
+    if (!this.cachedScriptCallable || this.cachedScriptSnap !== snap) {
       const set = new Set<string>();
-      for (const { tool } of this.registry.snapshot().tools()) {
+      for (const { tool } of snap.tools()) {
         if (scriptMayCall(tool)) set.add(tool.name);
       }
+      this.cachedScriptSnap = snap;
       this.cachedScriptCallable = set;
     }
     return this.cachedScriptCallable.has(name);
@@ -313,6 +316,7 @@ export class ModRegistry {
   private invalidateCaches(): void {
     this.cachedChatTools = null;
     this.cachedAnnotations = null;
+    this.cachedScriptSnap = null;
     this.cachedScriptCallable = null;
   }
 

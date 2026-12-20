@@ -1,3 +1,4 @@
+import type { JsonValue } from "@earendil-works/chord/json";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CallToolResult } from "@modelcontextprotocol/client";
@@ -13,6 +14,26 @@ export interface Mapped {
   isError: boolean;
   spilled: string | null;
   chars: number;
+}
+
+export interface ScriptMapped {
+  output: Array<{ type: "text"; text: string }>;
+  structuredOutput?: JsonValue;
+  isError: boolean;
+  savedImages: string[];
+}
+
+const IMAGE_EXT: Readonly<Partial<Record<string, string>>> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/jpg": "jpg",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "image/svg+xml": "svg",
+};
+
+function imageExtension(mimeType: string): string {
+  return IMAGE_EXT[mimeType.split(";")[0].trim().toLowerCase()] ?? "bin";
 }
 
 const tokensOf = (chars: number) => Math.ceil(chars / 4);
@@ -74,4 +95,47 @@ export function mapResult(result: CallToolResult, opts: { spillDir: string; name
     const note = `The result was too large for the conversation (${chars.toLocaleString("en")} characters) and could not be saved to a file (${messageOf(error)}); here is its first ${START_CHARS.toLocaleString("en")}:\n\n${start}`;
     return { content: [{ type: "text", text: note }, ...images], isError, spilled: null, chars };
   }
+}
+
+let savedImagesCount = 0;
+
+/**
+ * Maps an MCP tool result for execution inside a QuickJS script.
+ * - Image blocks are written to `opts.spillDir` and returned as file paths so the model can inspect them with `read`.
+ * - Text blocks are NOT spilled at `SPILL_CHARS`, allowing scripts to filter full payloads in memory (bounded by QuickJS and output limits).
+ * - Error text is still trimmed with `trimError`.
+ * - `structuredOutput` is populated only when `opts.hasOutputSchema` is true and `result.structuredContent` is present.
+ */
+export function mapScriptResult(result: CallToolResult, opts: { spillDir: string; name: string; hasOutputSchema?: boolean }): ScriptMapped {
+  const isError = result.isError === true;
+  const content = parts(result);
+  const safeName = opts.name.replace(/[^A-Za-z0-9_.-]+/g, "_");
+  const savedImages: string[] = [];
+  const textParts: string[] = [];
+
+  for (const p of content) {
+    if (p.type === "text") {
+      textParts.push(isError ? trimError(p.text) : p.text);
+    } else {
+      const ext = imageExtension(p.mimeType);
+      try {
+        mkdirSync(opts.spillDir, { recursive: true });
+        const file = join(opts.spillDir, `${safeName}-${Date.now().toString(36)}-${++savedImagesCount}.${ext}`);
+        writeFileSync(file, Buffer.from(p.data, "base64"));
+        savedImages.push(file);
+        textParts.push(`Saved image (${p.mimeType}) to ${file}. Inspect it with read.`);
+      } catch (error) {
+        textParts.push(`Could not save image (${p.mimeType}): ${messageOf(error)}`);
+      }
+    }
+  }
+
+  const output = textParts.length ? [{ type: "text" as const, text: textParts.join("\n") }] : [];
+  const structuredOutput = opts.hasOutputSchema && result.structuredContent !== undefined ? (result.structuredContent as JsonValue) : undefined;
+  return {
+    output,
+    ...(structuredOutput !== undefined ? { structuredOutput } : {}),
+    isError,
+    savedImages,
+  };
 }

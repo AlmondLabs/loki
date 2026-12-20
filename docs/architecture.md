@@ -199,20 +199,19 @@ every chat gets, the chats, then the mods.
    advisor's gate first (item 15), whatever the mode, and blocks what it refuses without a card.
 5. **Tools.** pi-durable's own `read`, `write`, `edit` and `bash`, with `read` given loki's image processor, which
    shrinks an image to the size of a pasted one before the model gets it (`daemon/image-shrink.ts`; `bun run shrink-images` does the same to the pictures already in a store,
-   `daemon/store-images.ts`); loki's `ls`, `find` and `grep` for scripts only (`daemon/tools.ts`), since the model
-   runs those with `bash`, whose read-only commands the gate weighs as reads (`daemon/read-only-command.ts`, whose
-   `commandWords` the advisor's gate also reads; an advisor gets model-callable `ls`, `find` and `grep`, and
-   `changes_read`, item 15); web search over DuckDuckGo's plain HTML results, which need no key
-   (`daemon/web-search.ts`); the memory tools; `history_search` and `history_read` over the chat's own thread, which
-   read the daemon's `ChatProjection` rather than the store and add a `history` prompt section once a chat has been
-   compacted (`daemon/history-tools.ts`, plan 062). The history and schedule tools are script-only (plan 099). `daemon/extensions.ts` installs the built-in extensions in one
-   ordered list, the permission gate first among them (`loki.mcp` is installed earlier, but has no hooks), and each of
-   loki's tools declares its kind (read, edit or command) on its own definition (`daemon/tool-kinds.ts`). The memory,
-   history, schedule and question tools, and the mods' tools, are written once as `ChatTool`s (`daemon/chat-tools.ts`),
-   so a chat on an ACP agent runs the same ones; its prompt names the history tools, since loki cannot see an ACP agent
-   compact (plan 063). Each chat runs commands in a `ChatEnv` (`daemon/tool-results.ts`), pi-durable's own environment
-   except that `bash` output past its limits is saved to the chat's `tool-results` folder, where MCP's big results go
-   too.
+   `daemon/store-images.ts`). Normal chats expose a lean RISC direct toolset (`read`, `write`, `edit`, `bash`,
+   `background_watch`, `codemode`, `subagent`, `user_ask`, `plan`, `chat_message`, plus `reply_propose`,
+   `message_propose`, and `ticket_propose` on account-owning agents). `find` and `grep` (`daemon/tools.ts`,
+   `followLinks: false`) are registered solely on `loki.read-only` for read-only subagents. `web_search` and `web_fetch`
+   (`daemon/web-search.ts`), the memory tools, `goal_*`, `suggestion_create`, `subagent_status`, `subagent_stop`,
+   `history_*`, `schedule_*`, `chat_list`, account tools, and all MCP tools are script-only (`callers: ["tools"]`).
+   `loki.pass-tools` (added-only in `daemon/passes.ts`) wraps `memory_*` and `goal_*` back to model-callable inside
+   native `reflection` and `/doctor` pass chats; `loki.read-only` does the same for `history_*`, `web_*`,
+   `memory_read`, `memory_search`, and `goal_list`. `daemon/extensions.ts` installs the built-in extensions in one
+   ordered list, the permission gate first among them (`loki.mcp` is installed separately, with no hooks), and each of
+   loki's tools declares its kind (read, edit or command) on its own definition (`daemon/tool-kinds.ts`). Each chat runs
+   commands in a `ChatEnv` (`daemon/tool-results.ts`), pi-durable's own environment except that `bash` output past its
+   limits is saved to the chat's `tool-results` folder, where MCP images returned to scripts are saved too.
 6. **Skills (`daemon/skills.ts`).** The prompt lists every skill the agent has by name and description: the global
    ones in `~/.agents/skills` and the agent's own in its memory's `skills/` folder, each group under its folder, and
    the agent reads a skill's `SKILL.md` with `read` when it needs it. The chat folder's `AGENTS.md` (or `CLAUDE.md`) is a section of its
@@ -226,10 +225,10 @@ every chat gets, the chats, then the mods.
    **Scripts (`daemon/scripts.ts`, plan 2026-11-11 scripts).** pi-durable's Code Mode on one daemon-wide QuickJS
    sandbox, with its limits as constants there (time, memory, scripts at once, the section's listing budget). The
    `loki.scripts` extension wraps the `codemode` tool so a script sees only the script-only tools (`callers:
-   ["tools"]`) and the file tools, runs one at a time in a round, and always has a deadline; its section shows only
+   ["tools"]`, filtered per agent by `mcp.isEnabledFor`) and `read`, `write` and `edit`, runs one at a time in a round,
+   and always has a deadline; its section shows stable namespaces (built-in plus configured enabled MCP servers) only
    where the tool is offered. Every chat that does not name its tools outright is offered `codemode` (plan 099), whose
-   description is loki's own, shorter than Code Mode's; the history, schedule and `chat_list` tools are
-   script-only, so every agent has tools for it. The release
+   description is loki's own, shorter than Code Mode's. The release
    bundle carries the sandbox's worker (`codemode-worker.mjs`) and the QuickJS wasm beside `daemon.mjs`, and
    `daemon.mjs --check-scripts` runs one script for the smoke test.
 8. **Background and scheduled tasks (`daemon/background.ts`, `daemon/schedule.ts`).** A background bash command
@@ -269,17 +268,19 @@ every chat gets, the chats, then the mods.
     and the next step uses the new. A mod that throws as it reloads is reported, and the one that was running is
     activated again. A mod built for a newer major API version is refused.
 11. **MCP (`daemon/mcp/`).** One `@modelcontextprotocol/client` per server in `~/.loki/mcp.json` (read by `config.ts`,
-    in the `mcpServers` shape other MCP clients use; `servers.ts`: local over stdio, remote over Streamable HTTP,
-    restarted with backoff, tools re-read when a server says they changed). `index.ts` registers every tool as
-    `mcp__<server>__<tool>` in one `loki.mcp` extension, with an `mcp` prompt section (servers and tool names) and
-    `mcp_search` (`search.ts`, BM25 over names, descriptions and parameters, or `select:`). A chat's pi-durable tool
-    filter hides every MCP tool until `mcp_search` returns `addTools` for it, except the tools a server names in
-    `alwaysLoad`, which skip the search; loki's engine (`LokiEngine`) sets the filter before each run (the chat's
-    `mcpKnown` tells a loaded tool from a new one) and empties it on /clear and compaction. Results map to text and
-    images; big ones spill to files (`results.ts`). A remote server with no Authorization header signs in with OAuth
-    (`oauth.ts`, the SDK's provider interface): an unauthorized connect is the `signin` state, Preferences opens the
-    authorization page, and the browser comes back to the mod's loopback route (`oauthCallbackRoute` in
-    `mod/server.ts`), which hands the code to `McpTools.finishAuth`.
+    in the `mcpServers` shape other MCP clients use; legacy `alwaysLoad` fields are ignored; `servers.ts`: local over
+    stdio, remote over Streamable HTTP, restarted with backoff, tools re-read when a server says they changed).
+    `index.ts` registers every connected tool as `mcp__<server>__<tool>` in `loki.mcp` with `callers: ["tools"]`,
+    raised `outputLimits` (16 MB / 500k lines), and `structuredOutputSchema` when the MCP tool declares an
+    `outputSchema`. There is no `mcp_search`, `mcpKnown`, `McpTools.prepare()`, `McpProxy`, or `mcp` prompt section:
+    scripts discover tools via `searchTools` / `describeTool` under stable config-derived `mcp_<server>` namespaces,
+    keeping the prompt prefix invariant across reconnections. `mapScriptResult` (`results.ts`) saves image blocks to
+    `tool-results/` and returns their paths for `read`, while leaving full text payloads in QuickJS RAM (errors are
+    still trimmed with `trimError`). Outputs from scripts that call `mcp__*` are fenced with `fenceScriptAnswer`, and
+    destructive calls set `first_call.destructive: true` on the script approval card. A remote server with no
+    Authorization header signs in with OAuth (`oauth.ts`, the SDK's provider interface): an unauthorized connect is the
+    `signin` state, Preferences opens the authorization page, and the browser comes back to the mod's loopback route
+    (`oauthCallbackRoute` in `mod/server.ts`), which hands the code to `McpTools.finishAuth`.
 12. **The chats (`daemon/chat-backend.ts`, `daemon/engine.ts`, `daemon/loki-engine.ts`, `daemon/chats.ts`,
     `daemon/chat-events.ts`).** `DaemonChats` runs chats for the mod's chat frames: open, send, steer, abort, approve,
     answer, models, agents, providers, the passes, memory and skills. It finds each chat's engine and hands every
@@ -339,14 +340,12 @@ every chat gets, the chats, then the mods.
     memory and skills go in its system prompt (`prompt.ts`). loki's own tools reach the session through `loki-tools.ts`
     (plan 044): one MCP endpoint on a random loopback port for the whole daemon, with a key per chat, kept in memory,
     that names the chat, running the same tool bodies as on pi-durable (`ChatTool`, `daemon/chat-tools.ts`); every
-    agent's script-only tools (plan 099) are served as one `script` tool instead of them, listed as read-only for the
-    agent so it runs without asking first, run by `scripts.ts` in the daemon's sandbox
-    with the same one card a run and the same fence (plan 097, U5). The MCP servers the agent has on are
-    handed over as their configs (`McpTools.acpServers`) and the agent connects to them itself, except remote OAuth
-    servers already signed in through loki, which are exposed via loki's loopback proxy (`daemon/mcp/proxy.ts`) so
-    ACP chats share loki's sign-in and serialized token refresh; an unsigned remote server that wants a sign-in
-    asks for its page (a URL elicitation), shown as a card and opened in this computer's default browser (`open-url.ts`:
-    `open`, `rundll32` or `xdg-open`). The built-in agents are Claude Code (through npx, pinned), Cursor (`cursor-agent acp`),
+    agent's script-only tools (including `mcp__*` from `McpTools.chatTools()`, sharing loki's OAuth sign-in and token
+    refresh) are served as one `script` tool instead of them, listed as read-only for the agent so it runs without
+    asking first, run by `daemon/acp/scripts.ts` in the daemon's sandbox with `searchTools` (BM25 + `unavailableNote`),
+    `describeTool`, the same one-card approval (with `first_call.destructive` highlighted), and the same fence. When
+    `chat.only` is set (ACP `reflection` and `/doctor` passes), those tools are served directly. The built-in agents are
+    Claude Code (through npx, pinned), Cursor (`cursor-agent acp`),
     Antigravity (`agy acp`), Muse Code (`muse acp`), and OpenCode (`opencode acp`), plus the person's own in
     `state/acp.json` (`agents.ts`); what each last offered (models, via `configOptions` or `SessionModelState`,
     modes, commands) is kept in `state/acp-offered.json` for the picker. Settings › Engines shows how each stands and

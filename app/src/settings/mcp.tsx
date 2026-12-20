@@ -8,7 +8,6 @@ import { messageOf } from "../../../core/errors.ts";
 export interface McpApi {
   get: () => Promise<McpView | string>;
   server: (entry: string, edit: McpEdit | null, rename?: string) => Promise<McpView | string>;
-  alwaysLoad: (entry: string, tools: string[]) => Promise<McpView | string>;
   restart: (name: string) => Promise<McpView | string>;
   signOut: (name: string) => Promise<McpView | string>;
   agent: (agentId: string, server: string, on: boolean) => Promise<McpView | string>;
@@ -68,7 +67,7 @@ export function Mcp({ api }: { api: McpApi }) {
   if (!view) return <Setting label="Servers" help={error ?? "Asking loki…"} />;
   return (
     <>
-      <Block help={'Servers your agents can use, each tool loading only when an agent searches for it unless it is "always loaded".'}>
+      <Block help="Servers your agents can use from scripts, discovered on demand without loading their schemas into chat context.">
         {view.problems.map((p) => (
           <div key={p} className="loki-meta loki-meta--negative loki-meta--wrap">
             {p}
@@ -133,8 +132,6 @@ function ServerRow({
   apply: (r: McpView | string) => void;
 }) {
   const [confirm, setConfirm] = useState(false);
-  const loaded = s.tools.filter((t) => t.always_load).map((t) => t.name);
-  const toggleAlways = (name: string, on: boolean) => void api.alwaysLoad(s.entry, on ? [...loaded, name] : loaded.filter((n) => n !== name)).then(apply);
   return (
     <div className="grid gap-2" style={{ padding: "4px 0" }}>
       <Row
@@ -151,11 +148,7 @@ function ServerRow({
           {s.purpose && <span className="loki-meta loki-meta--wrap block">{s.purpose}</span>}
         </span>
         <span className="loki-meta">
-          {s.state === "connected"
-            ? `${s.tools.length} tool${s.tools.length === 1 ? "" : "s"} · ${tokenLabel(s.tokens)} if all loaded`
-            : s.state === "signin"
-              ? "Needs sign-in"
-              : sentence(s.state)}
+          {s.state === "connected" ? `${s.tools.length} tool${s.tools.length === 1 ? "" : "s"}` : s.state === "signin" ? "Needs sign-in" : sentence(s.state)}
         </span>
       </Row>
       {open && (
@@ -165,8 +158,7 @@ function ServerRow({
           {s.tools.length > 0 && (
             <div role="group" aria-label={`${s.name} tools`} className="grid gap-1">
               {s.tools.map((t) => (
-                <div key={t.name} className="grid grid-cols-[auto_1fr_auto] items-start gap-2">
-                  <Checkbox checked={t.always_load} onChange={(on) => toggleAlways(t.name, on)} aria-label={`Always load ${t.name}`} />
+                <div key={t.name} className="grid grid-cols-[1fr_auto] items-start gap-2">
                   <span className="min-w-0">
                     <span className="loki-mono" style={{ fontSize: "var(--text-xs)" }}>
                       {t.name}
@@ -186,7 +178,6 @@ function ServerRow({
                   <span className="loki-meta">{tokenLabel(t.tokens)}</span>
                 </div>
               ))}
-              <span className="loki-meta loki-meta--wrap">Checked: always loaded, skipping the search (keep it to the few used all the time)</span>
             </div>
           )}
           <div className="flex flex-wrap gap-2">

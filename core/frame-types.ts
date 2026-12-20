@@ -561,7 +561,6 @@ export interface McpToolView {
   description: string;
   read_only: boolean;
   destructive: boolean;
-  always_load: boolean;
   tokens: number;
 }
 

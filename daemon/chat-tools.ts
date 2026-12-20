@@ -22,6 +22,7 @@ export interface ChatTool {
   description: string;
   parameters: object;
   kind: ToolKind;
+  destructive?: boolean;
   forAgent?: (agentId: string) => boolean;
   callers?: ReadonlyArray<"model" | "tools">;
   deferred?: boolean;

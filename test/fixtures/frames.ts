@@ -5,7 +5,6 @@ import type { Client } from "../../mod/server.ts";
 const RENAMED_FIELDS: Readonly<Partial<Record<string, string>>> = {
   agentId: "agent_id",
   agentName: "agent_name",
-  alwaysLoad: "always_load",
   apiKey: "api_key",
   appServed: "app_served",
   approvalId: "approval_id",

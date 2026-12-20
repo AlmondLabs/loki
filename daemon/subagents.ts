@@ -769,6 +769,7 @@ export function subagentExtension(manager: SubagentManager = new SubagentManager
         withStepDescription(
           defineTool({
             name: "subagent_status",
+            callers: ["tools"],
             description: "List subagents (no subagent_id), or check/wait up to wait_ms (default 0) for one.",
             parameters: {
               type: "object",
@@ -795,6 +796,7 @@ export function subagentExtension(manager: SubagentManager = new SubagentManager
         withStepDescription(
           defineTool({
             name: "subagent_stop",
+            callers: ["tools"],
             description: "Stop a subagent and remove its worktree unless remove_worktree is false.",
             parameters: {
               type: "object",

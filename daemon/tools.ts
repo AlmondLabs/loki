@@ -1,4 +1,4 @@
-import { defineExtension, defineTool, type Extension, type ToolExecutionApi } from "@earendil-works/pi-durable";
+import { defineTool, type ToolExecutionApi } from "@earendil-works/pi-durable";
 import type { Context } from "@earendil-works/chord/context";
 import { execFile } from "node:child_process";
 import { lstat, readdir, readFile, stat } from "node:fs/promises";
@@ -72,10 +72,6 @@ export function globTest(glob: string): (rel: string) => boolean {
 }
 
 const text = (t: string) => ({ output: [{ type: "text" as const, text: t }] });
-
-export function fileToolsExtension(): Extension {
-  return defineExtension({ name: "loki.files", tools: fileTools({ followLinks: true }) });
-}
 
 export function fileTools({ callers, followLinks }: { callers?: ReadonlyArray<"model" | "tools">; followLinks: boolean }): KindedTool[] {
   const who = callers ? { callers } : {};

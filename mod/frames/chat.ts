@@ -64,7 +64,6 @@ export interface ChatBackend {
   checkEngine(id: string): Promise<Replies["chat_engines"]>;
   mcp(): Maybe<Replies["chat_mcp"]>;
   mcpServer(p: PayloadOf<"chat_mcp_server">): Maybe<Replies["chat_mcp"]>;
-  mcpAlwaysLoad(p: PayloadOf<"chat_mcp_always_load">): Maybe<Replies["chat_mcp"]>;
   mcpRestart(name: string): Maybe<Replies["chat_mcp"]>;
   mcpSignOut(name: string): Promise<Replies["chat_mcp"]>;
   mcpOauthCallback(params: Record<string, string>): Promise<{ ok: boolean; server: string | null; message: string }>;
@@ -205,7 +204,6 @@ export function chatFrames(deps: ChatDeps): FrameHandlers {
     chat_engine_check: ({ id }) => served(b, (x) => x.checkEngine(id)),
     chat_mcp_get: () => served(b, (x) => x.mcp()),
     chat_mcp_server: (p) => served(b, (x) => x.mcpServer(p)),
-    chat_mcp_always_load: (p) => served(b, (x) => x.mcpAlwaysLoad(p)),
     chat_mcp_restart: ({ name }) => served(b, (x) => x.mcpRestart(name)),
     chat_mcp_signout: ({ name }) => served(b, (x) => x.mcpSignOut(name)),
     chat_mcp_agent: (p) => served(b, (x) => x.mcpAgent(p)),
