@@ -23,7 +23,35 @@ import { AcpCatalog, selectOptions, SIGNED_OUT } from "./catalog.ts";
 import { AcpProcess } from "./process.ts";
 import type { ModRegistry } from "../mods/registry.ts";
 import { decodeFormElicitationAnswers, formElicitationToQuestions } from "./elicitation.ts";
-import { Stopped, applySessionNotification, finishTurn, stopNote, unlessStopped, type Live, type StreamHost, type Turn, type TurnOutcome } from "./stream.ts";
+import { isRecord } from "../tool-kinds.ts";
+import {
+  Stopped,
+  applySessionNotification,
+  finishTurn,
+  stopNote,
+  unlessStopped,
+  type AcpModelState,
+  type Live,
+  type StreamHost,
+  type Turn,
+  type TurnOutcome,
+} from "./stream.ts";
+
+function parseSessionModelState(response: unknown): AcpModelState | null {
+  if (!isRecord(response) || !isRecord(response.models)) return null;
+  const { currentModelId, availableModels } = response.models;
+  if (typeof currentModelId !== "string" || !currentModelId || !Array.isArray(availableModels)) return null;
+  const parsed: AcpModelState["availableModels"] = [];
+  for (const raw of availableModels) {
+    if (!isRecord(raw) || typeof raw.modelId !== "string" || !raw.modelId || typeof raw.name !== "string" || !raw.name) continue;
+    parsed.push({
+      modelId: raw.modelId,
+      name: raw.name,
+      ...(typeof raw.description === "string" ? { description: raw.description } : {}),
+    });
+  }
+  return { currentModelId, availableModels: parsed };
+}
 
 const SIGN_IN_WAIT_MS = 10 * 60_000;
 const STOP_WAIT_MS = 10_000;
@@ -139,7 +167,10 @@ export class AcpChats {
         .filter((v) => v !== "default");
       for (const model of new Set([modelOption?.type === "select" ? modelOption.currentValue : null, live.model])) if (model) efforts[model] = levels;
     }
-    const models = selectOptions(modelOption);
+    const optionModels = selectOptions(modelOption);
+    const models = optionModels.length
+      ? optionModels
+      : (live.models?.availableModels.map((m) => ({ value: m.modelId, name: m.name, description: m.description ?? null })) ?? []);
     const modes = live.modes
       ? live.modes.availableModes.map((m) => ({ id: m.id, name: m.name, description: m.description ?? null }))
       : selectOptions(modeOption).map((o) => ({ id: o.value, name: o.name, description: o.description }));
@@ -380,6 +411,7 @@ export class AcpChats {
         queue: Promise.resolve(),
         sent: new Set(),
         modes: null,
+        models: null,
         configOptions: [],
         commands: [],
         costSoFar: engine.cost_so_far ?? 0,
@@ -651,10 +683,17 @@ export class AcpChats {
   private async applyModel(live: Live, model: string): Promise<void> {
     if (!live.sessionId) return;
     const option = live.configOptions.find((o) => o.category === "model" && o.type === "select");
-    if (option?.type !== "select") return;
-    const target = model === "default" ? (live.defaultModel ?? "default") : model;
-    if (option.currentValue === target || !selectOptions(option).some((o) => o.value === target)) return;
-    live.configOptions = (await this.process(live.agent).setConfigOption(live.sessionId, option.id, target)).configOptions;
+    if (option?.type === "select") {
+      const target = model === "default" ? (live.defaultModel ?? "default") : model;
+      if (option.currentValue === target || !selectOptions(option).some((o) => o.value === target)) return;
+      live.configOptions = (await this.process(live.agent).setConfigOption(live.sessionId, option.id, target)).configOptions;
+      return;
+    }
+    if (!live.models) return;
+    const target = model === "default" ? (live.defaultModel ?? live.models.currentModelId) : model;
+    if (!target || live.models.currentModelId === target || !live.models.availableModels.some((m) => m.modelId === target)) return;
+    await this.process(live.agent).setModel(live.sessionId, target);
+    live.models = { ...live.models, currentModelId: target };
   }
 
   private async applyEffort(live: Live, effort: string | null): Promise<void> {
@@ -787,10 +826,11 @@ export class AcpChats {
     live.mcpServers = mcpServers.map((s) => s.name);
     live.mcpServers = this.knownMcpServers(live, allowedTools);
     live.modes = opened.modes ?? null;
+    live.models = parseSessionModelState(opened);
     live.configOptions = opened.configOptions ?? [];
     if (!resumed || live.defaultModel === undefined) {
       const modelOpt = live.configOptions.find((o) => o.category === "model");
-      live.defaultModel = modelOpt?.type === "select" ? modelOpt.currentValue : null;
+      live.defaultModel = modelOpt?.type === "select" ? modelOpt.currentValue : (live.models?.currentModelId ?? null);
       const effortOpt = live.configOptions.find((o) => o.category === "thought_level");
       live.defaultEffort = effortOpt?.type === "select" ? effortOpt.currentValue : null;
     }
@@ -809,8 +849,9 @@ export class AcpChats {
       const latestInfo = (await store.chatInfo(chat.id, this.deps.context)) ?? latestBeforeRegister;
       wanted = latestInfo.mode;
       const offered = this.catalog.offeredBy(live.agent)?.modes ?? [];
+      const passCurrent = pass ? lokiModeOf(this.currentMode(live), true) : null;
       const targetLevel = pass
-        ? lokiModeOf(this.currentMode(live), true) === "unrestricted"
+        ? passCurrent && looserThan(passCurrent, "standard")
           ? "standard"
           : null
         : (latestInfo.pending_switch?.mode_level ?? (wanted ? effectivePermissionMode(wanted, true) : null));

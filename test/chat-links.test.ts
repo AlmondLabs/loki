@@ -82,6 +82,7 @@ describe("the link rules", () => {
     expect(lokiModeOf("promptUnmatched", true)).toBe("standard");
     expect(lokiModeOf("onRequest", true)).toBe("standard");
     expect(lokiModeOf("denyUnmatched", true)).toBe("strict");
+    expect(lokiModeOf("build", true)).toBe("acceptEdits");
     expect(lokiModeOf("something-new", true)).toBeNull();
     expect(looserThan("unrestricted", "standard")).toBe(true);
     expect(looserThan("standard", "standard")).toBe(false);
@@ -109,6 +110,7 @@ describe("the link rules", () => {
     expect(effectivePermissionMode("default", true)).toBe("standard");
     expect(effectivePermissionMode("accept-edits", true)).toBe("acceptEdits");
     expect(effectivePermissionMode("allowAll", true)).toBe("unrestricted");
+    expect(effectivePermissionMode("build", true)).toBe("acceptEdits");
     expect(effectivePermissionMode("dontAsk", true)).toBe("strict");
     expect(effectivePermissionMode(null, true)).toBe("strict");
     expect(effectivePermissionMode("custom-unknown", true)).toBe("strict");
@@ -133,6 +135,12 @@ describe("the link rules", () => {
     expect(acpModeFor("strict", cursor)).toBe("plan");
     expect(acpModeFor("standard", cursor)).toBe("agent");
     expect(acpModeFor("unrestricted", cursor)).toBe("agent");
+
+    const opencode = [{ id: "build" }, { id: "plan" }];
+    expect(acpModeFor("strict", opencode)).toBe("plan");
+    expect(acpModeFor("standard", opencode)).toBe("plan");
+    expect(acpModeFor("acceptEdits", opencode)).toBe("build");
+    expect(acpModeFor("unrestricted", opencode)).toBe("build");
 
     // AE7: strict -> [default, bypassPermissions] selects default, never bypassPermissions or acceptEdits.
     expect(acpModeFor("strict", [{ id: "default" }, { id: "bypassPermissions" }])).toBe("default");

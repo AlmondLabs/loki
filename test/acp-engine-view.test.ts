@@ -90,6 +90,24 @@ describe("a chat's engine in the app (plan 020)", () => {
     ]);
   });
 
+  test("OpenCode's build and plan modes stay muted and slash-containing model handles parse cleanly", () => {
+    const modes = agentModes({
+      agent: "opencode",
+      name: "OpenCode",
+      model: "default",
+      modes: [
+        { id: "build", name: "Build", description: null },
+        { id: "plan", name: "Plan", description: null },
+      ],
+      commands: [],
+    });
+    expect(modes.map((m) => [m.id, m.fill])).toEqual([
+      ["build", 0.5],
+      ["plan", 0.5],
+    ]);
+    expect(harnessOf("acp:opencode/anthropic/claude-sonnet-4-5")).toBe("opencode");
+  });
+
   test("the engine arrives with the chat's state and leaves when the chat goes back to loki", () => {
     const l = emptyLive();
     expect(applyChatEvent(l, { kind: "device", engine: CLAUDE }).changed).toBe(true);

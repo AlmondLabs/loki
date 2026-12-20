@@ -515,4 +515,51 @@ describe("core titles the tools whose few words live in their own argument", () 
       }),
     ).toEqual(["List documents", "Fmt-outline", "wrench"]);
   });
+
+  test("OpenCode built-in tools and filePath arguments resolve paths, skills, plans, questions, and labels", () => {
+    const readLabel = toolLabel("read", { filePath: "/tmp/app/index.ts" }, "read");
+    expect(readLabel).toBe("read · /tmp/app/index.ts");
+    expect(line({ role: "tool", text: readLabel, tool: toolStep("read", { filePath: "/tmp/app/index.ts" }, "r1", "read", "read") })).toEqual([
+      "index.ts",
+      "Read",
+      "file",
+    ]);
+
+    const editStep = toolStep("edit", { filePath: "/tmp/app/a.ts", oldString: "x", newString: "y" }, "e1", "edit", "edit");
+    expect(editStep.input).toBe("/tmp/app/a.ts");
+    expect(line({ role: "tool", text: toolLabel("edit", { filePath: "/tmp/app/a.ts" }, "edit"), tool: editStep })).toEqual(["a.ts", "Edited", "pencil"]);
+
+    const writeStep = toolStep("write", { filePath: "/tmp/app/b.ts", content: "hi" }, "w1", "edit", "write");
+    expect(writeStep.input).toBe("/tmp/app/b.ts");
+    expect(line({ role: "tool", text: toolLabel("write", { filePath: "/tmp/app/b.ts" }, "write"), tool: writeStep })).toEqual(["b.ts", "Wrote", "file"]);
+
+    const skillPath = toolLabel("read", { filePath: "/Users/me/.agents/skills/ce-plan/SKILL.md" }, "read");
+    expect(line({ role: "tool", text: skillPath, tool: { name: "read", acp_tool: "read" } })).toEqual(["ce-plan", "Skill", "skill"]);
+
+    expect(toolLabel("skill", { name: "ce-plan" }, "skill")).toBe("skill · ce-plan");
+
+    const todoArgs = { todos: [{ id: "1", content: "Check plan", status: "in_progress", priority: "high" }] };
+    const todoStep = toolStep("todowrite", todoArgs, "t1", "other", "todowrite");
+    expect(todoStep.plan).toEqual([{ content: "Check plan", status: "in_progress" }]);
+    expect(line({ role: "tool", text: "todowrite", tool: todoStep })).toEqual(["Todowrite", "Plan", "checklist"]);
+
+    const qArgs = { questions: [{ question: "Which env?", header: "Env", options: [{ label: "prod" }] }] };
+    expect(toolLabel("question", qArgs, "question")).toBe("question · Which env?");
+    expect(line({ role: "tool", text: "question · Which env?", tool: { name: "question", acp_tool: "question" } })).toEqual([
+      "Which env?",
+      "Asked you",
+      "question",
+    ]);
+
+    expect(line(tool("webfetch", "https://opencode.ai/docs", { acp_tool: "webfetch" }))).toEqual(["opencode.ai/docs", "Fetched", "globe"]);
+    expect(line(tool("websearch", "opencode acp", { acp_tool: "websearch" }))).toEqual(["opencode acp", "Web", "globe"]);
+    expect(line(tool("glob", "**/*.ts", { acp_tool: "glob" }))).toEqual(["**/*.ts", "Found", "search"]);
+    expect(line(tool("list", "/tmp/project/", { acp_tool: "list" }))).toEqual(["project", "Listed", "folder"]);
+    expect(line(tool("patch", "/tmp/project/a.ts", { acp_tool: "patch" }))).toEqual(["a.ts", "Edited", "pencil"]);
+    expect(line(tool("task", "Explore repo", { acp_tool: "task" }))).toEqual(["Explore repo", "Agent", "bot"]);
+    expect(line(tool("todoread", "", { acp_tool: "todoread" }))).toEqual(["The plan", "Plan", "checklist"]);
+    expect(line(tool("codesearch", "adapterFor", { acp_tool: "codesearch" }))).toEqual(["adapterFor", "Searched", "search"]);
+    expect(line(tool("lsp", "hover", { acp_tool: "lsp" }))).toEqual(["hover", "LSP", "search"]);
+    expect(line(tool("execute", "", { acp_tool: "execute" }))).toEqual(["A script", "Script", "code"]);
+  });
 });

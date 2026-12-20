@@ -380,8 +380,8 @@ are on is read.
         calendar day; once it is reached nothing more is read until tomorrow), run now (every conversation with
         something new, at once), the last run, and Export for Anki (every card, in Anki's plain-text import format).
      3. **Reflection**: the global switch for background memory reflection across every agent, and whether reflection,
-        Learn and `/doctor` fall back to the agent's newest ACP engine (Claude Code, Cursor, Antigravity or Muse Code)
-        chat when no provider is connected for its model.
+        Learn and `/doctor` fall back to the agent's newest ACP engine (Claude Code, Cursor, Antigravity, Muse Code or
+        OpenCode) chat when no provider is connected for its model.
      4. **Goals**: Goal Pulse (the periodic check-in that surfaces a daily focus or weekly review card in Flow when a
         goal slips or a habit falls behind), daily focus time and weekly review day/time, quiet hours, short-term
         active WIP cap guidance, and **Run Check-In Now**.
@@ -773,7 +773,7 @@ starts the next turn on its own. A message that joined a turn cannot be taken ba
 the wrong way.
 
 **Chat through Claude Code and other ACP engines.** Any agent's chat can run through Claude Code, Cursor, Antigravity,
-Muse Code, or a custom ACP engine instead of one of loki's models, signed in with your own plan. Pick a harness in
+Muse Code, OpenCode, or a custom ACP engine instead of one of loki's models, signed in with your own plan. Pick a harness in
 Select model (⌘⇧M on desktop, or the model chip on phone) before starting or whenever the chat is idle — switching mid-chat
 keeps the same conversation, thread history, Flow state, labels, purpose, schedules and working folder in place. While a
 turn is running or waiting on an approval or question, other harnesses stay disabled until you stop the turn or answer
@@ -807,7 +807,7 @@ signed in (`claude /login` in a terminal). In such a chat:
 - the agent stays itself: loki adds its persona, its memory and its skills to Claude Code's prompt when the session
   starts, beside Claude Code's own `CLAUDE.md`. Reflection, Learn and /doctor keep the memory up to date from these
   chats as from any other, on the agent's own model in loki. With no provider set up in loki, they run on the agent's
-  newest ACP engine (Claude Code, Cursor, Antigravity or Muse Code) chat instead, in hidden chats of their own with
+  newest ACP engine (Claude Code, Cursor, Antigravity, Muse Code or OpenCode) chat instead, in hidden chats of their own with
   only the memory tools (Learn with none), in the agent's memory folder, and with every permission the agent asks for
   refused; each run spends a little of that allowance. **Agents › Reflection › Without a provider** turns this off
   (**wait**), and they then wait until a provider is set up;
@@ -851,6 +851,13 @@ account offers. Install the CLI and run `muse login` once in a terminal (or conf
 **Muse Code** tab appears in the model picker whenever `muse` is on your `PATH`. Its mode chip shows Muse's modes
 (`allowAll`, `promptUnmatched`, `onRequest`, `denyUnmatched`), and turns run with loki's persona, memory, approvals,
 and MCP tools as with Claude Code.
+
+**Chat through OpenCode.** A chat can also run through OpenCode's CLI (`opencode`), using the models your configured
+providers offer. Install the CLI and run `opencode auth login` once in a terminal (or configure providers and keys in
+`opencode.json` or environment variables); the **OpenCode** tab appears in the model picker whenever `opencode` is on
+your `PATH`. Its mode chip shows OpenCode's modes (`build` and `plan`), `todowrite` updates appear as Plan cards, and
+turns run with loki's persona, memory, approvals, and MCP tools as with Claude Code. OpenCode's `build` mode keeps
+OpenCode's own prompts for actions outside the workspace or rules set to `ask` in `opencode.json`.
 
 Any other agent that speaks ACP can be added in Settings › Engines (including custom environment variables, a
 `login` sign-in hint, and an ACP `auth_method` id when an agent asks for one on start), or directly in
@@ -1890,7 +1897,7 @@ that registration later only once the sign-in has finished, so a sign-in left un
 the server may since have forgotten. It keeps the tokens in the system keychain, never in `mcp.json`, renews them
 proactively before they expire without double-spending single-use refresh tokens across concurrent requests, and retries
 transient network or server errors without signing you out. Signed-in remote servers are also shared with ACP chats
-(Claude Code, Cursor, Antigravity, Muse Code) through a local loopback proxy so they share loki's sign-in and token refresh.
+(Claude Code, Cursor, Antigravity, Muse Code, OpenCode) through a local loopback proxy so they share loki's sign-in and token refresh.
 **sign out** forgets the tokens and loki's registration; the server then asks again, and the next sign-in registers
 anew. If the server's sign-in page says it does not know loki ("the OAuth client could not be found"), restart loki
 for a fresh sign-in page, or, when signed in, sign out and sign in again. Removing a

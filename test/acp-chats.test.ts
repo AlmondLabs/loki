@@ -16,7 +16,7 @@ import { ModRegistry } from "../daemon/mods/registry.ts";
 import { AcpChats, type AcpChatsDeps } from "../daemon/acp/chats.ts";
 import { applySessionNotification, type Live, type StreamHost, type Turn } from "../daemon/acp/stream.ts";
 import { LokiTools } from "../daemon/acp/loki-tools.ts";
-import { acpHandle, AGY, CLAUDE_CODE, commandFound, CURSOR, MUSE, readAcpAgents, writeAcpAgents, type AcpAgentConfig } from "../daemon/acp/agents.ts";
+import { acpHandle, AGY, CLAUDE_CODE, commandFound, CURSOR, MUSE, OPENCODE, readAcpAgents, writeAcpAgents, type AcpAgentConfig } from "../daemon/acp/agents.ts";
 import { NO_HISTORY_TOOLS_NOTE } from "../core/harness.ts";
 import { buildQuestionAnswer } from "../core/attention/content.ts";
 import { entrySteps } from "../core/attention/pi-steps.ts";
@@ -159,17 +159,20 @@ function setup(
 }
 
 describe("ACP agents (plan 020)", () => {
-  test("the agents: Claude Code, Cursor, Antigravity and Muse Code built in, others from the file, a bad one skipped; ACP handles named", () => {
+  test("the agents: Claude Code, Cursor, Antigravity, Muse Code and OpenCode built in, others from the file, a bad one skipped; ACP handles named", () => {
     const dir = mkdtempSync(join(tmpdir(), "loki-acp-agents-"));
     try {
-      expect(readAcpAgents(join(dir, "none.json"))).toEqual([CLAUDE_CODE, CURSOR, AGY, MUSE]);
+      expect(readAcpAgents(join(dir, "none.json"))).toEqual([CLAUDE_CODE, CURSOR, AGY, MUSE, OPENCODE]);
       expect(CURSOR).toMatchObject({ command: "cursor-agent", args: ["acp"], auth_method: "cursor_login" });
       expect(AGY).toMatchObject({ id: "agy", name: "Antigravity", command: "agy", args: ["acp"], login: "agy acp --login" });
       expect(MUSE).toEqual({ id: "muse", name: "Muse Code", command: "muse", args: ["acp"], login: "muse login" });
+      expect(OPENCODE).toEqual({ id: "opencode", name: "OpenCode", command: "opencode", args: ["acp"], login: "opencode auth login" });
       expect(acpHandle("acp:claude-code/sonnet")).toEqual({ agent: "claude-code", model: "sonnet" });
       expect(acpHandle("acp:agy/default")).toEqual({ agent: "agy", model: "default" });
       expect(acpHandle("acp:muse/default")).toEqual({ agent: "muse", model: "default" });
       expect(acpHandle("acp:muse/muse-wonder-1.0")).toEqual({ agent: "muse", model: "muse-wonder-1.0" });
+      expect(acpHandle("acp:opencode/default")).toEqual({ agent: "opencode", model: "default" });
+      expect(acpHandle("acp:opencode/anthropic/claude-sonnet-4-5")).toEqual({ agent: "opencode", model: "anthropic/claude-sonnet-4-5" });
       expect(acpHandle("anthropic/claude-sonnet")).toBeNull();
       expect(commandFound(process.execPath)).toBe(true);
       expect(commandFound(join(dir, "nothing-here"))).toBe(false);
@@ -542,7 +545,7 @@ describe("ACP agents (plan 020)", () => {
 
     await acp.setEngine({ id: "gone", name: "Gone", command: join(dir, "no-such-agent"), args: [] });
     expect(one("gone")).toMatchObject({ builtin: false, status: "not_found" });
-    expect(readAcpAgents(file).map((a) => a.id)).toEqual(["claude-code", "cursor", "agy", "muse", "gone"]);
+    expect(readAcpAgents(file).map((a) => a.id)).toEqual(["claude-code", "cursor", "agy", "muse", "opencode", "gone"]);
     await acp.setEngine({ id: "gone", name: "Gone", command: process.execPath, args: [join(dir, "no-such-script.mjs")] });
     expect((await acp.checkEngine("gone")).engines.find((e) => e.id === "gone")).toMatchObject({ status: "failed" });
 
@@ -562,7 +565,7 @@ describe("ACP agents (plan 020)", () => {
 
     await acp.removeEngine("gone");
     await acp.removeEngine("claude-code");
-    expect(readAcpAgents(file)).toEqual([CLAUDE_CODE, CURSOR, AGY, MUSE]);
+    expect(readAcpAgents(file)).toEqual([CLAUDE_CODE, CURSOR, AGY, MUSE, OPENCODE]);
     expect(one("claude-code")).toMatchObject({ builtin: true, changed: false });
   });
 
@@ -1543,6 +1546,7 @@ describe("Claude Code and ACP reliability fixes", () => {
       queue: Promise.resolve(),
       sent: new Set(),
       modes: null,
+      models: null,
       configOptions: [],
       commands: [],
       costSoFar: 0,
@@ -1866,5 +1870,141 @@ describe("direct paired-Mac moves for ACP chats", () => {
     const firstPrompt = promptText(promptRpc.params.prompt);
     expect(firstPrompt).toContain("earlier turns of this conversation are not searchable by this harness");
     expect(destRpcs.some((r) => r.method === "session/set_mode" && r.params.modeId === "plan")).toBe(true);
+  });
+});
+
+describe("OpenCode ACP integration", () => {
+  const OPENCODE_MODES = JSON.stringify({
+    currentModeId: "build",
+    availableModes: [
+      { id: "build", name: "Build" },
+      { id: "plan", name: "Plan" },
+    ],
+  });
+
+  const openCodeAgent = (extraEnv: Record<string, string> = {}): AcpAgentConfig => ({
+    id: "opencode",
+    name: "OpenCode",
+    command: process.execPath,
+    args: [SCRIPT],
+    env: { FAKE_ACP_MODES: OPENCODE_MODES, ...extraEnv },
+  });
+
+  const openCodeChat = async (s: ReturnType<typeof setup>) => {
+    const { conversationId } = await s.chats.create("ada", null, null);
+    await s.chats.model({ agent_id: "ada", conversation_id: conversationId, handle: "acp:opencode/default", reasoning_effort: null });
+    return conversationId;
+  };
+
+  test("auto-allows loki and read-only MCP tools in build mode, prompts for external_directory, and forbids Always Allow on loki_script", async () => {
+    const s = setup({
+      agents: [openCodeAgent()],
+      mcpServers: () => Promise.resolve([{ type: "http", name: "fmt-outline", url: "http://127.0.0.1:9/outline", headers: [] }]),
+      allowedTools: () => ["mcp__loki__memory_read", "mcp__fmt-outline__list_documents"],
+    });
+    const id = await openCodeChat(s);
+
+    await s.say(id, "opencode-mcp-read");
+    expect(s.words()).toContain("allowed loki_memory_read");
+    await s.say(id, "opencode-ext-mcp-read");
+    expect(s.words()).toContain("allowed fmt-outline_list_documents");
+    await s.say(id, "opencode-loki-ask");
+    expect(s.words()).toContain("allowed loki_user_ask");
+    expect(s.events().some((e) => e.kind === "approval")).toBe(false);
+
+    await s.chats.send({ agent_id: "ada", conversation_id: id, text: "opencode-ext-dir", images: [], context: null, send_id: null });
+    await until(() => s.events().some((e) => e.kind === "approval" && e.tool_name === "external_directory"));
+    const extCard = must(
+      s.events().find((e) => e.kind === "approval" && e.tool_name === "external_directory"),
+      "external_directory approval card",
+    );
+    if (extCard.kind !== "approval") throw new Error("expected approval");
+    await s.chats.approve({ agent_id: "ada", conversation_id: id, approval_id: extCard.request_id, allow: true, always: false, message: null });
+    await until(() => s.events().filter((e) => e.kind === "turn_end").length === 4);
+    expect(s.words()).toContain("allowed external_directory");
+
+    await s.chats.open("ada", id, "plan");
+    await s.chats.send({ agent_id: "ada", conversation_id: id, text: "opencode-loki-script", images: [], context: null, send_id: null });
+    await until(() => s.events().some((e) => e.kind === "approval" && e.tool_name === "loki_script"));
+    const scriptCard = must(
+      s.events().find((e) => e.kind === "approval" && e.tool_name === "loki_script"),
+      "loki_script approval card",
+    );
+    if (scriptCard.kind !== "approval") throw new Error("expected approval");
+    expect(scriptCard.allow_always).toBe(false);
+    await s.chats.approve({ agent_id: "ada", conversation_id: id, approval_id: scriptCard.request_id, allow: true, always: false, message: null });
+    await until(() => s.events().filter((e) => e.kind === "turn_end").length === 5);
+    expect(s.words()).toContain("allowed loki_script");
+  });
+
+  test("runPass starting in build mode steps down to plan mode and auto-allows loki_memory_write", async () => {
+    const logDir = mkdtempSync(join(tmpdir(), "loki-opencode-pass-"));
+    cleanups.push(() => Promise.resolve(rmSync(logDir, { recursive: true, force: true })));
+    const logFile = join(logDir, "rpc.jsonl");
+    const s = setup({ agents: [openCodeAgent({ FAKE_ACP_LOG: logFile })] });
+
+    const out = await s.acp.runPass({
+      agentId: "ada",
+      chatId: "reflection-ada-opencode",
+      title: "reflection",
+      engine: { kind: "acp", agent: "opencode", model: "default", effort: null, session_id: null },
+      cwd: s.dir,
+      instructions: "keep notes",
+      tools: ["memory_write"],
+      prompt: "opencode-pass-mem",
+      timeoutMs: 10_000,
+    });
+    expect(out).toBe("allowed loki_memory_write");
+    const rpcs = readFileSync(logFile, "utf8")
+      .trim()
+      .split("\n")
+      .map((l) => JSON.parse(l) as { method: string; params: Record<string, unknown> });
+    expect(rpcs.some((r) => r.method === "session/set_mode" && r.params.modeId === "plan")).toBe(true);
+  });
+
+  test("todowrite preserves acp_tool and parses plan items when tool_call_update changes title to prose", async () => {
+    const s = setup({ agents: [openCodeAgent()] });
+    const id = await openCodeChat(s);
+    await s.say(id, "opencode-todowrite");
+    const { entries } = await s.stored(id);
+    const steps = entries.flatMap((e) => entrySteps(e));
+    const todo = must(
+      steps.find((st) => st.kind === "call" && st.id === "call-oc-todo"),
+      "todowrite call step",
+    );
+    expect(todo.kind === "call" && todo.tool_name).toBe("todowrite");
+    const rows = foldSteps(steps);
+    const row = must(
+      rows.find((r) => r.role === "tool" && r.tool?.id === "call-oc-todo"),
+      "todowrite row",
+    );
+    expect(row.tool?.acp_tool).toBe("todowrite");
+    expect(row.tool?.plan).toEqual([{ content: "Check plan", status: "in_progress" }]);
+  });
+
+  test("SessionModelState fallback populates models and switches via session/set_model", async () => {
+    const logDir = mkdtempSync(join(tmpdir(), "loki-opencode-models-"));
+    cleanups.push(() => Promise.resolve(rmSync(logDir, { recursive: true, force: true })));
+    const logFile = join(logDir, "rpc.jsonl");
+    const s = setup({ agents: [openCodeAgent({ FAKE_ACP_MODELS_ONLY: "1", FAKE_ACP_LOG: logFile })] });
+    const id = await openCodeChat(s);
+
+    await s.say(id, "mode?");
+    const handles = s.acp.models().map((m) => m.handle);
+    expect(handles).toContain("acp:opencode/anthropic/claude-sonnet-4-5");
+    expect(handles).toContain("acp:opencode/openai/gpt-5");
+
+    await s.chats.model({ agent_id: "ada", conversation_id: id, handle: "acp:opencode/openai/gpt-5", reasoning_effort: null });
+    await s.say(id, "mode?");
+    expect(s.words()).toContain("model openai/gpt-5");
+
+    const rpcs = readFileSync(logFile, "utf8")
+      .trim()
+      .split("\n")
+      .map((l) => JSON.parse(l) as { method: string; params: Record<string, unknown> });
+    expect(rpcs.some((r) => r.method === "session/set_model" && r.params.modelId === "openai/gpt-5")).toBe(true);
+    const { store, conversation } = await s.stored(id);
+    const info = must(await store.chatInfo(conversation.id, ctx), "stored chat info");
+    expect(info.engine).toMatchObject({ kind: "acp", agent: "opencode", model: "openai/gpt-5" });
   });
 });

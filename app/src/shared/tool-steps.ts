@@ -78,6 +78,7 @@ const CATALOGUE: Readonly<Partial<Record<string, Entry>>> = {
   AskUserQuestion: ASKED,
   codemode: entry("Ran a script", "Script", "code", "tool", { untitled: "A script" }),
   script: entry("Ran a script", "Script", "code", "tool", { untitled: "A script" }),
+  execute: entry("Ran a script", "Script", "code", "tool", { untitled: "A script" }),
   skill: SKILL,
   Skill: SKILL,
   suggestion_create: entry("Suggested work", "Suggested", "learn", "tool"),
@@ -108,6 +109,17 @@ const CATALOGUE: Readonly<Partial<Record<string, Entry>>> = {
   run_workflow: entry("Ran a workflow", "Workflow", "code", "tool", { untitled: "A workflow" }),
   exit_plan_mode: entry("Switched mode", "Mode", "checklist", "plan", { untitled: "Exit plan mode" }),
   ExitPlanMode: entry("Switched mode", "Mode", "checklist", "plan", { untitled: "Exit plan mode" }),
+  glob: entry("Searched", "Found", "search", "search"),
+  list: entry("Listed", "Listed", "folder", "search", { path: true }),
+  patch: EDITED,
+  webfetch: entry("Fetched", "Fetched", "globe", "web", { url: true }),
+  websearch: entry("Searched the web", "Web", "globe", "web"),
+  todowrite: PLAN,
+  todoread: entry("Read the plan", "Plan", "checklist", "read", { untitled: "The plan" }),
+  task: AGENT,
+  question: ASKED,
+  codesearch: entry("Searched code", "Searched", "search", "search"),
+  lsp: entry("Inspected code", "LSP", "search", "search"),
 };
 
 const ACP_KINDS: Readonly<Partial<Record<string, Entry>>> = {

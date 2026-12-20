@@ -330,8 +330,9 @@ every chat gets, the chats, then the mods.
     `pi.assistant`, `pi.tool-result` and `pi.compaction` entries in the chat's own store, written without pi
     (`AgentStore.appendEntries`), so the projection, the Flow, history and the passes read it as any chat; its reported
     usage (including `thoughtTokens` and running USD cost) goes into `pi.usage` for the ledger. Harness-specific wire
-    quirks (`_meta.claudeCode`, `_meta["_claude/model"]`, Antigravity capability normalization, and `mcp_<server>_<tool>`
-    to `mcp__<server>__<tool>` normalization) live behind one adapter boundary (`daemon/acp/adapter.ts`). Its permission
+    quirks (`_meta.claudeCode`, `_meta["_claude/model"]`, Antigravity capability normalization, OpenCode
+    `<server>_<tool>` normalization, and `mcp_<server>_<tool>` to `mcp__<server>__<tool>` normalization) live behind one
+    adapter boundary (`daemon/acp/adapter.ts`). Its permission
     requests are filtered on loki's side by `shouldAutoAllow` (`NEVER_ASK`, read-only `allowedTools`, `unrestricted` mode,
     and `Approvals.isAlways`) before raising `Approvals.ask` cards, with a local `Always Allow` fallback when an ACP
     agent does not offer `allow_always`. The agent's persona,
@@ -346,7 +347,8 @@ every chat gets, the chats, then the mods.
     ACP chats share loki's sign-in and serialized token refresh; an unsigned remote server that wants a sign-in
     asks for its page (a URL elicitation), shown as a card and opened in this computer's default browser (`open-url.ts`:
     `open`, `rundll32` or `xdg-open`). The built-in agents are Claude Code (through npx, pinned), Cursor (`cursor-agent acp`),
-    Antigravity (`agy acp`), and Muse Code (`muse acp`), plus the person's own in `state/acp.json` (`agents.ts`); what each last offered (models,
+    Antigravity (`agy acp`), Muse Code (`muse acp`), and OpenCode (`opencode acp`), plus the person's own in
+    `state/acp.json` (`agents.ts`); what each last offered (models, via `configOptions` or `SessionModelState`,
     modes, commands) is kept in `state/acp-offered.json` for the picker. Settings › Engines shows how each stands and
     lets people configure custom `env`, `login`, and `auth_method`. Which agents there are, how each stands and what each
     offered is `AcpCatalog` (`catalog.ts`, plan 060), apart from running them: `AcpChats` tells it what a session

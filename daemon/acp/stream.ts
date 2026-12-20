@@ -37,6 +37,12 @@ export interface Turn {
   writeChain: Promise<void>;
 }
 
+/** Legacy ACP `SessionModelState` fallback for agents that return `models` instead of a `model` configOption. */
+export interface AcpModelState {
+  currentModelId: string;
+  availableModels: Array<{ modelId: string; name: string; description?: string | null }>;
+}
+
 export interface Live {
   agentId: string;
   conversationId: string;
@@ -59,6 +65,7 @@ export interface Live {
   queue: Promise<void>;
   sent: Set<string>;
   modes: acp.SessionModeState | null;
+  models: AcpModelState | null;
   configOptions: acp.SessionConfigOption[];
   commands: acp.AvailableCommand[];
   costSoFar: number;

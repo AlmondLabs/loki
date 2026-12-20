@@ -40,8 +40,8 @@ when you ask loki to install Node, npm for an ACP adapter) is listed under
   address goes to your browser only when it is a web or mail address.
 - **Children of the daemon.** The agents' bash commands and background tasks, `git` for memory commits, for
   refreshing a skill from its upstream repo and for an advisor's `changes_read` ([Advisor](#advisor)), `rg` for
-  search, the local MCP servers you list, and the ACP agents you choose for a chat (Claude Code, Cursor's CLI, or your
-  own in `~/.loki/state/acp.json`). On the Mac it also runs
+  search, the local MCP servers you list, and the ACP agents you choose for a chat (Claude Code, Cursor, Antigravity,
+  Muse Code, OpenCode, or your own in `~/.loki/state/acp.json`). On the Mac it also runs
   `osascript` for the folder chooser, `sips` to shrink images, `scutil` for the computer's name and `caffeinate`
   (below); `open`, `xdg-open` or `rundll32` open an ACP agent's sign-in page, and `taskkill` stops a task on Windows.
   An ACP chat reaches loki's own tools through one MCP endpoint on a random loopback port, with a key per chat, kept
