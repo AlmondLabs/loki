@@ -183,8 +183,10 @@ export class McpTools {
       run: async (args, call, context) => {
         const agentId = (await call.read.snapshot(AgentInfoDoc, context))?.id;
         if (this.offFor(agentId).has(t.server)) throw new Error(`MCP server "${t.server}" is turned off for this agent.`);
-        const spillDir = await toolResultsDir(this.lokiDir, call.read, call.conversationId, context);
-        const result = await this.servers.call(t.key, args, call.signal);
+        const [spillDir, result] = await Promise.all([
+          toolResultsDir(this.lokiDir, call.read, call.conversationId, context),
+          this.servers.call(t.key, args, call.signal),
+        ]);
         const mapped = mapScriptResult(result, { spillDir, name: t.key, hasOutputSchema: t.outputSchema !== undefined });
         if (mapped.isError) {
           const text = mapped.output.map((p) => p.text).join("\n") || `${t.key} failed`;
@@ -222,9 +224,11 @@ export class McpTools {
         if (this.offFor(agentId).has(t.server)) {
           return { output: [{ type: "text" as const, text: `MCP server "${t.server}" is turned off for this agent.` }], isError: true };
         }
-        const spillDir = await toolResultsDir(this.lokiDir, api, api.conversationId, context);
         const input: unknown = args;
-        const result = await this.servers.call(t.key, (input ?? {}) as Record<string, unknown>, context.abortSignal);
+        const [spillDir, result] = await Promise.all([
+          toolResultsDir(this.lokiDir, api, api.conversationId, context),
+          this.servers.call(t.key, (input ?? {}) as Record<string, unknown>, context.abortSignal),
+        ]);
         const mapped = mapScriptResult(result, { spillDir, name: t.key, hasOutputSchema: t.outputSchema !== undefined });
         return {
           output: mapped.output,
