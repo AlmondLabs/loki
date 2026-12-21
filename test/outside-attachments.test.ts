@@ -12,6 +12,7 @@ import { registerAccountScriptTools } from "../mod/account-ops/script-tools.ts";
 import type { GmailMessagePart, GmailThread } from "../mod/gmail.ts";
 import { registerGoogleTools } from "../mod/google-tools/index.ts";
 import { GoogleAuth } from "../mod/google-auth.ts";
+import { parseRetryAfterMs } from "../mod/http-download.ts";
 import { JiraClient, type JiraSecret } from "../mod/jira.ts";
 import { jiraCardView } from "../mod/jira-view.ts";
 import { OutsideFiles } from "../mod/outside-files.ts";
@@ -65,6 +66,13 @@ describe("provider attachment downloaders & card views", () => {
     expect(got.name).toBe("invoice.pdf");
     expect(got.mimeType).toBe("application/pdf");
     expect(got.data.toString("utf8")).toBe("%PDF-1.4");
+  });
+
+  test("parseRetryAfterMs parses valid seconds and falls back otherwise", () => {
+    expect(parseRetryAfterMs("5", 60_000)).toBe(5_000);
+    expect(parseRetryAfterMs("0", 60_000)).toBe(60_000);
+    expect(parseRetryAfterMs("not-a-number", 30_000)).toBe(30_000);
+    expect(parseRetryAfterMs(null, 45_000)).toBe(45_000);
   });
 
   test("gmailThread thumbnails non-inline attached images while keeping them as clickable files", async () => {

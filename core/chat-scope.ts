@@ -1,3 +1,5 @@
+import { isWriterChat } from "./learn/model.ts";
+
 /** A desk scope: "shared" or a sanitized conversation id. */
 export type Scope = string;
 export const SHARED_SCOPE: Scope = "shared";
@@ -5,6 +7,9 @@ export const MAIN_CHAT_ID = "default";
 const MAIN_SCOPE_PREFIX = `${MAIN_CHAT_ID}-`;
 
 export const isMainChat = (conversationId: string | null | undefined): boolean => conversationId === MAIN_CHAT_ID;
+export const isReflectionChat = (conversationId: string): boolean => conversationId.startsWith("reflection-");
+export const isDoctorChat = (conversationId: string): boolean => conversationId.startsWith("doctor-");
+export const isPassChat = (conversationId: string): boolean => isWriterChat(conversationId) || isReflectionChat(conversationId) || isDoctorChat(conversationId);
 
 export const mainChatAgent = (scope: string): string | null => (scope.startsWith(MAIN_SCOPE_PREFIX) ? scope.slice(MAIN_SCOPE_PREFIX.length) : null);
 

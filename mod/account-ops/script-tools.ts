@@ -1,13 +1,14 @@
 import type { AccountProvider } from "../../core/frame-types.ts";
 import type { ModApi, ModTool, ToolContext } from "../../daemon/mods/api.ts";
 import type { AccountThreads } from "../account-threads.ts";
-import { accountLabel, type AccountRecord, type Accounts } from "../accounts.ts";
+import { accountLabel, ownedAccount, type AccountRecord, type Accounts } from "../accounts.ts";
 import type { JiraClient } from "../jira.ts";
 import { jiraThreadText } from "../jira-view.ts";
 import type { People } from "../people.ts";
 import type { SlackPeople } from "../slack-people.ts";
 import type { SlackClient } from "../slack.ts";
 import { md5, writeAttachmentFile } from "../google-tools/core.ts";
+import { slackTsIso } from "../reply-addressing.ts";
 import { inert } from "./fence.ts";
 import { slackThreadText } from "./slack.ts";
 import type { ThreadMessage } from "./thread.ts";
@@ -46,8 +47,7 @@ export function scriptAccount(accounts: Pick<Accounts, "ownedBy">, ctx: ToolCont
   const kind = provider ?? "";
   let account: AccountRecord | undefined;
   if (typeof named === "string" && named.trim()) {
-    const wanted = named.trim().toLowerCase();
-    account = owned.find((a) => [a.account_id, a.address, accountLabel(a)].some((n) => n.toLowerCase() === wanted));
+    account = ownedAccount(accounts, ctx.agentId, named, provider) ?? undefined;
     if (!account)
       throw new Error(
         `this agent owns no ${kind ? `${kind} ` : ""}account "${named.trim()}"; its own are ${owned.map((a) => a.account_id).join(", ") || "none"}`,
@@ -337,7 +337,7 @@ export function registerAccountScriptTools(api: ModApi, deps: AccountScriptDeps)
           ts: m.ts,
           thread: m.thread_ts ? `${m.channel}:${m.thread_ts}` : m.channel,
           sender: inert(m.username),
-          at: new Date(Number(m.ts.split(".")[0] || 0) * 1000).toISOString(),
+          at: slackTsIso(m.ts) ?? "",
           text: inert(m.text),
           permalink: m.permalink,
         })),

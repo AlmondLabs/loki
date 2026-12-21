@@ -1,4 +1,5 @@
 import { homedir } from "node:os";
+import { isPassChat } from "../core/chat-scope.ts";
 import { isWriterChat, learnTitle } from "../core/learn/model.ts";
 import type { Replies } from "../core/frames.ts";
 import type { ChatBackend } from "./frames/chat.ts";
@@ -12,8 +13,7 @@ export const MAX_OPEN_LEADS = 12;
 
 export const ownsLearnChat = (conversationId: string): boolean => isWriterChat(conversationId);
 
-export const isPassChat = (conversationId: string): boolean =>
-  ownsLearnChat(conversationId) || conversationId.startsWith("reflection-") || conversationId.startsWith("doctor-");
+export { isPassChat };
 
 export function overlappingCards<T extends { front: string; back: string; tags: string[] }>(cards: T[], texts: string[], cap = MAX_QUOTED_CARDS): T[] {
   const words = new Set(

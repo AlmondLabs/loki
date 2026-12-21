@@ -1,6 +1,7 @@
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { MEMORY_GIT_FLAGS } from "../daemon/memory-git.ts";
 import { execProgram } from "./programs.ts";
 import { memoryRoot } from "./agents.ts";
 import type { GlobalSkill } from "../core/frame-types.ts";
@@ -81,10 +82,16 @@ export type Runner = (program: string, args: string[], cwd?: string) => Promise<
 
 const runProgram: Runner = (program, args, cwd) =>
   new Promise((done, fail) => {
-    execProgram(program, args, { cwd, timeout: 120_000, maxBuffer: 4 * 1024 * 1024 }, (err, stdout, stderr) => {
-      if (err) fail(new Error((stderr || stdout || err.message).trim().split("\n").slice(-3).join(" ")));
-      else done(stdout.trim());
-    });
+    const argv = program === "git" ? [...MEMORY_GIT_FLAGS, ...args] : args;
+    execProgram(
+      program,
+      argv,
+      { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, timeout: 120_000, maxBuffer: 4 * 1024 * 1024 },
+      (err, stdout, stderr) => {
+        if (err) fail(new Error((stderr || stdout || err.message).trim().split("\n").slice(-3).join(" ")));
+        else done(stdout.trim());
+      },
+    );
   });
 
 export async function installSkill(source: string, agentId: string, opts: { force?: boolean; run?: Runner; memory?: string } = {}): Promise<string> {
@@ -95,9 +102,14 @@ export async function installSkill(source: string, agentId: string, opts: { forc
   const memory = opts.memory ?? memoryRoot(agentId);
   const scratch = mkdtempSync(join(tmpdir(), "loki-skill-"));
   try {
-    let folder = origin.kind === "folder" ? origin.path : join(scratch, "repo", origin.path);
-    if (origin.kind === "git") await run("git", ["clone", "--depth", "1", ...(origin.ref ? ["--branch", origin.ref] : []), origin.url, join(scratch, "repo")]);
+    const repoRoot = resolve(scratch, "repo");
+    let folder = origin.kind === "folder" ? origin.path : join(repoRoot, origin.path);
+    if (origin.kind === "git") await run("git", ["clone", "--depth", "1", ...(origin.ref ? ["--branch", origin.ref] : []), origin.url, repoRoot]);
     folder = resolve(folder);
+    if (origin.kind === "git") {
+      const rel = relative(repoRoot, folder);
+      if (rel.startsWith("..") || isAbsolute(rel)) throw new Error("the skill path escapes the repository");
+    }
     if (!existsSync(join(folder, "SKILL.md")))
       throw new Error(`no SKILL.md in ${origin.kind === "folder" ? folder : `${origin.url}${origin.path ? ` at ${origin.path}` : ""}`}`);
     const name = basename(folder) === "repo" && origin.kind === "git" ? basename(origin.url, ".git") : basename(folder);

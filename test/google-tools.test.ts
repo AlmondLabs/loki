@@ -203,6 +203,13 @@ describe("Gmail and Drive for scripts (plan 2026-11-11, U7)", () => {
     expect(readdirSync(f.dir).includes("escape.pdf")).toBe(false);
   });
 
+  test("google_gmail_attachment matches rotated attachment ids via part", async () => {
+    const f = await fixture();
+    const saved = await f.call(WORK, "google_gmail_attachment", { message: "m1", attachment: "stale-id", part: "1", path: "mail/rotated.pdf" });
+    expect(saved.path).toBe(join(f.cwd, "mail", "rotated.pdf"));
+    expect(readFileSync(join(f.cwd, "mail", "rotated.pdf"), "utf8")).toBe("%PDF-1.4\n");
+  });
+
   test("AE11: archiving through a script changes Gmail's labels only; the Google tools never touch Flow's own moves", async () => {
     const f = await fixture();
     expect(await f.call(WORK, "google_gmail_modify", { threads: ["t1"], archive: true, read: true, add_labels: ["Receipts"] })).toEqual({

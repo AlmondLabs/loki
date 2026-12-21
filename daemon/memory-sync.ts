@@ -3,19 +3,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
+import { memoryGit } from "./memory-git.ts";
 import { onRepoSettled, serial } from "./repo-queue.ts";
 
 const run = promisify(execFile);
-// Outside (git): it tidies a repo after a fetch, merge or commit in a process of its own that outlives the call; kept
-// in the call (`autoDetach=false`), it is done before loki's next git step on the repo.
-const git = (root: string, ...args: string[]) =>
-  run(
-    "git",
-    ["-C", root, "-c", "core.hooksPath=/dev/null", "-c", "core.autocrlf=false", "-c", "maintenance.autoDetach=false", "-c", "gc.autoDetach=false", ...args],
-    {
-      maxBuffer: 64 * 1024 * 1024,
-    },
-  );
+const git = (root: string, ...args: string[]) => memoryGit(root, args, { maxBuffer: 64 * 1024 * 1024 });
 
 export const CONFLICTS_PATH = "conflicts/sync.md";
 const SYNC = { name: "Sync", email: "sync@loki.local" };

@@ -1,17 +1,15 @@
 import type { Context } from "@earendil-works/chord/context";
 import { defineExtension, section, type ConversationId, type DocumentReader, type Extension } from "@earendil-works/pi-durable";
-import { execFile } from "node:child_process";
-import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync, type Dirent } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { promisify } from "node:util";
+import { isDoctorChat, isReflectionChat } from "../core/chat-scope.ts";
 import { AgentInfoDoc, ChatDoc } from "./kernel/index.ts";
 import { piTool, type ChatTool } from "./chat-tools.ts";
+import { memoryGit, memoryRootOf, walkMemoryFiles } from "./memory-git.ts";
 import { isBinaryFile, searchMemory } from "./memory-search.ts";
 import { serial } from "./repo-queue.ts";
 import { sections } from "./section-cache.ts";
 import { briefDescription, skillDescription } from "../mod/skills.ts";
-
-const run = promisify(execFile);
 
 const FILE_LIMIT = 64 * 1024;
 const READ_LIMIT = 40 * 1024;
@@ -21,41 +19,17 @@ export const MEMORY_TOOLS = ["memory_read", "memory_search", "memory_write", "me
 export const SHARED_PREFIX = "shared/";
 export const SHARED_BUDGET = 6 * 1024;
 
-export const isReflectionChat = (chatId: string): boolean => chatId.startsWith("reflection-");
-export const isDoctorChat = (chatId: string): boolean => chatId.startsWith("doctor-");
+export { isDoctorChat, isReflectionChat };
 export const ACP_PASS_SUFFIX = "-acp";
 
-export function memoryRoot(backendDir: string, agentId: string): string {
-  return join(backendDir, "memfs", agentId, "memory");
-}
+export const memoryRoot = memoryRootOf;
 
 export function sharedMemoryRoot(backendDir: string): string {
   return join(backendDir, "shared-memory");
 }
 
-function files(root: string, dir = root, out: string[] = []): string[] {
-  let entries: Dirent[];
-  try {
-    entries = readdirSync(dir, { withFileTypes: true });
-  } catch {
-    return out;
-  }
-  entries.sort((a, b) => a.name.localeCompare(b.name));
-  for (const entry of entries) {
-    if (entry.name === ".git" || entry.name === "node_modules") continue;
-    const full = join(dir, entry.name);
-    let isDir = entry.isDirectory();
-    if (!isDir && entry.isSymbolicLink()) {
-      try {
-        isDir = statSync(full).isDirectory();
-      } catch {
-        continue;
-      }
-    }
-    if (isDir) files(root, full, out);
-    else out.push(relative(root, full).split(sep).join("/"));
-  }
-  return out;
+function files(root: string): string[] {
+  return walkMemoryFiles(root);
 }
 
 function coreOf(all: string[]): string[] {
@@ -218,26 +192,7 @@ function resolveMemoryTarget(backendDir: string, agentId: string, rawPath: unkno
   return { root, full, displayPath: rel, shared: false };
 }
 
-/**
- * git in a memory repo, with no hooks (whatever is in the repo, a commit runs nothing of it) and no line-ending
- * conversion: Windows' git turns LF into CRLF on checkout by default, and a revert checks files out, so a reverted
- * file came back with CRLF and the agent's memory_edit of an LF passage no longer matched it. Git's tidying after a
- * commit runs inside the call (`autoDetach=false`), so no process of git's outlives it in the repo.
- */
-const git = (root: string, ...args: string[]) =>
-  run("git", [
-    "-C",
-    root,
-    "-c",
-    "core.hooksPath=/dev/null",
-    "-c",
-    "core.autocrlf=false",
-    "-c",
-    "maintenance.autoDetach=false",
-    "-c",
-    "gc.autoDetach=false",
-    ...args,
-  ]);
+const git = (root: string, ...args: string[]) => memoryGit(root, args);
 
 export { serial } from "./repo-queue.ts";
 

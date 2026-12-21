@@ -1,5 +1,6 @@
-import { closeSync, existsSync, openSync, readdirSync, readFileSync, readSync, statSync, type Dirent } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { closeSync, existsSync, openSync, readFileSync, readSync } from "node:fs";
+import { join } from "node:path";
+import { walkMemoryFiles } from "./memory-git.ts";
 
 const BINARY_PROBE_BYTES = 512;
 const SNIPPET_LIMIT = 200;
@@ -40,32 +41,6 @@ export function memoryWords(text: string): string[] {
     .filter((w) => w.length > 1 || /\d/.test(w));
 }
 
-function walkFiles(root: string, dir = root, excludeSkills = false, out: string[] = []): string[] {
-  let entries: Dirent[];
-  try {
-    entries = readdirSync(dir, { withFileTypes: true });
-  } catch {
-    return out;
-  }
-  entries.sort((a, b) => a.name.localeCompare(b.name));
-  for (const entry of entries) {
-    if (entry.name === ".git" || entry.name === "node_modules") continue;
-    if (excludeSkills && dir === root && entry.name === "skills") continue;
-    const full = join(dir, entry.name);
-    let isDir = entry.isDirectory();
-    if (!isDir && entry.isSymbolicLink()) {
-      try {
-        isDir = statSync(full).isDirectory();
-      } catch {
-        continue;
-      }
-    }
-    if (isDir) walkFiles(root, full, excludeSkills, out);
-    else out.push(relative(root, full).split(sep).join("/"));
-  }
-  return out;
-}
-
 function clipLine(line: string): string {
   const trimmed = line.trim();
   return trimmed.length > SNIPPET_LIMIT ? `${trimmed.slice(0, SNIPPET_LIMIT)}…` : trimmed;
@@ -103,7 +78,7 @@ export function searchMemory(roots: readonly SearchRoot[], query: string, pathPr
   const files: CollectedFile[] = [];
   for (const r of roots) {
     if (!existsSync(r.root)) continue;
-    for (const rel of walkFiles(r.root, r.root, r.excludeSkills === true)) {
+    for (const rel of walkMemoryFiles(r.root, { excludeSkills: r.excludeSkills === true })) {
       const displayPath = `${r.prefix}${rel}`;
       if (pathPrefix && displayPath !== pathPrefix && !displayPath.startsWith(`${pathPrefix}/`)) continue;
       const fullPath = join(r.root, rel);

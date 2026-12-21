@@ -66,3 +66,9 @@ export function slackPlace(threadId: string): { channel: string; ts: string | nu
   const at = threadId.indexOf(":");
   return at < 0 ? { channel: threadId, ts: null } : { channel: threadId.slice(0, at), ts: threadId.slice(at + 1) };
 }
+
+export function slackTsIso(ts: string): string | null {
+  const [s = "", f = "0"] = ts.split(".");
+  const ms = Number(s) * 1000 + Math.floor(Number(f.padEnd(6, "0").slice(0, 6)) / 1000);
+  return s && Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+}

@@ -1,7 +1,7 @@
 import { messageOf } from "../core/errors.ts";
 import type { AccountStatus } from "../core/frame-types.ts";
 import type { Accounts } from "./accounts.ts";
-import { fetchHttpsWithRedirects, OUTSIDE_FILE_MAX_BYTES } from "./http-download.ts";
+import { fetchHttpsWithRedirects, OUTSIDE_FILE_MAX_BYTES, parseRetryAfterMs, readLimitedBytes } from "./http-download.ts";
 import { textToAdf } from "./jira-text.ts";
 import type { JiraHistoryItem } from "./jira-text.ts";
 import { list, num, rec, str, strOrNull } from "./json-file.ts";
@@ -497,8 +497,11 @@ export class JiraClient {
       }
       const type = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
       if (!res.ok || !type.startsWith("image/")) return null;
-      const data = Buffer.from(await res.arrayBuffer());
-      return data.length <= THUMBNAIL_MAX_BYTES ? { data, type } : null;
+      try {
+        return { data: await readLimitedBytes(res, THUMBNAIL_MAX_BYTES, "Jira thumbnail"), type };
+      } catch {
+        return null;
+      }
     } catch (err) {
       log.error("jira:thumbnail-failed", { error: messageOf(err) });
       return null;
@@ -679,8 +682,7 @@ export class JiraClient {
   }
 
   private hold(retryAfter: string | null): number {
-    const seconds = Number(retryAfter);
-    const wait = retryAfter !== null && Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : DEFAULT_RETRY_MS;
+    const wait = parseRetryAfterMs(retryAfter, DEFAULT_RETRY_MS);
     this.holdUntil = this.now() + wait;
     log.warning("jira:rate-limited", { wait_ms: wait });
     return wait;

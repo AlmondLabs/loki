@@ -78,4 +78,8 @@ describe("skill install", () => {
     expect(await installSkill(skill, "a1", { run, memory, force: true })).toBe(`installed pdf from ${skill}`);
     await expect(installSkill(root, "a1", { run, memory })).rejects.toThrow("no SKILL.md");
   });
+
+  test("rejects git skill paths that escape the cloned repository", async () => {
+    await expect(installSkill("owner/repo/../../outside", "a1", { run: () => Promise.resolve("") })).rejects.toThrow(/escapes the repository/);
+  });
 });

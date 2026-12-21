@@ -1,15 +1,15 @@
 import type { Context } from "@earendil-works/chord/context";
 import { withCancel } from "@earendil-works/chord/context";
 import { defineExtension, type EntryRecord, type Extension, type Registry, type ToolRegistration, type Wrap } from "@earendil-works/pi-durable";
+import { isPassChat } from "../core/chat-scope.ts";
 import { readLocalAgent } from "../mod/agents.ts";
 import { formatTranscript } from "../mod/learn-worker.ts";
-import { isWriterChat } from "../core/learn/model.ts";
 import { daemonTimeReminder } from "../core/attention/content.ts";
 import type { TranscriptRow } from "../core/attention/transcript.ts";
 import type { ChatProjection } from "./chats.ts";
 import { unansweredWhy } from "./chat-events.ts";
 import type { StoreManager } from "./kernel/stores.ts";
-import { ACP_PASS_SUFFIX, isDoctorChat, isReflectionChat, memoryDump, memoryRoot, MEMORY_TOOLS, overBudget, sharedMemoryRoot } from "./memory.ts";
+import { ACP_PASS_SUFFIX, memoryDump, memoryRoot, MEMORY_TOOLS, overBudget, sharedMemoryRoot } from "./memory.ts";
 import { GOALS_TOOLS } from "./goals.ts";
 import { PASS_TOOLS_EXTENSION, type ChatEngine } from "./kernel/index.ts";
 import { DOCTOR_INSTRUCTIONS, DOCTOR_TOOLS, doctorChatId, doctorPrompt } from "./doctor.ts";
@@ -190,9 +190,7 @@ export class PassRunner {
   }
 
   private chats() {
-    return this.deps.chats
-      .list()
-      .filter((row) => !row.hidden && !isReflectionChat(row.conversationId) && !isDoctorChat(row.conversationId) && !isWriterChat(row.conversationId));
+    return this.deps.chats.list().filter((row) => !row.hidden && !isPassChat(row.conversationId));
   }
 
   async sweep(): Promise<void> {

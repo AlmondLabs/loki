@@ -1,4 +1,5 @@
 import type { AccountRecord } from "../accounts.ts";
+import { slackPlace, slackTsIso } from "../reply-addressing.ts";
 import { SlackError, type SlackClient, type SlackMessage } from "../slack.ts";
 import { readSlackMessage } from "../slack-markup.ts";
 import type { FlowRecord, ReplyDestination, ThreadMessage, ThreadText } from "./thread.ts";
@@ -21,24 +22,25 @@ async function wholeThread(slack: Pick<SlackClient, "conversationsReplies">, cha
   return messages;
 }
 
+function slackUserNamer(slack: Pick<SlackClient, "usersInfo">): (user: string) => Promise<string> {
+  const names = new Map<string, string>();
+  return async (user: string) => {
+    let known = names.get(user);
+    if (known === undefined) {
+      const u = await slack.usersInfo(user).catch(() => null);
+      known = u ? u.display_name || u.real_name || u.name || user : user;
+      names.set(user, known);
+    }
+    return known;
+  };
+}
+
 export function slackThreadText(client: (accountId: string) => Pick<SlackClient, "conversationsReplies" | "conversationsHistory" | "usersInfo">): ThreadText {
   return async (accountId, threadId) => {
     const slack = client(accountId);
-    const names = new Map<string, string>();
-    const name = async (user: string) => {
-      let known = names.get(user);
-      if (known === undefined) {
-        const u = await slack.usersInfo(user).catch(() => null);
-        known = u ? u.display_name || u.real_name || u.name || user : user;
-        names.set(user, known);
-      }
-      return known;
-    };
-    const at = threadId.indexOf(":");
-    const read =
-      at < 0
-        ? (await slack.conversationsHistory({ channel: threadId, limit: DM_MESSAGES })).messages
-        : await wholeThread(slack, threadId.slice(0, at), threadId.slice(at + 1));
+    const name = slackUserNamer(slack);
+    const { channel, ts } = slackPlace(threadId);
+    const read = ts === null ? (await slack.conversationsHistory({ channel, limit: DM_MESSAGES })).messages : await wholeThread(slack, channel, ts);
     const messages = [...read].sort((a, b) => Number(a.ts) - Number(b.ts));
     const me = accountId.split(":").at(2) ?? "";
     const out: ThreadMessage[] = [];
@@ -64,8 +66,7 @@ export async function senderOf(m: SlackMessage, name: (user: string) => Promise<
 }
 
 export function tsIso(ts: string): string {
-  const ms = Number(ts) * 1000;
-  return Number.isFinite(ms) && ms > 0 ? new Date(Math.floor(ms)).toISOString() : "";
+  return slackTsIso(ts) ?? "";
 }
 
 export type ReplySlackReads = Pick<SlackClient, "authTest" | "conversationsInfo" | "conversationsReplies" | "usersConversations" | "usersInfo">;
@@ -88,10 +89,7 @@ async function placeOf(account: AccountRecord, client: ReplySlackReads, referenc
     } while (cursor);
     throw new Error(`you are not in ${ref} in ${account.address}, or it does not exist: loki posts only where you are`);
   }
-  if (/^[A-Z0-9]+(:\d+\.\d+)?$/.test(ref)) {
-    const at = ref.indexOf(":");
-    return at < 0 ? { channel: ref, ts: null } : { channel: ref.slice(0, at), ts: ref.slice(at + 1) };
-  }
+  if (/^[A-Z0-9]+(:\d+\.\d+)?$/.test(ref)) return slackPlace(ref);
   let url: URL;
   try {
     url = new URL(ref);
@@ -119,16 +117,7 @@ export async function slackReplyDestination(account: AccountRecord, client: Repl
   });
   if (!info.is_im && !info.is_mpim && info.is_member === false)
     throw new Error(`you are not in #${info.name ?? channel} in ${account.address}: loki posts only where you are`);
-  const names = new Map<string, string>();
-  const name = async (user: string) => {
-    let known = names.get(user);
-    if (known === undefined) {
-      const u = await client.usersInfo(user).catch(() => null);
-      known = u ? u.display_name || u.real_name || u.name || user : user;
-      names.set(user, known);
-    }
-    return known;
-  };
+  const name = slackUserNamer(client);
   let parent: SlackMessage | null = null;
   if (ts) {
     const read = async (at: string) => (await client.conversationsReplies({ channel, ts: at, limit: 1 })).messages.at(0) ?? null;

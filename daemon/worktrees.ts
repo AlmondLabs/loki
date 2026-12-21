@@ -8,7 +8,8 @@ import { messageOf } from "../core/errors.ts";
 const execFileAsync = promisify(execFile);
 const realpathNative = promisify(realpath.native);
 
-const NO_FILE = process.platform === "win32" ? "NUL" : "/dev/null";
+// Outside (Windows): Git for Windows cannot open Node's `\\.\nul` / `NUL` as a config file, but reads `/dev/null` as its null device.
+const NO_FILE = "/dev/null";
 const GIT_ENV: NodeJS.ProcessEnv = {
   ...process.env,
   GIT_CONFIG_NOSYSTEM: "1",

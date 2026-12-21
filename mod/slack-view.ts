@@ -1,5 +1,6 @@
 import type { JiraCardTicket, OutsideWindow, OutsideWindowAsk, SlackCardView, SlackFile, SlackReaction } from "../core/frame-types.ts";
 import { senderOf, tsIso } from "./account-ops/slack.ts";
+import { slackPlace } from "./reply-addressing.ts";
 import type { ThreadMessage } from "./account-ops/thread.ts";
 import type { SlackClient, SlackMessage } from "./slack.ts";
 import { reactionEmoji, readSlackMessage, slackFileParts, type SlackNames, type SlackThumb } from "./slack-markup.ts";
@@ -116,10 +117,8 @@ export function slackChannelView(
       };
     };
 
-    const at = threadId.indexOf(":");
-    const dm = at < 0;
-    const channel = dm ? threadId : threadId.slice(0, at);
-    const cardTs = dm ? null : threadId.slice(at + 1);
+    const { channel, ts: cardTs } = slackPlace(threadId);
+    const dm = cardTs === null;
     const [info, emojiRead] = await Promise.all([slack.conversationsInfo(channel).catch(() => null), own]);
     ownEmoji = emojiRead;
     const mark = facts.dealt_message_id;

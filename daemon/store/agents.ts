@@ -1,13 +1,10 @@
-import { execFile } from "node:child_process";
 import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import { randomUUID } from "node:crypto";
 import { backendName } from "../../core/chat-scope.ts";
 import { readLocalAgent } from "../../mod/agents.ts";
 import { writeJsonAtomic } from "../../mod/json-file.ts";
-
-const run = promisify(execFile);
+import { memoryGit, memoryRootOf } from "../memory-git.ts";
 
 export interface NewAgent {
   name: string;
@@ -20,10 +17,10 @@ export interface NewAgent {
 
 export async function createAgent(backendDir: string, agent: NewAgent): Promise<string> {
   const id = `agent-local-${randomUUID()}`;
-  const memory = join(backendDir, "memfs", id, "memory");
+  const memory = memoryRootOf(backendDir, id);
   mkdirSync(join(memory, "system"), { recursive: true });
   writeFileSync(join(memory, "system", "persona.md"), `${agent.persona?.trim() || `I am ${agent.name}.`}\n`);
-  const git = (...args: string[]) => run("git", ["-C", memory, ...args]);
+  const git = (...args: string[]) => memoryGit(memory, args);
   await git("init", "--quiet");
   await git("add", "-A");
   await git("-c", `user.name=${agent.name}`, "-c", `user.email=${id}@loki.local`, "commit", "--quiet", "-m", "Begin memory");
