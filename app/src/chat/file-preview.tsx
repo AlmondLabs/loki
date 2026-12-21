@@ -397,6 +397,40 @@ export function FileFormatControls({
   );
 }
 
+function DesktopFileActions({
+  localPath,
+  title,
+  allowSaveAs,
+  size,
+  onRun,
+}: {
+  localPath: string;
+  title: string;
+  allowSaveAs: boolean;
+  size: "touch" | "sm";
+  onRun: (task: Promise<unknown>) => void;
+}) {
+  return (
+    <>
+      {platform === "macos" && (
+        <Button size={size} onClick={() => onRun(previewFile(localPath, title))}>
+          <EyeIcon className="size-3.5" aria-hidden />
+          Quick Look
+        </Button>
+      )}
+      <Button size={size} onClick={() => onRun(openLocalFile(localPath))}>
+        Open in App
+      </Button>
+      {allowSaveAs && (
+        <Button size={size} onClick={() => onRun(saveLocalFile(localPath, title))}>
+          <DownloadIcon className="size-3.5" aria-hidden />
+          Save As
+        </Button>
+      )}
+    </>
+  );
+}
+
 export function FileActionControls({
   title,
   fileKey,
@@ -419,6 +453,7 @@ export function FileActionControls({
   onError: (msg: string | null) => void;
 }) {
   const localPath = inDesktop ? (stagedPath ?? null) : null;
+  const buttonSize = touch ? "touch" : "sm";
   const runDesktop = (task: Promise<unknown>) => {
     onError(null);
     void task.catch((err: unknown) => onError(messageOf(err)));
@@ -426,25 +461,9 @@ export function FileActionControls({
 
   return (
     <>
-      {localPath && platform === "macos" && (
-        <Button size={touch ? "touch" : "sm"} onClick={() => runDesktop(previewFile(localPath, title))}>
-          <EyeIcon className="size-3.5" aria-hidden />
-          Quick Look
-        </Button>
-      )}
-      {localPath && (
-        <Button size={touch ? "touch" : "sm"} onClick={() => runDesktop(openLocalFile(localPath))}>
-          Open in App
-        </Button>
-      )}
-      {localPath && allowSaveAs && (
-        <Button size={touch ? "touch" : "sm"} onClick={() => runDesktop(saveLocalFile(localPath, title))}>
-          <DownloadIcon className="size-3.5" aria-hidden />
-          Save As
-        </Button>
-      )}
+      {localPath && <DesktopFileActions localPath={localPath} title={title} allowSaveAs={allowSaveAs} size={buttonSize} onRun={runDesktop} />}
       {inDesktop && showInFolderPath && (
-        <Button size={touch ? "touch" : "sm"} onClick={() => runDesktop(revealItemInDir(showInFolderPath))}>
+        <Button size={buttonSize} onClick={() => runDesktop(revealItemInDir(showInFolderPath))}>
           <FolderOpenIcon className="size-3.5" aria-hidden />
           Show in Folder
         </Button>
@@ -460,7 +479,7 @@ export function FileActionControls({
         </a>
       )}
       {externalLink && externalLabel && (
-        <Button size={touch ? "touch" : "sm"} bare onClick={() => openExternal(externalLink)}>
+        <Button size={buttonSize} bare onClick={() => openExternal(externalLink)}>
           <ExternalLinkIcon className="size-3.5" aria-hidden />
           {externalLabel}
         </Button>
