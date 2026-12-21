@@ -1,4 +1,13 @@
-import { extractHarnessEvents, messageFiles, stripHarnessMarkup, switchedText, toolCall, withResult, type HarnessEvent } from "../harness.ts";
+import {
+  extractHarnessEvents,
+  messageFiles,
+  messageImageNames,
+  stripHarnessMarkup,
+  switchedText,
+  toolCall,
+  withResult,
+  type HarnessEvent,
+} from "../harness.ts";
 import type { PendingSwitchView } from "../frames/types.ts";
 import { THOUGHT_MAX, type FileRef, type TranscriptRow } from "./transcript.ts";
 
@@ -24,7 +33,7 @@ export type Step =
   /** The approval request for a call: it belongs to the open call of that tool when there is one. */
   | { kind: "approval"; name: string; args: unknown; id: string | null; at: string | null }
   /** What came back from the call with this id. */
-  | { kind: "result"; id: string; output: unknown; failed: boolean }
+  | { kind: "result"; id: string; output: unknown; failed: boolean; images?: string[] }
   /** A model call that ended in an error with nothing said (plan 037): the provider's message, from history and live alike. */
   | { kind: "failed"; message: string; at: string | null }
   /**
@@ -73,6 +82,7 @@ const sameRow = (a: TranscriptRow, b: TranscriptRow) =>
   a.detail === b.detail &&
   a.row === b.row &&
   a.images === b.images &&
+  a.image_names === b.image_names &&
   a.files === b.files &&
   a.tool === b.tool &&
   a.queued === b.queued &&
@@ -93,6 +103,7 @@ const samePageRow = (a: TranscriptRow, b: TranscriptRow) =>
   a.at === b.at &&
   a.queued === b.queued &&
   sameValue(a.images, b.images) &&
+  sameValue(a.image_names, b.image_names) &&
   sameValue(a.files, b.files) &&
   sameValue(a.tool, b.tool) &&
   sameValue(a.link, b.link) &&
@@ -151,9 +162,11 @@ export class ThreadModel {
   revision = 0;
 
   private readonly settled?: (text: string) => void;
+  private readonly uncapped: boolean;
 
-  constructor(settled?: (text: string) => void) {
+  constructor(settled?: (text: string) => void, opts?: { uncapped?: boolean }) {
     this.settled = settled;
+    this.uncapped = opts?.uncapped === true;
   }
 
   get firstPosition(): number | null {
@@ -248,7 +261,7 @@ export class ThreadModel {
         if ((step.id && this.seen.has(step.id)) || this.openCall(step.name)) return { changed: false, spoke: null };
         return { changed: this.call(step.name, step.args, step.id, step.at), spoke: null };
       case "result":
-        return { changed: this.result(step.id, step.output, step.failed), spoke: null };
+        return { changed: this.result(step.id, step.output, step.failed, step.images), spoke: null };
       case "failed":
         return this.modelFailed(step.message, step.at);
       case "compaction":
@@ -516,6 +529,9 @@ export class ThreadModel {
     const typed = stripHarnessMarkup(raw).trim();
     const text = images.length ? withoutImageMarks(typed) : typed;
     const files = messageFiles(raw);
+    const nameMap = messageImageNames(raw);
+    const imageNames = images.length && nameMap.size ? images.map((_, i) => nameMap.get(i) ?? "") : [];
+    const hasImageNames = imageNames.some(Boolean);
     if (!text && !files.length && !images.length) {
       for (const row of [...before, ...after]) {
         if (row.event === "switched") this.insertBefore(this.firstEchoIndex(), [row]);
@@ -531,7 +547,14 @@ export class ThreadModel {
       this.insertBefore(this.shownSend(key), before);
     } else {
       for (const row of before) this.push(row);
-      this.push({ role: "user", text, ...rowAt(at), ...(files.length ? { files } : {}), ...(images.length ? { images: [...images] } : {}) });
+      this.push({
+        role: "user",
+        text,
+        ...rowAt(at),
+        ...(files.length ? { files } : {}),
+        ...(images.length ? { images: [...images] } : {}),
+        ...(hasImageNames ? { image_names: imageNames } : {}),
+      });
     }
     for (const row of after) this.push(row);
     return { changed: true, spoke: text };
@@ -591,7 +614,7 @@ export class ThreadModel {
     this.settle(at);
     const last = this.tail.at(-1);
     if (last && this.modelErrors.has(last)) this.tail.pop();
-    const call = toolCall(name, args, id, kind, toolName);
+    const call = toolCall(name, args, id, kind, toolName, { uncapped: this.uncapped });
     this.push({ role: "tool", text: call.text, ...rowAt(at), tool: call.step });
     return true;
   }
@@ -619,7 +642,7 @@ export class ThreadModel {
     }
     if (at < 0) return false;
     const row = this.tail[at];
-    const { step, text } = toolCall(name, args, id, kind, toolName);
+    const { step, text } = toolCall(name, args, id, kind, toolName, { uncapped: this.uncapped });
     if (
       step.input === row.tool?.input &&
       step.description === row.tool?.description &&
@@ -636,7 +659,7 @@ export class ThreadModel {
     return true;
   }
 
-  private result(id: string, output: unknown, failed: boolean): boolean {
+  private result(id: string, output: unknown, failed: boolean, images?: readonly string[]): boolean {
     this.args.delete(id);
     const onto = (rows: TranscriptRow[] | null): boolean => {
       if (!rows) return false;
@@ -644,7 +667,7 @@ export class ThreadModel {
       while (i >= 0 && rows[i].tool?.id !== id) i--;
       const row = rows[i];
       if (i < 0 || !row.tool) return false;
-      rows[i] = { ...row, tool: withResult(row.tool, output, failed) };
+      rows[i] = { ...row, tool: withResult(row.tool, output, failed, images, { uncapped: this.uncapped }) };
       return true;
     };
     if (!onto(this.tail) && !onto(this.history)) return false;
@@ -665,8 +688,8 @@ export class ThreadModel {
   }
 }
 
-export function foldSteps(steps: Step[]): TranscriptRow[] {
-  const t = new ThreadModel();
+export function foldSteps(steps: Step[], opts?: { uncapped?: boolean }): TranscriptRow[] {
+  const t = new ThreadModel(undefined, opts);
   for (const s of steps) t.apply(s);
   t.settle();
   return t.folded();

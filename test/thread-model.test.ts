@@ -840,3 +840,31 @@ describe("in-place harness switch dividers (Covers AE5)", () => {
     expect(events[1].summary).toBeTruthy();
   });
 });
+
+describe("image filenames and tool-result images in ThreadModel", () => {
+  test("pairs loki-image names onto user rows without breaking echo deduplication", () => {
+    const raw = 'See attached\n\n<loki-image index="0" name="Screenshot 2026-12-21.png" />';
+    const rows = foldSteps([{ kind: "user", raw, at: at0, images: ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png"] }]);
+    expect(rows).toMatchObject([
+      {
+        role: "user",
+        text: "See attached",
+        images: ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png"],
+        image_names: ["Screenshot 2026-12-21.png"],
+      },
+    ]);
+
+    const l = emptyLive();
+    l.thread.own({ role: "user", text: "See attached", images: ["data:image/png;base64,xx"], at: at0 }, ownSendKey("See attached"));
+    push(l, { kind: "user", raw, at: at0, images: ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png"] });
+    expect(rowsOf(l.thread).filter((r) => r.role === "user")).toHaveLength(1);
+  });
+
+  test("attaches cached images from tool result steps onto tool rows", () => {
+    const rows = foldSteps([
+      { kind: "call", name: "read", args: { path: "screen.png" }, id: "c1", at: at0 },
+      { kind: "result", id: "c1", output: "ok", failed: false, images: ["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.png"] },
+    ]);
+    expect(rows[0].tool?.images).toEqual(["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.png"]);
+  });
+});

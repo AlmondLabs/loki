@@ -5,6 +5,7 @@ import {
   decodeEntities,
   extractHarnessEvents,
   extractProgrammaticTitle,
+  messageImageNames,
   movedMark,
   NO_HISTORY_TOOLS_NOTE,
   ownText,
@@ -185,5 +186,14 @@ describe("quick replies (plan 066)", () => {
     expect(extractProgrammaticTitle("Run mcp_fmt-outline_list_documents")).toBe("mcp_fmt-outline_list_documents");
     expect(extractProgrammaticTitle("update_steps")).toBe("update_steps");
     expect(extractProgrammaticTitle("Run tests")).toBeUndefined();
+  });
+
+  test("loki-image tags are stripped from visible text and parsed by index", () => {
+    const raw = 'Check this out\n\n<loki-image index="0" name="Screenshot &quot;1&quot;.png" />\n<loki-image index="2" name="diagram.jpg" />';
+    expect(stripHarnessMarkup(raw).trim()).toBe("Check this out");
+    expect([...messageImageNames(raw).entries()]).toEqual([
+      [0, 'Screenshot "1".png'],
+      [2, "diagram.jpg"],
+    ]);
   });
 });

@@ -16,6 +16,7 @@ export function stripHarnessMarkup(text: string): string {
     .replace(REPLIES_BLOCK, "")
     .replace(/<attachment\b[^>]*\/>/g, "")
     .replace(/<attachment\b[^>]*>[\s\S]*?<\/attachment>/g, "")
+    .replace(/<loki-image\b[^>]*\/>/g, "")
     .replace(/<skill_content[^>]*>[\s\S]*?<\/skill_content>/g, "")
     .replace(/<task-notification>[\s\S]*?<\/task-notification>/g, "");
 }
@@ -160,6 +161,20 @@ export function messageFiles(text: string): FileRef[] {
   return out;
 }
 
+export function messageImageNames(text: string): Map<number, string> {
+  const out = new Map<number, string>();
+  let pos = 0;
+  for (const m of text.matchAll(/<loki-image\b([^>]*?)\/?>/g)) {
+    const attrs = new Map([...m[1].matchAll(/([a-z_]+)="([^"]*)"/g)].map((a) => [a[1], decodeEntities(a[2])]));
+    const name = attrs.get("name")?.trim();
+    const rawIdx = attrs.get("index");
+    const parsedIdx = rawIdx !== undefined && /^\d+$/.test(rawIdx) ? Number(rawIdx) : pos;
+    pos++;
+    if (name && Number.isSafeInteger(parsedIdx) && parsedIdx >= 0) out.set(parsedIdx, name);
+  }
+  return out;
+}
+
 export function contentImages(content: unknown): Array<{ data: string; mimeType: string }> {
   if (!Array.isArray(content)) return [];
   return content.flatMap((p) => {
@@ -216,7 +231,8 @@ const shrink = (v: unknown): unknown => {
   return v;
 };
 
-export function toolArgsShown(args: unknown): unknown {
+export function toolArgsShown(args: unknown, opts?: { uncapped?: boolean }): unknown {
+  if (opts?.uncapped) return args;
   return typeof args === "string" ? args : shrink(args);
 }
 
@@ -330,15 +346,16 @@ const DESCRIPTION_MAX = 200;
 
 const isWholeTitle = (said: string): boolean => !said.includes("\n") && said.length <= DESCRIPTION_MAX;
 
-function toolInputOf(name: string, args: Record<string, unknown> | null): string | undefined {
+function toolInputOf(name: string, args: Record<string, unknown> | null, uncapped = false): string | undefined {
   if (!args) return undefined;
+  const keep = (s: string) => (uncapped ? s : cap(s));
   const pick = isQuestionTool(name) ? undefined : argOf(args);
-  if (pick) return cap(pick);
+  if (pick) return keep(pick);
   const { text, key } = saidIn(args, name);
   const said = typeof text === "string" && text.trim() ? text.trim() : undefined;
   const rest = said && key && isWholeTitle(said) ? Object.fromEntries(Object.entries(args).filter(([k]) => k !== key)) : args;
   const json = JSON.stringify(rest, null, 2);
-  return json === "{}" ? undefined : cap(json);
+  return json === "{}" ? undefined : keep(json);
 }
 
 export function toolInput(name: string, input: unknown, toolName?: string): string | undefined {
@@ -359,18 +376,19 @@ function toolText(raw: unknown): string | undefined {
   return text || undefined;
 }
 
-export function toolOutput(raw: unknown): string | undefined {
+export function toolOutput(raw: unknown, opts?: { uncapped?: boolean }): string | undefined {
   const text = toolText(raw);
-  return text ? cap(text) : undefined;
+  if (!text) return undefined;
+  return opts?.uncapped ? text : cap(text);
 }
 
-function toolStepOf(name: string, args: Record<string, unknown> | null, id?: string | null, kind?: string, toolName?: string): ToolStep {
+function toolStepOf(name: string, args: Record<string, unknown> | null, id?: string | null, kind?: string, toolName?: string, uncapped = false): ToolStep {
   const effective = toolName ?? name;
   const step: ToolStep = { name };
   if (id) step.id = id;
   if (kind) step.acp_kind = kind;
   if (toolName) step.acp_tool = toolName;
-  const given = toolInputOf(effective, args);
+  const given = toolInputOf(effective, args, uncapped);
   if (given !== undefined) step.input = given;
   const said = args && descriptionOf(effective, args);
   if (said && said !== given) step.description = said.split("\n")[0].slice(0, DESCRIPTION_MAX);
@@ -404,8 +422,8 @@ export function errorOf(output: string): string {
   return [said, /exited with code \d+/.test(why) ? "" : why].filter(Boolean).join(" — ");
 }
 
-export function withResult(step: ToolStep, raw: unknown, failed: boolean): ToolStep {
-  const output = toolOutput(raw);
+export function withResult(step: ToolStep, raw: unknown, failed: boolean, images?: readonly string[], opts?: { uncapped?: boolean }): ToolStep {
+  const output = toolOutput(raw, opts);
   const error = failed ? errorOf(toolText(raw) ?? "") : "";
   const effective = step.acp_tool ?? step.name;
   const plan = !failed && isPlanTool(effective) ? (planItems(toolText(raw) ?? "") ?? step.plan ?? planItemsFromInput(step.input)) : null;
@@ -416,6 +434,7 @@ export function withResult(step: ToolStep, raw: unknown, failed: boolean): ToolS
     ...(failed ? { failed: true } : {}),
     ...(error ? { error } : {}),
     ...(plan ? { plan } : {}),
+    ...(images?.length ? { images: [...images] } : {}),
   };
 }
 
@@ -494,9 +513,16 @@ export function toolLabel(name: string, input: unknown, toolName?: string): stri
   return toolLabelOf(name, argsOf(input), toolName);
 }
 
-export function toolCall(name: string, input: unknown, id?: string | null, kind?: string, toolName?: string): { text: string; step: ToolStep } {
+export function toolCall(
+  name: string,
+  input: unknown,
+  id?: string | null,
+  kind?: string,
+  toolName?: string,
+  opts?: { uncapped?: boolean },
+): { text: string; step: ToolStep } {
   const args = argsOf(input);
-  return { text: toolLabelOf(name, args, toolName), step: toolStepOf(name, args, id, kind, toolName) };
+  return { text: toolLabelOf(name, args, toolName), step: toolStepOf(name, args, id, kind, toolName, opts?.uncapped === true) };
 }
 
 export const NO_HISTORY_TOOLS_NOTE = "Earlier turns are not searchable by this harness";

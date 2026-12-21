@@ -16,6 +16,8 @@ import { Listeners } from "../core/listeners.ts";
 import { serialQueue } from "../core/serial.ts";
 import { messageOf } from "../core/errors.ts";
 
+const RESET = "pi.reset";
+
 interface Kept {
   id: number;
   steps: StoredStep[];
@@ -23,6 +25,7 @@ interface Kept {
   text: string;
   at: string | null;
   compaction?: true;
+  reset?: true;
 }
 
 interface AgentSettings {
@@ -42,6 +45,7 @@ interface Chat {
   lastId: number;
   lastAt: string | null;
   lastCompactionIndex: number;
+  lastResetIndex: number;
   fold?: { thread: ThreadModel; entries: number };
 }
 
@@ -52,6 +56,7 @@ function shownMessage(entry: Pick<EntryRecord, "kind" | "model" | "data">): PiMe
 }
 
 function keep(entry: Pick<EntryRecord, "id" | "kind" | "model" | "data">, nameImage?: ImageNamer): Kept {
+  if (entry.kind === RESET) return { id: entry.id, steps: [], role: null, text: "", at: null, reset: true };
   if (entry.kind === COMPACTION) return { id: entry.id, steps: entrySteps(entry), role: null, text: "", at: null, compaction: true };
   const steps = entrySteps(entry, nameImage);
   const message = shownMessage(entry);
@@ -88,6 +93,7 @@ export class ChatProjection implements ChatSource {
   private readonly unsubscribe = new Map<string, () => void>();
   private readonly attaching = new Set<Promise<void>>();
   private readonly stores = new Map<string, AgentStore>();
+  private readonly agentImages = new Map<string, Set<string>>();
   private readonly hydrating = new Map<string, Promise<void>>();
   private readonly hydrationTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly loadingEntries = new Map<string, Promise<void>>();
@@ -160,6 +166,51 @@ export class ChatProjection implements ChatSource {
     return task;
   }
 
+  private recordImages(agentId: string, steps: readonly StoredStep[]): void {
+    let seen: Set<string> | undefined;
+    for (const step of steps) {
+      if ((step.kind !== "user" && step.kind !== "result") || !step.images?.length) continue;
+      seen ??= this.agentImages.get(agentId);
+      if (!seen) {
+        seen = new Set();
+        this.agentImages.set(agentId, seen);
+      }
+      for (const name of step.images) seen.add(name);
+    }
+  }
+
+  async ownsChatImage(agentId: string, imageName: string): Promise<boolean> {
+    if (this.attaching.size) await this.metadataLoaded();
+    if (this.agentImages.get(agentId)?.has(imageName)) return true;
+    const unhydrated = [...this.chats.values()].filter((c) => c.agentId === agentId && !c.entriesLoaded);
+    for (const chat of unhydrated) {
+      await this.ensureEntries(chat);
+      if (this.agentImages.get(agentId)?.has(imageName)) return true;
+    }
+    return this.agentImages.get(agentId)?.has(imageName) === true;
+  }
+
+  async fullThread(conversationId: string, agentId: string): Promise<readonly TranscriptRow[]> {
+    if (this.attaching.size) await this.metadataLoaded();
+    const chat = this.find(conversationId, agentId);
+    if (!chat) return [];
+    const store = this.stores.get(agentId);
+    if (!store) return this.thread(conversationId, agentId);
+    const conversation = await store.harness.conversation(chat.conversationId as ConversationId, this.context);
+    if (!conversation) return this.thread(conversationId, agentId);
+    const steps: StoredStep[] = [];
+    await store.eachEntry(
+      conversation,
+      this.context,
+      (e) => {
+        for (const step of entrySteps(e, this.nameImage, { uncapped: true })) steps.push(step);
+      },
+      undefined,
+      { pageSize: HYDRATE_PAGE_SIZE, betweenPages: yieldToEventLoop },
+    );
+    return foldSteps(steps, { uncapped: true });
+  }
+
   private async hydrateChat(chat: Chat, store: AgentStore): Promise<void> {
     if (chat.entriesLoaded) return;
     const conversation = await store.harness.conversation(chat.conversationId as ConversationId, this.context);
@@ -171,14 +222,17 @@ export class ChatProjection implements ChatSource {
     let lastId = 0;
     let lastAt: string | null = null;
     let lastCompactionIndex = -1;
+    let lastResetIndex = -1;
     await store.eachEntry(
       conversation,
       this.context,
       (e) => {
         const kept = keep(e, this.nameImage);
         entries.push(kept);
+        this.recordImages(chat.agentId, kept.steps);
         if (kept.at) lastAt = kept.at;
         if (kept.compaction) lastCompactionIndex = entries.length - 1;
+        if (kept.reset) lastResetIndex = entries.length - 1;
         lastId = e.id;
       },
       undefined,
@@ -189,6 +243,7 @@ export class ChatProjection implements ChatSource {
       entries.push(live);
       if (live.at) lastAt = live.at;
       if (live.compaction) lastCompactionIndex = entries.length - 1;
+      if (live.reset) lastResetIndex = entries.length - 1;
       lastId = live.id;
     }
     if (this.chats.get(this.key(chat.agentId, chat.chatId)) !== chat) return;
@@ -196,6 +251,7 @@ export class ChatProjection implements ChatSource {
     chat.lastId = lastId;
     chat.lastAt = lastAt;
     chat.lastCompactionIndex = lastCompactionIndex;
+    chat.lastResetIndex = lastResetIndex;
     chat.fold = undefined;
     chat.entriesLoaded = true;
   }
@@ -221,6 +277,7 @@ export class ChatProjection implements ChatSource {
       this.hydrationTimers.delete(agentId);
     }
     this.stores.set(agentId, store);
+    this.agentImages.delete(agentId);
     for (const [key, chat] of [...this.chats.entries()]) {
       if (chat.agentId !== agentId) continue;
       this.adjustScope(chat, -1);
@@ -242,14 +299,17 @@ export class ChatProjection implements ChatSource {
       let lastId = 0;
       let lastAt: string | null = null;
       let lastCompactionIndex = -1;
+      let lastResetIndex = -1;
       let entriesLoaded = true;
       if (eagerEntries) {
         const [, info, settings] = await Promise.all([
           store.eachEntry(conversation, this.context, (e) => {
             const kept = keep(e, this.nameImage);
             entries.push(kept);
+            this.recordImages(agentId, kept.steps);
             if (kept.at) lastAt = kept.at;
             if (kept.compaction) lastCompactionIndex = entries.length - 1;
+            if (kept.reset) lastResetIndex = entries.length - 1;
             lastId = e.id;
           }),
           store.chatInfo(conversation.id, this.context),
@@ -266,6 +326,7 @@ export class ChatProjection implements ChatSource {
           lastId,
           lastAt,
           lastCompactionIndex,
+          lastResetIndex,
         };
         this.chats.set(this.key(agentId, chatId), chat);
         this.byConv.set(this.convKey(agentId, conversationId), chat);
@@ -281,8 +342,10 @@ export class ChatProjection implements ChatSource {
         const e = tailPage.items[i];
         const kept = keep(e, this.nameImage);
         entries.push(kept);
+        this.recordImages(agentId, kept.steps);
         if (kept.at) lastAt = kept.at;
         if (kept.compaction) lastCompactionIndex = entries.length - 1;
+        if (kept.reset) lastResetIndex = entries.length - 1;
         lastId = e.id;
       }
       entriesLoaded = tailPage.next === undefined;
@@ -297,6 +360,7 @@ export class ChatProjection implements ChatSource {
         lastId,
         lastAt,
         lastCompactionIndex,
+        lastResetIndex,
       };
       this.chats.set(this.key(agentId, chatId), chat);
       this.byConv.set(this.convKey(agentId, conversationId), chat);
@@ -349,6 +413,15 @@ export class ChatProjection implements ChatSource {
     return chat ? chat.lastCompactionIndex >= Math.max(0, from) : false;
   }
 
+  hasReset(conversationId: string, agentId: string): boolean {
+    const chat = this.find(conversationId, agentId);
+    if (!chat || chat.lastResetIndex <= 0) return false;
+    for (let i = 0; i < chat.lastResetIndex; i++) {
+      if (chat.entries[i].steps.length > 0) return true;
+    }
+    return false;
+  }
+
   private key(agentId: string, chatId: string): string {
     return `${agentId}\u0000${chatId}`;
   }
@@ -392,6 +465,7 @@ export class ChatProjection implements ChatSource {
               lastId: 0,
               lastAt: null,
               lastCompactionIndex: -1,
+              lastResetIndex: -1,
             };
             this.chats.set(key, created);
             this.byConv.set(this.convKey(agentId, conversationId), created);
@@ -419,8 +493,10 @@ export class ChatProjection implements ChatSource {
       if (!chat || entry.id <= chat.lastId) continue;
       const kept = keep(entry, this.nameImage);
       chat.entries.push(kept);
+      this.recordImages(agentId, kept.steps);
       if (kept.at) chat.lastAt = kept.at;
       if (kept.compaction) chat.lastCompactionIndex = chat.entries.length - 1;
+      if (kept.reset) chat.lastResetIndex = chat.entries.length - 1;
       chat.lastId = entry.id;
       const kind = entry.kind === COMPACTION ? "compaction" : kept.role === "assistant" ? "answer" : null;
       if (kind) this.listeners.emit(agentId, chat.chatId, kind);

@@ -1,5 +1,6 @@
 import type { ConversationView, EntryRecord, LiveState } from "@earendil-works/pi-durable";
 import { COMPACTION, compactionSteps, entrySteps, messageAt, messageSteps, type ImageNamer, type PiMessage } from "../core/attention/pi-steps.ts";
+import { contentImages } from "../core/harness.ts";
 import type { ChatEvent } from "../core/attention/model.ts";
 import { BRANCH_KIND } from "./kernel/index.ts";
 
@@ -107,9 +108,16 @@ export class ChatEventConverter {
         const result = entry.model?.[0] as { toolCallId?: string; content?: unknown; isError?: boolean } | undefined;
         if (result?.toolCallId) {
           this.doneTools.add(result.toolCallId);
+          const images = this.nameImage ? contentImages(result.content).flatMap((image) => this.nameImage?.(image) ?? []) : [];
           out.push({
             kind: "step",
-            step: { kind: "result", id: result.toolCallId, output: result.content ?? "the tool did not finish", failed: result.isError === true },
+            step: {
+              kind: "result",
+              id: result.toolCallId,
+              output: result.content ?? "the tool did not finish",
+              failed: result.isError === true,
+              ...(images.length ? { images } : {}),
+            },
           });
         }
       }

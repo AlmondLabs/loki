@@ -141,15 +141,22 @@ const subagents = new SubagentManager({
   worktreesDir: join(args.dir, "worktrees"),
 });
 const schedules = new Schedules(schedulesFile, deliver, report);
+const chatImagesDir = join(args.dir, "chat-images");
 const approvals = new Approvals({
   kindOfTool: (name) => builtinToolKinds.get(name) ?? kindOf(name, mcp.annotations(name) ?? mods.annotations(name)),
   alwaysPath: join(args.dir, "state", "approvals.json"),
-  readOnlyFolders: { dataDir: args.dir, backendDir: backend, home: homedir() },
+  readOnlyFolders: {
+    dataDir: args.dir,
+    backendDir: backend,
+    home: homedir(),
+    chatImagesDir,
+    ownsChatImage: (agentId, name) => chats.ownsChatImage(agentId, name),
+  },
   scriptMayCall: (name) => mods.isScriptCallable(name),
   isToolAllowedForAgent: (agentId, name) => mcp.isEnabledFor(agentId, name),
   isDestructive: (name) => mcp.annotations(name)?.destructive === true || mods.annotations(name)?.destructive === true,
 });
-const chatImages = new ChatImages(join(args.dir, "chat-images"));
+const chatImages = new ChatImages(chatImagesDir);
 const nameImage = (image: { data: string; mimeType: string }) => chatImages.name(image);
 const chats = new ChatProjection(context, (id) => readLocalAgent(id, backend)?.name ?? null, nameImage);
 const goals = new GoalsStore(join(stateDir, "goals.json"));
@@ -163,6 +170,7 @@ const builtins = builtinExtensions({
   background,
   schedules,
   history: chats,
+  chatImagesDir,
   subagents,
   goals,
   policies: { store: policies, tracker: policyTracker },
@@ -236,7 +244,7 @@ const lokiTools = new LokiTools({
     ...memoryTools(backend),
     ...policyTools(policies),
     ...goalTools(goals),
-    ...historyTools(chats),
+    ...historyTools(chats, chatImagesDir),
     ...scheduleTools(schedules),
     askTool(approvals),
     ...mods.chatTools(),

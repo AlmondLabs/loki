@@ -28,7 +28,8 @@ export async function imageFromBlob(blob: Blob): Promise<ImageAttachment> {
     mediaType = "image/jpeg";
   }
   bitmap.close();
-  return { id: `img-${Math.random().toString(36).slice(2, 9)}`, mediaType, data: url.slice(url.indexOf(",") + 1), url };
+  const name = blob instanceof File && blob.name.trim() ? blob.name.trim() : undefined;
+  return { id: `img-${Math.random().toString(36).slice(2, 9)}`, mediaType, data: url.slice(url.indexOf(",") + 1), url, ...(name ? { name } : {}) };
 }
 
 export const FILE_MAX_BYTES = 25 * 1024 * 1024;

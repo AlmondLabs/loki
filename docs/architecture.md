@@ -211,7 +211,9 @@ every chat gets, the chats, then the mods.
    ordered list, the permission gate first among them (`loki.mcp` is installed separately, with no hooks), and each of
    loki's tools declares its kind (read, edit or command) on its own definition (`daemon/tool-kinds.ts`). Each chat runs
    commands in a `ChatEnv` (`daemon/tool-results.ts`), pi-durable's own environment except that `bash` output past its
-   limits is saved to the chat's `tool-results` folder, where MCP images returned to scripts are saved too.
+   limits is saved to the chat's `tool-results` folder, where MCP images returned to scripts are saved too. Read-only
+   subagents (`daemon/read-only-gate.ts`) may also `read` a symlink-resolved `~/.loki/chat-images/<name>` file when
+   `ChatProjection.ownsChatImage` confirms that image belongs to the calling agent's chats.
 6. **Skills (`daemon/skills.ts`).** The prompt lists every skill the agent has by name and description: the global
    ones in `~/.agents/skills` and the agent's own in its memory's `skills/` folder, each group under its folder, and
    the agent reads a skill's `SKILL.md` with `read` when it needs it. The chat folder's `AGENTS.md` (or `CLAUDE.md`) is a section of its
@@ -301,8 +303,10 @@ every chat gets, the chats, then the mods.
     view of every chat (its details and its entries as thread steps), kept current from each store's commits. It exists
     because the mod asks about chats often and needs an answer at once (the chat list, the Flow, a thread's page,
     Learn's cursor), while pi-durable answers asynchronously. As it reads a message it writes each of the person's
-    pictures once to `~/.loki/chat-images/`, named by its content, so a window loads a file instead of base64
-    (`daemon/chat-images.ts`). Each label's colour is kept by `daemon/labels.ts`. When a turn ends,
+    pictures (and tool-result images) once to `~/.loki/chat-images/`, named by its content, so a window loads a file
+    instead of base64 (`daemon/chat-images.ts`), and tracks `pi.reset` boundaries (`hasReset`), per-agent image
+    ownership (`ownsChatImage`), and on-demand uncapped SQLite reads (`fullThread`) for `history_search` and
+    `history_read`. Each label's colour is kept by `daemon/labels.ts`. When a turn ends,
     `daemon/telemetry.ts` writes its `turn_finished` line, measured from what the store saved (`daemon/timing.ts`).
 13. **The usage ledger (`daemon/usage.ts`).** What every model call cost, by hour, agent, model and origin (the
     person's chats, helpers, a background pass, or an advisor), in `state/usage.json`, for the usage page. The

@@ -3,6 +3,7 @@ export interface ImageAttachment {
   mediaType: string;
   data: string;
   url: string;
+  name?: string;
 }
 
 export interface FileAttachment {
@@ -24,10 +25,19 @@ export function attachmentTag(f: { path: string; name: string; size: number; mim
   return `<attachment kind="file" local_path="${xmlAttr(f.path)}" name="${xmlAttr(f.name)}" mime_type="${xmlAttr(f.mime)}" size_bytes="${f.size}" />`;
 }
 
-export function withAttachments(text: string, files: Array<{ path: string; name: string; size: number; mime: string }>): string {
-  if (!files.length) return text;
-  const tags = files.map(attachmentTag).join("\n");
-  return text.trim() ? `${text}\n\n${tags}` : tags;
+export function imageTag(index: number, name: string): string {
+  return `<loki-image index="${index}" name="${xmlAttr(name)}" />`;
+}
+
+export function withAttachments(
+  text: string,
+  files: Array<{ path: string; name: string; size: number; mime: string }>,
+  images: Array<{ name?: string }> = [],
+): string {
+  const tags = [...files.map(attachmentTag), ...images.flatMap((img, i) => (img.name?.trim() ? [imageTag(i, img.name.trim())] : []))];
+  if (!tags.length) return text;
+  const joined = tags.join("\n");
+  return text.trim() ? `${text}\n\n${joined}` : joined;
 }
 
 export function environmentReminder(opts: { now?: Date; desk?: string | null; labels?: readonly string[] | null; locale?: string } = {}): string {

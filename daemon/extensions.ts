@@ -28,6 +28,7 @@ export interface BuiltinDeps {
   background: BackgroundTasks;
   schedules: Schedules;
   history: ChatHistory;
+  chatImagesDir?: string;
   subagents?: SubagentManager;
   scripts?: readonly Extension[];
   goals?: GoalsStore;
@@ -62,7 +63,7 @@ export function builtinExtensions(deps: BuiltinDeps): Extension[] {
     webSearchExtension(),
     backgroundExtension(deps.background),
     scheduleExtension(deps.schedules),
-    historyExtension(deps.history),
+    historyExtension(deps.history, deps.chatImagesDir),
     changesExtension(),
     repliesExtension(),
     ...(deps.goals ? [goalsExtension(deps.goals)] : []),
