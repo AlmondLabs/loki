@@ -13,6 +13,7 @@ import { passToolsExtension } from "./passes.ts";
 import { planExtension } from "./plan.ts";
 import { policiesExtension, PolicyTracker } from "./policies.ts";
 import { PoliciesStore } from "./policies-store.ts";
+import type { PromptDeltaTracker } from "./prompt-freeze.ts";
 import { readOnlyExtension } from "./read-only-gate.ts";
 import { repliesExtension } from "./replies.ts";
 import { scheduleExtension, type Schedules } from "./schedule.ts";
@@ -32,6 +33,7 @@ export interface BuiltinDeps {
   scripts?: readonly Extension[];
   goals?: GoalsStore;
   policies?: { store: PoliciesStore; tracker: PolicyTracker };
+  promptFreeze?: PromptDeltaTracker;
 }
 
 function describedCodingTools(background: BackgroundTasks): Extension[] {
@@ -55,9 +57,9 @@ export function builtinExtensions(deps: BuiltinDeps): Extension[] {
     askExtension(deps.approvals),
     planExtension(),
     ...describedCodingTools(deps.background),
-    memoryExtension(deps.backendDir),
-    policiesExtension(policyStore, policyTracker, deps.history),
-    skillsExtension(deps.backendDir),
+    memoryExtension(deps.backendDir, deps.promptFreeze),
+    policiesExtension(policyStore, policyTracker, deps.history, deps.promptFreeze),
+    skillsExtension(deps.backendDir, undefined, deps.promptFreeze),
     subagentExtension(deps.subagents),
     webSearchExtension(),
     backgroundExtension(deps.background),
@@ -65,7 +67,7 @@ export function builtinExtensions(deps: BuiltinDeps): Extension[] {
     historyExtension(deps.history),
     changesExtension(),
     repliesExtension(),
-    ...(deps.goals ? [goalsExtension(deps.goals)] : []),
+    ...(deps.goals ? [goalsExtension(deps.goals, deps.promptFreeze)] : []),
     readOnlyExtension(deps.backendDir),
     passToolsExtension(),
     ...(deps.scripts ?? []),

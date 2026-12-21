@@ -1,14 +1,19 @@
 import { describe, expect, test } from "vitest";
 import { FRAMES } from "../core/frames.ts";
-import { bucketOf, summarize, type UsageOrigin, type UsageRow } from "../core/usage.ts";
+import { bucketOf, cacheHitRate, summarize, type UsageOrigin, type UsageRow } from "../core/usage.ts";
+import { hitRateText } from "../app/src/shared/usage-words.ts";
 import { usageFrames } from "../mod/frames/misc.ts";
 
 const A = "anthropic/claude-sonnet-5-5";
 const LOCAL = "ollama/qwen3";
 
-function row(hour: string, opts: { agent?: string; model?: string; origin?: UsageOrigin; input?: number; cacheRead?: number; other?: number } = {}): UsageRow {
+function row(
+  hour: string,
+  opts: { agent?: string; model?: string; origin?: UsageOrigin; input?: number; cacheRead?: number; cacheWrite?: number; other?: number } = {},
+): UsageRow {
   const input = opts.input ?? 1000;
   const cacheRead = opts.cacheRead ?? 0;
+  const cacheWrite = opts.cacheWrite ?? 0;
   const split = opts.other === undefined;
   const cost = split ? input / 1e5 + cacheRead / 1e6 : 0;
   return {
@@ -18,7 +23,7 @@ function row(hour: string, opts: { agent?: string; model?: string; origin?: Usag
     origin: opts.origin ?? "chats",
     input_tokens: input,
     cache_read_tokens: cacheRead,
-    cache_write_tokens: 0,
+    cache_write_tokens: cacheWrite,
     output_tokens: 0,
     reasoning_tokens: 0,
     cost: {
@@ -61,7 +66,40 @@ describe("summarize", () => {
     expect(s.cost.other).toBeCloseTo(0.05);
     expect(s.cost.total).toBeCloseTo(0.04 + 0.01 + 0.05);
     expect(s.cache_savings).toBeCloseTo(0.09);
+    expect(s.cache_hit_rate).toBeCloseTo(12_000 / 21_000);
     expect(s.unpriced_tokens).toBe(5000);
+  });
+
+  test("cache hit rate includes cache writes in the denominator and returns null when prompt input is zero", () => {
+    expect(cacheHitRate({ input: 0, cache_read: 0, cache_write: 0 })).toBeNull();
+    expect(cacheHitRate({ input: 500, cache_read: 0, cache_write: 500 })).toBe(0);
+    expect(cacheHitRate({ input: 200, cache_read: 600, cache_write: 200 })).toBeCloseTo(0.6);
+    expect(hitRateText(null)).toBe("—");
+    expect(hitRateText(0)).toBe("0%");
+    expect(hitRateText(0.004)).toBe("<1%");
+    expect(hitRateText(0.856)).toBe("86%");
+
+    const s = summarize(
+      [
+        row("2026-10-15T10:00:00.000Z", { origin: "chats", input: 200, cacheRead: 600, cacheWrite: 200 }),
+        row("2026-10-15T11:00:00.000Z", { origin: "helpers", model: LOCAL, input: 1000, cacheRead: 0, cacheWrite: 0 }),
+      ],
+      { since, until, timeZone: "UTC", resolution: "day", priced },
+    );
+    expect(s.cache_hit_rate).toBeCloseTo(600 / 2000);
+    expect(s.by_origin.find((l) => l.key === "chats")?.cache_hit_rate).toBeCloseTo(0.6);
+    expect(s.by_origin.find((l) => l.key === "helpers")?.cache_hit_rate).toBe(0);
+    expect(s.by_model.find((l) => l.key === A)?.cache_hit_rate).toBeCloseTo(0.6);
+    expect(s.by_model.find((l) => l.key === LOCAL)?.cache_hit_rate).toBe(0);
+    const filtered = summarize([row("2026-10-15T10:00:00.000Z", { origin: "chats", input: 200, cacheRead: 600, cacheWrite: 200 })], {
+      since,
+      until,
+      timeZone: "UTC",
+      resolution: "day",
+      priced,
+      filter: { origin: "reflection" },
+    });
+    expect(filtered.cache_hit_rate).toBeNull();
   });
 
   test("every day of the period is a bar, empty ones included, and breakdowns are sorted by cost with shares", () => {

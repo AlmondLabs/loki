@@ -15,6 +15,7 @@ import { lokiSwitchReminder, pendingSwitchView, priorThreadRowCount, type Delive
 import type { ChatHistory } from "./history-tools.ts";
 import type { AgentStore, ChatEngine } from "./kernel/index.ts";
 import type { ModRegistry } from "./mods/registry.ts";
+import type { PromptDeltaTracker } from "./prompt-freeze.ts";
 
 export function modelRef(handle: string): { provider: string; modelId: string } | undefined {
   const slash = handle.indexOf("/");
@@ -41,6 +42,8 @@ export class LokiEngine implements Engine {
     push: (agentId: string, conversationId: string, events: ChatEvent[]) => void;
     nameImage?: ImageNamer;
     watch?: (chat: Conversation, context: Context) => Promise<ConversationWatch>;
+    promptFreeze?: PromptDeltaTracker;
+    clearPolicyChat?: (agentId: string, chatId: string) => void;
   };
   private readonly following = new Map<string, Promise<ConversationWatch>>();
   private readonly converters = new Map<string, ChatEventConverter>();
@@ -50,6 +53,7 @@ export class LokiEngine implements Engine {
   }
 
   forgetAgent(agentId: string): void {
+    this.deps.promptFreeze?.clearAgent(agentId);
     const prefix = `${agentId}\u0000`;
     for (const [key, stream] of [...this.following.entries()]) {
       if (!key.startsWith(prefix)) continue;
@@ -88,9 +92,11 @@ export class LokiEngine implements Engine {
     const switched = await this.preparePendingSwitch(c);
     const images = p.images.map((i) => ({ type: "image" as const, data: i.data, mimeType: i.media_type }));
     const moved = await this.movedNote(c.store, c.chat);
+    const delta = switched ? null : await this.promptDelta(c, p.text);
     const parts = [
       ...(switched ? [{ type: "text" as const, text: switched }] : []),
       ...(moved ? [{ type: "text" as const, text: moved }] : []),
+      ...(delta ? [{ type: "text" as const, text: delta }] : []),
       ...(p.context ? [{ type: "text" as const, text: p.context }] : []),
       ...(p.text.trim() ? [{ type: "text" as const, text: p.text }] : []),
       ...images,
@@ -116,7 +122,8 @@ export class LokiEngine implements Engine {
     await this.ready(c);
     const switched = await this.preparePendingSwitch(c);
     const moved = await this.movedNote(c.store, c.chat);
-    const body = [switched, moved, text].filter((s): s is string => Boolean(s)).join("\n\n");
+    const delta = switched ? null : await this.promptDelta(c, text);
+    const body = [switched, moved, delta, text].filter((s): s is string => Boolean(s)).join("\n\n");
     const submission = await c.chat.submit({ type: "input", content: body, whenBusy }, this.deps.context);
     if (switched) await c.store.updateChat(c.conversationId, { pending_switch: null }, this.deps.context);
     return {
@@ -147,6 +154,7 @@ export class LokiEngine implements Engine {
   }
 
   async forgetChat(agentId: string, conversationId: string): Promise<void> {
+    this.deps.promptFreeze?.clearChat(agentId, conversationId);
     const key = keyOf(agentId, conversationId);
     const stream = this.following.get(key);
     this.following.delete(key);
@@ -166,6 +174,8 @@ export class LokiEngine implements Engine {
         const flushed = await this.flushPendingSwitch(c);
         if (!flushed) {
           await c.chat.reset(undefined, this.deps.context);
+          this.deps.promptFreeze?.markNeedsBaseline(c.agentId, c.conversationId);
+          this.deps.clearPolicyChat?.(c.agentId, c.conversationId);
         }
         return { success: true, output: "the agent starts this chat afresh; what was said stays in the thread" };
       }
@@ -177,7 +187,8 @@ export class LokiEngine implements Engine {
         await this.ready(c);
         const switched = await this.preparePendingSwitch(c);
         const moved = await this.movedNote(c.store, c.chat);
-        const body = [switched, moved, text].filter((s): s is string => Boolean(s)).join("\n\n");
+        const delta = switched ? null : await this.promptDelta(c, text);
+        const body = [switched, moved, delta, text].filter((s): s is string => Boolean(s)).join("\n\n");
         await c.chat.submit({ type: "input", content: body }, this.deps.context);
         if (switched) await c.store.updateChat(c.conversationId, { pending_switch: null }, this.deps.context);
         return { success: true, output: "asked the agent to remember" };
@@ -212,6 +223,8 @@ export class LokiEngine implements Engine {
     });
     if (!ps.divider_committed) {
       await c.chat.reset(undefined, this.deps.context);
+      this.deps.promptFreeze?.markNeedsBaseline(c.agentId, c.conversationId);
+      this.deps.clearPolicyChat?.(c.agentId, c.conversationId);
       await c.store.appendBranch(c.chat, switchedMark(ps.from_name, ps.to_name), this.deps.context, (this.deps.now ?? Date.now)());
       await c.store.updateChat(c.conversationId, { switched: true, pending_switch: { ...ps, divider_committed: true } }, this.deps.context);
       this.deps.push(c.agentId, c.conversationId, [{ kind: "device", pending_switch: null }]);
@@ -275,6 +288,27 @@ export class LokiEngine implements Engine {
       ...(streaming ? { streaming } : {}),
       pending_switch: pendingSwitch,
     };
+  }
+
+  private async promptDelta(c: EngineChat, userText: string): Promise<string | null> {
+    if (!this.deps.promptFreeze) return null;
+    const [info, settings, agent] = await Promise.all([
+      c.store.chatInfo(c.chat.id, this.deps.context),
+      c.store.agentSettings(c.chat.id, this.deps.context),
+      c.chat.agent(this.deps.context),
+    ]);
+    // oxlint-disable-next-line typescript/no-unnecessary-type-assertion -- tsgolint 7.0.2005 calls this a no-op, but tsc needs it: agentSettings returns object, which has no fields to read.
+    const cwd = (settings as { cwd?: string } | undefined)?.cwd;
+    return this.deps.promptFreeze.takeReminder({
+      agentId: c.agentId,
+      chatId: c.conversationId,
+      cwd,
+      title: info?.title ?? null,
+      purpose: info?.purpose ?? null,
+      labels: info?.labels ?? [],
+      userText,
+      offeredTools: agent.tools.map((t) => t.name),
+    });
   }
 
   private async movedNote(store: AgentStore, chat: Conversation): Promise<string | null> {

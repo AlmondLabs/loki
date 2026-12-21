@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import { AgentInfoDoc, ChatDoc } from "./kernel/index.ts";
 import { piTool, type ChatTool } from "./chat-tools.ts";
 import { isBinaryFile, searchMemory } from "./memory-search.ts";
+import { frozenSectionBody, hasBaselinePrompt, type PromptDeltaTracker } from "./prompt-freeze.ts";
 import { serial } from "./repo-queue.ts";
 import { sections } from "./section-cache.ts";
 import { briefDescription, skillDescription } from "../mod/skills.ts";
@@ -501,16 +502,24 @@ export function memoryTools(backendDir: string): ChatTool[] {
   ];
 }
 
-export function memoryExtension(backendDir: string): Extension {
+export function memoryExtension(backendDir: string, promptFreeze?: PromptDeltaTracker): Extension {
   const sharedRoot = sharedMemoryRoot(backendDir);
   return defineExtension({
     name: "loki.memory",
     sections: [
       section("memory", async (input, context) => {
-        const agent = await input.read.snapshot(AgentInfoDoc, context);
+        const [agent, chat] = await Promise.all([input.read.snapshot(AgentInfoDoc, context), input.read.snapshot(ChatDoc, input.conversationId, context)]);
         if (!agent?.id) return undefined;
+        const chatId = chat?.id ?? "";
+        const forceRefresh = Boolean(chatId && promptFreeze?.consumeRefresh(agent.id, chatId, "memory"));
+        if (!forceRefresh && hasBaselinePrompt(input.shown)) {
+          if (chatId && promptFreeze && !promptFreeze.hasMemory(agent.id, chatId)) promptFreeze.recordMemory(agent.id, chatId);
+          return frozenSectionBody("memory", input.shown);
+        }
         const root = memoryRoot(backendDir, agent.id);
-        return sections.get(`memory\u0000${root}\u0000${sharedRoot}`, () => memorySection(root, "tools", sharedRoot));
+        const rendered = sections.get(`memory\u0000${root}\u0000${sharedRoot}`, () => memorySection(root, "tools", sharedRoot));
+        if (chatId) promptFreeze?.recordMemory(agent.id, chatId);
+        return rendered;
       }),
     ],
     tools: memoryTools(backendDir).map(piTool),

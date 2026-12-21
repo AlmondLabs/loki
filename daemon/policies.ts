@@ -18,6 +18,7 @@ import type { ChatHistory } from "./history-tools.ts";
 import { AgentInfoDoc, ChatDoc } from "./kernel/index.ts";
 import { isDoctorChat, isReflectionChat } from "./memory.ts";
 import type { PoliciesStore, PolicyAuthor, PolicyRecord } from "./policies-store.ts";
+import { frozenSectionBody, hasBaselinePrompt, type PromptDeltaTracker } from "./prompt-freeze.ts";
 
 export const POLICY_READ_TOOLS = ["policy_list"] as const;
 export const POLICY_WRITE_TOOLS = ["policy_upsert", "policy_retire", "policy_feedback"] as const;
@@ -360,7 +361,11 @@ export function policyTools(store: PoliciesStore): ChatTool[] {
   ];
 }
 
-function recentContextFromThread(history: ChatHistory, chatId: string, agentId: string): { recentText: string[]; usedTools: string[]; threadLen: number } {
+export function recentContextFromThread(
+  history: ChatHistory,
+  chatId: string,
+  agentId: string,
+): { recentText: string[]; usedTools: string[]; threadLen: number } {
   const rows = history.thread(chatId, agentId);
   const recentText: string[] = [];
   const usedTools: string[] = [];
@@ -377,7 +382,7 @@ function recentContextFromThread(history: ChatHistory, chatId: string, agentId: 
 }
 
 /** Extension that injects scoped active policies into the prompt and exposes policy tools. */
-export function policiesExtension(store: PoliciesStore, tracker: PolicyTracker, history: ChatHistory): Extension {
+export function policiesExtension(store: PoliciesStore, tracker: PolicyTracker, history: ChatHistory, promptFreeze?: PromptDeltaTracker): Extension {
   return defineExtension({
     name: "loki.policies",
     sections: [
@@ -386,6 +391,13 @@ export function policiesExtension(store: PoliciesStore, tracker: PolicyTracker, 
         if (!agent?.id) return undefined;
         const chatId = chat?.id ?? "";
         if (isReflectionChat(chatId) || isDoctorChat(chatId)) return undefined;
+        const forceRefresh = Boolean(chatId && promptFreeze?.consumeRefresh(agent.id, chatId, "policies"));
+        if (!forceRefresh && hasBaselinePrompt(input.shown)) {
+          if (chatId && promptFreeze && !promptFreeze.hasPolicies(agent.id, chatId)) {
+            promptFreeze.seedPoliciesFromShown(agent.id, chatId, input.shown.policies);
+          }
+          return frozenSectionBody("policies", input.shown);
+        }
         const thread = chatId ? recentContextFromThread(history, chatId, agent.id) : { recentText: [], usedTools: [], threadLen: 0 };
         const offeredTools = input.agent.tools.map((t) => t.name);
         const selected = tracker.resolve(agent.id, chatId, {
@@ -397,6 +409,7 @@ export function policiesExtension(store: PoliciesStore, tracker: PolicyTracker, 
           tools: [...new Set([...offeredTools, ...thread.usedTools])],
           threadLen: thread.threadLen,
         });
+        if (chatId) promptFreeze?.recordPolicies(agent.id, chatId, [...selected.always, ...selected.situational]);
         return formatPoliciesSection(selected);
       }),
     ],

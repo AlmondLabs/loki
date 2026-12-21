@@ -50,7 +50,7 @@ describe("an agent's memory", () => {
     }
   });
 
-  test("the agent writes and edits its memory in a chat; each change is its commit, and the next request sees it", async () => {
+  test("the agent writes and edits its memory in a chat; each change is its commit, the active chat stays frozen, and a fresh chat sees it", async () => {
     const dir = mkdtempSync(join(tmpdir(), "loki-memory-"));
     try {
       const agentId = await createAgent(dir, { name: "Ada" });
@@ -81,8 +81,12 @@ describe("an agent's memory", () => {
       expect(readFileSync(join(root, "system", "human.md"), "utf8")).toBe("Likes green tea.\n");
       expect(log(root)).toEqual(["Ada|Edit system/human.md", "Ada|Note the tea", "Ada|Begin memory"]);
       expect(sent[0]).toContain("I am Ada.");
-      expect(sent[2]).toContain("Likes green tea.");
+      expect(sent[2]).not.toContain("Likes green tea.");
       expect(sent[3]).toContain("is not a memory file");
+      await chat.reset(undefined, ctx);
+      faux.setResponses([reply(fauxAssistantMessage("ok"))]);
+      await (await chat.submit({ type: "input", content: "what do I like?" }, ctx)).wait(ctx);
+      expect(sent[4]).toContain("Likes green tea.");
       await store.close(ctx);
     } finally {
       rmSync(dir, { recursive: true, force: true });

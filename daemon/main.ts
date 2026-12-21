@@ -32,6 +32,7 @@ import { collectPreferenceSignals } from "./preference-signals.ts";
 import { appendFrictionRecords } from "./friction-signals.ts";
 import { PolicyTracker, policyTools } from "./policies.ts";
 import { PoliciesStore } from "./policies-store.ts";
+import { PromptDeltaTracker } from "./prompt-freeze.ts";
 import { PassRunner } from "./passes.ts";
 import { PassState } from "./passes-state.ts";
 import { readLocalAgent } from "../mod/agents.ts";
@@ -155,6 +156,13 @@ const chats = new ChatProjection(context, (id) => readLocalAgent(id, backend)?.n
 const goals = new GoalsStore(join(stateDir, "goals.json"));
 const policies = new PoliciesStore(backend, { onCapHit: (e) => appendFrictionRecords(stateDir, [e]) });
 const policyTracker = new PolicyTracker(policies, { onCapHit: (e) => appendFrictionRecords(stateDir, [e]) });
+const promptFreeze = new PromptDeltaTracker({ backendDir: backend, goals, policies: { store: policies, tracker: policyTracker }, history: chats });
+chats.onEntry((agentId, chatId, kind) => {
+  if (kind === "compaction") {
+    promptFreeze.markNeedsBaseline(agentId, chatId);
+    policyTracker.clearChat(agentId, chatId);
+  }
+});
 const sandbox = scriptSandbox({}, (running) => report(`a script was refused: ${running} scripts were already running, the most at once (plan 099, R8)`));
 const isStrangerText = (name: string) => name.startsWith("mcp__") || mods.annotations(name)?.strangerText === true;
 const builtins = builtinExtensions({
@@ -166,6 +174,7 @@ const builtins = builtinExtensions({
   subagents,
   goals,
   policies: { store: policies, tracker: policyTracker },
+  promptFreeze,
   scripts: scriptExtensions(sandbox, undefined, isStrangerText, {
     extraNamespaces: (agentId) => mcp.scriptNamespaces(agentId),
     allowTool: (agentId, name) => mcp.isEnabledFor(agentId, name),
@@ -309,6 +318,8 @@ const chat: DaemonChats = new DaemonChats({
   subagents,
   usualModel: (agentId) => topUsualModel(agentId),
   titleChat: (input) => generateChatTitle(input, { models }),
+  promptFreeze,
+  clearPolicyChat: (agentId, chatId) => policyTracker.clearChat(agentId, chatId),
 });
 chats.follow(stores, report);
 const goalPulse = new GoalPulse({
