@@ -8,6 +8,7 @@ import { NEVER_ALWAYS_TOOLS, type ChatEvent } from "../../core/attention/model.t
 import type { ImageNamer } from "../../core/attention/pi-steps.ts";
 import { acpModeFor, effectivePermissionMode, looserThan, lokiModeOf, type PermissionMode } from "../../core/chat-links.ts";
 import { messageOf } from "../../core/errors.ts";
+import { Listeners } from "../../core/listeners.ts";
 import type { ChatState, PayloadOf } from "../../core/frames.ts";
 import type { ChatEngineView, ModelEntry } from "../../core/models.ts";
 import { NEVER_ASK, type Approvals } from "../approvals.ts";
@@ -56,6 +57,7 @@ function parseSessionModelState(response: unknown): AcpModelState | null {
 const SIGN_IN_WAIT_MS = 10 * 60_000;
 const STOP_WAIT_MS = 10_000;
 const MODE_WAIT_MS = 1_500;
+const PROBE_SESSION_TIMEOUT_MS = 10_000;
 
 function isCancelledError(error: unknown): boolean {
   if (error instanceof Error && error.name === "AbortError") return true;
@@ -83,6 +85,7 @@ export interface AcpChatsDeps {
   report?: (message: string) => void;
   stopWaitMs?: number;
   modeWaitMs?: number;
+  probeWaitMs?: number;
   configFile?: string;
   cacheFile?: string;
   now?: () => Date;
@@ -116,15 +119,27 @@ export class AcpChats {
   private readonly registering = new Map<string, Array<(live: Live) => void>>();
   private readonly processes = new Map<string, AcpProcess>();
   private readonly catalog: AcpCatalog;
+  private readonly modelChangeListeners = new Listeners();
   private readonly stopWaitMs: number;
   private readonly modeWaitMs: number;
+  private readonly probeWaitMs: number;
   private readonly deps: AcpChatsDeps;
 
   constructor(deps: AcpChatsDeps) {
     this.deps = deps;
     this.stopWaitMs = deps.stopWaitMs ?? STOP_WAIT_MS;
     this.modeWaitMs = deps.modeWaitMs ?? MODE_WAIT_MS;
-    this.catalog = new AcpCatalog({ agents: deps.agents, configFile: deps.configFile, cacheFile: deps.cacheFile });
+    this.probeWaitMs = deps.probeWaitMs ?? PROBE_SESSION_TIMEOUT_MS;
+    this.catalog = new AcpCatalog({
+      agents: deps.agents,
+      configFile: deps.configFile,
+      cacheFile: deps.cacheFile,
+      onChange: () => this.modelChangeListeners.emit(),
+    });
+  }
+
+  onModelsChange(listener: () => void): () => void {
+    return this.modelChangeListeners.add(listener);
   }
 
   private streamHost(): StreamHost {
@@ -155,33 +170,46 @@ export class AcpChats {
     };
   }
 
-  private remember(live: Live): void {
-    const known = this.catalog.offeredBy(live.agent);
-    const modeOption = live.configOptions.find((o) => o.category === "mode");
-    const modelOption = live.configOptions.find((o) => o.category === "model");
-    const effortOption = live.configOptions.find((o) => o.category === "thought_level");
+  private rememberOffered(
+    agent: string,
+    state: {
+      configOptions: readonly acp.SessionConfigOption[];
+      modes: acp.SessionModeState | null;
+      models: AcpModelState | null;
+      commands: readonly acp.AvailableCommand[];
+      model: string | null;
+    },
+  ): void {
+    const known = this.catalog.offeredBy(agent);
+    const modeOption = state.configOptions.find((o) => o.category === "mode");
+    const modelOption = state.configOptions.find((o) => o.category === "model");
+    const effortOption = state.configOptions.find((o) => o.category === "thought_level");
     const efforts = { ...known?.efforts };
     if (effortOption?.type === "select") {
       const levels = selectOptions(effortOption)
         .map((o) => o.value)
         .filter((v) => v !== "default");
-      for (const model of new Set([modelOption?.type === "select" ? modelOption.currentValue : null, live.model])) if (model) efforts[model] = levels;
+      for (const model of new Set([modelOption?.type === "select" ? modelOption.currentValue : null, state.model])) if (model) efforts[model] = levels;
     }
     const optionModels = selectOptions(modelOption);
     const models = optionModels.length
       ? optionModels
-      : (live.models?.availableModels.map((m) => ({ value: m.modelId, name: m.name, description: m.description ?? null })) ?? []);
-    const modes = live.modes
-      ? live.modes.availableModes.map((m) => ({ id: m.id, name: m.name, description: m.description ?? null }))
+      : (state.models?.availableModels.map((m) => ({ value: m.modelId, name: m.name, description: m.description ?? null })) ?? []);
+    const modes = state.modes
+      ? state.modes.availableModes.map((m) => ({ id: m.id, name: m.name, description: m.description ?? null }))
       : selectOptions(modeOption).map((o) => ({ id: o.value, name: o.name, description: o.description }));
-    this.catalog.offer(live.agent, {
+    this.catalog.offer(agent, {
       models: models.length ? models : (known?.models ?? []),
       modes: modes.length ? modes : (known?.modes ?? []),
-      commands: live.commands.length
-        ? live.commands.map((c) => ({ name: c.name, description: c.description, hint: c.input?.hint ?? null }))
+      commands: state.commands.length
+        ? state.commands.map((c) => ({ name: c.name, description: c.description, hint: c.input?.hint ?? null }))
         : (known?.commands ?? []),
       ...(Object.keys(efforts).length ? { efforts } : {}),
     });
+  }
+
+  private remember(live: Live): void {
+    this.rememberOffered(live.agent, live);
   }
 
   engines(): EnginesView {
@@ -203,10 +231,17 @@ export class AcpChats {
   async checkEngine(id: string): Promise<EnginesView> {
     const config = this.agent(id);
     if (!config) throw new Error(`no ACP agent named ${id}; add it in Settings`);
+    const probed: { configOptions: acp.SessionConfigOption[] | null; commands: acp.AvailableCommand[] } = {
+      configOptions: null,
+      commands: [],
+    };
     const probe = new AcpProcess(
       config,
       {
-        update: () => {},
+        update: ({ update }) => {
+          if (update.sessionUpdate === "config_option_update") probed.configOptions = update.configOptions;
+          else if (update.sessionUpdate === "available_commands_update") probed.commands = update.availableCommands;
+        },
         permission: () => Promise.resolve({ outcome: { outcome: "cancelled" } }),
         elicit: () => Promise.resolve({ action: "cancel" }),
         log: (line) => this.deps.report?.(`${id}: ${line}`),
@@ -215,8 +250,39 @@ export class AcpChats {
       this.deps.clientVersion,
     );
     try {
-      await probe.capabilities();
-      if (this.catalog.healthOf(id)?.status !== "ready") this.catalog.went(id, { status: "started", detail: "it starts; sign-in shows on the first message" });
+      const caps = await probe.capabilities();
+      if (caps.sessionCapabilities?.close && !config.auth_method) {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          const opened = await Promise.race([
+            probe.newSession({ cwd: this.deps.homeDir, mcpServers: [] }),
+            new Promise<never>((_, reject) => {
+              timer = setTimeout(() => reject(new Error(`${config.name} did not open a probe session in time`)), this.probeWaitMs);
+              timer.unref();
+            }),
+          ]).finally(() => clearTimeout(timer));
+          try {
+            this.rememberOffered(id, {
+              configOptions: probed.configOptions ?? opened.configOptions ?? [],
+              modes: opened.modes ?? null,
+              models: parseSessionModelState(opened),
+              commands: probed.commands,
+              model: null,
+            });
+            this.catalog.went(id, { status: "ready", detail: null });
+          } finally {
+            await probe.closeSession({ sessionId: opened.sessionId }).catch(() => {});
+          }
+        } catch (probeError) {
+          const detail = probe.failure(probeError).message;
+          if (SIGNED_OUT.test(detail)) this.catalog.went(id, { status: "failed", detail });
+          else if (this.catalog.healthOf(id)?.status !== "ready") {
+            this.catalog.went(id, { status: "started", detail: "it starts; sign-in shows on the first message" });
+          }
+        }
+      } else if (this.catalog.healthOf(id)?.status !== "ready") {
+        this.catalog.went(id, { status: "started", detail: "it starts; sign-in shows on the first message" });
+      }
     } catch (error) {
       this.catalog.went(id, { status: "failed", detail: probe.failure(error).message });
     } finally {

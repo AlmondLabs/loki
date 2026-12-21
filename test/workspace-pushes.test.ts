@@ -81,5 +81,7 @@ describe("what the mod's pushes leave in a tab (plan 058)", () => {
     const s = fold([{ type: "models_recent", recent: ["a", "b"] }]);
     expect(applyPush(s, { type: "models_recent", recent: ["a", "b"] }, ctx)).toBe(s);
     expect(applyPush(s, { type: "lists_changed" }, ctx)).toBe(s);
+    expect(STATE_PUSHES.has("models_changed")).toBe(true);
+    expect(fold([{ type: "models_changed" }, { type: "models_changed" }]).modelsVersion).toBe(2);
   });
 });

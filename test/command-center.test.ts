@@ -70,6 +70,25 @@ describe("plain ⌘K's commands and models", () => {
     });
     expect(matchModels(withOpenCode, "opencode").map((r) => r.group.handle)).toEqual(["acp:opencode/default", "opencode/m1", "opencode/m2"]);
   });
+
+  test("matchModels labels ACP rows with their harness name without duplicating it and leaves loki provider lines alone", () => {
+    const mixed = models({
+      entries: [
+        entry("anthropic/claude-sonnet", "Claude Sonnet"),
+        { ...entry("acp:opencode/default", "OpenCode"), description: "runs on OpenCode, signed in as you", is_featured: true },
+        entry("acp:opencode/claude-sonnet", "OpenCode · Claude Sonnet"),
+        { ...entry("acp:claude-code/claude-sonnet", "Claude Code · Claude Sonnet"), description: "fast coding model" },
+      ],
+      current: "anthropic/claude-sonnet",
+    });
+    const sonnet = matchModels(mixed, "sonnet");
+    expect(sonnet.map((r) => [r.group.handle, r.line])).toEqual([
+      ["anthropic/claude-sonnet", "anthropic"],
+      ["acp:opencode/claude-sonnet", "OpenCode"],
+      ["acp:claude-code/claude-sonnet", "Claude Code · fast coding model"],
+    ]);
+    expect(matchModels(mixed, "opencode")[0]?.line).toBe("runs on OpenCode, signed in as you");
+  });
 });
 
 describe("anything opens ⌘K on a scope; the open chat's models reach it", () => {

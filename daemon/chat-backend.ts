@@ -209,6 +209,10 @@ export class DaemonChats implements ChatBackend {
     return this.acp.checkEngine(id);
   }
 
+  onModelsChange(listener: () => void): () => void {
+    return this.deps.acp ? this.deps.acp.onModelsChange(listener) : () => {};
+  }
+
   mcp(): McpView {
     return this.mcpTools.view();
   }

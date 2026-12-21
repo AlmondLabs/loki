@@ -208,6 +208,21 @@ describe("the daemon's command and environment", () => {
       USERPROFILE: "C:\\Users\\x",
       PATH: "C:\\Program Files\\nodejs;C:\\Users\\x\\.loki\\runtime\\git-2.56.1-win-x64\\cmd;C:\\Users\\x\\.loki\\runtime\\git-2.56.1-win-x64\\bin;C:\\Windows\\system32;C:\\Windows",
     });
+    const posixWithBack = daemonEnv({ PATH: "/usr/bin:/opt/homebrew/bin:/bin" }, ["/opt/node/bin"], "darwin", [
+      "/opt/homebrew/bin",
+      "/Users/x/.opencode/bin",
+      "",
+    ]);
+    expect(posixWithBack.PATH).toBe("/opt/node/bin:/usr/bin:/opt/homebrew/bin:/bin:/Users/x/.opencode/bin");
+    const winWithBack = daemonEnv({ Path: "C:\\Windows;C:\\Tools" }, ["C:\\Program Files\\nodejs"], "win32", ["c:\\tools", "C:\\Users\\x\\.opencode\\bin"]);
+    expect(winWithBack.PATH).toBe("C:\\Program Files\\nodejs;C:\\Windows;C:\\Tools;C:\\Users\\x\\.opencode\\bin");
+  });
+
+  test("a start forwards extraPath directories after the inherited PATH", async () => {
+    const h = harness({ extraPath: () => ["/opt/homebrew/bin", "/home/x/.opencode/bin"] });
+    await h.daemon.start();
+    const { request } = must(h.requests[0], "a spawn");
+    expect(request.env.PATH).toBe("/opt/node/bin:/usr/bin:/bin:/opt/homebrew/bin:/home/x/.opencode/bin");
   });
 
   test("a start spawns that command with that environment", async () => {

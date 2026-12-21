@@ -352,12 +352,13 @@ are on is read.
         opens a search over every provider loki knows, the usual ones first. A key is checked with the provider, then
         kept in the keychain; a sign-in opens the browser, and if the browser does not come back you can paste the
         address it ended on.
-     2. **Engines**: what a chat can run on besides loki's own models (see "Chat through Claude Code"): Claude Code and
-        Cursor, built in, and any agent you add by the command that starts it, kept in `~/.loki/state/acp.json`. Each shows
-        whether it is ready, not found (its command is not on loki's PATH), needs signing in (from its last failure),
-        has not been tried yet, starts, or failed; **details** shows the command, **try** starts it now, **edit**
-        changes how it starts, **reset** puts a built-in agent back as loki ships it, and **remove** takes out one you
-        added. "Any agent that speaks ACP", under the list, adds one by the command that starts it.
+     2. **Engines**: what a chat can run on besides loki's own models (see "Chat through Claude Code"): Claude Code,
+        Cursor, Antigravity, Muse Code and OpenCode, built in, and any agent you add by the command that starts it,
+        kept in `~/.loki/state/acp.json`. Each shows whether it is ready, not found (its command is not on loki's PATH),
+        needs signing in (from its last failure), has not been tried yet, starts, or failed; **details** shows the
+        command, **try** starts it now (and caches its models and modes when it supports closing a probe session),
+        **edit** changes how it starts, **reset** puts a built-in agent back as loki ships it, and **remove** takes out
+        one you added. "Any agent that speaks ACP", under the list, adds one by the command that starts it.
      3. **MCP servers**: the servers in `~/.loki/mcp.json`, see "MCP servers".
      4. **Skills**: the global skills in `~/.agents/skills` that every agent reads, each with disable, and a field to
         enable a folder holding a `SKILL.md`; an agent's own skills are on its Agents page.

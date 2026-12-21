@@ -133,7 +133,12 @@ export function Shell() {
     list: modelList,
     load: loadModels,
     forget: forgetModels,
-  } = useModelList({ open: catchUp.status === "open", version: catchUp.server?.version ?? "", listModels: catchUp.listModels, recent: desk.models.recent });
+  } = useModelList({
+    open: catchUp.status === "open",
+    version: `${catchUp.server?.version ?? ""}:${desk.models.version}`,
+    listModels: catchUp.listModels,
+    recent: desk.models.recent,
+  });
   useStorageKey(MODELS_CHANGED_KEY, () => forgetModels());
   const daemon = useDaemonStatus();
   const welcome = welcomeFor(daemon.status, catchUp);

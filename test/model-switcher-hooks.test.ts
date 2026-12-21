@@ -84,6 +84,39 @@ describe("model switcher hooks", () => {
     expect(attempt).toBe(2);
   });
 
+  test("useModelList reloads automatically when version changes or forget is called after initial load", async () => {
+    const first: ModelEntry[] = [{ id: "m1", handle: "acp:opencode/default", label: "OpenCode" }];
+    const second: ModelEntry[] = [...first, { id: "m2", handle: "acp:opencode/anthropic/claude", label: "OpenCode · Claude" }];
+    const third: ModelEntry[] = [...second, { id: "m3", handle: "acp:opencode/openai/gpt", label: "OpenCode · GPT" }];
+    let calls = 0;
+    let version = "1:0";
+    const listModels = () => {
+      calls++;
+      return Promise.resolve(calls === 1 ? first : calls === 2 ? second : third);
+    };
+    const useList = () => useModelList({ open: true, version, listModels });
+
+    renderHook(useList).load();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(renderHook(useList).list).toEqual(first);
+    expect(calls).toBe(1);
+
+    version = "1:1";
+    renderHook(useList);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(renderHook(useList).list).toEqual(second);
+    expect(calls).toBe(2);
+
+    renderHook(useList).forget();
+    renderHook(useList);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(renderHook(useList).list).toEqual(third);
+    expect(calls).toBe(3);
+  });
+
   test("useShareModels unregisters hidden panes when switched to null", () => {
     const pickA = vi.fn();
     const pickB = vi.fn();

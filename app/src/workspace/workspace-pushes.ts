@@ -27,6 +27,7 @@ export interface DeskSocketState {
   learnVersion: number;
   goalsVersion: number;
   usageVersion: number;
+  modelsVersion: number;
   lanStatus: PhoneLanStatus | null;
   devices: PairedDevice[] | null;
   pairCode: PairCode | null;
@@ -57,6 +58,7 @@ export const EMPTY_DESK_SOCKET: DeskSocketState = {
   learnVersion: 0,
   goalsVersion: 0,
   usageVersion: 0,
+  modelsVersion: 0,
   lanStatus: null,
   devices: null,
   pairCode: null,
@@ -82,6 +84,7 @@ export const STATE_PUSHES: ReadonlySet<PushFrame["type"]> = new Set<PushFrame["t
   "app_build",
   "models_recent",
   "models_usual",
+  "models_changed",
   "seen",
   "seen_chat",
   "chat_meta",
@@ -105,6 +108,8 @@ export function applyPush(state: DeskSocketState, msg: PushFrame, ctx: PushConte
       return withParts(state, { goalsVersion: state.goalsVersion + 1 });
     case "usage_changed":
       return withParts(state, { usageVersion: state.usageVersion + 1 });
+    case "models_changed":
+      return withParts(state, { modelsVersion: state.modelsVersion + 1 });
     case "lan_status": {
       const read = lanStatusFromFrame({ ...msg });
       const lanStatus = ctx.phoneDemo ? phoneDemo({ ...read, via: "tailscale" }) : read;

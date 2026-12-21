@@ -74,6 +74,7 @@ export function useWorkspace() {
     learnVersion,
     goalsVersion,
     usageVersion,
+    modelsVersion,
     lanStatus,
     setLanStatus,
     devices,
@@ -369,6 +370,7 @@ export function useWorkspace() {
     models: {
       recent: recentModels,
       usual: usualModels,
+      version: modelsVersion,
       used: (handle: string) => {
         if (recentModels[0] !== handle) send({ type: "models_recent_add", handle });
       },

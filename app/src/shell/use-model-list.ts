@@ -14,7 +14,8 @@ export function useModelList({
   listModels: () => Promise<ModelEntry[]>;
   recent?: readonly string[];
 }) {
-  const harnessKey = `${open}:${version}`;
+  const [refresh, setRefresh] = useState(0);
+  const harnessKey = `${open}:${version}:${refresh}`;
   const [models, setModels] = useState<{ key: string; list: ModelEntry[] } | null>(null);
   const fetched = models?.key === harnessKey ? models.list : null;
   const list = useMemo(() => (fetched ? withRecent(fetched, recent) : null), [fetched, recent]);
@@ -38,6 +39,9 @@ export function useModelList({
         if (loading.current === harnessKey) loading.current = null;
       });
   }, [harnessKey]);
-  const forget = useCallback(() => setModels(null), []);
+  useEffect(() => {
+    if (open && models !== null && models.key !== harnessKey) load();
+  }, [open, harnessKey, models, load]);
+  const forget = useCallback(() => setRefresh((n) => n + 1), []);
   return { list, load, forget };
 }
