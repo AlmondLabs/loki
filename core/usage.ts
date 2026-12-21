@@ -68,6 +68,7 @@ export interface UsageLine {
   cost: number;
   tokens: number;
   share: number;
+  cache_hit_rate: number | null;
 }
 
 export interface UsagePoint {
@@ -79,6 +80,7 @@ export interface UsagePoint {
 export interface UsageSummary {
   cost: UsageCost;
   tokens: UsageTokens;
+  cache_hit_rate: number | null;
   cache_savings: number;
   unpriced_tokens: number;
   series: UsagePoint[];
@@ -105,6 +107,11 @@ export function bucketOf(ms: number, timeZone: string, resolution: "day" | "hour
   return resolution === "day" ? day : `${day}T${parts.hour}`;
 }
 
+export function cacheHitRate(tokens: Pick<UsageTokens, "input" | "cache_read" | "cache_write">): number | null {
+  const prompt = tokens.input + tokens.cache_read + tokens.cache_write;
+  return prompt > 0 ? tokens.cache_read / prompt : null;
+}
+
 const rowTokens = (r: UsageRow) => r.input_tokens + r.cache_read_tokens + r.cache_write_tokens + r.output_tokens;
 
 export function summarize(
@@ -121,11 +128,22 @@ export function summarize(
     const bucket = bucketOf(t, timeZone, resolution);
     if (!series.has(bucket)) series.set(bucket, { bucket, cost: 0, tokens: 0 });
   }
-  const lines = { agent: new Map<string, UsageLine>(), origin: new Map<string, UsageLine>(), model: new Map<string, UsageLine>() };
-  const line = (map: Map<string, UsageLine>, key: string, c: number, n: number) => {
-    const l = map.get(key) ?? { key, cost: 0, tokens: 0, share: 0 };
+  interface LineBucket {
+    key: string;
+    cost: number;
+    tokens: number;
+    input: number;
+    cache_read: number;
+    cache_write: number;
+  }
+  const lines = { agent: new Map<string, LineBucket>(), origin: new Map<string, LineBucket>(), model: new Map<string, LineBucket>() };
+  const line = (map: Map<string, LineBucket>, key: string, c: number, n: number, r: UsageRow) => {
+    const l = map.get(key) ?? { key, cost: 0, tokens: 0, input: 0, cache_read: 0, cache_write: 0 };
     l.cost += c;
     l.tokens += n;
+    l.input += r.input_tokens;
+    l.cache_read += r.cache_read_tokens;
+    l.cache_write += r.cache_write_tokens;
     map.set(key, l);
   };
   for (const r of rows) {
@@ -156,15 +174,18 @@ export function summarize(
       point.cost += c;
       point.tokens += n;
     }
-    line(lines.agent, r.agent_id, c, n);
-    line(lines.origin, r.origin, c, n);
-    line(lines.model, r.model, c, n);
+    line(lines.agent, r.agent_id, c, n, r);
+    line(lines.origin, r.origin, c, n, r);
+    line(lines.model, r.model, c, n, r);
   }
-  const sorted = (map: Map<string, UsageLine>) =>
-    [...map.values()].map((l) => ({ ...l, share: cost.total > 0 ? l.cost / cost.total : 0 })).sort((a, b) => b.cost - a.cost || b.tokens - a.tokens);
+  const sorted = (map: Map<string, LineBucket>): UsageLine[] =>
+    [...map.values()]
+      .map((l) => ({ key: l.key, cost: l.cost, tokens: l.tokens, share: cost.total > 0 ? l.cost / cost.total : 0, cache_hit_rate: cacheHitRate(l) }))
+      .sort((a, b) => b.cost - a.cost || b.tokens - a.tokens);
   return {
     cost,
     tokens,
+    cache_hit_rate: cacheHitRate(tokens),
     cache_savings: cacheSavings,
     unpriced_tokens: unpriced,
     series: [...series.values()],

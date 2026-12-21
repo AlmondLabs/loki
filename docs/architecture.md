@@ -183,7 +183,11 @@ every chat gets, the chats, then the mods.
    monotonically per chat in `PolicyTracker`); `policy_upsert`, `policy_retire`, and `policy_feedback` are deferred tools
    restricted to Reflection and `/doctor`. `memory_read` supports `offset`/`limit` line pagination, and `memory_search`
    ranks keyword and exact phrase matches across `shared/` and the agent's repo. A section read from disk is reused for
-   ten seconds, and a commit to any memory repo clears it at once (`daemon/section-cache.ts`). Each change is a git
+   ten seconds, and a commit to any memory repo clears it at once (`daemon/section-cache.ts`). Within a chat window,
+   `memory`, `goals`, `skills`, `project`, and `policies` stay frozen at their baseline text until `/clear`, compaction,
+   or an engine switch (`daemon/prompt-freeze.ts`); genuine mid-chat changes arrive as compact `<system-reminder>`
+   deltas on the next user turn instead of rewriting system sections (and `<accounts>` omits live connection status so
+   transient disconnects never bust the prompt cache). Each change is a git
    commit, by the agent, by "Reflection", or by "Doctor".
 3. **Models and keys (`daemon/providers.ts`, `daemon/credentials.ts`).** Every provider pi-ai knows. Credentials (API
    keys, or the tokens from a provider's sign-in, such as ChatGPT, OpenRouter or GitHub Copilot) are kept in the OS
@@ -695,7 +699,7 @@ timer written by hand stays a convention, as its shape is also ordinary code:
    thread was (plan 069); `account-ops/` reads a thread from each service once, as loki's messages (`thread.ts`, `gmail.ts`,
    `slack.ts`; Jira's is `jira-view.ts`'s `jiraThreadText`), for hand-offs, cards and scripts alike, `fence.ts` fences
    other people's text for the model, and `script-tools.ts` gives scripts `slack_read`, `jira_read` and `flow_list`
-   and the prompt's list of the owner's accounts (plan 097, which removed `account_list`, `account_read` and
+   and the prompt's list of the owner's accounts without live connection status (plan 097, which removed `account_list`, `account_read` and
    `account_search`); and
    `reply-proposals.ts` holds `reply_propose`, and on the person's Send hands the reply to `outside-threads.ts`, whose outbox holds it 10 seconds and sends it.
 3. `core/`: pure TypeScript both halves import (no I/O, no framework). `chat-scope.ts` (the shared vocabulary),

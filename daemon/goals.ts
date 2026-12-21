@@ -19,6 +19,7 @@ import { piTool, type ChatTool } from "./chat-tools.ts";
 import type { GoalsStore } from "./goals-store.ts";
 import { AgentInfoDoc, ChatDoc } from "./kernel/index.ts";
 import { isReflectionChat } from "./memory.ts";
+import { frozenSectionBody, hasBaselinePrompt, type PromptDeltaTracker } from "./prompt-freeze.ts";
 import { sections } from "./section-cache.ts";
 
 export const GOALS_TOOLS = ["goal_list", "goal_create", "goal_update"] as const;
@@ -302,14 +303,22 @@ export function goalTools(store: GoalsStore): ChatTool[] {
   ];
 }
 
-export function goalsExtension(store: GoalsStore): Extension {
+export function goalsExtension(store: GoalsStore, promptFreeze?: PromptDeltaTracker): Extension {
   return defineExtension({
     name: "loki.goals",
     sections: [
       section("goals", async (input, context) => {
-        const agent = await input.read.snapshot(AgentInfoDoc, context);
+        const [agent, chat] = await Promise.all([input.read.snapshot(AgentInfoDoc, context), input.read.snapshot(ChatDoc, input.conversationId, context)]);
         const agentId = agent?.id ?? "";
-        return sections.get(`goals\u0000${agentId}`, () => goalsSection(store, agentId));
+        const chatId = chat?.id ?? "";
+        const forceRefresh = Boolean(agentId && chatId && promptFreeze?.consumeRefresh(agentId, chatId, "goals"));
+        if (!forceRefresh && hasBaselinePrompt(input.shown)) {
+          if (agentId && chatId && promptFreeze && !promptFreeze.hasGoals(agentId, chatId)) promptFreeze.recordGoals(agentId, chatId);
+          return frozenSectionBody("goals", input.shown);
+        }
+        const rendered = sections.get(`goals\u0000${agentId}`, () => goalsSection(store, agentId));
+        if (agentId && chatId) promptFreeze?.recordGoals(agentId, chatId);
+        return rendered;
       }),
     ],
     tools: goalTools(store).map(piTool),

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { UsageLine, UsageOrigin } from "../../../core/usage.ts";
 import { UsageBars } from "../shared/usage-bars";
 import { useUsage, type UsageApi } from "../shared/use-usage";
-import { PERIOD_LABELS, PERIODS, modelName, money, originName, shareText, tokenCount } from "../shared/usage-words";
+import { PERIOD_LABELS, PERIODS, hitRateText, modelName, money, originName, shareText, tokenCount } from "../shared/usage-words";
 import { sentence } from "../components";
 import { FactRow, MenuRow, RowGroup } from "./rows";
 import { BackButton, PHONE_GROUP_NOTE, PHONE_TYPE, PageShell, safeX } from "./ui";
@@ -31,6 +31,7 @@ export function UsageScreen({ usage, banner, backLabel = "more", onBack }: { usa
             <RowGroup title="Estimated">
               <FactRow label="Cost" value={money(summary.cost.total)} />
               <FactRow label="Tokens" value={tokenCount(summary.tokens.total)} />
+              <FactRow label="Cache hit rate" value={hitRateText(summary.cache_hit_rate)} />
               <FactRow label="Cache saved" value={money(summary.cache_savings)} />
               {summary.unpriced_tokens > 0 && <FactRow label="No price" value={`${tokenCount(summary.unpriced_tokens)} tokens`} />}
             </RowGroup>
@@ -56,6 +57,11 @@ export function UsageScreen({ usage, banner, backLabel = "more", onBack }: { usa
   );
 }
 
+function lineAside(l: UsageLine, known: boolean): string {
+  const base = known ? `${money(l.cost)} · ${shareText(l.share)}` : `No price · ${tokenCount(l.tokens)}`;
+  return l.cache_hit_rate === null ? base : `${base} · ${hitRateText(l.cache_hit_rate)} hit`;
+}
+
 function Lines({
   title,
   lines,
@@ -74,13 +80,7 @@ function Lines({
   return (
     <RowGroup title={title}>
       {lines.map((l) => (
-        <MenuRow
-          key={l.key}
-          icon="filter"
-          label={name(l.key)}
-          aside={known(l) ? `${money(l.cost)} · ${shareText(l.share)}` : `No price · ${tokenCount(l.tokens)}`}
-          onClick={() => onPick(l.key)}
-        />
+        <MenuRow key={l.key} icon="filter" label={name(l.key)} aside={lineAside(l, known(l))} onClick={() => onPick(l.key)} />
       ))}
     </RowGroup>
   );

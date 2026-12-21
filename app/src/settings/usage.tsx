@@ -1,6 +1,6 @@
 import type { UsageLine, UsageOrigin, UsageSummary } from "../../../core/usage.ts";
 import { Chip, Row } from "../components";
-import { PERIOD_LABELS, PERIODS, modelName, money, originName, shareText, tokenCount, type UsagePeriod } from "../shared/usage-words";
+import { PERIOD_LABELS, PERIODS, hitRateText, modelName, money, originName, shareText, tokenCount, type UsagePeriod } from "../shared/usage-words";
 import { UsageBars } from "../shared/usage-bars";
 import { useUsage, type UsageApi } from "../shared/use-usage";
 import { Block, Fact, PopUp, Setting } from "./layout";
@@ -91,6 +91,7 @@ function TokensSection({ summary }: { summary: UsageSummary }) {
         value={<Amount tokens={tokens.output} cost={cost.output} note={tokens.reasoning > 0 ? `${tokenCount(tokens.reasoning)} of it reasoning` : null} />}
       />
       {cost.other > 0 && <Fact label="Not split" value={money(cost.other)} />}
+      <Fact label="Cache hit rate" value={summary.cache_hit_rate === null ? "—" : `${hitRateText(summary.cache_hit_rate)} of prompt input read from cache`} />
       <Fact label="Cache saved" value={`${money(summary.cache_savings)} against paying for the cache reads as fresh input`} />
     </Block>
   );
@@ -126,7 +127,7 @@ function Breakdown({
       {lines.map((l) => (
         <Row key={l.key} dense onClick={() => onPick(l.key)} title={`Show only ${name(l.key)}`}>
           <span
-            className="grid grid-cols-[minmax(0,1fr)_80px_72px_64px] items-center gap-3"
+            className="grid grid-cols-[minmax(0,1fr)_80px_64px_72px_56px] items-center gap-3"
             style={{
               width: "100%",
               fontSize: "var(--text-sm)",
@@ -145,6 +146,9 @@ function Breakdown({
                   background: "var(--loki-accent)",
                 }}
               />
+            </span>
+            <span className="loki-meta whitespace-nowrap text-right" title="Share of prompt input read from cache">
+              {l.cache_hit_rate === null ? "—" : `${hitRateText(l.cache_hit_rate)} hit`}
             </span>
             <span style={{ textAlign: "right" }}>{known(l) ? money(l.cost) : "No price"}</span>
             <span className="loki-meta" style={{ textAlign: "right" }}>

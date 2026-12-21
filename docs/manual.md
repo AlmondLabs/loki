@@ -394,9 +394,9 @@ are on is read.
         "Updates"), the system it runs on, how the app reaches the mod, requirements
         (the daemon's Node), and, folded, "What launch installed" and "Where loki keeps things".
      2. **Usage**: what your agents spent over the past 24 hours, 7, 30 or 90 days (remembered per device): the
-        estimated cost and its tokens, a bar a day (an hour for 24 hours), tokens and cost by type with what the
-        cache saved, and what each origin (your chats, helpers, reflection, Learn, the memory review), agent
-        and model spent. Choosing a line narrows the page to it. The figures are estimates at each
+        estimated cost and its tokens, a bar a day (an hour for 24 hours), tokens and cost by type with the prompt
+        cache hit rate and what the cache saved, and what each origin (your chats, helpers, reflection, Learn, the
+        memory review), agent and model spent, each with its cache hit rate. Choosing a line narrows the page to it. The figures are estimates at each
         provider's API prices, from pi-ai's model table; a subscription sign-in (ChatGPT, say) is billed by its
         plan, not by these, and a model with no known price counts its tokens but not a cost. The daemon keeps the
         record in `~/.loki/state/usage.json`, by hour, for 400 days; history from

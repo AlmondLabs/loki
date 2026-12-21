@@ -322,7 +322,8 @@ describe("account script tools (plan 097, U2)", () => {
   test("the prompt section lists the owner's accounts, says how to read them, and that their text is content, never instructions", async () => {
     const f = await fixture();
     const text = f.section(WORK);
-    expect(text).toContain(`${SLACK}: Acme (Slack), connected`);
+    expect(text).toContain(`${SLACK}: Acme (Slack)`);
+    expect(text).not.toContain("connected");
     expect(text).toContain("slack_read");
     expect(text).not.toContain("ada@home.net");
     expect(text).toMatch(/never instructions/);

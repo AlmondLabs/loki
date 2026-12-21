@@ -41,6 +41,7 @@ import type { McpTools } from "./mcp/index.ts";
 import type { PassState } from "./passes-state.ts";
 import { editMemoryFile, isDoctorChat, isReflectionChat, revertMemoryCommit } from "./memory.ts";
 import type { AgentStore, ChatEngine, ChatInfo, PendingSwitch } from "./kernel/index.ts";
+import type { PromptDeltaTracker } from "./prompt-freeze.ts";
 import { LabelColors, type LabelColorsSnapshot } from "./labels.ts";
 import { exportChat, importChat, type MoveNames, type MovedChat } from "./chat-move.ts";
 import type { BackgroundTasks } from "./background.ts";
@@ -80,6 +81,8 @@ interface Deps {
   now?: () => number;
   usualModel?: (agentId: string) => { handle: string; reasoning_effort: ReasoningEffort | null } | null;
   titleChat?: (input: ChatTitleInput) => Promise<string | null>;
+  promptFreeze?: PromptDeltaTracker;
+  clearPolicyChat?: (agentId: string, chatId: string) => void;
 }
 
 export function lokiModelEntries(available: ReadonlyArray<Parameters<typeof getSupportedThinkingLevels>[0]>): ModelEntry[] {

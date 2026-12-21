@@ -2,8 +2,9 @@ import { defineExtension, section, type Extension } from "@earendil-works/pi-dur
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { briefDescription, globalSkillsDir, listGlobalSkills, skillDescription } from "../mod/skills.ts";
-import { AgentInfoDoc } from "./kernel/index.ts";
+import { AgentInfoDoc, ChatDoc } from "./kernel/index.ts";
 import { memoryRoot } from "./memory.ts";
+import { frozenSectionBody, hasBaselinePrompt, type PromptDeltaTracker } from "./prompt-freeze.ts";
 import { sections } from "./section-cache.ts";
 
 interface Skill {
@@ -32,7 +33,7 @@ export function skillsOf(backendDir: string, agentId: string | undefined, global
   return [...out.values()];
 }
 
-const PROJECT_FILES = ["AGENTS.md", "CLAUDE.md"];
+export const PROJECT_FILES = ["AGENTS.md", "CLAUDE.md"];
 const PROJECT_LIMIT = 32 * 1024;
 
 function skillsText(skills: readonly Skill[], ownDir: string, globalDir: string): string | undefined {
@@ -51,22 +52,41 @@ function skillsText(skills: readonly Skill[], ownDir: string, globalDir: string)
     .join("\n");
 }
 
-export function skillsExtension(backendDir: string, globalDir?: string): Extension {
+export function skillsExtension(backendDir: string, globalDir?: string, promptFreeze?: PromptDeltaTracker): Extension {
   return defineExtension({
     name: "loki.skills",
     sections: [
       section("skills", async (input, context) => {
-        const agent = await input.read.snapshot(AgentInfoDoc, context);
+        const [agent, chat] = await Promise.all([input.read.snapshot(AgentInfoDoc, context), input.read.snapshot(ChatDoc, input.conversationId, context)]);
         const id = agent?.id ?? "";
+        const chatId = chat?.id ?? "";
+        const forceRefresh = Boolean(id && chatId && promptFreeze?.consumeRefresh(id, chatId, "skills"));
+        if (!forceRefresh && hasBaselinePrompt(input.shown)) {
+          if (id && chatId && promptFreeze && !promptFreeze.hasSkills(id, chatId)) promptFreeze.recordSkills(id, chatId);
+          return frozenSectionBody("skills", input.shown);
+        }
         const root = memoryRoot(backendDir, id);
-        return sections.get(`skills\u0000${root}\u0000${backendDir}\u0000${globalDir ?? ""}`, () =>
+        const rendered = sections.get(`skills\u0000${root}\u0000${backendDir}\u0000${globalDir ?? ""}`, () =>
           skillsText(skillsOf(backendDir, agent?.id, globalDir), join(root, "skills"), globalDir ?? globalSkillsDir()),
         );
+        if (id && chatId) promptFreeze?.recordSkills(id, chatId);
+        return rendered;
       }),
-      section("project", (input) => {
+      section("project", async (input, context) => {
+        const [agent, chat] = await Promise.all([input.read.snapshot(AgentInfoDoc, context), input.read.snapshot(ChatDoc, input.conversationId, context)]);
+        const id = agent?.id ?? "";
+        const chatId = chat?.id ?? "";
         const cwd = input.agent.cwd;
-        if (!cwd) return undefined;
-        return sections.get(`project\u0000${cwd}`, () => {
+        const forceRefresh = Boolean(id && chatId && promptFreeze?.consumeRefresh(id, chatId, "project"));
+        if (!forceRefresh && hasBaselinePrompt(input.shown)) {
+          if (id && chatId && promptFreeze && !promptFreeze.hasProject(id, chatId)) promptFreeze.recordProject(id, chatId, cwd);
+          return frozenSectionBody("project", input.shown);
+        }
+        if (!cwd) {
+          if (id && chatId) promptFreeze?.recordProject(id, chatId, cwd);
+          return undefined;
+        }
+        const rendered = sections.get(`project\u0000${cwd}`, () => {
           for (const name of PROJECT_FILES) {
             const file = join(cwd, name);
             if (existsSync(file))
@@ -74,6 +94,8 @@ export function skillsExtension(backendDir: string, globalDir?: string): Extensi
           }
           return undefined;
         });
+        if (id && chatId) promptFreeze?.recordProject(id, chatId, cwd);
+        return rendered;
       }),
     ],
   });

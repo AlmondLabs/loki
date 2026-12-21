@@ -18,6 +18,10 @@ export function shareText(share: number): string {
   return `${Math.round(share * 100)}%`;
 }
 
+export function hitRateText(rate: number | null): string {
+  return rate === null ? "—" : shareText(rate);
+}
+
 const ORIGINS: Partial<Record<string, string>> & Record<UsageOrigin, string> = {
   chats: "Your chats",
   helpers: "Helpers",

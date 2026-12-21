@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { CHANGES_TOOL } from "./changes.ts";
 import { AgentInfoDoc } from "./kernel/index.ts";
 import { memoryRoot, memorySection, sharedMemoryRoot } from "./memory.ts";
+import { frozenSectionBody, hasBaselinePrompt } from "./prompt-freeze.ts";
 import { commandWords, isReadOnlyCommand } from "./read-only-command.ts";
 import { sections } from "./section-cache.ts";
 import { resultsDirOf } from "./tool-results.ts";
@@ -47,6 +48,7 @@ export function readOnlyExtension(backendDir: string): Extension {
   const memory = wrapSection("memory", (s) => ({
     ...s,
     render: async (input, context) => {
+      if (hasBaselinePrompt(input.shown)) return frozenSectionBody("memory", input.shown);
       const agent = await input.read.snapshot(AgentInfoDoc, context);
       if (!agent?.id) return undefined;
       const root = memoryRoot(backendDir, agent.id);
