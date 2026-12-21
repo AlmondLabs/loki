@@ -331,7 +331,7 @@ export function ModelChoices({
     content = (
       <>
         {tabs.length > 1 && (
-          <div role="tablist" aria-label="Harness" className="flex gap-3 border-b border-loki-border px-1">
+          <div role="tablist" aria-label="Harness" className="flex flex-wrap gap-x-2 gap-y-0.5 border-b border-loki-border px-1">
             {tabs.map((t) => {
               const on = t.id === shown.id;
               return (
@@ -344,7 +344,7 @@ export function ModelChoices({
                   tabIndex={on ? 0 : -1}
                   data-harness={t.id ?? "loki"}
                   {...(on ? { "data-model-item": "" } : {})}
-                  className={`min-w-0 flex-1 cursor-pointer truncate border-0 border-b-2 bg-transparent px-2 py-1 font-sans text-xs transition-colors in-[.loki-phone]:min-h-11 ${
+                  className={`shrink-0 cursor-pointer whitespace-nowrap border-0 border-b-2 bg-transparent px-2 py-1 font-sans text-xs transition-colors in-[.loki-phone]:min-h-11 ${
                     on
                       ? "border-loki-fg font-semibold text-loki-fg"
                       : t.locked

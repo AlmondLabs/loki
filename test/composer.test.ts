@@ -314,6 +314,33 @@ describe("select model", () => {
     expect(filtered).not.toContain(">anthropic<");
   });
 
+  test("six harnesses render in a wrapping tablist with non-truncating tab labels", () => {
+    const six: ModelEntry[] = [
+      { id: "anthropic/claude-sonnet-5", handle: "anthropic/claude-sonnet-5", label: "Sonnet 5", is_featured: true },
+      { id: "acp:claude-code/default", handle: "acp:claude-code/default", label: "Claude Code", is_featured: true },
+      { id: "acp:cursor/default", handle: "acp:cursor/default", label: "Cursor", is_featured: true },
+      { id: "acp:agy/default", handle: "acp:agy/default", label: "Antigravity", is_featured: true },
+      { id: "acp:muse/default", handle: "acp:muse/default", label: "Muse Code", is_featured: true },
+      { id: "acp:opencode/default", handle: "acp:opencode/default", label: "OpenCode", is_featured: true },
+    ];
+    const html = renderToStaticMarkup(ModelChoices({ ...props, entries: six, view: "models" }));
+    expect(tabsOf(html).map((t) => [t[0], t[1]])).toEqual([
+      ["loki", "loki"],
+      ["claude-code", "Claude Code"],
+      ["cursor", "Cursor"],
+      ["agy", "Antigravity"],
+      ["muse", "Muse Code"],
+      ["opencode", "OpenCode"],
+    ]);
+    expect(html).toMatch(/role="tablist"[^>]*class="[^"]*flex-wrap[^"]*"/);
+    const tabButtons = [...html.matchAll(/<button[^>]*role="tab"[^>]*>/g)].map((m) => m[0]);
+    expect(tabButtons).toHaveLength(6);
+    for (const btn of tabButtons) {
+      expect(btn).toContain("whitespace-nowrap");
+      expect(btn).not.toContain("truncate");
+    }
+  });
+
   test("choosing a tab shows it without moving the chat; picking one of its models moves it, at the effort chosen", () => {
     const harnesses: Array<string | null> = [];
     const picked: unknown[] = [];

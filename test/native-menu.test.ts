@@ -226,6 +226,32 @@ describe("Switch model, ⌘K's way", () => {
     expect(stepEffort(["low", "medium", "high"], null, -1)).toBe("low");
     expect([effortTitle("none"), effortTitle("xhigh")]).toEqual(["No Reasoning", "X-High"]);
   });
+
+  test("unfiltered ACP harnesses compact to 5 rows keeping default, recent, and current models", () => {
+    const bigAcp: ModelEntry[] = [
+      entry("acp:big/default", "Big ACP", { is_default: true, is_featured: true }),
+      ...Array.from({ length: 7 }, (_, i) => entry(`acp:big/model-${i}`, `Big ACP · Model ${i}`, i === 5 ? { recent: 0 } : {})),
+      entry("acp:opencode/default", "OpenCode", { is_default: true, is_featured: true }),
+    ];
+    const groups = switcherGroups(bigAcp, "acp:big/model-6", false, "");
+    expect(groups.map((g) => g.title)).toEqual(["Big ACP", "OpenCode"]);
+    expect(groups[0].rows.map((r) => r.name)).toEqual(["Default", "Model 5", "Model 0", "Model 1", "Model 6"]);
+    expect(groups[0].hidden).toBe(3);
+  });
+
+  test("searching a harness name ranks that harness ahead of provider models on another harness", () => {
+    const mixed: ModelEntry[] = [
+      entry("anthropic/claude-sonnet", "Claude Sonnet", { is_featured: true }),
+      entry("opencode/deepseek-v4", "DeepSeek V4"),
+      entry("opencode/kimi-k2", "Kimi K2"),
+      entry("acp:claude-code/default", "Claude Code", { is_default: true, is_featured: true }),
+      entry("acp:opencode/default", "OpenCode", { is_default: true, is_featured: true }),
+    ];
+    expect(switcherGroups(mixed, "anthropic/claude-sonnet", false, "opencode").map((g) => g.title)).toEqual(["OpenCode", "loki"]);
+    expect(switcherGroups(mixed, "anthropic/claude-sonnet", false, "open").map((g) => g.title)).toEqual(["OpenCode", "loki"]);
+    expect(switcherGroups(mixed, "anthropic/claude-sonnet", false, "claude").map((g) => g.title)).toEqual(["loki", "Claude Code"]);
+    expect(switcherGroups(mixed, "anthropic/claude-sonnet", false, "claude code").map((g) => g.title)).toEqual(["Claude Code"]);
+  });
 });
 
 describe("the mode menu", () => {
