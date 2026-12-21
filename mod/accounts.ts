@@ -337,10 +337,20 @@ export class PeerAccounts {
   }
 }
 
-export function ownedAccount(accounts: Pick<Accounts, "ownedBy">, agentId: string, name: string): AccountRecord | null {
+export function ownedAccount(
+  accounts: Pick<Accounts, "ownedBy">,
+  agentId: string,
+  name: string,
+  provider: AccountProvider | null = null,
+): AccountRecord | null {
   const wanted = name.trim().toLowerCase();
   if (!wanted) return null;
-  return accounts.ownedBy(agentId).find((a) => [a.account_id, a.address, accountLabel(a)].some((n) => n.toLowerCase() === wanted)) ?? null;
+  return (
+    accounts
+      .ownedBy(agentId)
+      .filter((a) => provider === null || a.provider === provider)
+      .find((a) => [a.account_id, a.address, accountLabel(a)].some((n) => n.toLowerCase() === wanted)) ?? null
+  );
 }
 
 export function perAccount<T>(

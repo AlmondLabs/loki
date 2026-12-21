@@ -10,7 +10,7 @@
 
 import type { AccountStatus } from "../core/frame-types.ts";
 import { messageOf } from "../core/errors.ts";
-import { fetchHttpsWithRedirects, OUTSIDE_FILE_MAX_BYTES } from "./http-download.ts";
+import { fetchHttpsWithRedirects, OUTSIDE_FILE_MAX_BYTES, parseRetryAfterMs, readLimitedBytes } from "./http-download.ts";
 import { list, num, rec, str, strOrNull } from "./json-file.ts";
 import { log } from "./log.ts";
 import type { SlackSession } from "./slack-session.ts";
@@ -284,6 +284,7 @@ export class SlackClient {
    * on its own, so a busy Activity feed does not keep a thread from being read.
    */
   private readonly holdUntil = new Map<SlackMethod, number>();
+  private emojiCache: Promise<Record<string, string>> | null = null;
 
   constructor(opts: SlackClientOptions) {
     this.opts = opts;
@@ -386,11 +387,21 @@ export class SlackClient {
     };
   }
 
-  async emojiList(): Promise<Record<string, string>> {
-    const emoji = rec((await this.call("emoji.list", {})).emoji);
-    const out: Record<string, string> = {};
-    for (const [name, value] of Object.entries(emoji)) if (typeof value === "string") out[name] = value;
-    return out;
+  emojiList(): Promise<Record<string, string>> {
+    if (this.emojiCache) return this.emojiCache;
+    const loading = this.call("emoji.list", {})
+      .then((r) => {
+        const emoji = rec(r.emoji);
+        const out: Record<string, string> = {};
+        for (const [name, value] of Object.entries(emoji)) if (typeof value === "string") out[name] = value;
+        return out;
+      })
+      .catch((err: unknown) => {
+        this.emojiCache = null;
+        throw err;
+      });
+    this.emojiCache = loading;
+    return loading;
   }
 
   async frequentEmoji(): Promise<string[]> {
@@ -504,8 +515,11 @@ export class SlackClient {
     const res = await (this.opts.fetch ?? fetch)(url, { headers: filesHeaders(session), signal: AbortSignal.timeout(TIMEOUT_MS) });
     const type = (res.headers.get("content-type") ?? "").split(";")[0].trim();
     if (!res.ok || !type.startsWith("image/")) return null;
-    const data = Buffer.from(await res.arrayBuffer());
-    return data.length <= PREVIEW_MAX_BYTES ? { data, type } : null;
+    try {
+      return { data: await readLimitedBytes(res, PREVIEW_MAX_BYTES, "Slack preview"), type };
+    } catch {
+      return null;
+    }
   }
 
   async downloadFile(fileId: string, maxBytes = OUTSIDE_FILE_MAX_BYTES): Promise<{ data: Buffer; name: string; mimeType: string; size: number }> {
@@ -657,8 +671,7 @@ export class SlackClient {
   }
 
   private rateLimited(method: SlackMethod, retryAfter: string | null): never {
-    const seconds = Number(retryAfter);
-    const wait = retryAfter !== null && Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : DEFAULT_RETRY_MS;
+    const wait = parseRetryAfterMs(retryAfter, DEFAULT_RETRY_MS);
     this.holdUntil.set(method, this.now() + wait);
     log.warning("slack:rate-limited", { method, wait_ms: wait });
     throw new SlackError(`Slack asked loki to wait ${Math.ceil(wait / 1000)} s`, "ratelimited", wait);

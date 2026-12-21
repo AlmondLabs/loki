@@ -579,3 +579,24 @@ describe("only the person's own reply posts on Slack (plan 068)", () => {
     expect(paths.filter((p) => SEND.test(p) && !ALLOWED.includes(p))).toEqual([]);
   });
 });
+
+describe("emojiList caching", () => {
+  test("caches successful emoji.list responses and retries after a failure", async () => {
+    let calls = 0;
+    let fail = true;
+    const { c } = client((method) => {
+      if (method === "emoji.list") {
+        calls++;
+        return fail ? { body: { ok: false, error: "internal_error" } } : { body: { ok: true, emoji: { ship: "https://emoji.test/ship.png" } } };
+      }
+      return { body: { ok: true } };
+    });
+    await expect(c.emojiList()).rejects.toThrow("internal_error");
+    fail = false;
+    const [first, second] = await Promise.all([c.emojiList(), c.emojiList()]);
+    expect(first).toEqual({ ship: "https://emoji.test/ship.png" });
+    expect(second).toBe(first);
+    expect(await c.emojiList()).toEqual({ ship: "https://emoji.test/ship.png" });
+    expect(calls).toBe(2);
+  });
+});

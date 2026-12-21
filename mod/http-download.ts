@@ -3,6 +3,11 @@ import { messageOf } from "../core/errors.ts";
 export const OUTSIDE_FILE_MAX_BYTES = 25 * 1024 * 1024;
 const MAX_REDIRECTS = 3;
 
+export function parseRetryAfterMs(header: string | null, fallbackMs = 60_000): number {
+  const seconds = Number(header);
+  return header !== null && Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : fallbackMs;
+}
+
 export async function readLimitedBytes(res: Response, maxBytes: number, label: string): Promise<Buffer> {
   const lenHeader = res.headers.get("content-length");
   if (lenHeader) {

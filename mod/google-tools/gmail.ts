@@ -1,7 +1,8 @@
 import { basename } from "node:path";
 import { htmlToText } from "../../core/mail-text.ts";
-import { mailHeader, mailParts } from "../account-ops/gmail.ts";
-import type { GmailMessage, GmailMessagePart } from "../gmail.ts";
+import { mailAttachments, mailHeader, mailParts, readGmailAttachment } from "../account-ops/gmail.ts";
+import type { GmailMessage } from "../gmail.ts";
+import { replySubject } from "../reply-addressing.ts";
 import { uploadToDrive } from "./drive.ts";
 import {
   accountFor,
@@ -23,10 +24,6 @@ import {
 const API = "https://gmail.googleapis.com/gmail/v1/users/me";
 const THREAD_READS_AT_ONCE = 10;
 
-function partsOf(part: GmailMessagePart | null): GmailMessagePart[] {
-  return part ? [part, ...part.parts.flatMap(partsOf)] : [];
-}
-
 function messageOf(m: GmailMessage): Record<string, unknown> {
   return {
     id: m.id,
@@ -38,9 +35,7 @@ function messageOf(m: GmailMessage): Record<string, unknown> {
     date: mailHeader(m, "Date"),
     labels: m.labelIds,
     text: mailParts(m).text,
-    attachments: partsOf(m.payload)
-      .filter((p) => p.filename && p.body.attachmentId)
-      .map((p) => ({ id: p.body.attachmentId, part: p.partId, filename: p.filename, mime_type: p.mimeType, size: p.body.size })),
+    attachments: mailAttachments(m).map((a) => ({ id: a.attachmentId, part: a.partId, filename: a.filename, mime_type: a.mimeType, size: a.size })),
   };
 }
 
@@ -155,9 +150,7 @@ const draft: GoogleToolDef = {
     const replyTo = optText(call.args, "reply_to");
     const last = replyTo ? (await client.getThread(replyTo, "metadata")).messages.at(-1) : undefined;
     if (replyTo && !last) throw new Error(`there is no thread ${replyTo} in ${call.account.address}`);
-    const subject =
-      optText(call.args, "subject") ??
-      (last ? (/^re:/i.test(mailHeader(last, "Subject")) ? mailHeader(last, "Subject") : `Re: ${mailHeader(last, "Subject")}`) : "");
+    const subject = optText(call.args, "subject") ?? (last ? replySubject(mailHeader(last, "Subject")) : "");
     const files = await Promise.all(
       textList(call.args, "attachments").map(async (path) => {
         const { full, data } = await readInChat(call.ctx, path);
@@ -203,17 +196,12 @@ const attachment: GoogleToolDef = {
     const folder = optText(call.args, "drive_folder");
     if (!path && !folder && !call.ctx.cwd && !call.deps.attachmentsDir) throw new Error("say where it goes: `path` or `drive_folder`");
     const client = call.deps.gmail(call.account.account_id);
-    // Outside (Gmail): an attachment gets a new id each time the message is read, so the part is found by its place in
-    // the tree (`part`, from google_gmail_read), then by that id, then as the message's only attachment.
-    const message = await client.getMessage(messageId);
-    const files = partsOf(message.payload).filter((p) => p.filename && p.body.attachmentId);
-    const partId = optText(call.args, "part");
-    const part =
-      files.find((p) => partId !== undefined && p.partId === partId) ??
-      files.find((p) => p.body.attachmentId === attachmentId) ??
-      (files.length === 1 ? files[0] : undefined);
-    const name = optText(call.args, "name") ?? (part?.filename || (path ? basename(path) : "attachment"));
-    const data = new Uint8Array(await client.attachment(messageId, attachmentId));
+    // Outside (Gmail): an attachment gets a new id each time the message is read, so readGmailAttachment matches by `part`
+    // and retries with a fresh message read on 400/404.
+    const explicitName = optText(call.args, "name");
+    const got = await readGmailAttachment(client, messageId, attachmentId, optText(call.args, "part"), path ? basename(path) : null);
+    const name = explicitName ?? got.name;
+    const data = new Uint8Array(got.data);
     const out: Record<string, unknown> = { name, size: data.byteLength, md5: md5(data) };
     if (path || !folder) out.path = await writeAttachmentFile(call.ctx, data, name, { path, attachmentsDir: call.deps.attachmentsDir });
     if (folder) {
@@ -221,7 +209,7 @@ const attachment: GoogleToolDef = {
       out.drive_file = await uploadToDrive(call.auth, {
         data,
         name,
-        mimeType: part?.mimeType || "application/octet-stream",
+        mimeType: got.mimeType,
         ...(folder === "root" ? {} : { folder }),
       });
     }

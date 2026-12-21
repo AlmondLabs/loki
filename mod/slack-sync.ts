@@ -4,6 +4,7 @@ import type { AccountThreads, ObservedMessage, OutsideSource, ThreadRecord } fro
 import { batchAccount, pastRoom, runPool, SYNC_CONCURRENCY, type AccountSync } from "./account-watcher.ts";
 import type { AccountRecord, Accounts } from "./accounts.ts";
 import { log } from "./log.ts";
+import { slackPlace, slackTsIso as tsIso } from "./reply-addressing.ts";
 import { filePlain, slackFiles } from "./slack-markup.ts";
 import { slackReach } from "../core/outside-reach.ts";
 import {
@@ -78,17 +79,11 @@ interface Seen {
 const NEW_MESSAGE = "a new message came in on Slack, so the card stays to show it";
 
 function whereOf(threadId: string): Where {
-  const colon = threadId.indexOf(":");
-  return colon < 0 ? { channel: threadId, root: null } : { channel: threadId.slice(0, colon), root: threadId.slice(colon + 1) };
+  const { channel, ts } = slackPlace(threadId);
+  return { channel, root: ts };
 }
 
 const makesCards = (i: SlackActivityItem): boolean => (SLACK_ACTIVITY_TYPES as readonly string[]).includes(i.type);
-
-function tsIso(ts: string): string | null {
-  const [s = "", f = "0"] = ts.split(".");
-  const ms = Number(s) * 1000 + Math.floor(Number(f.padEnd(6, "0").slice(0, 6)) / 1000);
-  return s && Number.isFinite(ms) ? new Date(ms).toISOString() : null;
-}
 
 const firstLine = (text: string): string =>
   text

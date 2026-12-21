@@ -20,7 +20,7 @@ function partOf(part: GmailMessagePart | null, mimeType: string): GmailMessagePa
   return null;
 }
 
-export const mailHeader = (m: GmailMessage, name: string): string => m.payload?.headers.find((h) => h.name.toLowerCase() === name.toLowerCase())?.value ?? "";
+export const mailHeader = headerOf;
 
 export interface MailPictures {
   keep: (key: string, read: () => Promise<{ data: Buffer; type: string }>) => Promise<string | null>;

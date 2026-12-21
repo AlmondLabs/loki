@@ -5,6 +5,8 @@ import { join, relative, resolve, sep } from "node:path";
 import { backendName } from "../core/chat-scope.ts";
 import type { LocalAgent, MemoryCommit, MemoryFile, MemorySkill } from "../core/frame-types.ts";
 import { isAgentId } from "../core/frames.ts";
+import { MEMORY_GIT_FLAGS, memoryRootOf } from "../daemon/memory-git.ts";
+import { skillDescription } from "./skills.ts";
 
 export const backendDir = (): string => process.env.LOKI_BACKEND_DIR ?? join(lokiDir(), "backend");
 
@@ -32,7 +34,7 @@ export function readLocalAgent(agentId: string, dir = backendDir()): LocalAgent 
 
 export function memoryRoot(agentId: string, dir = backendDir()): string {
   if (!isAgentId(agentId)) throw new Error("invalid agent id");
-  return join(dir, "memfs", agentId, "memory");
+  return memoryRootOf(dir, agentId);
 }
 
 export function profilePath(agentId: string, dir = backendDir()): string | null {
@@ -70,9 +72,7 @@ export function memorySkills(agentId: string, dir = backendDir()): MemorySkill[]
       let description: string | null = null;
       try {
         const text = readFileSync(join(memoryRoot(agentId, dir), f.path), "utf8");
-        const fm = /^---\n([\s\S]*?)\n---/.exec(text);
-        const d = fm?.[1].match(/^description:\s*(.+)$/m)?.[1]?.trim();
-        description = d ? d.replace(/^["']|["']$/g, "") : (/^#+\s*(.+)$/m.exec(text.replace(/^---[\s\S]*?---/, ""))?.[1]?.trim() ?? null);
+        description = skillDescription(text);
       } catch {}
       return { name, path: f.path, description };
     });
@@ -107,8 +107,11 @@ function containedFile(rootPath: string, path: string): { path: string; bytes: n
 
 function git(args: string[], cwd: string): Promise<string> {
   return new Promise((res, rej) => {
-    execFile("git", args, { cwd, timeout: 10_000, maxBuffer: 8 * 1024 * 1024 }, (err, stdout, stderr) =>
-      err ? rej(new Error((stderr || err.message).trim())) : res(stdout),
+    execFile(
+      "git",
+      [...MEMORY_GIT_FLAGS, ...args],
+      { cwd, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, windowsHide: true, timeout: 10_000, maxBuffer: 8 * 1024 * 1024 },
+      (err, stdout, stderr) => (err ? rej(new Error((stderr || err.message).trim())) : res(stdout)),
     );
   });
 }
