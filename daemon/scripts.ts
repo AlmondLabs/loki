@@ -48,9 +48,9 @@ export const SCRIPT_NAMESPACES: readonly ScriptNamespace[] = [
   { name: "goals", prefix: "goal_", description: "List, create and update the person's short, medium and long term goals." },
   { name: "suggestions", prefix: "suggestion_", description: "Suggest follow-up work for another chat." },
   { name: "subagents", prefix: "subagent_", description: "Check status, wait on, or stop background subagents." },
-  { name: "history", prefix: "history_", description: "Search and read this chat's whole history, compacted turns included." },
+  { name: "history", prefix: "history_", description: "Search and read this chat's or agent's history (archived, compacted, images, files)." },
   { name: "schedule", prefix: "schedule_", description: "List, create and cancel this chat's scheduled prompts." },
-  { name: "chat", prefix: "chat_", description: "List the person's agents and open chats." },
+  { name: "chat", prefix: "chat_", description: "List agents and chats (open or archived)." },
 ];
 
 export const SCRIPT_DESCRIPTION = [

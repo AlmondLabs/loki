@@ -36,6 +36,8 @@ export function registerTools(api: ModApi, deps: ToolDeps): Array<() => void> {
 
 type OpenChat = ChatSummary & { conversation_id: string; agent_id: string };
 const openChats = (rows: ChatSummary[]): OpenChat[] => rows.filter((d): d is OpenChat => d.status === "live" && !!d.conversation_id && !!d.agent_id);
+const listedChats = (rows: ChatSummary[], includeArchived: boolean): OpenChat[] =>
+  rows.filter((d): d is OpenChat => (d.status === "live" || (includeArchived && d.status === "archived")) && !!d.conversation_id && !!d.agent_id);
 
 function chatLine(d: OpenChat, calling: string): string {
   return [
@@ -44,6 +46,7 @@ function chatLine(d: OpenChat, calling: string): string {
     `"${d.title ?? "untitled"}"`,
     `folder ${d.cwd ?? "none"}`,
     d.home_name ? `on ${d.home_name}${d.reachable === false ? ", out of reach" : ""}` : null,
+    d.status === "archived" ? "archived" : null,
     d.labels?.length ? `labels ${d.labels.join(", ")}` : null,
     d.pinned ? "pinned" : null,
     `last active ${d.last_active ?? "never"}`,
@@ -67,21 +70,25 @@ function registerChatTools(api: ModApi, deps: ChatToolDeps): Array<() => void> {
     callers: SCRIPTS_ONLY,
     outputSchema: { type: "object" },
     description:
-      "List the person's agents (id, name, mac, reachable) and their open chats on this Mac " +
-      "and paired Macs (conversation_id, agent_id, agent_name, title, cwd, labels, pinned, last_active, purpose, this_chat), " +
+      "List the person's agents (id, name, mac, reachable) and their open chats (or archived too with `include_archived: true`) on this Mac " +
+      "and paired Macs (conversation_id, agent_id, agent_name, title, cwd, labels, pinned, archived, last_active, purpose, this_chat), " +
       "plus this chat's links. Call it before suggestion_create to pick the chat a piece of work fits " +
       "best. `filter` keeps only entries matching its text.",
     parameters: {
       type: "object",
-      properties: { filter: { type: "string", description: "Text a row must contain (any case), such as a label, folder or word of a purpose." } },
+      properties: {
+        filter: { type: "string", description: "Text a row must contain (any case), such as a label, folder or word of a purpose." },
+        include_archived: { type: "boolean", description: "Include archived chats alongside open chats (default false)." },
+      },
       additionalProperties: false,
     },
     async execute(args, ctx) {
       if (deps.passChat(ctx.chatId)) throw passError();
       const filter = argText(args.filter).trim().toLowerCase();
+      const includeArchived = args.include_archived === true;
       const keep = (line: string) => !filter || line.toLowerCase().includes(filter);
       const agents = (await deps.agents()).filter((a) => keep(`${a.id} · ${a.name} · on ${a.mac}${a.reachable ? "" : ", out of reach"}`));
-      const chats = openChats(deps.chats())
+      const chats = listedChats(deps.chats(), includeArchived)
         .filter((d) => keep(chatLine(d, ctx.chatId)))
         .map((d) => ({
           conversation_id: d.conversation_id,
@@ -93,6 +100,7 @@ function registerChatTools(api: ModApi, deps: ChatToolDeps): Array<() => void> {
           reachable: d.reachable ?? true,
           labels: d.labels,
           pinned: d.pinned,
+          archived: d.status === "archived",
           last_active: d.last_active,
           purpose: d.purpose,
           this_chat: d.conversation_id === ctx.chatId,

@@ -33,6 +33,8 @@ export interface ToolStep {
    * draws them and a lean history page, which drops the output, still carries them.
    */
   plan?: PlanItem[];
+  /** Cached image names from tool results (`<32-hex>.<ext>`), when the tool returned images. */
+  images?: string[];
 }
 
 export type PlanItemStatus = "pending" | "in_progress" | "completed" | "skipped" | "failed";
@@ -74,6 +76,8 @@ export interface TranscriptRow {
   files?: FileRef[];
   /** Data URLs of images sent with a user message (live rows only; history shows a marker). */
   images?: string[];
+  /** Original filenames of dropped/picked images, aligned by index with `images`. */
+  image_names?: string[];
   /** A user message typed mid-turn that has not gone out yet. */
   queued?: boolean;
   /** On the event a message sent from a suggestion leaves (plan 049): the chat the suggestion was made in, which the row opens. */

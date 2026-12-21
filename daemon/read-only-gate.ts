@@ -1,8 +1,9 @@
 import { defineExtension, section, wrapSection, type Extension, type ToolRegistration, type Wrap } from "@earendil-works/pi-durable";
 import { realpath, stat } from "node:fs/promises";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CHANGES_TOOL } from "./changes.ts";
+import { IMAGE_NAME } from "./chat-images.ts";
 import { AgentInfoDoc } from "./kernel/index.ts";
 import { memoryRoot, memorySection, sharedMemoryRoot } from "./memory.ts";
 import { frozenSectionBody, hasBaselinePrompt } from "./prompt-freeze.ts";
@@ -68,6 +69,8 @@ export interface ReadOnlyFolders {
   dataDir: string;
   backendDir: string;
   home: string;
+  chatImagesDir?: string;
+  ownsChatImage?: (agentId: string, imageName: string) => Promise<boolean> | boolean;
 }
 
 export interface ReadOnlyCall {
@@ -204,13 +207,13 @@ async function deepestReal(path: string): Promise<{ real: string; whole: boolean
   }
 }
 
-async function chainOf(path: string): Promise<{ ids: string[]; whole: boolean }> {
+async function chainOf(path: string): Promise<{ ids: string[]; whole: boolean; real: string }> {
   const { real, whole } = await deepestReal(path);
   const ids: string[] = [];
   for (let at = real; ; at = dirname(at)) {
     const id = await identity(at);
     if (id) ids.push(id);
-    if (dirname(at) === at) return { ids, whole };
+    if (dirname(at) === at) return { ids, whole, real };
   }
 }
 
@@ -233,11 +236,24 @@ export async function readOnlyRefusal(call: ReadOnlyCall, folders: ReadOnlyFolde
     )
   ).filter((id): id is string => id !== null);
   const above = (await chainOf(folders.dataDir)).ids;
+  const chatImagesId = folders.chatImagesDir ? await identity(folders.chatImagesDir) : null;
   for (const r of reach)
     for (const spelled of spellings(r.asked, folders.home)) {
-      const { ids, whole } = await chainOf(isAbsolute(spelled) ? resolve(spelled) : resolve(call.cwd, spelled));
+      const { ids, whole, real } = await chainOf(isAbsolute(spelled) ? resolve(spelled) : resolve(call.cwd, spelled));
       const at = ids.indexOf(data);
-      if (at >= 0 && !ids.slice(0, at).some((id) => readable.includes(id))) return inData(r.asked);
+      if (at >= 0 && !ids.slice(0, at).some((id) => readable.includes(id))) {
+        const isOwnedImage =
+          call.name === "read" &&
+          !r.recursive &&
+          whole &&
+          chatImagesId !== null &&
+          folders.ownsChatImage !== undefined &&
+          ids.length >= 2 &&
+          ids[1] === chatImagesId &&
+          IMAGE_NAME.test(basename(real)) &&
+          (await folders.ownsChatImage(call.agentId, basename(real)));
+        if (!isOwnedImage) return inData(r.asked);
+      }
       if (r.recursive && whole && above.includes(ids[0] ?? "")) return aboveData(r.asked);
     }
   return null;

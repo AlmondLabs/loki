@@ -39,7 +39,7 @@ export const flagged = (o: Partial<Record<string, true>>, key: string, on: boole
 export function outgoing(text: string, attachments: Attachment[]): { text: string; images: ImageAttachment[]; key: string } {
   const files = attachments.filter(isFileAttachment);
   const images = attachments.filter((a): a is ImageAttachment => !isFileAttachment(a));
-  return { text: withAttachments(text, files), images, key: ownSendKey(text, files) };
+  return { text: withAttachments(text, files, images), images, key: ownSendKey(text, files) };
 }
 
 export function sentRow(

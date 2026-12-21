@@ -174,6 +174,23 @@ describe("chat_list and the suggestion tools", () => {
     expect(out.chats.some((c) => c.conversation_id === "conv-old")).toBe(false);
   });
 
+  test("chat_list returns archived chats marked archived: true when include_archived is true", async () => {
+    const out = (await suggesting().run("chat_list", { include_archived: true })) as {
+      chats: Array<Record<string, unknown>>;
+    };
+    const old = must(
+      out.chats.find((c) => c.conversation_id === "conv-old"),
+      "the archived row",
+    );
+    expect(old).toMatchObject({ conversation_id: "conv-old", archived: true });
+    expect(
+      must(
+        out.chats.find((c) => c.conversation_id === "conv-infra"),
+        "the live row",
+      ).archived,
+    ).toBe(false);
+  });
+
   test("chat_list includes agents with no chats, with their Mac and reachability; a filter narrows the entries", async () => {
     const { run } = suggesting();
     const out = (await run("chat_list", {})) as { agents: Array<{ id: string; name: string; mac: string; reachable: boolean }> };

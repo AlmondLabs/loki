@@ -792,6 +792,46 @@ describe("a read-only subagent chat's gate", () => {
       await s.cleanup();
     }
   });
+
+  test("read-only subagents may read symlink-resolved chat-images only when owned by their agent", async () => {
+    const s = await readOnlySetup();
+    try {
+      const imagesDir = join(s.dataDir, "chat-images");
+      mkdirSync(imagesDir, { recursive: true });
+      const ownedHash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png";
+      const otherHash = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.png";
+      const ownedFile = join(imagesDir, ownedHash);
+      const otherFile = join(imagesDir, otherHash);
+      const badNameFile = join(imagesDir, "not-a-hash.png");
+      const escapedLink = join(imagesDir, "cccccccccccccccccccccccccccccccc.png");
+      const outside = join(s.dataDir, "secret.txt");
+      writeFileSync(ownedFile, "png");
+      writeFileSync(otherFile, "png");
+      writeFileSync(badNameFile, "png");
+      writeFileSync(outside, "secret");
+      symlinkSync(outside, escapedLink);
+
+      const folders = {
+        dataDir: s.dataDir,
+        backendDir: s.backend,
+        home: s.home,
+        chatImagesDir: imagesDir,
+        ownsChatImage: (agentId: string, name: string) => agentId === AGENT && name === ownedHash,
+      };
+      const call = (name: string, args: Record<string, unknown>) =>
+        readOnlyRefusal({ name, args, cwd: s.folder, agentId: AGENT, chatId: "c~subagent~kestrel" }, folders);
+
+      expect(await call("read", { path: ownedFile })).toBeNull();
+      expect(await call("read", { path: otherFile })).toContain("loki's data folder");
+      expect(await call("read", { path: badNameFile })).toContain("loki's data folder");
+      expect(await call("read", { path: escapedLink })).toContain("loki's data folder");
+      expect(await call("bash", { command: `cat ${ownedFile}` })).toContain("loki's data folder");
+      expect(await call("find", { path: imagesDir })).toContain("loki's data folder");
+      expect(await call("grep", { path: imagesDir, pattern: "png" })).toContain("loki's data folder");
+    } finally {
+      await s.cleanup();
+    }
+  });
 });
 
 describe("script approval flags and per-agent MCP gating", () => {

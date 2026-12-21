@@ -993,9 +993,12 @@ Slash commands work in the message box, and in the reply box of a card in Flow: 
 box can run — loki's own (`/model`, `/mode`, `/suggestions`, `/flow` (`/inbox`, its old name, still works), `/label [label]`, `/chats` for ⌘K search) and the daemon's:
 
 - `/compact [instructions]` summarises the conversation so far; `/clear` starts the agent afresh in the same chat (the
-  thread stays). A summary, yours or the one the agent makes when its context fills, loses nothing: every turn stays
-  stored, and the agent can search the whole chat (`history_search`) and read any part of it back (`history_read`),
-  with a script, by the same row numbers the thread has. Each summary leaves one quiet "chat compacted" row where it was written:
+  thread stays, and the agent is reminded that earlier turns remain searchable). A summary, yours or the one the agent makes when its context fills, loses nothing: every turn stays
+  stored, and the agent can search this chat or all of its non-hidden open and archived chats (`history_search`, with
+  all-words AND matching, `"quoted phrases"`, `role`, `has_images`, `has_files`, `after`/`before` dates, and `limit`/`offset`
+  pagination) and read any part of it back (`history_read`, including cached images with preserved filenames for dropped
+  pictures, attached files, event details, failed tool output, and `full: true` / `char_offset` for uncapped tool output
+  from storage), with a script, by the same row numbers the thread has. Each summary leaves one quiet "chat compacted" row where it was written:
   below it the agent has every turn word for word, above it only the summary, which opening the row shows. While a
   summary holds the turn up the row reads "compacting the chat", and a summary that fails says "compaction failed"
   and why.
@@ -1682,7 +1685,7 @@ scripts may call are:
   `memory_write`, `memory_edit`), goals (`goal_list`, `goal_create`, `goal_update`), follow-up suggestions
   (`suggestion_create`), subagent status and stopping (`subagent_status`, `subagent_stop`), its chat's history
   (`history_search`, `history_read`), its scheduled tasks (`schedule_create`, `schedule_list`, `schedule_delete`),
-  the list of your agents and chats (`chat_list`), and every enabled MCP server's tools (`mcp__<server>__<tool>`);
+  the list of your agents and chats (`chat_list`, open by default or with `include_archived: true`), and every enabled MCP server's tools (`mcp__<server>__<tool>`);
 - an account owner's: the Google tools for the Google accounts it owns on this Mac, and the Slack, Jira and Flow reads
   for any account it owns.
 
