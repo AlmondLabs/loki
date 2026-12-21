@@ -141,6 +141,9 @@ export interface Replies {
     mtime_ms: number;
     truncated: boolean;
     reason?: string | null;
+    mime_type?: string | null;
+    file_key?: string | null;
+    staged_path?: string | null;
   };
   chat_state: ChatState;
   chat_created: { agent_id: string; conversation_id: string };

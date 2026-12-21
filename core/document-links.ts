@@ -139,6 +139,43 @@ export function isKnownBinaryPath(filePath: string): boolean {
   return KNOWN_BINARY_EXT.test(filePath);
 }
 
+const MIME_BY_EXT: Record<string, string> = {
+  ".pdf": "application/pdf",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".svg": "image/svg+xml",
+  ".ico": "image/x-icon",
+  ".bmp": "image/bmp",
+  ".avif": "image/avif",
+  ".mp4": "video/mp4",
+  ".mov": "video/quicktime",
+  ".webm": "video/webm",
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
+  ".m4a": "audio/mp4",
+  ".ogg": "audio/ogg",
+  ".zip": "application/zip",
+  ".tar": "application/x-tar",
+  ".gz": "application/gzip",
+  ".tgz": "application/gzip",
+  ".doc": "application/msword",
+  ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ".xls": "application/vnd.ms-excel",
+  ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ".ppt": "application/vnd.ms-powerpoint",
+  ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+};
+
+export function mimeTypeForPath(filePath: string): string {
+  const dot = filePath.lastIndexOf(".");
+  if (dot < 0) return "application/octet-stream";
+  const ext = filePath.slice(dot).toLowerCase();
+  return Object.hasOwn(MIME_BY_EXT, ext) ? MIME_BY_EXT[ext] : "application/octet-stream";
+}
+
 export function slugifyHeading(text: string): string {
   return text
     .toLowerCase()

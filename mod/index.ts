@@ -553,6 +553,7 @@ export function activateLoki(api: ModApi, host: Host): () => void {
       forget: (id) => phones().forget(id),
     },
     peers: macs.frames,
+    outsideFiles,
     chatBlocked: (agentId, conversationId) => macs.chatBlocked(agentId, conversationId),
     titleFrame: (agentId, conversationId) => listing.titleFrame(scopeFor(conversationId, agentId)),
     agentDeleteBlocked: (agentId) => accounts.deleteBlocked(agentId) ?? macs.agentDeleteBlocked(agentId),

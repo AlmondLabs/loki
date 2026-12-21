@@ -1,7 +1,7 @@
 import { open, realpath, stat } from "node:fs/promises";
 import { homedir as osHomedir } from "node:os";
 import { basename, isAbsolute, relative, resolve } from "node:path";
-import { isKnownBinaryPath, isMarkdownPath, parseDocumentHref } from "../core/document-links.ts";
+import { isKnownBinaryPath, isMarkdownPath, mimeTypeForPath, parseDocumentHref } from "../core/document-links.ts";
 import type { Replies } from "../core/frames.ts";
 
 export const CHAT_FILE_MAX_BYTES = 1024 * 1024;
@@ -152,6 +152,7 @@ export async function readChatFile(opts: ReadChatFileOptions): Promise<Replies["
       mtime_ms: mtimeMs,
       truncated: false,
       reason: "Preview for this file type isn't supported yet",
+      mime_type: mimeTypeForPath(canonical),
     };
   }
 
@@ -183,6 +184,7 @@ export async function readChatFile(opts: ReadChatFileOptions): Promise<Replies["
       mtime_ms: mtimeMs,
       truncated: false,
       reason: "Binary file preview isn't supported yet",
+      mime_type: mimeTypeForPath(canonical),
     };
   }
 
