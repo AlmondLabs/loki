@@ -56,6 +56,20 @@ describe("plain ⌘K's commands and models", () => {
     expect(matchModels(models(), "")).toEqual([]);
     expect(matchModels(models(), "son").map((r) => r.name)).toEqual(["Sonnet", "Sonnet Mini", "Sonnet Max"]);
   });
+
+  test("searching an ACP harness name puts it ahead of matching provider models instead of truncating it away", () => {
+    const withOpenCode = models({
+      entries: [
+        entry("opencode/m1", "Model One"),
+        entry("opencode/m2", "Model Two"),
+        entry("opencode/m3", "Model Three"),
+        entry("opencode/m4", "Model Four"),
+        { ...entry("acp:opencode/default", "OpenCode"), is_featured: true },
+      ],
+      current: "opencode/m1",
+    });
+    expect(matchModels(withOpenCode, "opencode").map((r) => r.group.handle)).toEqual(["acp:opencode/default", "opencode/m1", "opencode/m2"]);
+  });
 });
 
 describe("anything opens ⌘K on a scope; the open chat's models reach it", () => {

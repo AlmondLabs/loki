@@ -31,6 +31,36 @@ export interface UsualChoice {
 }
 
 const PER_HARNESS = 40;
+const PER_ACP_UNFILTERED = 5;
+
+function compactAcpRows(rows: SwitchRow[], limit: number): SwitchRow[] {
+  if (rows.length <= limit) return rows;
+  const seen = new Set<SwitchRow>();
+  const picked: SwitchRow[] = [];
+  const add = (row: SwitchRow) => {
+    if (seen.has(row) || picked.length >= limit) return;
+    seen.add(row);
+    picked.push(row);
+  };
+  for (const r of rows) if (r.group.isDefault || r.group.isFeatured) add(r);
+  const recents = rows.filter((r) => r.group.recent !== undefined).sort((a, b) => (a.group.recent ?? 0) - (b.group.recent ?? 0));
+  for (const r of recents) add(r);
+  for (const r of rows) add(r);
+  const current = rows.find((r) => r.current);
+  if (current && !seen.has(current)) picked[picked.length - 1] = current;
+  return picked;
+}
+
+function harnessQueryRank(harness: Harness, rows: SwitchRow[], words: readonly string[], chatHarness: string | null): number {
+  if (harness.locked) return 3;
+  const joined = words.join(" ");
+  const name = harness.name.toLowerCase();
+  const id = (harness.id ?? "loki").toLowerCase();
+  if (name === joined || id === joined) return 0;
+  if (words.every((w) => `${name} ${id}`.includes(w))) return 1;
+  if (harness.id === chatHarness && rows.some((r) => r.name.toLowerCase().startsWith(words[0]))) return 1;
+  return 2;
+}
 
 const providerOf = (handle: string) => {
   const at = handle.indexOf("/");
@@ -78,42 +108,45 @@ export function switcherGroups(
         ];
       });
   const lead: SwitchGroup[] = usualRows.length ? [{ id: "usual", title: "Usual", rows: usualRows, hidden: 0 }] : [];
-  return [
-    ...lead,
-    ...ordered.flatMap((harness): SwitchGroup[] => {
-      const inHarness = entries.filter((e) => harnessOf(e.handle) === harness.id);
-      const groups = !words.length && harness.id === null ? modelLists(inHarness, current).short : groupModelEntries(inHarness);
-      const rows = groups.map((group): SwitchRow => {
-        const name = nameInHarness(group, harness);
-        const described = group.entries.find((e) => e.description)?.description ?? null;
-        return {
-          key: `${harness.id ?? "loki"}:${group.handle}`,
-          group,
-          harness,
-          name,
-          line: described ?? providerOf(group.handle),
-          off: harness.locked || !group.available,
-          current: group.handle === current,
-        };
-      });
-      const hay = (r: SwitchRow) => `${r.name} ${r.group.handle} ${r.harness.name} ${r.line ?? ""}`.toLowerCase();
-      const matched = words.length
-        ? rows
-            .filter((r) => words.every((w) => hay(r).includes(w)))
-            .sort((a, b) => Number(!a.name.toLowerCase().startsWith(words[0])) - Number(!b.name.toLowerCase().startsWith(words[0])))
-        : rows;
-      if (!matched.length) return [];
-      return [
-        {
+  const groups = ordered.flatMap((harness): Array<{ group: SwitchGroup; rank: number }> => {
+    const inHarness = entries.filter((e) => harnessOf(e.handle) === harness.id);
+    const modelGroups = !words.length && harness.id === null ? modelLists(inHarness, current).short : groupModelEntries(inHarness);
+    const rows = modelGroups.map((group): SwitchRow => {
+      const name = nameInHarness(group, harness);
+      const described = group.entries.find((e) => e.description)?.description ?? null;
+      return {
+        key: `${harness.id ?? "loki"}:${group.handle}`,
+        group,
+        harness,
+        name,
+        line: described ?? providerOf(group.handle),
+        off: harness.locked || !group.available,
+        current: group.handle === current,
+      };
+    });
+    const hay = (r: SwitchRow) => `${r.name} ${r.group.handle} ${r.harness.name} ${r.line ?? ""}`.toLowerCase();
+    const matched = words.length
+      ? rows
+          .filter((r) => words.every((w) => hay(r).includes(w)))
+          .sort((a, b) => Number(!a.name.toLowerCase().startsWith(words[0])) - Number(!b.name.toLowerCase().startsWith(words[0])))
+      : rows;
+    if (!matched.length) return [];
+    const visible = !words.length && harness.id !== null ? compactAcpRows(matched, PER_ACP_UNFILTERED) : matched.slice(0, PER_HARNESS);
+    return [
+      {
+        group: {
           id: harness.id ?? "loki",
           title: harness.name,
           ...(harness.locked ? { note: BUSY_LOCK_NOTE } : {}),
-          rows: matched.slice(0, PER_HARNESS),
-          hidden: Math.max(0, matched.length - PER_HARNESS),
+          rows: visible,
+          hidden: Math.max(0, matched.length - visible.length),
         },
-      ];
-    }),
-  ];
+        rank: words.length ? harnessQueryRank(harness, matched, words, chatHarness) : 0,
+      },
+    ];
+  });
+  const sorted = words.length ? [...groups].sort((a, b) => a.rank - b.rank) : groups;
+  return [...lead, ...sorted.map((entry) => entry.group)];
 }
 
 function effortsOf(entries: ModelEntry[], handle: string): ReasoningEffort[] {
@@ -218,7 +251,7 @@ export function ModelSwitchList({ sw, query }: { sw: ModelSwitch; query: string 
           <div className={SEARCH_GROUP_HEAD}>
             <span className={SEARCH_GROUP_TITLE}>{g.title}</span>
             {g.note && <span className="loki-meta">{g.note}</span>}
-            {g.hidden > 0 && <span className="loki-meta">{`${g.hidden} more: type more letters`}</span>}
+            {g.hidden > 0 && <span className="loki-meta">{`${g.hidden} more: ${query ? "type more letters" : "type to search"}`}</span>}
           </div>
           <ul className={LIST_CLS} role="presentation">
             {g.rows.map((r) => (
