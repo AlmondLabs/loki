@@ -436,6 +436,7 @@ export class DaemonChats implements ChatBackend {
       join(this.deps.backendDir, "memfs", p.agent_id, "memory"),
       join(this.deps.backendDir, "shared-memory"),
       join(lokiDir, "uploads"),
+      join(lokiDir, "outside-files", "chat", p.conversation_id),
       resultsDirOf(lokiDir, p.conversation_id),
     ];
     const referencedPaths: string[] = [];

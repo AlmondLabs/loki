@@ -3,6 +3,10 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { extractReferencedPaths, readChatFile, toolInputPaths } from "../daemon/chat-files.ts";
+import { chatFrames, type ChatBackend } from "../mod/frames/chat.ts";
+import type { FrameContext } from "../mod/frames/context.ts";
+import { OutsideFiles } from "../mod/outside-files.ts";
+import { client } from "./fixtures/frames.ts";
 
 const root = mkdtempSync(join(tmpdir(), "loki-chat-files-"));
 afterAll(() => {
@@ -89,10 +93,58 @@ describe("readChatFile", () => {
     const pdf = await readChatFile({ requestedPath: "spec.pdf", cwd, allowedRoots: [cwd], homedir: home });
     expect(pdf.kind).toBe("binary");
     expect(pdf.content).toBeNull();
+    expect(pdf.mime_type).toBe("application/pdf");
 
     const dat = await readChatFile({ requestedPath: "blob.dat", cwd, allowedRoots: [cwd], homedir: home });
     expect(dat.kind).toBe("binary");
     expect(dat.content).toBeNull();
+    expect(dat.mime_type).toBe("application/octet-stream");
+  });
+
+  test("chat_file_read stages binary files for inline preview and strips staged_path on paired devices", async () => {
+    const cacheDir = join(root, "outside-cache");
+    const outsideFiles = new OutsideFiles({ dir: cacheDir, maxBytes: 16 });
+    const fakeBackend = {
+      readFile: () => readChatFile({ requestedPath: "spec.pdf", cwd, allowedRoots: [cwd], homedir: home }),
+    } as unknown as ChatBackend;
+    const handlers = chatFrames({ chat: fakeBackend, outsideFiles });
+    const handler = handlers.chat_file_read;
+    expect(handler).toBeDefined();
+
+    const makeCtx = (opts?: { deviceId?: string; peerId?: string }): FrameContext => ({
+      client: client("agent-1/conv-1", opts?.deviceId, opts?.peerId),
+      push: () => {},
+      broadcast: () => {},
+    });
+    const baseCtx = makeCtx();
+    const desktop = await handler?.({ agent_id: "agent-1", conversation_id: "conv-1", path: "spec.pdf" }, baseCtx);
+    expect(desktop?.ok).toBe(true);
+    if (desktop?.ok) {
+      expect(desktop.reply.file_key).toMatch(/^[a-f0-9]{32}$/);
+      expect(desktop.reply.mime_type).toBe("application/pdf");
+      expect(desktop.reply.staged_path).toContain(cacheDir);
+      expect(desktop.reply.reason).toBeNull();
+    }
+
+    const phone = await handler?.({ agent_id: "agent-1", conversation_id: "conv-1", path: "spec.pdf" }, makeCtx({ deviceId: "phone-1" }));
+    expect(phone?.ok).toBe(true);
+    if (phone?.ok) {
+      expect(phone.reply.file_key).toMatch(/^[a-f0-9]{32}$/);
+      expect(phone.reply.staged_path).toBeUndefined();
+    }
+
+    const hugePdf = join(cwd, "huge.pdf");
+    writeFileSync(hugePdf, Buffer.alloc(64));
+    const hugeBackend = {
+      readFile: () => readChatFile({ requestedPath: "huge.pdf", cwd, allowedRoots: [cwd], homedir: home }),
+    } as unknown as ChatBackend;
+    const hugeHandlers = chatFrames({ chat: hugeBackend, outsideFiles });
+    const huge = await hugeHandlers.chat_file_read?.({ agent_id: "agent-1", conversation_id: "conv-1", path: "huge.pdf" }, baseCtx);
+    expect(huge?.ok).toBe(true);
+    if (huge?.ok) {
+      expect(huge.reply.file_key).toBeUndefined();
+      expect(huge.reply.reason).toContain("25 MB");
+    }
   });
 
   test("truncates files larger than maxBytes", async () => {

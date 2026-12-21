@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -115,6 +115,27 @@ describe("OutsideFiles cache", () => {
     expect(existsSync(join(dir, f2.key))).toBe(false);
     expect(existsSync(join(dir, f3.key))).toBe(false);
   });
+
+  test("stageLocal caches local files up to maxBytes and returns null when oversized", async () => {
+    const dir = makeDir();
+    const srcDir = makeDir();
+    const pdf = join(srcDir, "resume.pdf");
+    writeFileSync(pdf, "%PDF-1.4\nhello", "utf8");
+    const big = join(srcDir, "huge.pdf");
+    writeFileSync(big, Buffer.alloc(64));
+
+    const store = new OutsideFiles({ dir, maxBytes: 32 });
+    const first = await store.stageLocal(pdf, { name: "resume.pdf", mimeType: "application/pdf", size: 14, mtimeMs: 1234 });
+    expect(first).not.toBeNull();
+    expect(first?.mime_type).toBe("application/pdf");
+    expect(readFileSync(first?.local_path ?? "", "utf8")).toBe("%PDF-1.4\nhello");
+
+    const second = await store.stageLocal(pdf, { name: "resume.pdf", mimeType: "application/pdf", size: 14, mtimeMs: 1234 });
+    expect(second?.key).toBe(first?.key);
+
+    const tooBig = await store.stageLocal(big, { name: "huge.pdf", mimeType: "application/pdf", size: 64, mtimeMs: 1234 });
+    expect(tooBig).toBeNull();
+  });
 });
 
 describe("outsideFileRoute", () => {
@@ -135,6 +156,7 @@ describe("outsideFileRoute", () => {
     const html = await store.prepare("html", () =>
       Promise.resolve({ data: Buffer.from("<script>alert(1)</script>"), name: "page.html", mimeType: "text/html" }),
     );
+    const pdf = await store.prepare("pdf", () => Promise.resolve({ data: Buffer.from("%PDF-1.4"), name: "doc.pdf", mimeType: "application/pdf" }));
 
     expect((await runRoute(route, `/outside-files/${img.key}`)).status).toBe(403);
     expect((await runRoute(route, "/outside-files/not-a-key?t=ok")).status).toBe(404);
@@ -151,6 +173,12 @@ describe("outsideFileRoute", () => {
 
     const dlRes = await runRoute(route, `/outside-files/${img.key}?t=ok&download=1`);
     expect(dlRes.headers["content-disposition"]).toContain("attachment;");
+
+    const pdfRes = await runRoute(route, `/outside-files/${pdf.key}?t=ok`);
+    expect(pdfRes.status).toBe(200);
+    expect(pdfRes.headers["content-type"]).toBe("application/pdf");
+    expect(pdfRes.headers["content-security-policy"]).toBe("default-src 'none'");
+    expect(pdfRes.headers["content-disposition"]).toBeUndefined();
 
     for (const active of [svg, html]) {
       const res = await runRoute(route, `/outside-files/${active.key}?t=ok`);

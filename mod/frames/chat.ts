@@ -9,6 +9,7 @@ import type { ChatState, PayloadOf, Replies } from "../../core/frames.ts";
 import type { ChatMetaFrame } from "../chat-listing.ts";
 import type { UsualModels } from "../usual-models.ts";
 import { harnessOf, type ReasoningEffort } from "../../core/models.ts";
+import type { OutsideFiles } from "../outside-files.ts";
 import { fail, guard, type FrameContext, type FrameHandlers, type Outcome } from "./context.ts";
 
 type Maybe<T> = T | Promise<T>;
@@ -96,6 +97,7 @@ export interface ChatDeps {
   chatBlocked?: (agentId: string, conversationId: string) => string | null;
   titleFrame?: (agentId: string, conversationId: string) => ChatMetaFrame | null;
   usualModels?: { read: () => UsualModels; record: (agentId: string, handle: string, effort: ReasoningEffort | null) => UsualModels };
+  outsideFiles?: Pick<OutsideFiles, "stageLocal">;
 }
 
 const NOT_HERE = "chats are served by loki's daemon, not this host";
@@ -147,7 +149,25 @@ export function chatFrames(deps: ChatDeps): FrameHandlers {
         ctx,
       ),
     chat_folder: ({ agent_id: agentId, conversation_id: conversationId, cwd }) => served(b, (x) => x.folder(agentId, conversationId, cwd)),
-    chat_file_read: (p) => served(b, (x) => x.readFile(p)),
+    chat_file_read: (p, ctx) =>
+      served(b, async (x) => {
+        const file = await x.readFile(p);
+        if (file.kind !== "binary" || !deps.outsideFiles) return file;
+        const staged = await deps.outsideFiles.stageLocal(file.resolved_path, {
+          name: file.name,
+          mimeType: file.mime_type ?? undefined,
+          size: file.size,
+          mtimeMs: file.mtime_ms,
+        });
+        if (!staged) return { ...file, reason: "This file is too large to preview inline (limit 25 MB)" };
+        return {
+          ...file,
+          mime_type: staged.mime_type,
+          file_key: staged.key,
+          ...(ctx.client.deviceId || ctx.client.peerId ? {} : { staged_path: staged.local_path }),
+          reason: null,
+        };
+      }),
     chat_model: (p, ctx) => {
       const blocked = deps.chatBlocked?.(p.agent_id, p.conversation_id);
       if (blocked) return fail(blocked);

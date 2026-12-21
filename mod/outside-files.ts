@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { createReadStream, existsSync, mkdirSync, readdirSync, rmSync, statSync, utimesSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join } from "node:path";
 import { pipeline } from "node:stream";
@@ -111,6 +112,16 @@ export class OutsideFiles {
     });
     this.pending.set(key, task);
     return task;
+  }
+
+  stageLocal(sourcePath: string, opts: { name: string; mimeType?: string; size: number; mtimeMs: number }): Promise<PreparedOutsideFile | null> {
+    if (opts.size > this.maxBytes) return Promise.resolve(null);
+    const cacheId = `local:${sourcePath}:${String(opts.mtimeMs)}:${String(opts.size)}`;
+    return this.prepare(cacheId, async () => ({
+      data: await readFile(sourcePath),
+      name: opts.name,
+      mimeType: opts.mimeType || "application/octet-stream",
+    }));
   }
 
   private readValid(key: string): PreparedOutsideFile | null {
@@ -252,10 +263,12 @@ export function outsideFileRoute(opts: { prefix: string; dir: string; authorize:
     const scriptable = SCRIPTABLE_MIME_TYPES.has(baseMime);
     const download = url.searchParams.get("download") === "1";
     const contentType = scriptable ? "application/octet-stream" : baseMime || "application/octet-stream";
+    // PDFs opened directly in a standalone browser tab fail to render in Chromium/Safari when sandboxed.
+    const csp = baseMime === "application/pdf" && !download ? "default-src 'none'" : "default-src 'none'; sandbox";
     const commonHeaders: Record<string, string> = {
       "content-type": contentType,
       "x-content-type-options": "nosniff",
-      "content-security-policy": "default-src 'none'; sandbox",
+      "content-security-policy": csp,
       "cache-control": "private, max-age=3600",
       "access-control-allow-origin": "*",
       "accept-ranges": "bytes",

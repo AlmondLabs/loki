@@ -1522,6 +1522,10 @@ demand (up to 25 MB per file) and caches them under `~/.loki/outside-files/` (ca
   file sheet with **Open in App**, **Save As** / **Download**, and **Open in Gmail / Slack / Jira** when a web link is
   available. Active content such as HTML or SVG never runs script on loki's origin.
 
+Local file links opened inside a chat use the same shared previewer: Markdown and code open with Back/Forward,
+line-anchor highlighting and relative document links, while PDFs, images, audio, video and Office files (up to 25 MB)
+preview inline or via **Quick Look**, **Open in App**, **Show in Folder**, or **Download** on a paired phone.
+
 The phone shows the same parts in the same order, in sentence case and with no tag, as no card there has one. When the
 Jira site lives on a paired Mac still on an older loki, or an app on an older loki shows a card from this Mac, the card
 shows the older log, the ticket's events as one list of comments and field changes, until both are updated. So does a

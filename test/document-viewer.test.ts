@@ -150,4 +150,109 @@ describe("DocumentViewerSheet", () => {
     expect(err).toContain("File not found");
     expect(err).toContain("Retry");
   });
+
+  test("renders staged binary PDFs, images, and other files with the shared preview viewer", () => {
+    const pdf = renderToStaticMarkup(
+      createElement(DocumentViewerSheet, {
+        agentId: "agent-1",
+        conversationId: "conv-1",
+        target: { path: "resumes/resume.pdf" },
+        canBack: false,
+        canForward: false,
+        onBack: noop,
+        onForward: noop,
+        onNavigate: noop,
+        onClose: noop,
+        readFile: neverRead,
+        touch: true,
+        initialResult: {
+          ok: true,
+          file: {
+            resolved_path: "/repo/resumes/resume.pdf",
+            display_path: "resumes/resume.pdf",
+            name: "resume.pdf",
+            kind: "binary",
+            content: null,
+            size: 84_000,
+            mtime_ms: 1000,
+            truncated: false,
+            reason: null,
+            mime_type: "application/pdf",
+            file_key: "a".repeat(32),
+          },
+        },
+      }),
+    );
+    expect(pdf).toContain('data-pdf-preview="true"');
+    expect(pdf).toContain("Open PDF");
+    expect(pdf).toContain("Download");
+    expect(pdf).not.toContain("Preview for this file type isn&#x27;t supported yet");
+
+    const img = renderToStaticMarkup(
+      createElement(DocumentViewerSheet, {
+        agentId: "agent-1",
+        conversationId: "conv-1",
+        target: { path: "shots/diagram.png" },
+        canBack: false,
+        canForward: false,
+        onBack: noop,
+        onForward: noop,
+        onNavigate: noop,
+        onClose: noop,
+        readFile: neverRead,
+        initialResult: {
+          ok: true,
+          file: {
+            resolved_path: "/repo/shots/diagram.png",
+            display_path: "shots/diagram.png",
+            name: "diagram.png",
+            kind: "binary",
+            content: null,
+            size: 12_345,
+            mtime_ms: 1000,
+            truncated: false,
+            reason: null,
+            mime_type: "image/png",
+            file_key: "b".repeat(32),
+          },
+        },
+      }),
+    );
+    expect(img).toContain("<img");
+    expect(img).toContain("/outside-files/");
+    expect(img).toContain('aria-label="Actual Size"');
+
+    const docx = renderToStaticMarkup(
+      createElement(DocumentViewerSheet, {
+        agentId: "agent-1",
+        conversationId: "conv-1",
+        target: { path: "docs/proposal.docx" },
+        canBack: false,
+        canForward: false,
+        onBack: noop,
+        onForward: noop,
+        onNavigate: noop,
+        onClose: noop,
+        readFile: neverRead,
+        initialResult: {
+          ok: true,
+          file: {
+            resolved_path: "/repo/docs/proposal.docx",
+            display_path: "docs/proposal.docx",
+            name: "proposal.docx",
+            kind: "binary",
+            content: null,
+            size: 40_000,
+            mtime_ms: 1000,
+            truncated: false,
+            reason: null,
+            mime_type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            file_key: "c".repeat(32),
+          },
+        },
+      }),
+    );
+    expect(docx).toContain("proposal.docx");
+    expect(docx).toContain("Download");
+  });
 });

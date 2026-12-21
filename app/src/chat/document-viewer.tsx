@@ -19,9 +19,10 @@ import { revealItemInDir } from "../shell/desktop";
 import { inDesktop } from "../workspace/env";
 import { fileSize } from "./attachments";
 import { OpenDocument, type ChatFileResult, type DocumentTarget } from "./document-context";
+import { FileActionControls, FileFormatControls, StagedFilePreview, viewerKindOf, type MarkdownMode } from "./file-preview";
 import { LokiMarkdown, type LokiMarkdownProps } from "./markdown";
 
-type ViewMode = "preview" | "source";
+type ViewMode = MarkdownMode;
 
 const VIEW_TABS: ReadonlyArray<Tab<ViewMode>> = [
   { id: "preview", label: "Preview" },
@@ -114,7 +115,7 @@ export function DocumentViewerSheet(props: DocumentViewerSheetProps) {
       label={fallbackName}
       onClose={props.onClose}
       placement={props.touch ? "bottom" : "right"}
-      width={props.touch ? undefined : "min(760px, 56vw)"}
+      width={props.touch ? undefined : "min(820px, 60vw)"}
       height={props.touch ? undefined : "100vh"}
       style={props.touch ? { height: "88vh" } : undefined}
     >
@@ -127,6 +128,66 @@ interface LoadState {
   file: Replies["chat_file"] | null;
   error: string | null;
   loading: boolean;
+}
+
+function useDocumentFile({
+  agentId,
+  conversationId,
+  path,
+  reloadTick,
+  refreshSignal,
+  readFile,
+  initialResult,
+}: {
+  agentId: string;
+  conversationId: string;
+  path: string;
+  reloadTick: number;
+  refreshSignal: number | string;
+  readFile: DocumentViewerSheetProps["readFile"];
+  initialResult?: ChatFileResult;
+}) {
+  const [loaded, setLoaded] = useState<LoadState>(() =>
+    initialResult
+      ? initialResult.ok
+        ? { file: initialResult.file, error: null, loading: false }
+        : { file: null, error: initialResult.error, loading: false }
+      : { file: null, error: null, loading: true },
+  );
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
+  const loadedFileRef = useRef<Replies["chat_file"] | null>(loaded.file);
+
+  useEffect(() => {
+    if (initialResult) return;
+    let cancelled = false;
+    void readFile(agentId, conversationId, path)
+      .then((res) => {
+        if (cancelled) return;
+        const prevFile = loadedFileRef.current;
+        if (res.ok) {
+          const changed = prevFile !== null && (prevFile.content !== res.file.content || prevFile.mtime_ms !== res.file.mtime_ms);
+          loadedFileRef.current = res.file;
+          setLoaded({ file: res.file, error: null, loading: false });
+          if (changed) setUpdatedAt(Date.now());
+        } else if (!prevFile) {
+          setLoaded({ file: null, error: res.error, loading: false });
+        }
+      })
+      .catch(() => {
+        if (!cancelled && !loadedFileRef.current) setLoaded({ file: null, error: "Could not read file", loading: false });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [agentId, conversationId, path, reloadTick, refreshSignal, readFile, initialResult]);
+
+  useEffect(() => {
+    if (!updatedAt) return;
+    const timer = setTimeout(() => setUpdatedAt(null), 4000);
+    return () => clearTimeout(timer);
+  }, [updatedAt]);
+
+  return { loaded, setLoaded, updatedAt };
 }
 
 function DocumentViewerContent({
@@ -145,51 +206,22 @@ function DocumentViewerContent({
   touch = false,
   initialResult,
 }: DocumentViewerSheetProps & { fallbackName: string }) {
-  const [loaded, setLoaded] = useState<LoadState>(() =>
-    initialResult
-      ? initialResult.ok
-        ? { file: initialResult.file, error: null, loading: false }
-        : { file: null, error: initialResult.error, loading: false }
-      : { file: null, error: null, loading: true },
-  );
   const [reloadTick, setReloadTick] = useState(0);
   const [modeOverride, setModeOverride] = useState<ViewMode | null>(null);
-  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
+  const [stagedText, setStagedText] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const loadedFileRef = useRef<Replies["chat_file"] | null>(loaded.file);
 
-  useEffect(() => {
-    if (initialResult) return;
-    let cancelled = false;
-    void readFile(agentId, conversationId, target.path).then((res) => {
-      if (cancelled) return;
-      const prevFile = loadedFileRef.current;
-      if (res.ok) {
-        const changed = prevFile !== null && (prevFile.content !== res.file.content || prevFile.mtime_ms !== res.file.mtime_ms);
-        loadedFileRef.current = res.file;
-        setLoaded({ file: res.file, error: null, loading: false });
-        if (changed) setUpdatedAt(Date.now());
-      } else if (!prevFile) {
-        setLoaded({ file: null, error: res.error, loading: false });
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [agentId, conversationId, target.path, reloadTick, refreshSignal, readFile, initialResult]);
-
-  useEffect(() => {
-    if (!updatedAt) return;
-    const timer = setTimeout(() => setUpdatedAt(null), 4000);
-    return () => clearTimeout(timer);
-  }, [updatedAt]);
-
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 1400);
-    return () => clearTimeout(timer);
-  }, [copied]);
+  const { loaded, setLoaded, updatedAt } = useDocumentFile({
+    agentId,
+    conversationId,
+    path: target.path,
+    reloadTick,
+    refreshSignal,
+    readFile,
+    initialResult,
+  });
 
   const file = loaded.file;
   const parsedAnchor: DocumentAnchor | null = useMemo(() => parseDocumentAnchor(target.anchor), [target.anchor]);
@@ -238,6 +270,115 @@ function DocumentViewerContent({
     setReloadTick((n) => n + 1);
   };
 
+  const reveal = () => {
+    if (!file?.resolved_path) return;
+    void revealItemInDir(file.resolved_path).catch((err: unknown) => console.warn("loki: reveal file", err));
+  };
+
+  const title = file?.name ?? fallbackName;
+  const lineAnchor = parsedAnchor?.kind === "lines" ? parsedAnchor : null;
+  const stagedBinary = file?.kind === "binary" && Boolean(file.file_key);
+  const stagedKind = stagedBinary ? viewerKindOf(file.mime_type, file.name) : null;
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <DocumentHeader
+        title={title}
+        displayPath={file?.display_path ?? target.path}
+        file={file}
+        updatedAt={updatedAt}
+        mode={mode}
+        canBack={canBack}
+        canForward={canForward}
+        touch={touch}
+        onBack={onBack}
+        onForward={onForward}
+        onMode={setModeOverride}
+        onRefresh={refresh}
+        onReveal={reveal}
+        onClose={onClose}
+      />
+      {stagedBinary && stagedKind && (
+        <div className="flex flex-none flex-wrap items-center justify-between gap-2 border-b border-loki-border px-4 py-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <FileFormatControls
+              kind={stagedKind}
+              hasFile
+              textContent={stagedText}
+              zoomed={zoomed}
+              mdMode={mode}
+              touch={touch}
+              onToggleZoom={() => setZoomed((z) => !z)}
+              onMdMode={setModeOverride}
+            />
+            <FileActionControls title={title} fileKey={file.file_key} stagedPath={file.staged_path} touch={touch} onError={setActionError} />
+          </div>
+          {actionError && (
+            <Meta negative wrap>
+              {actionError}
+            </Meta>
+          )}
+        </div>
+      )}
+      <div
+        ref={bodyRef}
+        className={stagedBinary ? "min-h-0 flex-1 overflow-auto bg-loki-bg p-4" : "min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-loki-bg px-6 py-5"}
+      >
+        <DocumentBodyStage
+          loaded={loaded}
+          mode={mode}
+          lineAnchor={lineAnchor}
+          zoomed={zoomed}
+          touch={touch}
+          onRefresh={refresh}
+          onReveal={reveal}
+          onOpenLink={openFromViewer}
+          onToggleZoom={() => setZoomed((z) => !z)}
+          onStagedText={setStagedText}
+        />
+      </div>
+    </div>
+  );
+}
+
+function DocumentHeader({
+  title,
+  displayPath,
+  file,
+  updatedAt,
+  mode,
+  canBack,
+  canForward,
+  touch,
+  onBack,
+  onForward,
+  onMode,
+  onRefresh,
+  onReveal,
+  onClose,
+}: {
+  title: string;
+  displayPath: string;
+  file: Replies["chat_file"] | null;
+  updatedAt: number | null;
+  mode: ViewMode;
+  canBack: boolean;
+  canForward: boolean;
+  touch: boolean;
+  onBack: () => void;
+  onForward: () => void;
+  onMode: (next: ViewMode) => void;
+  onRefresh: () => void;
+  onReveal: () => void;
+  onClose: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 1400);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
   const copy = async () => {
     if (file?.content == null) return;
     try {
@@ -246,105 +387,140 @@ function DocumentViewerContent({
     } catch {}
   };
 
-  const reveal = () => {
-    if (!file?.resolved_path) return;
-    void revealItemInDir(file.resolved_path).catch((err: unknown) => console.warn("loki: reveal file", err));
-  };
-
-  const title = file?.name ?? fallbackName;
-  const showNav = canBack || canForward;
-  const lineAnchor = parsedAnchor?.kind === "lines" ? parsedAnchor : null;
-
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex min-h-11 flex-none flex-wrap items-center justify-between gap-3 border-b border-loki-border px-4">
-        <div className="flex min-w-0 flex-1 items-center gap-2 py-1">
-          {showNav && (
-            <div className="flex flex-none items-center gap-1">
-              <IconButton label="Back" size={28} disabled={!canBack} onClick={onBack}>
-                <ArrowLeftIcon className="size-4" aria-hidden />
-              </IconButton>
-              <IconButton label="Forward" size={28} disabled={!canForward} onClick={onForward}>
-                <ArrowRightIcon className="size-4" aria-hidden />
-              </IconButton>
-            </div>
-          )}
-          <div className="min-w-0 flex-1">
-            <h2 className="m-0 loki-truncate text-sm font-semibold text-loki-fg">{title}</h2>
-            <div className="loki-meta flex flex-wrap items-center gap-2">
-              <span className="loki-mono loki-truncate">{file?.display_path ?? target.path}</span>
-              {file && <span className="flex-none">· {fileSize(file.size)}</span>}
-              {updatedAt !== null && <span className="flex-none text-loki-accent">· Updated</span>}
-            </div>
+    <header className="flex min-h-11 flex-none flex-wrap items-center justify-between gap-3 border-b border-loki-border px-4">
+      <div className="flex min-w-0 flex-1 items-center gap-2 py-1">
+        {(canBack || canForward) && (
+          <div className="flex flex-none items-center gap-1">
+            <IconButton label="Back" size={28} disabled={!canBack} onClick={onBack}>
+              <ArrowLeftIcon className="size-4" aria-hidden />
+            </IconButton>
+            <IconButton label="Forward" size={28} disabled={!canForward} onClick={onForward}>
+              <ArrowRightIcon className="size-4" aria-hidden />
+            </IconButton>
+          </div>
+        )}
+        <div className="min-w-0 flex-1">
+          <h2 className="m-0 loki-truncate text-sm font-semibold text-loki-fg">{title}</h2>
+          <div className="loki-meta flex flex-wrap items-center gap-2">
+            <span className="loki-mono loki-truncate">{displayPath}</span>
+            {file && <span className="flex-none">· {fileSize(file.size)}</span>}
+            {updatedAt !== null && <span className="flex-none text-loki-accent">· Updated</span>}
           </div>
         </div>
-        <div className="flex flex-none items-center gap-2 self-stretch">
-          {file?.kind === "markdown" && <TabRow label="Document view" tabs={VIEW_TABS} current={mode} onChange={setModeOverride} />}
-          <IconButton label="Refresh" size={touch ? 36 : 28} onClick={refresh}>
-            <RefreshCwIcon className="size-4" aria-hidden />
+      </div>
+      <div className="flex flex-none items-center gap-2 self-stretch">
+        {file?.kind === "markdown" && <TabRow label="Document view" tabs={VIEW_TABS} current={mode} onChange={onMode} />}
+        <IconButton label="Refresh" size={touch ? 36 : 28} onClick={onRefresh}>
+          <RefreshCwIcon className="size-4" aria-hidden />
+        </IconButton>
+        {file?.content != null && (
+          <IconButton label={copied ? "Copied" : "Copy"} size={touch ? 36 : 28} onClick={() => void copy()}>
+            {copied ? <CheckIcon className="size-4 text-loki-positive" aria-hidden /> : <CopyIcon className="size-4" aria-hidden />}
           </IconButton>
-          {file?.content != null && (
-            <IconButton label={copied ? "Copied" : "Copy"} size={touch ? 36 : 28} onClick={() => void copy()}>
-              {copied ? <CheckIcon className="size-4 text-loki-positive" aria-hidden /> : <CopyIcon className="size-4" aria-hidden />}
-            </IconButton>
-          )}
-          {inDesktop && file?.resolved_path && (
-            <IconButton label="Show in Folder" size={28} onClick={reveal}>
-              <FolderOpenIcon className="size-4" aria-hidden />
-            </IconButton>
-          )}
-          <IconButton label="Close" size={touch ? 36 : 28} onClick={onClose}>
-            <XIcon className="size-4" aria-hidden />
+        )}
+        {inDesktop && file?.resolved_path && (
+          <IconButton label="Show in Folder" size={28} onClick={onReveal}>
+            <FolderOpenIcon className="size-4" aria-hidden />
           </IconButton>
-        </div>
-      </header>
+        )}
+        <IconButton label="Close" size={touch ? 36 : 28} onClick={onClose}>
+          <XIcon className="size-4" aria-hidden />
+        </IconButton>
+      </div>
+    </header>
+  );
+}
 
-      <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-loki-bg px-6 py-5">
-        {loaded.loading && !file && (
-          <div className="mx-auto max-w-3xl py-6">
-            <Meta>Loading…</Meta>
-          </div>
-        )}
-        {!loaded.loading && loaded.error && !file && (
-          <div className="mx-auto flex max-w-3xl flex-col items-start gap-3 py-6">
-            <Meta negative wrap>
-              {loaded.error}
-            </Meta>
-            <Button size="sm" onClick={refresh}>
-              Retry
-            </Button>
-          </div>
-        )}
-        {file && file.kind === "binary" && (
-          <div className="mx-auto flex max-w-3xl flex-col items-start gap-3 py-6">
-            <Meta wrap>{file.reason ?? "Preview for this file type isn't supported yet."}</Meta>
-            {inDesktop && (
-              <Button size="sm" onClick={reveal}>
-                Show in Folder
-              </Button>
-            )}
-          </div>
-        )}
-        {file && file.content !== null && (
-          <>
-            {file.truncated && (
-              <div className="mx-auto mb-4 max-w-3xl rounded-lg border border-loki-border bg-loki-panel px-3 py-2">
-                <Meta>Showing the first 1 MB of this file.</Meta>
-              </div>
-            )}
-            {mode === "preview" && file.kind === "markdown" ? (
-              <OpenDocument.Provider value={openFromViewer}>
-                <div className="loki-md mx-auto max-w-3xl">
-                  <LokiMarkdown components={VIEWER_COMPONENTS}>{stripFrontmatter(file.content)}</LokiMarkdown>
-                </div>
-              </OpenDocument.Provider>
-            ) : (
-              <SourceLines content={file.content} highlight={lineAnchor} />
-            )}
-          </>
+function DocumentBodyStage({
+  loaded,
+  mode,
+  lineAnchor,
+  zoomed,
+  touch,
+  onRefresh,
+  onReveal,
+  onOpenLink,
+  onToggleZoom,
+  onStagedText,
+}: {
+  loaded: LoadState;
+  mode: ViewMode;
+  lineAnchor: Extract<DocumentAnchor, { kind: "lines" }> | null;
+  zoomed: boolean;
+  touch: boolean;
+  onRefresh: () => void;
+  onReveal: () => void;
+  onOpenLink: (target: DocumentTarget) => void;
+  onToggleZoom: () => void;
+  onStagedText: (text: string) => void;
+}) {
+  const { file, loading, error } = loaded;
+  if (loading && !file) {
+    return (
+      <div className="mx-auto max-w-3xl py-6">
+        <Meta>Loading…</Meta>
+      </div>
+    );
+  }
+  if (!loading && error && !file) {
+    return (
+      <div className="mx-auto flex max-w-3xl flex-col items-start gap-3 py-6">
+        <Meta negative wrap>
+          {error}
+        </Meta>
+        <Button size="sm" onClick={onRefresh}>
+          Retry
+        </Button>
+      </div>
+    );
+  }
+  if (!file) return null;
+  if (file.kind === "binary") {
+    if (file.file_key) {
+      return (
+        <StagedFilePreview
+          fileKey={file.file_key}
+          name={file.name}
+          mimeType={file.mime_type ?? "application/octet-stream"}
+          size={file.size}
+          zoomed={zoomed}
+          mdMode={mode}
+          touch={touch}
+          onToggleZoom={onToggleZoom}
+          onTextLoaded={onStagedText}
+        />
+      );
+    }
+    return (
+      <div className="mx-auto flex max-w-3xl flex-col items-start gap-3 py-6">
+        <Meta wrap>{file.reason ?? "Preview for this file type isn't supported yet."}</Meta>
+        {inDesktop && (
+          <Button size="sm" onClick={onReveal}>
+            Show in Folder
+          </Button>
         )}
       </div>
-    </div>
+    );
+  }
+  if (file.content === null) return null;
+  return (
+    <>
+      {file.truncated && (
+        <div className="mx-auto mb-4 max-w-3xl rounded-lg border border-loki-border bg-loki-panel px-3 py-2">
+          <Meta>Showing the first 1 MB of this file.</Meta>
+        </div>
+      )}
+      {mode === "preview" && file.kind === "markdown" ? (
+        <OpenDocument.Provider value={onOpenLink}>
+          <div className="loki-md mx-auto max-w-3xl">
+            <LokiMarkdown components={VIEWER_COMPONENTS}>{stripFrontmatter(file.content)}</LokiMarkdown>
+          </div>
+        </OpenDocument.Provider>
+      ) : (
+        <SourceLines content={file.content} highlight={lineAnchor} />
+      )}
+    </>
   );
 }
 
@@ -363,12 +539,10 @@ function SourceLines({ content, highlight }: { content: string; highlight: Extra
             key={lineNumber}
             data-line={lineNumber}
             data-highlighted={active ? "true" : undefined}
-            className={active ? "grid grid-cols-[3.5rem_minmax(0,1fr)] gap-3 bg-loki-brass-soft px-3" : "grid grid-cols-[3.5rem_minmax(0,1fr)] gap-3 px-3"}
+            className={active ? "flex bg-loki-brass-soft px-3" : "flex px-3"}
           >
-            <span aria-hidden="true" className="select-none text-right text-loki-muted tabular-nums">
-              {lineNumber}
-            </span>
-            <span className="whitespace-pre-wrap wrap-anywhere text-loki-fg">{line || " "}</span>
+            <span className="w-10 flex-none select-none pr-3 text-right text-loki-muted">{lineNumber}</span>
+            <span className="min-w-0 flex-1 whitespace-pre">{line || " "}</span>
           </div>
         );
       })}
