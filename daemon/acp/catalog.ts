@@ -27,6 +27,7 @@ export interface AcpCatalogDeps {
   agents: () => AcpAgentConfig[];
   configFile?: string;
   cacheFile?: string;
+  onChange?: () => void;
 }
 
 function knownEfforts(levels: string[] | undefined): ReasoningEffort[] {
@@ -62,6 +63,7 @@ export class AcpCatalog {
     if (JSON.stringify(next) === JSON.stringify(this.offered.get(agent))) return;
     this.offered.set(agent, next);
     this.writeCache();
+    this.deps.onChange?.();
   }
 
   went(agent: string, health: AgentHealth): void {
@@ -174,6 +176,7 @@ export class AcpCatalog {
     this.health.delete(id);
     this.offered.delete(id);
     this.writeCache();
+    this.deps.onChange?.();
   }
 
   private writeCache(): void {

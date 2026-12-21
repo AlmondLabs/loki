@@ -81,12 +81,20 @@ export function matchCommands(commands: readonly CommandHit[], typed: string): C
   return commands.filter((c) => words.every((w) => c.label.toLowerCase().includes(w))).slice(0, COMMANDS_MAX);
 }
 
+function withHarnessLine(row: SwitchRow): SwitchRow {
+  if (row.harness.id === null) return row;
+  if (!row.line) return { ...row, line: row.harness.name };
+  if (row.line.toLowerCase().includes(row.harness.name.toLowerCase())) return row;
+  return { ...row, line: `${row.harness.name} · ${row.line}` };
+}
+
 export function matchModels(models: SharedModels | null, typed: string): SwitchRow[] {
   if (!models?.entries || !typed) return [];
   return switcherGroups(models.entries, models.current, models.busy, typed)
     .flatMap((g) => g.rows)
     .filter((r) => !r.off)
-    .slice(0, MODELS_MAX);
+    .slice(0, MODELS_MAX)
+    .map(withHarnessLine);
 }
 
 const EMPTY_SOURCE: SwitchSource = { entries: null, current: null, currentEffort: null, busy: false, usual: [], pick: () => {} };

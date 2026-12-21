@@ -161,7 +161,7 @@ export function Settings({
         onModelsChanged={onModelsChanged}
       />
     ),
-    engines: () => <EnginesPage engines={engines} chatLink={chatLink} />,
+    engines: () => <EnginesPage engines={engines} chatLink={chatLink} onModelsChanged={onModelsChanged} />,
     mcp: () => <McpPage mcp={mcp} chatLink={chatLink} />,
     phone: () => <PhonePage phone={phone} modConnection={modConnection} />,
     macs: () => <Macs macs={macs} connected={modConnection === "open"} />,
@@ -499,8 +499,8 @@ function LabelsPage({ labels, chatLink }: { labels: LabelsApi; chatLink: ChatLin
   return chatLink === "open" ? <Labels api={labels} /> : <Setting label="Not linked" help="loki's daemon is not linked yet." />;
 }
 
-function EnginesPage({ engines, chatLink }: { engines: EnginesApi; chatLink: ChatLink }) {
-  return chatLink === "open" ? <Engines api={engines} /> : <Setting label="Not linked" help="loki's daemon is not linked yet." />;
+function EnginesPage({ engines, chatLink, onModelsChanged }: { engines: EnginesApi; chatLink: ChatLink; onModelsChanged: () => void }) {
+  return chatLink === "open" ? <Engines api={engines} onChanged={onModelsChanged} /> : <Setting label="Not linked" help="loki's daemon is not linked yet." />;
 }
 
 function McpPage({ mcp, chatLink }: { mcp: McpApi; chatLink: ChatLink }) {

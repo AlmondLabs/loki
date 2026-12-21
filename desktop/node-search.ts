@@ -27,6 +27,7 @@ export interface NodeHost {
   env: Record<string, string | undefined>;
   version: (bin: string) => Promise<Version | null>;
   isFile: (path: string) => boolean;
+  isDir?: (dir: string) => boolean;
   list: (dir: string) => string[];
   realpath?: (path: string) => string;
 }
@@ -85,6 +86,14 @@ export function binDirs(h: NodeHost): string[] {
     for (const f of fnm) dirs.push(p.join(f, "aliases", "default", "bin"));
   }
   return [...new Set(dirs.filter((d) => d !== ""))];
+}
+
+/** Standard user and Homebrew CLI directories (plus `~/.opencode/bin`) that exist on this machine, for a GUI app's short PATH. */
+export function cliBinDirs(h: NodeHost): string[] {
+  const p = pathFor(h.os);
+  const extra = h.os === "windows" ? [p.join(h.home, ".local", "bin"), p.join(h.home, ".opencode", "bin")] : [p.join(h.home, ".opencode", "bin")];
+  const all = [...new Set([...binDirs(h), ...extra].filter((d) => d !== ""))];
+  return h.isDir ? all.filter((d) => h.isDir?.(d)) : all;
 }
 
 /**
@@ -155,6 +164,13 @@ export function machineNodeHost(os: PageOs, home: string, env: NodeJS.ProcessEnv
     isFile: (file) => {
       try {
         return statSync(file).isFile();
+      } catch {
+        return false;
+      }
+    },
+    isDir: (dir) => {
+      try {
+        return statSync(dir).isDirectory();
       } catch {
         return false;
       }

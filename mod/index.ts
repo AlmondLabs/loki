@@ -455,6 +455,7 @@ export function activateLoki(api: ModApi, host: Host): () => void {
   const stopRestartDue = host.daemon?.onRestartDue((file) => sockets.push({ type: "restart_due", file }, { to: "desktop" }));
   const stopUsage = host.usage?.onChange(() => usagePush.schedule());
   const stopGoals = host.goals?.onChange(() => broadcast({ type: "goals_changed" }));
+  const stopModels = chatBackend.onModelsChange?.(() => broadcast({ type: "models_changed" }));
 
   const moduleDeps: ModuleDeps = {
     accounts,
@@ -751,6 +752,7 @@ export function activateLoki(api: ModApi, host: Host): () => void {
   return () => {
     stopUsage?.();
     stopGoals?.();
+    stopModels?.();
     stopRestartDue?.();
     usagePush.cancel();
     for (const d of eventDisposers) d();

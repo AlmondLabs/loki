@@ -51,6 +51,7 @@ function setup(
     openUrl?: AcpChatsDeps["openUrl"];
     stopWaitMs?: number;
     modeWaitMs?: number;
+    probeWaitMs?: number;
     authMethod?: string;
     macId?: string;
   } = {},
@@ -84,6 +85,7 @@ function setup(
       ...(opts.openUrl ? { openUrl: opts.openUrl } : {}),
       ...(opts.stopWaitMs !== undefined ? { stopWaitMs: opts.stopWaitMs } : {}),
       ...(opts.modeWaitMs !== undefined ? { modeWaitMs: opts.modeWaitMs } : {}),
+      ...(opts.probeWaitMs !== undefined ? { probeWaitMs: opts.probeWaitMs } : {}),
       report: (line) => logged.push(line),
       homeDir: dir,
       cacheFile: join(dir, "state", "acp-offered.json"),
@@ -846,6 +848,43 @@ describe("ACP protocol & lifecycle fixes", () => {
     });
     await until(() => s.events().some((e) => e.kind === "error" && e.message.includes("nothing to send")));
     expect(s.errors().join("\n")).toMatch(/takes no pictures, so there was nothing to send/);
+  });
+
+  test("checkEngine probes agents supporting session/close, caches models/modes, emits onModelsChange, and closes the session", async () => {
+    const logDir = mkdtempSync(join(tmpdir(), "loki-acp-probe-"));
+    cleanups.push(() => {
+      rmSync(logDir, { recursive: true, force: true });
+      return Promise.resolve();
+    });
+    const logFile = join(logDir, "rpc.jsonl");
+    const s = setup({ env: { FAKE_ACP_RESUME: "1", FAKE_ACP_MODELS_ONLY: "1", FAKE_ACP_LOG: logFile } });
+    let modelChanges = 0;
+    const stop = s.acp.onModelsChange(() => modelChanges++);
+    cleanups.push(() => {
+      stop();
+      return Promise.resolve();
+    });
+    const view = await s.acp.checkEngine("fake");
+    expect(view.engines[0]).toMatchObject({ status: "ready", detail: null });
+    expect(s.acp.models().map((m) => m.handle)).toEqual(["acp:fake/default", "acp:fake/anthropic/claude-sonnet-4-5", "acp:fake/openai/gpt-5"]);
+    expect(s.acp.view({ agent: "fake", model: "default" }).modes.map((m) => m.id)).toEqual(["default", "plan"]);
+    expect(modelChanges).toBeGreaterThanOrEqual(1);
+    const methods = readFileSync(logFile, "utf8")
+      .trim()
+      .split("\n")
+      .map((line) => (JSON.parse(line) as { method: string }).method);
+    expect(methods).toContain("session/new");
+    expect(methods).toContain("session/close");
+  });
+
+  test("checkEngine reports signed_out when probe session requires auth and falls back to started on probe timeout", async () => {
+    const signedOut = setup({ env: { FAKE_ACP_RESUME: "1", FAKE_ACP_AUTH: "login" } });
+    const outView = await signedOut.acp.checkEngine("fake");
+    expect(outView.engines[0]).toMatchObject({ status: "signed_out" });
+
+    const hung = setup({ env: { FAKE_ACP_RESUME: "1", FAKE_ACP_HANG_FIRST_SESSION: "1" }, probeWaitMs: 150 });
+    const hungView = await hung.acp.checkEngine("fake");
+    expect(hungView.engines[0]).toMatchObject({ status: "started" });
   });
 
   test("elicit during session/new does not deadlock and omits Always Allow", async () => {

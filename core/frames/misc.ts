@@ -72,6 +72,7 @@ export const miscFrames = {
   chats: push({ lists: true }),
   models_recent: push(),
   models_usual: push(),
+  models_changed: push(),
 
   // agents & memory
   agent_get: request("agent", agent, PHONE),

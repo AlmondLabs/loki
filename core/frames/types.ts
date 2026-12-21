@@ -222,6 +222,7 @@ export interface Pushes {
   seen_chat: { key: string; seen: string | null; viewed: string | null; focus: FocusEntry | null; rest: Rest | null };
   models_recent: { recent: string[] };
   models_usual: { usual: Record<string, Array<{ handle: string; reasoning_effort: ReasoningEffort | null; uses: number }>> };
+  models_changed: NoPayload;
   learn_changed: NoPayload;
   goals_changed: NoPayload;
   usage_changed: NoPayload;

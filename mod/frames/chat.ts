@@ -62,6 +62,7 @@ export interface ChatBackend {
   setEngine(p: PayloadOf<"chat_engine_set">): Promise<Replies["chat_engines"]>;
   removeEngine(id: string): Promise<Replies["chat_engines"]>;
   checkEngine(id: string): Promise<Replies["chat_engines"]>;
+  onModelsChange?(listener: () => void): () => void;
   mcp(): Maybe<Replies["chat_mcp"]>;
   mcpServer(p: PayloadOf<"chat_mcp_server">): Maybe<Replies["chat_mcp"]>;
   mcpRestart(name: string): Maybe<Replies["chat_mcp"]>;
@@ -209,10 +210,18 @@ export function chatFrames(deps: ChatDeps): FrameHandlers {
     chat_mcp_agent: (p) => served(b, (x) => x.mcpAgent(p)),
     chat_mcp_secret: (p) => served(b, (x) => x.mcpSecret(p)),
     chat_providers: () => served(b, async (x) => ({ providers: await x.providers() })),
-    chat_provider_connect: ({ provider_id: providerId, api_key: apiKey }) =>
-      served(b, async (x) => (await x.connectProvider(providerId, apiKey), { providers: await x.providers() })),
-    chat_provider_disconnect: ({ provider_id: providerId }) =>
-      served(b, async (x) => (await x.disconnectProvider(providerId), { providers: await x.providers() })),
+    chat_provider_connect: ({ provider_id: providerId, api_key: apiKey }, ctx) =>
+      served(b, async (x) => {
+        await x.connectProvider(providerId, apiKey);
+        ctx.broadcast({ type: "models_changed" });
+        return { providers: await x.providers() };
+      }),
+    chat_provider_disconnect: ({ provider_id: providerId }, ctx) =>
+      served(b, async (x) => {
+        await x.disconnectProvider(providerId);
+        ctx.broadcast({ type: "models_changed" });
+        return { providers: await x.providers() };
+      }),
     chat_provider_signin: ({ provider_id: providerId, code }) => served(b, (x) => x.signIn(providerId, code)),
   };
 }

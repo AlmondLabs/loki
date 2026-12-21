@@ -1,7 +1,7 @@
 import { posix, win32 } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { PageOs } from "../desktop/env.ts";
-import { binDirs, compareVersions, findNode, NODE_MIN, parseVersion, type NodeHost } from "../desktop/node-search.ts";
+import { binDirs, cliBinDirs, compareVersions, findNode, NODE_MIN, parseVersion, type NodeHost } from "../desktop/node-search.ts";
 
 function fakeHost(os: PageOs, opts: { home?: string; path?: string; env?: Record<string, string>; files?: Record<string, string> } = {}) {
   const p = os === "windows" ? win32 : posix;
@@ -106,6 +106,23 @@ describe("where loki looks for Node", () => {
     expect(await findNode(host)).toEqual({ found: false, old: null });
     node(p.join(home, ".nvm/versions/node/v26.0.0/bin"), "v26.0.0");
     expect(await findNode(host)).toMatchObject({ found: true, dir: p.join(home, ".nvm/versions/node/v26.0.0/bin") });
+  });
+
+  test("cliBinDirs adds ~/.opencode/bin (and ~/.local/bin on Windows) and filters to existing directories when isDir is given", () => {
+    const mac = fakeHost("macos", { path: "/usr/bin:/opt/homebrew/bin" });
+    const macDirs = cliBinDirs({
+      ...mac.host,
+      isDir: (d) => ["/opt/homebrew/bin", mac.p.join(mac.home, ".opencode/bin"), mac.p.join(mac.home, ".local/bin")].includes(d),
+    });
+    expect(macDirs).toEqual(["/opt/homebrew/bin", mac.p.join(mac.home, ".local/bin"), mac.p.join(mac.home, ".opencode/bin")]);
+
+    const linux = fakeHost("linux", { path: "/usr/bin" });
+    expect(cliBinDirs(linux.host)).toContain(linux.p.join(linux.home, ".opencode/bin"));
+
+    const win = fakeHost("windows", { path: "C:\\Windows\\system32" });
+    const winDirs = cliBinDirs(win.host);
+    expect(winDirs).toContain(win.p.join(win.home, ".local", "bin"));
+    expect(winDirs).toContain(win.p.join(win.home, ".opencode", "bin"));
   });
 });
 

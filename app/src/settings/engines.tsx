@@ -44,27 +44,29 @@ export const engineId = (name: string): string =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
-export function Engines({ api }: { api: EnginesApi }) {
+export function Engines({ api, onChanged }: { api: EnginesApi; onChanged?: () => void }) {
   const [view, setView] = useState<EnginesView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<EngineView | "new" | null>(null);
   const [trying, setTrying] = useState<string | null>(null);
-  const apply = (r: EnginesView | string) => {
+  const apply = (r: EnginesView | string, changed = false) => {
     if (typeof r === "string") return setError(r);
     setError(null);
     setView(r);
+    if (changed) onChanged?.();
   };
   const read = useEffectEvent(() => api.get());
+  const show = useEffectEvent((r: EnginesView | string) => apply(r));
   useEffect(() => {
     let live = true;
-    void read().then((r) => live && apply(r));
+    void read().then((r) => live && show(r));
     return () => {
       live = false;
     };
   }, []);
   const tryOne = async (id: string) => {
     setTrying(id);
-    apply(await api.check(id));
+    apply(await api.check(id), true);
     setTrying(null);
   };
 
@@ -84,7 +86,7 @@ export function Engines({ api }: { api: EnginesApi }) {
             trying={trying}
             onTry={() => void tryOne(e.id)}
             onEdit={() => setEditing(e)}
-            onRemove={() => void api.remove(e.id).then(apply)}
+            onRemove={() => void api.remove(e.id).then((r) => apply(r, true))}
           />
         ))}
       </Block>
@@ -104,7 +106,7 @@ export function Engines({ api }: { api: EnginesApi }) {
             configPath={view.config_path}
             api={api}
             onDone={(r) => {
-              if (r) apply(r);
+              if (r) apply(r, true);
               setEditing(null);
             }}
           />

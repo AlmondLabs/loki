@@ -8,7 +8,7 @@ import { killTree } from "../daemon/tree-kill.ts";
 import { openDaemonLog } from "./daemon-log.ts";
 import { pageOs } from "./env.ts";
 import { devCheckout } from "./install.ts";
-import { findNode, machineNodeHost, versionText, type NodeSearch, type Version } from "./node-search.ts";
+import { cliBinDirs, findNode, machineNodeHost, versionText, type NodeSearch, type Version } from "./node-search.ts";
 import { listProcs, lockHolder, readLockPid, STOP_GRACE_MS, stopLeftover, type LockHolder, type StopHost } from "./procs.ts";
 import {
   developerDir,
@@ -87,6 +87,7 @@ export interface DaemonDeps {
   env: NodeJS.ProcessEnv;
   entry: string;
   findNode: () => Promise<NodeSearch>;
+  extraPath?: () => readonly string[];
   git: GitDeps | null;
   toolsMissing: () => Promise<"macos" | "linux" | null>;
   installTools: () => Promise<void>;
@@ -142,7 +143,12 @@ export function daemonCommand(d: { node: string; entry: string; dir: string; tok
   };
 }
 
-export function daemonEnv(inherited: NodeJS.ProcessEnv, front: readonly string[], platform: NodeJS.Platform): Record<string, string> {
+export function daemonEnv(
+  inherited: NodeJS.ProcessEnv,
+  front: readonly string[],
+  platform: NodeJS.Platform,
+  back: readonly string[] = [],
+): Record<string, string> {
   const windows = platform === "win32";
   const env: Record<string, string> = {};
   let path: string | undefined;
@@ -157,7 +163,16 @@ export function daemonEnv(inherited: NodeJS.ProcessEnv, front: readonly string[]
     env[key] = value;
   }
   const separator = windows ? ";" : ":";
-  env.PATH = [...front, ...(path ?? "").split(separator).filter((d) => d !== "")].join(separator);
+  const seen = new Set<string>();
+  const unique: string[] = [];
+  for (const dir of [...front, ...(path ?? "").split(separator), ...back]) {
+    if (dir === "") continue;
+    const key = windows ? dir.toLowerCase() : dir;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(dir);
+  }
+  env.PATH = unique.join(separator);
   return env;
 }
 
@@ -300,7 +315,12 @@ export class DaemonSupervisor {
       tokenFile: join(this.deps.lokiDir, "token"),
       parentPid: this.deps.parentPid,
     });
-    this.request = { command, args, env: daemonEnv(this.deps.env, [search.dir, ...gitPath], this.deps.platform), log: this.logFile };
+    this.request = {
+      command,
+      args,
+      env: daemonEnv(this.deps.env, [search.dir, ...gitPath], this.deps.platform, this.deps.extraPath?.() ?? []),
+      log: this.logFile,
+    };
     const failed = await this.launch();
     if (failed) {
       this.deps.log(failed);
@@ -554,6 +574,7 @@ export function machineDaemon(o: MachineDaemonOptions): DaemonSupervisor {
     env: o.env,
     entry: daemonEntry(o.lokiDir, devCheckout(o.packaged, o.env, o.checkout)),
     findNode: () => findNode(nodeHost()),
+    extraPath: () => cliBinDirs(nodeHost()),
     git:
       o.packaged && windows
         ? { missing: () => gitMissing(toolsHost()), ensure: (progress) => ensurePortableGit(gitHost, progress), prune: () => prunePortableGit(gitHost, o.log) }

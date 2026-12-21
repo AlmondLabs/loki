@@ -185,7 +185,7 @@ function Paired({ me, onUnpaired }: { me: Me; onUnpaired: () => void }) {
   const banner = useLinkBanner(desk, catchUp, attention.available);
   const models = useModelList({
     open: catchUp.status === "open",
-    version: catchUp.server?.version ?? "",
+    version: `${catchUp.server?.version ?? ""}:${desk.models.version}`,
     listModels: catchUp.listModels,
     recent: desk.models.recent,
   });
