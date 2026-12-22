@@ -7,11 +7,13 @@ import {
   WAITS,
   buildSearchIndex,
   groupHits,
+  isOpenableChat,
   rankHits,
   timeOf,
   type HitGroup,
   type Indexed,
   type Lead,
+  type OpenableChat,
   type SearchIndex as CoreIndex,
 } from "../shared/search";
 import { createRecents } from "../shared/recents";
@@ -127,9 +129,6 @@ export const DESTINATIONS: readonly Page[] = [
 export const PLACES_KEY = "loki.desktop.recentPlaces";
 export const recentPlaces = createRecents({ key: PLACES_KEY, max: 8 });
 
-type OpenableDesk = ChatSummary & { agent_id: string; conversation_id: string };
-const openable = (d: ChatSummary): d is OpenableDesk => !!d.agent_id && !!d.conversation_id && d.status !== "deleted";
-
 const deskTitle = (d: ChatSummary): string => d.title ?? (isMainChat(d.conversation_id) ? "Main chat" : d.status === "live" ? "New chat" : d.scope);
 
 const agentNamer = (src: SearchSources) => {
@@ -137,7 +136,7 @@ const agentNamer = (src: SearchSources) => {
   return (id: string, fallback: string | null | undefined) => names.get(id) ?? fallback ?? "Agent";
 };
 
-const deskHit = (d: OpenableDesk, agentName: string): SearchHit => ({
+const deskHit = (d: OpenableChat, agentName: string): SearchHit => ({
   key: `desk:${d.scope}`,
   place: `desk:${d.scope}`,
   group: "desks",
@@ -204,7 +203,7 @@ export function buildIndex(src: SearchSources): SearchIndex {
   const name = agentNamer(src);
   const out: Array<Indexed<SearchHit>> = [];
   for (const d of src.desks)
-    if (openable(d))
+    if (isOpenableChat(d))
       out.push({ hit: deskHit(d, name(d.agent_id, d.agent_name)), fields: [deskTitle(d), name(d.agent_id, d.agent_name)], recency: timeOf(d.last_active) });
   for (const g of src.goals ?? [])
     if (g.status === "active" || g.status === "suggested")
@@ -236,7 +235,7 @@ export function placeHit(key: string, src: SearchSources): SearchHit | null {
   const [kind, rest] = [key.slice(0, key.indexOf(":")), key.slice(key.indexOf(":") + 1)];
   if (kind === "desk") {
     const d = src.desks.find((x) => x.scope === rest);
-    return d && openable(d) ? deskHit(d, agentNamer(src)(d.agent_id, d.agent_name)) : null;
+    return d && isOpenableChat(d) ? deskHit(d, agentNamer(src)(d.agent_id, d.agent_name)) : null;
   }
   if (kind === "goal") {
     const g = src.goals?.find((x) => x.id === rest);
@@ -260,7 +259,7 @@ export function recentPlaceHits(keys: readonly string[], src: SearchSources): Se
 export function defaultDeskHits(src: SearchSources, exclude: ReadonlySet<string>, max = 5): SearchHit[] {
   const name = agentNamer(src);
   return src.desks
-    .filter((d): d is OpenableDesk => openable(d) && d.status === "live" && !exclude.has(`desk:${d.scope}`))
+    .filter((d): d is OpenableChat => isOpenableChat(d) && d.status === "live" && !exclude.has(`desk:${d.scope}`))
     .sort((a, b) => timeOf(b.last_active) - timeOf(a.last_active))
     .slice(0, max)
     .map((d) => deskHit(d, name(d.agent_id, d.agent_name)));

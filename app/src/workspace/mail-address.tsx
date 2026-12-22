@@ -1,5 +1,8 @@
 import type { MailAddressing, MailCompose, MailMode, MailPerson } from "../../../core/frame-types.ts";
+import { addressOf, formatNames, recipientName } from "../../../core/mail-header.ts";
 import { useId, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+
+export { addressOf, recipientName } from "../../../core/mail-header.ts";
 import { Chip, Field, Meta, sentence } from "../components";
 import { PopUp } from "../settings/layout";
 import { XIcon } from "lucide-react";
@@ -26,19 +29,8 @@ export function addressingFor(compose: MailCompose, mode: MailMode, prev: MailAd
   return { ...base, mode, to: [...who.to], cc: [...who.cc] };
 }
 
-export function addressOf(entry: string): string {
-  return ([...entry.matchAll(/<([^<>]+)>/g)].at(-1)?.[1] ?? entry).trim().toLowerCase();
-}
-
-export function recipientName(entry: string): string {
-  const at = entry.lastIndexOf("<");
-  const name = at > 0 ? entry.slice(0, at).replace(/"/g, "").trim() : "";
-  return name || addressOf(entry);
-}
-
 function names(list: readonly string[]): string {
-  if (list.length <= 2) return list.map(recipientName).join(", ");
-  return `${list.slice(0, 2).map(recipientName).join(", ")} and ${list.length - 2} ${list.length - 2 === 1 ? "other" : "others"}`;
+  return formatNames(list.map(recipientName));
 }
 
 export function addressSummary(a: MailAddressing): string {

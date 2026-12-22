@@ -94,6 +94,7 @@ describe("matching", () => {
   test("desk agent names match; desks the phone cannot open are left out", () => {
     expect(titles(src(), "friday", "desks").length).toBe(3);
     expect(titles(src({ desks: [desk("Orphan", { conversation_id: null })] }), "orphan", "desks")).toEqual([]);
+    expect(titles(src({ desks: [desk("Removed", { status: "deleted" })] }), "removed", "desks")).toEqual([]);
   });
   test("named pages match by name and by the words people use for them", () => {
     expect(titles(src(), "prefer", "pages")).toEqual(["Preferences"]);

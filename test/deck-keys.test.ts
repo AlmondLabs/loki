@@ -492,6 +492,18 @@ describe("⌘E and L", () => {
         { id: "Label_2", name: "Accounts", type: "user" },
       ]).map((l) => l.name),
     ).toEqual(["Accounts", "Clients"]);
+    expect(
+      pickableLabels(
+        [
+          { id: "INBOX", name: "INBOX", type: "system" },
+          { id: "STARRED", name: "STARRED", type: "system" },
+          { id: "Label_7", name: "Clients", type: "user" },
+          { id: "IMPORTANT", name: "IMPORTANT", type: "system" },
+          { id: "Label_2", name: "Accounts", type: "user" },
+        ],
+        { includeSystem: true },
+      ).map((l) => l.name),
+    ).toEqual(["Accounts", "Clients", "IMPORTANT", "STARRED"]);
   });
 });
 
@@ -599,6 +611,7 @@ describe("when a card put off twice comes back", () => {
       ["days", new Date(2026, 10, 8, 9, 0)],
       ["week", new Date(2026, 10, 12, 9, 0)],
     ]);
+    expect(returnChoices(new Date(2026, 10, 5, 22, 0)).map((c) => c.id)).toEqual(["tomorrow", "days", "week"]);
   });
   test("a date is that morning, only after today and at most about a month on", () => {
     expect(dateChoice("2026-11-20", now)).toEqual(new Date(2026, 10, 20, 9, 0));

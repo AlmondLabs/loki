@@ -1,6 +1,6 @@
 import { useContext } from "react";
 import type { MailFile, OutsideMessage } from "../../../core/frame-types.ts";
-import { headerPeople } from "../../../core/mail-header.ts";
+import { formatNames, headerPeople } from "../../../core/mail-header.ts";
 import { Chip } from "../components";
 import { chatImageUrl } from "./env";
 import { OpenOutsideAttachment } from "./outside-attachment-context";
@@ -35,10 +35,7 @@ export function addressIn(sender: string): string {
 }
 
 function said(list: ReadonlyArray<{ name: string; address: string }>, own: ReadonlySet<string>): string {
-  const names = list.map((p) => (own.has(p.address) ? "you" : p.name || p.address));
-  if (names.length <= 2) return names.join(", ");
-  const more = names.length - 2;
-  return `${names.slice(0, 2).join(", ")} and ${more} ${more === 1 ? "other" : "others"}`;
+  return formatNames(list.map((p) => (own.has(p.address) ? "you" : p.name || p.address)));
 }
 
 export function sentToLine(m: Pick<OutsideMessage, "to" | "cc">, own: readonly string[]): string {
