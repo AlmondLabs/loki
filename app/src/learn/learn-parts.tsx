@@ -11,7 +11,7 @@ import {
   type WorkerStatus,
 } from "../../../core/learn/model.ts";
 import { Button, Chip, Field, Meta, Switch, TextArea } from "../components";
-import { ago } from "../workspace/catch-up-parts";
+import { ago } from "../shared/ago";
 import { Setting } from "../settings/layout";
 import { Glyph } from "../shared/icons";
 import { dueWord, writtenLine } from "./learn-list";

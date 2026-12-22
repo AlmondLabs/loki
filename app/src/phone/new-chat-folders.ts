@@ -14,4 +14,4 @@ export function shownFolders(folders: string[], folder: string | null, all: bool
   return folder && !first.includes(folder) && folders.includes(folder) ? [...first, folder] : first;
 }
 
-export const folderName = (path: string): string => path.replace(/\/+$/, "").split("/").pop() || path;
+export { folderName } from "../shared/path";

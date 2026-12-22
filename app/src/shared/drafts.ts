@@ -1,6 +1,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import type { Attachment } from "../../../core/attention/content.ts";
 import { savedDrafts } from "../../../core/attention/use-attention.ts";
+import { createKeyedListeners } from "../../../core/listeners.ts";
 import type { InlineAnnotation } from "../chat/inline-annotations";
 
 export interface Draft {
@@ -31,11 +32,10 @@ export const savedLayer: SavedLayer = {
 
 export function createDrafts(saved?: SavedLayer) {
   const store = new Map<string, Draft>();
-  const subs = new Map<string, Set<() => void>>();
+  const listeners = createKeyedListeners();
   const taken = new Set<string>();
   const shown = new Map<string, Draft>();
-  const emit = (key: string) => subs.get(key)?.forEach((fn) => fn());
-  saved?.subscribe(() => [...subs.keys()].forEach(emit));
+  saved?.subscribe(() => listeners.emitAll());
   const savedDraft = (key: string): Draft | null => {
     const text = saved?.text(key);
     if (!text) return null;
@@ -57,23 +57,15 @@ export function createDrafts(saved?: SavedLayer) {
         if (!typed && saved?.text(key)) taken.add(key);
         store.set(key, d);
       }
-      emit(key);
+      listeners.emit(key);
     },
     clear(key: string) {
       taken.delete(key);
-      if (store.delete(key)) emit(key);
+      if (store.delete(key)) listeners.emit(key);
     },
     keys: (): string[] => [...store.keys()],
-    subscribe(key: string, fn: () => void): () => void {
-      let set = subs.get(key);
-      if (!set) subs.set(key, (set = new Set()));
-      set.add(fn);
-      return () => {
-        set.delete(fn);
-        if (set.size === 0 && subs.get(key) === set) subs.delete(key);
-      };
-    },
-    watched: (): number => subs.size,
+    subscribe: listeners.subscribe,
+    watched: listeners.size,
   };
 }
 export type Drafts = ReturnType<typeof createDrafts>;

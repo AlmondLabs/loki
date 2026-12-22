@@ -1,4 +1,4 @@
-import { memo, useContext, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { memo, useContext, useRef, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { CheckIcon, CopyIcon, FileIcon } from "lucide-react";
 import type { FileRef, TranscriptRow } from "../../../core/attention/transcript.ts";
 import type { SlackReaction } from "../../../core/frame-types.ts";
@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { chatImageUrl, inDesktop } from "../workspace/env";
 import { revealItemInDir } from "../shell/desktop";
 import { clockLabel } from "../shared/thread";
+import { useCopyText } from "../shared/use-copy-text";
 import { fileSize } from "../chat/attachments";
 import { OpenDocument } from "../chat/document-context";
 import { LokiMarkdown } from "../chat/markdown";
@@ -249,25 +250,14 @@ export const ChatMessage = memo(function ChatMessage({
 });
 
 function CopyAsMarkdown({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 1400);
-    return () => clearTimeout(t);
-  }, [copied]);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-    } catch {}
-  };
+  const { copied, copy } = useCopyText();
   return (
     <Button
       variant="ghost"
       size="icon-xs"
       aria-label={copied ? "Copied" : "Copy as Markdown"}
       title={copied ? "Copied" : "Copy as Markdown"}
-      onClick={() => void copy()}
+      onClick={() => void copy(text)}
       className="text-muted-foreground opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-[copied=true]:opacity-100"
       data-copied={copied ? "true" : undefined}
     >

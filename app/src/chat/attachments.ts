@@ -1,5 +1,5 @@
 import type { FileAttachment, ImageAttachment } from "../../../core/attention/content.ts";
-import { inLan, injectedToken, modBase } from "../workspace/env";
+import { inLan, modUrl } from "../workspace/env";
 
 const MAX_EDGE = 1600;
 
@@ -55,17 +55,7 @@ export function fileSize(bytes: number): string {
 }
 
 function uploadsUrl(query: Record<string, string>): string {
-  const token = injectedToken() ?? readToken();
-  const q = new URLSearchParams({ ...query, ...(token ? { t: token } : {}) });
-  return `${modBase()}/uploads?${q}`;
-}
-
-function readToken(): string | null {
-  try {
-    return localStorage.getItem("loki.token");
-  } catch {
-    return null;
-  }
+  return modUrl("/uploads", query);
 }
 
 export function uploadFile(file: File, onProgress?: (share: number) => void): Promise<FileAttachment> {
