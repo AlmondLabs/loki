@@ -10,7 +10,7 @@ import { Accounts, type AccountRecord } from "../mod/accounts.ts";
 import { GmailClient, rfc2822, type GmailDraftInput, type GmailMessage, type GmailMessagePart, type GmailSendAs } from "../mod/gmail.ts";
 import { forwardSubject, fromHeader, mailBody, mailDate } from "../mod/mail-compose.ts";
 import { MailOutbox, RESUME_MAX_MS } from "../mod/mail-outbox.ts";
-import { headerPeople } from "../core/mail-header.ts";
+import { addressOf, headerPeople } from "../core/mail-header.ts";
 import { MailPeople } from "../mod/mail-people.ts";
 import { OutsideThreads } from "../mod/outside-threads.ts";
 import { peopleChange, replyOf } from "../mod/reply-addressing.ts";
@@ -207,6 +207,7 @@ describe("the body Gmail would write", () => {
     const toLine = (to: string[]) => headers(to).find((h) => h.startsWith("To: "));
     const crafted = '"a\\" <victim@corp.example>, \\"b" <attacker@evil.example>';
     expect(headerPeople(crafted)).toEqual([{ name: 'a" <victim@corp.example>, "b', address: "attacker@evil.example" }]);
+    expect(addressOf(crafted)).toBe("attacker@evil.example");
     expect(toLine([crafted])).toBe('To: "a\\" <victim@corp.example>, \\"b" <attacker@evil.example>');
     expect(headerPeople(toLine([crafted])?.slice(4) ?? "")).toHaveLength(1);
     expect(toLine(['"O\\"Brien, Pat" <Pat@x.example>', "plain@x.example", "Grace Hopper <grace@x.example>"])).toBe(

@@ -1,36 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { LATER_MAX_DAYS, dateChoice, dateValue, morningAt, returnChoices } from "../../../core/attention/return-times.ts";
 import { Button, Field, Meta, Row } from "../components";
 
-export const LATER_MAX_DAYS = 31;
-
-const MORNING = 9;
-
-export interface ReturnChoice {
-  id: "today" | "tomorrow" | "days" | "week";
-  label: string;
-  at: Date;
-}
-
-const morning = (now: Date, days: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, MORNING, 0);
-
-export function returnChoices(now: Date): ReturnChoice[] {
-  return [
-    { id: "today", label: "Later Today", at: new Date(now.getTime() + 3 * 3_600_000) },
-    { id: "tomorrow", label: "Tomorrow", at: morning(now, 1) },
-    { id: "days", label: "In 3 Days", at: morning(now, 3) },
-    { id: "week", label: "Next Week", at: morning(now, 7) },
-  ];
-}
-
-export function dateChoice(value: string, now: Date): Date | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!m) return null;
-  const at = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), MORNING, 0);
-  if (at.getTime() < morning(now, 1).getTime() || at.getTime() > morning(now, LATER_MAX_DAYS).getTime()) return null;
-  return at;
-}
-
-const dateValue = (d: Date) => `${String(d.getFullYear())}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export { LATER_MAX_DAYS, dateChoice, returnChoices, type ReturnChoice } from "../../../core/attention/return-times.ts";
 
 const whenText = (at: Date, now: Date) =>
   at.toDateString() === now.toDateString()
@@ -95,8 +67,8 @@ export function ReturnPicker({ onPick, onCancel }: { onPick: (at: Date) => void;
           type="date"
           size="sm"
           value={date}
-          min={dateValue(choices[1].at)}
-          max={dateValue(new Date(now.getFullYear(), now.getMonth(), now.getDate() + LATER_MAX_DAYS))}
+          min={dateValue(morningAt(now, 1))}
+          max={dateValue(morningAt(now, LATER_MAX_DAYS))}
           onChange={(e) => setDate(e.target.value)}
           aria-label="A date"
         />

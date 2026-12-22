@@ -9,6 +9,7 @@ import type { ChatFace } from "../../../core/attention/use-attention.ts";
 import type { ReplyAttachment, ReplyMention, ReplyPersonChoice, ReplyProposal } from "../../../core/frame-types.ts";
 import type { ReplyAction, ReplyDecideOptions } from "../../../core/frames.ts";
 import { repliesOf } from "../../../core/harness.ts";
+import { addressOf } from "../../../core/mail-header.ts";
 import { Button } from "@/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/ui/dialog";
 import { Input } from "@/ui/input";
@@ -68,8 +69,6 @@ export function useReplyMentions(
     field: picker.field,
   };
 }
-
-const addressOf = (person: string): string => (/<([^>]+)>/.exec(person)?.[1] ?? person).trim().toLowerCase();
 
 export function mentionNotes(p: Pick<ReplyProposal, "provider" | "to" | "cc" | "place">, mentions: readonly ReplyMention[]): string[] {
   if (p.provider === "gmail") {

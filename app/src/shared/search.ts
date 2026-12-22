@@ -1,3 +1,4 @@
+import type { ChatSummary } from "../../../core/frame-types.ts";
 import type { IconName } from "./icons";
 
 export const MAX_QUERY = 80;
@@ -72,6 +73,10 @@ export function rankHits<H>(idx: SearchIndex<H>, raw: string): H[] {
   scored.sort((a, b) => a.score - b.score || b.e.recency - a.e.recency || a.index - b.index);
   return scored.map((s) => s.e.hit);
 }
+
+export type OpenableChat = ChatSummary & { agent_id: string; conversation_id: string };
+
+export const isOpenableChat = (d: ChatSummary): d is OpenableChat => !!d.agent_id && !!d.conversation_id && d.status !== "deleted";
 
 export interface HitGroup<H, G extends string> {
   id: G;

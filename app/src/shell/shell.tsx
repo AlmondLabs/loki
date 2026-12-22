@@ -82,6 +82,7 @@ import { useShellAttention } from "./use-shell-attention";
 import { useLaneFollower } from "../shared/lane-follower";
 import { MODELS_CHANGED_KEY, openSettingsWindow, SETTINGS_WINDOW } from "./open-settings";
 import { useStorageKey } from "../shared/use-storage-key";
+import { applyModel } from "../shared/apply-model";
 import { OpenChatDocument } from "../chat/document-context";
 import { DocumentViewerSheet } from "../chat/document-viewer";
 import { useDocumentViewer } from "../chat/use-document-viewer";
@@ -151,10 +152,9 @@ export function Shell() {
     if (welcome === "agent") loadModels();
   }, [welcome, loadModels]);
   const pickModel = async (scope: string, rt: Runtime, selection: ModelSelection) => {
-    const { applied, error } = await catchUp.updateModel(rt, selection);
-    if (error || !applied) return notice(`model: ${error ?? "the daemon did not return the applied model"}`);
-    desk.setDeskModel(scope, applied.handle, applied.reasoning_effort);
-    desk.models.used(applied.handle);
+    const result = await applyModel({ updateModel: catchUp.updateModel, setDeskModel: desk.setDeskModel, recordUsed: desk.models.used }, scope, rt, selection);
+    if (!result.applied) return notice(`model: ${result.error}`);
+    const { applied } = result;
     const effort = applied.reasoning_effort ? ` · effort ${effortLabel(applied.reasoning_effort)}` : "";
     notice(
       `${isMainChat(rt.conversation_id) && harnessOf(applied.handle) === null ? "the agent now runs on" : "this conversation now runs on"} ${modelName(modelList ?? null, applied.handle)}${effort}`,
@@ -270,12 +270,8 @@ export function Shell() {
     const rt = await catchUp.createDesk(agentId, folder, "", home);
     const scope = scopeFor(rt.conversation_id, rt.agent_id);
     if (model) {
-      const { applied, error } = await catchUp.updateModel(rt, model);
-      if (error || !applied) notice(`model: ${error ?? "the daemon did not return the applied model"}`);
-      else {
-        desk.setDeskModel(scope, applied.handle, applied.reasoning_effort);
-        desk.models.used(applied.handle);
-      }
+      const result = await applyModel({ updateModel: catchUp.updateModel, setDeskModel: desk.setDeskModel, recordUsed: desk.models.used }, scope, rt, model);
+      if (result.error) notice(`model: ${result.error}`);
     }
     queueFirst({ scope, runtime: rt, text, images });
     openChat(rt.agent_id, rt.conversation_id, { chat: true });

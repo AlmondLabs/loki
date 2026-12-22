@@ -6,11 +6,13 @@ import {
   WAITS,
   buildSearchIndex,
   groupHits,
+  isOpenableChat,
   rankHits,
   timeOf,
   type HitGroup,
   type Indexed,
   type Lead,
+  type OpenableChat,
   type SearchIndex as CoreIndex,
 } from "../shared/search";
 import type { IconName } from "./icons";
@@ -108,7 +110,7 @@ export const DESTINATIONS: readonly Destination[] = [
 
 type Entry = Indexed<Hit>;
 
-const deskHit = (d: ChatSummary & { agent_id: string; conversation_id: string }): Hit => ({
+const deskHit = (d: OpenableChat): Hit => ({
   key: `desk:${d.agent_id}/${d.conversation_id}`,
   group: "desks",
   title: chatTitle(d),
@@ -145,13 +147,11 @@ const pageHit = (d: Destination): Hit => ({
   dim: false,
 });
 
-const openable = (d: ChatSummary): d is ChatSummary & { agent_id: string; conversation_id: string } => !!d.agent_id && !!d.conversation_id;
-
 export type SearchIndex = CoreIndex<Hit>;
 
 export function buildIndex(src: SearchSources): SearchIndex {
   const out: Entry[] = [];
-  for (const d of src.desks) if (openable(d)) out.push({ hit: deskHit(d), fields: [chatTitle(d), d.agent_name ?? ""], recency: timeOf(d.last_active) });
+  for (const d of src.desks) if (isOpenableChat(d)) out.push({ hit: deskHit(d), fields: [chatTitle(d), d.agent_name ?? ""], recency: timeOf(d.last_active) });
   for (const a of src.agents) {
     const description = src.describe?.(a.id) ?? null;
     out.push({ hit: agentHit(a, description), fields: [a.name, description ?? ""], recency: 0 });
@@ -188,7 +188,7 @@ export function placeHit(hash: string, src: SearchSources): Hit | null {
   }
   if (r.kind === "conversation") {
     const d = src.desks.find((x) => x.agent_id === r.agentId && x.conversation_id === r.conversationId);
-    if (d && openable(d)) return deskHit(d);
+    if (d && isOpenableChat(d)) return deskHit(d);
     const i = src.items.find((x) => x.agent_id === r.agentId && x.id === r.conversationId);
     return i ? itemHit(i) : null;
   }

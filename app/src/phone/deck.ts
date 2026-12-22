@@ -1,3 +1,4 @@
+import { dateChoice as coreDateChoice, returnChoices as coreReturnChoices } from "../../../core/attention/return-times.ts";
 import { archivable, type AttentionItem } from "../../../core/attention/model.ts";
 import { agentLanes, type Lane } from "../../../core/attention/lanes.ts";
 import { idOf, flowQueue, stampOf } from "../../../core/attention/queue.ts";
@@ -327,31 +328,24 @@ export async function undoMove(moves: CardMoves, item: AttentionItem): Promise<s
   return err === "handed off" ? "Handed off, not undone" : `Not undone: ${err}`;
 }
 
+export { LATER_MAX_DAYS, LATER_TODAY_MS, MORNING_HOUR } from "../../../core/attention/return-times.ts";
+
 export interface ReturnChoice {
   label: string;
   until: string;
 }
 
-export const MORNING_HOUR = 8;
-export const LATER_TODAY_MS = 3 * 60 * 60_000;
-
-const morning = (now: Date, days: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, MORNING_HOUR, 0, 0, 0);
+const PHONE_RETURN_LABEL: Record<"today" | "tomorrow" | "days" | "week", string> = {
+  today: "Later today",
+  tomorrow: "Tomorrow",
+  days: "In 3 days",
+  week: "Next week",
+};
 
 export function returnChoices(now: Date): ReturnChoice[] {
-  const soon = new Date(now.getTime() + LATER_TODAY_MS);
-  const today = soon.getDate() === now.getDate() ? [{ label: "Later today", until: soon.toISOString() }] : [];
-  const toMonday = (8 - now.getDay()) % 7 || 7;
-  return [
-    ...today,
-    { label: "Tomorrow", until: morning(now, 1).toISOString() },
-    { label: "In 3 days", until: morning(now, 3).toISOString() },
-    { label: "Next week", until: morning(now, toMonday).toISOString() },
-  ];
+  return coreReturnChoices(now).map((c) => ({ label: PHONE_RETURN_LABEL[c.id], until: c.at.toISOString() }));
 }
 
 export function dateChoice(day: string, now: Date): string | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
-  if (!m) return null;
-  const at = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), MORNING_HOUR, 0, 0, 0);
-  return Number.isNaN(at.getTime()) || at.getTime() < morning(now, 1).getTime() ? null : at.toISOString();
+  return coreDateChoice(day, now)?.toISOString() ?? null;
 }

@@ -57,6 +57,7 @@ import type { ModelEntry } from "../chat/model-picker";
 import { Banner, Button } from "../components";
 import { useShellAttention } from "../shell/use-shell-attention";
 import { useLaneFollower } from "../shared/lane-follower";
+import { applyModel } from "../shared/apply-model";
 import { PHONE_TITLE, PHONE_TYPE } from "./ui";
 
 type Gate = { kind: "checking" } | { kind: "unpaired" } | { kind: "paired"; me: Me } | { kind: "unreachable" };
@@ -464,10 +465,8 @@ function ConversationPage({
     return () => clearTimeout(t);
   }, [note]);
   const pickModel = async (rt: Runtime, selection: ModelSelection) => {
-    const { applied, error } = await catchUp.updateModel(rt, selection);
-    if (error || !applied) return setNote(`Model: ${error ?? "the daemon did not return the applied model"}`);
-    desk.setDeskModel(scope, applied.handle, applied.reasoning_effort);
-    desk.models.used(applied.handle);
+    const result = await applyModel({ updateModel: catchUp.updateModel, setDeskModel: desk.setDeskModel, recordUsed: desk.models.used }, scope, rt, selection);
+    if (result.error) setNote(`Model: ${result.error}`);
   };
   return (
     <ConversationScreen
@@ -610,10 +609,13 @@ function Screen({
     onPick:
       catchUp.status === "open"
         ? async (item: AttentionItem, selection: ModelSelection) => {
-            const { applied, error } = await catchUp.updateModel(item.runtime, selection);
-            if (error || !applied) return setCardNote(`Model: ${error ?? "the daemon did not return the applied model"}`);
-            desk.setDeskModel(scopeFor(item.id, item.agent_id), applied.handle, applied.reasoning_effort);
-            desk.models.used(applied.handle);
+            const result = await applyModel(
+              { updateModel: catchUp.updateModel, setDeskModel: desk.setDeskModel, recordUsed: desk.models.used },
+              scopeFor(item.id, item.agent_id),
+              item.runtime,
+              selection,
+            );
+            if (result.error) setCardNote(`Model: ${result.error}`);
           }
         : undefined,
   };

@@ -2,9 +2,8 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { Chip, sentence } from "../components";
 import type { AccountLabel } from "../../../core/frame-types.ts";
 import { messageOf } from "../../../core/errors.ts";
+import { pickableLabels } from "../shared/mail-labels";
 import { PHONE_META, PHONE_TYPE, PhoneSheet } from "./ui";
-
-const SYSTEM_PICKS = new Set(["STARRED", "IMPORTANT"]);
 
 export function MailLabelsSheet({
   load,
@@ -26,7 +25,7 @@ export function MailLabelsSheet({
       .then((r) => {
         if (!live) return;
         if (typeof r === "string") setError(r);
-        else setLabels(r.filter((l) => l.type === "user" || SYSTEM_PICKS.has(l.id)));
+        else setLabels(pickableLabels(r, { includeSystem: true }));
       })
       .catch((e: unknown) => live && setError(messageOf(e)));
     return () => {

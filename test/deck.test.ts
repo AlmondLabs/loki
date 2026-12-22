@@ -552,21 +552,22 @@ describe("when a card put off comes back (R7)", () => {
   const now = new Date(2026, 10, 5, 12, 0);
   const at = (d: number, h: number) => new Date(2026, 10, d, h, 0).toISOString();
 
-  test("later today, tomorrow morning, in 3 days, next Monday morning", () => {
+  test("later today, tomorrow morning, in 3 days, next week morning", () => {
     expect(returnChoices(now)).toEqual([
       { label: "Later today", until: at(5, 15) },
-      { label: "Tomorrow", until: at(6, 8) },
-      { label: "In 3 days", until: at(8, 8) },
-      { label: "Next week", until: at(9, 8) },
+      { label: "Tomorrow", until: at(6, 9) },
+      { label: "In 3 days", until: at(8, 9) },
+      { label: "Next week", until: at(12, 9) },
     ]);
   });
   test("late in the evening there is no later today", () => {
     expect(returnChoices(new Date(2026, 10, 5, 22, 0)).map((c) => c.label)).toEqual(["Tomorrow", "In 3 days", "Next week"]);
   });
-  test("a picked date comes back that morning; today, a past day or nonsense is no pick", () => {
-    expect(dateChoice("2026-11-20", now)).toBe(at(20, 8));
+  test("a picked date comes back that morning; today, a past day, too far ahead or nonsense is no pick", () => {
+    expect(dateChoice("2026-11-20", now)).toBe(at(20, 9));
     expect(dateChoice("2026-11-05", now)).toBeNull();
     expect(dateChoice("2026-11-01", now)).toBeNull();
+    expect(dateChoice("2027-01-20", now)).toBeNull();
     expect(dateChoice("soon", now)).toBeNull();
   });
 });

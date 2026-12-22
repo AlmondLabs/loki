@@ -2,11 +2,10 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import type { AttentionItem } from "../../../core/attention/model.ts";
 import type { AccountLabel } from "../../../core/frame-types.ts";
 import { Meta, Row } from "../components";
+import { pickableLabels } from "../shared/mail-labels";
 import { useAsyncPicker } from "./handoff-picker";
 
-export function pickableLabels(labels: readonly AccountLabel[]): AccountLabel[] {
-  return labels.filter((l) => l.type === "user").sort((a, b) => a.name.localeCompare(b.name));
-}
+export { pickableLabels } from "../shared/mail-labels";
 
 export function LabelPicker({
   item,
