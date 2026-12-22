@@ -2,7 +2,7 @@ import type { AccountDisconnectCause, AccountProvider, OutsideFacts, OutsideSeed
 import type { CardMark } from "./card-head";
 import { senderName } from "./mail-thread";
 
-const SERVICE: Record<AccountProvider, string> = { gmail: "Gmail", slack: "Slack", jira: "Jira" };
+export const SERVICE: Record<AccountProvider, string> = { gmail: "Gmail", slack: "Slack", jira: "Jira" };
 
 export function mendLabel(cause: AccountDisconnectCause, provider: AccountProvider): string | null {
   if (cause === "temporarily_failing") return null;

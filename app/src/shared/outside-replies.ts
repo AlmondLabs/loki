@@ -1,26 +1,18 @@
 import { useCallback, useSyncExternalStore } from "react";
+import { createKeyedListeners } from "../../../core/listeners.ts";
 
 export function createOutsideReplies() {
   const store = new Map<string, string>();
-  const subs = new Map<string, Set<() => void>>();
-  const emit = (id: string) => subs.get(id)?.forEach((fn) => fn());
+  const listeners = createKeyedListeners();
   return {
     get: (id: string): string => store.get(id) ?? "",
     set(id: string, text: string) {
       if ((store.get(id) ?? "") === text) return;
       if (text) store.set(id, text);
       else store.delete(id);
-      emit(id);
+      listeners.emit(id);
     },
-    subscribe(id: string, fn: () => void): () => void {
-      let set = subs.get(id);
-      if (!set) subs.set(id, (set = new Set()));
-      set.add(fn);
-      return () => {
-        set.delete(fn);
-        if (set.size === 0 && subs.get(id) === set) subs.delete(id);
-      };
-    },
+    subscribe: listeners.subscribe,
     size: (): number => store.size,
   };
 }

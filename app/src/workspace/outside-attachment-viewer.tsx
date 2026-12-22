@@ -7,16 +7,11 @@ import { Button, IconButton, Meta, Sheet, SheetHeader } from "../components";
 import { previewFile } from "../shell/desktop";
 import { inDesktop, openExternal, platform } from "./env";
 import { fileSize } from "./mail-thread";
+import { SERVICE } from "./outside-words";
 import type { OutsideAttachmentPick } from "./outside-attachment-context";
 
 export type OutsideViewerKind = FilePreviewKind;
 export { viewerKindOf };
-
-const PROVIDER_LABEL: Record<AccountProvider, string> = {
-  gmail: "Gmail",
-  slack: "Slack",
-  jira: "Jira",
-};
 
 export function collectCardAttachments(messages: readonly OutsideMessage[], ticket?: JiraCardTicket | null): OutsideAttachmentPick[] {
   const list: OutsideAttachmentPick[] = [];
@@ -192,7 +187,7 @@ function OutsideAttachmentViewerContent({
   const title = prepared?.name ?? pick.name;
   const sizeValue = prepared?.size ?? pick.size ?? null;
   const note = [sizeValue !== null ? fileSize(sizeValue) : null, prepared?.mime_type ?? pick.mime_type ?? null].filter(Boolean).join(" · ");
-  const providerLabel = PROVIDER_LABEL[provider];
+  const providerLabel = SERVICE[provider];
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

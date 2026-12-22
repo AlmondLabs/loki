@@ -68,29 +68,34 @@ export function modWsBase(): string {
   return modBase().replace(/^http/, "ws");
 }
 
-const storedToken = () => (typeof localStorage !== "undefined" ? localStorage.getItem("loki.token") : null);
+const storedToken = (): string | null => {
+  if (typeof localStorage === "undefined") return null;
+  try {
+    return localStorage.getItem("loki.token");
+  } catch {
+    return null;
+  }
+};
+
+export function modUrl(path: string, query: Record<string, string> = {}): string {
+  const token = injectedToken() ?? storedToken();
+  const params = new URLSearchParams(query);
+  if (token) params.set("t", token);
+  const qs = params.toString();
+  return qs ? `${modBase()}${path}?${qs}` : `${modBase()}${path}`;
+}
 
 export function avatarUrl(agentId: string): string {
-  const token = injectedToken() ?? storedToken() ?? "";
-  const url = `${modBase()}/agents/${encodeURIComponent(agentId)}/profile.png`;
-  return token ? `${url}?t=${encodeURIComponent(token)}` : url;
+  return modUrl(`/agents/${encodeURIComponent(agentId)}/profile.png`);
 }
 
 export function chatImageUrl(src: string): string {
   if (/^(data|blob|https?):/.test(src)) return src;
-  const token = injectedToken() ?? storedToken() ?? "";
-  const url = `${modBase()}/chat-images/${encodeURIComponent(src)}`;
-  return token ? `${url}?t=${encodeURIComponent(token)}` : url;
+  return modUrl(`/chat-images/${encodeURIComponent(src)}`);
 }
 
 export function outsideFileUrl(key: string, opts: { download?: boolean } = {}): string {
-  const token = injectedToken() ?? storedToken() ?? "";
-  const params = new URLSearchParams();
-  if (token) params.set("t", token);
-  if (opts.download) params.set("download", "1");
-  const query = params.toString();
-  const base = `${modBase()}/outside-files/${encodeURIComponent(key)}`;
-  return query ? `${base}?${query}` : base;
+  return modUrl(`/outside-files/${encodeURIComponent(key)}`, opts.download ? { download: "1" } : {});
 }
 
 export function injectedToken(): string | null {

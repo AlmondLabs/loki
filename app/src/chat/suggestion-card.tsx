@@ -12,6 +12,7 @@ import { Icon } from "../shared/icons";
 import { PHONE_SOLID_SHEET, PHONE_SOLID_SHEET_STYLE } from "../phone/ui";
 import { LokiMarkdown } from "./markdown";
 import { buildSearchIndex, rankHits, type Indexed } from "../shared/search";
+import { folderName } from "../shared/path";
 import { isMainChat } from "../../../core/chat-scope.ts";
 
 export interface SuggestionSource {
@@ -43,8 +44,6 @@ export type ChatTick = { id: string; n: number } | null;
 export const bumpTick = (t: ChatTick, id: string): ChatTick => ({ id, n: (t?.id === id ? t.n : 0) + 1 });
 
 export const tickOf = (t: ChatTick, id: string): number => (t?.id === id ? t.n : 0);
-
-const folderName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 
 function chatTitle(c: Pick<ConversationInfo, "id" | "title">, agentName: string): string {
   if (c.title) return c.title;

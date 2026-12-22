@@ -1,3 +1,5 @@
+import { createKeyedListeners } from "../listeners.ts";
+
 export interface SentReply {
   id: string;
   text: string;
@@ -27,12 +29,12 @@ export interface SentReplies {
 export function createSentReplies(): SentReplies {
   const snaps = new Map<string, SentSnapshot>();
   const keyOf = new Map<string, string>();
-  const subs = new Map<string, Set<() => void>>();
+  const listeners = createKeyedListeners();
   let next = 0;
   const set = (key: string, snap: SentSnapshot) => {
     if (snap.replies.length === 0 && snap.went === 0) snaps.delete(key);
     else snaps.set(key, snap);
-    subs.get(key)?.forEach((fn) => fn());
+    listeners.emit(key);
   };
   const get = (key: string) => snaps.get(key) ?? EMPTY;
   const change = (id: string, to: (r: SentReply, snap: SentSnapshot) => SentReply | null, went = 0) => {
@@ -66,14 +68,6 @@ export function createSentReplies(): SentReplies {
       set(key, { ...snap, replies });
     },
     get,
-    subscribe: (key, fn) => {
-      const fns = subs.get(key) ?? new Set();
-      fns.add(fn);
-      subs.set(key, fns);
-      return () => {
-        fns.delete(fn);
-        if (fns.size === 0) subs.delete(key);
-      };
-    },
+    subscribe: listeners.subscribe,
   };
 }

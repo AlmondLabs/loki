@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import type { AccountProvider, AccountView, GoogleService, SlackWorkspaceView } from "../../../core/frame-types.ts";
 import { Button, Dot, Field, Sheet, SheetFooter, SheetHeader, sentence } from "../components";
-import { disconnectedText } from "../workspace/outside-words";
+import { SERVICE, disconnectedText } from "../workspace/outside-words";
 import { notYetOn, openExternal, platform, type Platform } from "../workspace/env";
 import { Block, Fold, PopUp, Setting } from "./layout";
 import { JiraConnectForm, JiraConnectSetting, type JiraConnect, type JiraForm } from "./jira-connect";
@@ -51,8 +51,6 @@ function servicesWords(services: readonly GoogleService[], contacts = false): st
   const words = [...services.map((s) => GOOGLE_SERVICE_WORDS[s]), ...(contacts ? ["Contacts"] : [])];
   return words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1) ?? ""}`;
 }
-
-const SERVICE: Record<AccountProvider, string> = { gmail: "Gmail", slack: "Slack", jira: "Jira" };
 
 const GOOGLE_SERVICES: readonly GoogleService[] = ["gmail", "drive", "sheets", "docs", "calendar"];
 

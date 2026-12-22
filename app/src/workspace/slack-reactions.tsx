@@ -65,31 +65,6 @@ export function Emoji({ emoji, name }: { emoji: EmojiChoice["emoji"] | null; nam
   return emoji.image ? <img className="loki-emoji" src={emoji.image} alt={`:${name}:`} /> : <span>{emoji.text}</span>;
 }
 
-export function Reactions({ reactions, onToggle }: { reactions: readonly SlackReaction[]; onToggle?: (r: SlackReaction) => void }) {
-  if (reactions.length === 0) return null;
-  return (
-    <div className="mt-1 flex flex-wrap items-center gap-1">
-      {reactions.map((r) => (
-        <button
-          key={r.name}
-          type="button"
-          className={`loki-slack-reaction inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-px font-inherit text-xs text-loki-fg disabled:cursor-default ${
-            r.mine ? "border-loki-accent bg-loki-accent-soft" : "border-loki-border bg-loki-hover"
-          }`}
-          data-mine={r.mine ? "true" : undefined}
-          disabled={!onToggle}
-          title={`:${r.name}:`}
-          aria-pressed={r.mine}
-          onClick={() => onToggle?.(r)}
-        >
-          <Emoji emoji={r.emoji} name={r.name} />
-          <span>{r.count}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
 const SEARCH_WAIT_MS = 150;
 
 export function emojiNote(shown: readonly EmojiChoice[] | string | null): string | null {

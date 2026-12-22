@@ -16,6 +16,7 @@ import type {
   Suggestion,
 } from "../../../core/frame-types.ts";
 import type { TurnEntry } from "./entries";
+import { folderName } from "../shared/path";
 
 export type ItemSource = "chat" | AccountProvider;
 
@@ -104,12 +105,6 @@ const STATE: Record<AttentionItem["status"], { word: string | null; tone?: ItemP
   running: { word: "working" },
   idle: { word: null },
 };
-
-const folderName = (cwd: string): string =>
-  cwd
-    .replace(/[\\/]+$/, "")
-    .split(/[\\/]/)
-    .pop() ?? cwd;
 
 export interface ChatSource {
   item: AttentionItem;

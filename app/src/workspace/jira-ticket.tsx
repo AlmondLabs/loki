@@ -3,7 +3,7 @@ import { DiamondIcon } from "lucide-react";
 import type { JiraCardFields, JiraCardTicket, JiraFieldChange, JiraOtherChange } from "../../../core/frame-types.ts";
 import { Button, Chip, Meta, sentence } from "../components";
 import { Glyph } from "../shared/icons";
-import { ago } from "./catch-up-parts";
+import { ago } from "../shared/ago";
 import { LinkedText } from "./mail-html";
 import { SlackFiles } from "./slack-thread";
 

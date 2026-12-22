@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { CheckIcon, CopyIcon, DownloadIcon, ExternalLinkIcon, EyeIcon, FileIcon, FolderOpenIcon, ZoomInIcon, ZoomOutIcon } from "lucide-react";
 import { messageOf } from "../../../core/errors.ts";
 import { Button, IconButton, Meta, TabRow, type Tab } from "../components";
+import { useCopyText } from "../shared/use-copy-text";
 import { openLocalFile, previewFile, revealItemInDir, saveLocalFile } from "../shell/desktop";
 import { inDesktop, openExternal, outsideFileUrl, platform } from "../workspace/env";
 import { fileSize } from "./attachments";
@@ -364,20 +365,7 @@ export function FileFormatControls({
   onToggleZoom: () => void;
   onMdMode: (next: MarkdownMode) => void;
 }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), 1400);
-    return () => clearTimeout(t);
-  }, [copied]);
-
-  const copyText = async () => {
-    if (textContent === null) return;
-    try {
-      await navigator.clipboard.writeText(textContent);
-      setCopied(true);
-    } catch {}
-  };
+  const { copied, copy } = useCopyText();
 
   const showCopy = (kind === "markdown" || kind === "text") && textContent !== null;
   return (
@@ -389,7 +377,7 @@ export function FileFormatControls({
       )}
       {kind === "markdown" && textContent !== null && <TabRow label="Markdown view" tabs={MARKDOWN_TABS} current={mdMode} onChange={onMdMode} />}
       {showCopy && (
-        <IconButton label={copied ? "Copied" : "Copy"} size={touch ? 36 : 28} onClick={() => void copyText()}>
+        <IconButton label={copied ? "Copied" : "Copy"} size={touch ? 36 : 28} onClick={() => void copy(textContent)}>
           {copied ? <CheckIcon className="size-4 text-loki-positive" aria-hidden /> : <CopyIcon className="size-4" aria-hidden />}
         </IconButton>
       )}

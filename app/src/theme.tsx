@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { inDesktop } from "./workspace/env";
 import { currentWindow } from "./shell/desktop";
+import { useStorageKey } from "./shared/use-storage-key";
 
 export const THEME_PREFERENCES = ["system", "light", "dark"] as const;
 export type ThemePreference = (typeof THEME_PREFERENCES)[number];
@@ -85,13 +86,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return () => media.removeEventListener("change", changed);
   }, []);
 
-  useEffect(() => {
-    const changed = (event: StorageEvent) => {
-      if (event.key === THEME_STORAGE_KEY) setPreference(isThemePreference(event.newValue) ? event.newValue : "system");
-    };
-    addEventListener("storage", changed);
-    return () => removeEventListener("storage", changed);
-  }, []);
+  useStorageKey(THEME_STORAGE_KEY, (value) => setPreference(isThemePreference(value) ? value : "system"));
 
   const value = useMemo<ThemeState>(() => ({ preference, resolved, setPreference }), [preference, resolved]);
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

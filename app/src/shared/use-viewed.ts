@@ -1,22 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { viewStamp, type AttentionItem } from "../../../core/attention/model.ts";
+import { pageActivity } from "./page-activity";
 import { holdMark, type HeldMark } from "./thread";
 
-const read = () => typeof document === "undefined" || (document.visibilityState === "visible" && document.hasFocus());
+const read = () => typeof document === "undefined" || (document.visibilityState !== "hidden" && document.hasFocus());
 
 function useAttending(): boolean {
   const [on, setOn] = useState(read);
-  useEffect(() => {
-    const up = () => setOn(read());
-    window.addEventListener("focus", up);
-    window.addEventListener("blur", up);
-    document.addEventListener("visibilitychange", up);
-    return () => {
-      window.removeEventListener("focus", up);
-      window.removeEventListener("blur", up);
-      document.removeEventListener("visibilitychange", up);
-    };
-  }, []);
+  useEffect(() => pageActivity(setOn), []);
   return on;
 }
 

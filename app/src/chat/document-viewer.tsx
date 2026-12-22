@@ -15,6 +15,7 @@ import { parseDocumentAnchor, parseDocumentHref, resolveRelativeDocumentLink, sl
 import type { Replies } from "../../../core/frames.ts";
 import { Button, IconButton, Meta, Sheet, TabRow, type Tab } from "../components";
 import { stripFrontmatter } from "../shared/agent-model";
+import { useCopyText } from "../shared/use-copy-text";
 import { revealItemInDir } from "../shell/desktop";
 import { inDesktop } from "../workspace/env";
 import { fileSize } from "./attachments";
@@ -372,19 +373,11 @@ function DocumentHeader({
   onReveal: () => void;
   onClose: () => void;
 }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 1400);
-    return () => clearTimeout(timer);
-  }, [copied]);
+  const { copied, copy: copyText } = useCopyText();
 
-  const copy = async () => {
+  const copy = () => {
     if (file?.content == null) return;
-    try {
-      await navigator.clipboard.writeText(file.content);
-      setCopied(true);
-    } catch {}
+    void copyText(file.content);
   };
 
   return (
@@ -415,7 +408,7 @@ function DocumentHeader({
           <RefreshCwIcon className="size-4" aria-hidden />
         </IconButton>
         {file?.content != null && (
-          <IconButton label={copied ? "Copied" : "Copy"} size={touch ? 36 : 28} onClick={() => void copy()}>
+          <IconButton label={copied ? "Copied" : "Copy"} size={touch ? 36 : 28} onClick={copy}>
             {copied ? <CheckIcon className="size-4 text-loki-positive" aria-hidden /> : <CopyIcon className="size-4" aria-hidden />}
           </IconButton>
         )}

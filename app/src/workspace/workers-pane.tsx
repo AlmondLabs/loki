@@ -8,7 +8,7 @@ import type { ModelSelection, ReasoningEffort } from "../../../core/models.ts";
 import { subagentDisplayName, type SubagentStatus, type SubagentView } from "../../../core/subagents.ts";
 import { Conversation, type ConversationActions, type ConversationView } from "../chat/conversation";
 import { OpenDocument, OpenChatDocument, type DocumentTarget } from "../chat/document-context";
-import type { ModelEntry } from "../chat/model-picker";
+import { shortModel, type ModelEntry } from "../chat/model-picker";
 import { draftKey, useDraft } from "../shared/drafts";
 import { keyFor } from "../shell/keymap";
 import { avatarUrl } from "./env";
@@ -26,12 +26,6 @@ export interface WorkerModels {
 
 export const lokiModels = (entries: ModelEntry[] | null | undefined): ModelEntry[] | null =>
   entries ? entries.filter((m) => !m.handle.startsWith("acp:")) : null;
-
-const shortModel = (model: string | null): string | null => {
-  if (!model) return null;
-  const slash = model.indexOf("/");
-  return slash >= 0 ? model.slice(slash + 1) : model;
-};
 
 export function workerConversation(
   catchUp: Pick<ReturnType<typeof useAttention>, "status" | "send" | "answer" | "decide" | "commands" | "execute" | "cancelQueued" | "stop">,
@@ -152,7 +146,7 @@ export function WorkersPanel({
           {subagents.map((s) => {
             const selected = s.chat_id === active.chat_id;
             const label = s.name || subagentDisplayName(s.id);
-            const modelLabel = shortModel(s.model);
+            const modelLabel = s.model ? shortModel(s.model) : null;
             return (
               <button
                 key={s.chat_id}

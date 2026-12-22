@@ -9,7 +9,7 @@ import { offeredKinds, type FlowKind } from "./flow-kinds";
 import type { IconName } from "../shared/icons";
 import type { ContentRow } from "../shell/content-list";
 import type { PlaceSources } from "../shell/sidebar";
-import { ago } from "./catch-up-parts";
+import { ago } from "../shared/ago";
 import { senderName } from "./mail-thread";
 import { mendLabel, outsideTitle } from "./outside-words";
 

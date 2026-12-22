@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import { Button, Chip, Dot, Field, Row as PickRow } from "../components";
 import { useNow } from "../components/use-now";
+import { useCopyText } from "../shared/use-copy-text";
 import { countdown, lastSeen } from "../shared/lan-model";
 import { osWords } from "../shell/os-words";
 import { Block, Setting } from "./layout";
@@ -150,24 +151,16 @@ function TailnetList({ devices, picked, onPick }: { devices: Array<TailnetDevice
 
 function PairCode({ code }: { code: Pushes["peer_pair_code"] }) {
   const now = useNow(1000);
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopyText();
   const left = countdown(code.expires_at, now);
   const expired = left === "expired";
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(code.code);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  };
   return (
     <div className="grid gap-1 border-y border-loki-border py-3">
       <div className="flex items-center justify-between gap-2">
         <div className="loki-mono" style={{ fontSize: "var(--text-2xl)", color: expired ? "var(--loki-muted)" : "var(--loki-fg)" }}>
           {code.code}
         </div>
-        <Button size="sm" onClick={() => void copy()} disabled={expired}>
+        <Button size="sm" onClick={() => void copy(code.code)} disabled={expired}>
           {copied ? "Copied" : "Copy"}
         </Button>
       </div>

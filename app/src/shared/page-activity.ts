@@ -1,8 +1,9 @@
 import type { Activity } from "../../../core/attention/active-clock.ts";
 
-const active = () => document.visibilityState !== "hidden" && document.hasFocus();
+const active = () => typeof document === "undefined" || (document.visibilityState !== "hidden" && document.hasFocus());
 
 export const pageActivity: Activity = (set) => {
+  if (typeof document === "undefined") return () => {};
   const sync = () => set(active());
   sync();
   window.addEventListener("focus", sync);
@@ -16,6 +17,7 @@ export const pageActivity: Activity = (set) => {
 };
 
 export const pageVisibility: Activity = (set) => {
+  if (typeof document === "undefined") return () => {};
   const sync = () => set(document.visibilityState !== "hidden");
   sync();
   document.addEventListener("visibilitychange", sync);

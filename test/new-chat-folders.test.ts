@@ -29,5 +29,7 @@ describe("the phone's New chat folder", () => {
     expect(folderName("/Users/u/work/loki")).toBe("loki");
     expect(folderName("/Users/u/work/loki/")).toBe("loki");
     expect(folderName("/")).toBe("/");
+    expect(folderName("C:\\Users\\u\\work\\loki")).toBe("loki");
+    expect(folderName("C:\\Users\\u\\work\\loki\\")).toBe("loki");
   });
 });

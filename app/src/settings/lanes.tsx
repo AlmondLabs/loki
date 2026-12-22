@@ -1,7 +1,8 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import { MONDAY_FIRST, timesLabel, weekdayName } from "../../../core/attention/lane-times.ts";
 import type { Lane, LaneSide, LaneWindow } from "../../../core/attention/lanes.ts";
-import type { AccountProvider, AccountView } from "../../../core/frame-types.ts";
+import type { AccountView } from "../../../core/frame-types.ts";
+import { SERVICE } from "../workspace/outside-words";
 import type { MacAccountView } from "../../../core/frames.ts";
 import { Button, Checkbox, Chip, Field, Sheet, SheetFooter, SheetHeader } from "../components";
 import type { AgentName } from "./accounts";
@@ -56,8 +57,6 @@ export interface LaneAccount {
   owner: string;
   mac: string | null;
 }
-
-const SERVICE: Record<AccountProvider, string> = { gmail: "Gmail", slack: "Slack", jira: "Jira" };
 
 const SIDE_CHOICES: readonly SideChoice[] = ["all", "pick", "none"];
 

@@ -10,6 +10,7 @@ import { keyboard } from "./env";
 import { formatKeys, keyFor, specFor } from "../shell/keymap";
 import { chatItem } from "../item/item-view";
 import { isMainChat } from "../../../core/chat-scope.ts";
+import { ago } from "../shared/ago";
 
 export const BADGE: Record<AttentionStatus, { label: string; color: string }> = {
   approval: { label: "needs approval", color: "var(--loki-attention)" },
@@ -19,16 +20,6 @@ export const BADGE: Record<AttentionStatus, { label: string; color: string }> = 
   running: { label: "running", color: "var(--loki-muted)" },
   idle: { label: "", color: "var(--loki-muted)" },
 };
-
-export function ago(iso: string | null): string {
-  if (!iso) return "";
-  const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
-  if (m < 1) return "just now";
-  if (m < 60) return `${m}m`;
-  const h = Math.round(m / 60);
-  if (h < 48) return `${h}h`;
-  return `${Math.round(h / 24)}d`;
-}
 
 const othersLine = (others: number) => (others > 0 ? `${others} waiting in other lanes` : "");
 

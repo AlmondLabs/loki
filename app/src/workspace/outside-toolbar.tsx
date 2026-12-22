@@ -5,7 +5,8 @@ import { CARD_TOOLBAR_CLS, ToolbarGroup, ToolbarTitle, type ToolbarMove } from "
 import { outsideItem, type ItemFlag, type ItemProperty, type ItemVerb } from "../item/item-view";
 import { LeadRoom, Meta } from "../components";
 import { keyFor } from "../shell/keymap";
-import { ago, deckKey } from "./catch-up-parts";
+import { ago } from "../shared/ago";
+import { deckKey } from "./catch-up-parts";
 import { CardFace } from "./card-head";
 import { openExternal } from "./env";
 import { senderName } from "./mail-thread";
