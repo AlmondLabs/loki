@@ -825,7 +825,7 @@ describe("a read-only subagent chat's gate", () => {
       expect(await call("read", { path: otherFile })).toContain("loki's data folder");
       expect(await call("read", { path: badNameFile })).toContain("loki's data folder");
       expect(await call("read", { path: escapedLink })).toContain("loki's data folder");
-      expect(await call("bash", { command: `cat ${ownedFile}` })).toContain("loki's data folder");
+      expect(await call("bash", { command: `cat '${ownedFile}'` })).toContain("loki's data folder");
       expect(await call("find", { path: imagesDir })).toContain("loki's data folder");
       expect(await call("grep", { path: imagesDir, pattern: "png" })).toContain("loki's data folder");
     } finally {

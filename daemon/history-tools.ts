@@ -18,6 +18,7 @@ const MAX_HITS = 50;
 const EXCERPT = 300;
 const READ_CHARS = 8000;
 const FULL_READ_CHARS = 32_000;
+const LOAD_AT_ONCE = 4;
 
 const SUMMARIZED = "Earlier turns of this conversation were summarized; every one is stored.";
 const SWITCHED = "Earlier turns of this conversation are outside your active context; every one is stored in full.";
@@ -558,14 +559,22 @@ export function historyTools(history: ChatHistory, chatImagesDir?: string): Chat
           const candidates = (history.list?.() ?? [])
             .filter((c) => c.agentId === chat.agentId && !c.hidden)
             .sort((a, b) => (b.lastMessageAt ?? "").localeCompare(a.lastMessageAt ?? ""));
-          const allMatches: MatchedRow[] = [];
-          let searchedChats = 0;
-          for (const candidate of candidates) {
+          const eligible = candidates.flatMap((candidate) => {
             const chatLastMs = candidate.lastMessageAt ? Date.parse(candidate.lastMessageAt) : Number.NaN;
             const validLastMs = Number.isNaN(chatLastMs) ? null : chatLastMs;
-            if (opts.afterMs !== null && opts.afterMs !== undefined && validLastMs !== null && validLastMs < opts.afterMs) continue;
-            searchedChats++;
-            await history.ensureLoaded?.(candidate.conversationId, chat.agentId);
+            if (opts.afterMs !== null && opts.afterMs !== undefined && validLastMs !== null && validLastMs < opts.afterMs) return [];
+            return [{ candidate, validLastMs }];
+          });
+          const queue = [...eligible];
+          const loadNext = async (): Promise<void> => {
+            const next = queue.shift();
+            if (!next) return;
+            await history.ensureLoaded?.(next.candidate.conversationId, chat.agentId);
+            return loadNext();
+          };
+          await Promise.all(Array.from({ length: Math.min(LOAD_AT_ONCE, queue.length) }, () => loadNext()));
+          const allMatches: MatchedRow[] = [];
+          for (const { candidate, validLastMs } of eligible) {
             const rows = history.thread(candidate.conversationId, chat.agentId);
             const chatTitle = history.info?.(candidate.conversationId, chat.agentId)?.title ?? null;
             allMatches.push(
@@ -578,7 +587,7 @@ export function historyTools(history: ChatHistory, chatImagesDir?: string): Chat
             );
           }
           allMatches.sort((a, b) => b.sortTime - a.sortTime || b.row - a.row);
-          const found = formatSearchResult(allMatches, label, opts, { searchedChats });
+          const found = formatSearchResult(allMatches, label, opts, { searchedChats: eligible.length });
           return {
             output: [{ type: "text", text: found.text }],
             structuredOutput: {
