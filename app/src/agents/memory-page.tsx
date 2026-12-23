@@ -1,5 +1,6 @@
 import { ClockIcon, FileTextIcon, HardDriveIcon } from "lucide-react";
 import type { MemoryFile } from "../../../core/frame-types.ts";
+import { PropertyGrid, PropertyRow } from "../components";
 import { ago } from "../shared/ago";
 import type { ContentRow } from "../shell/content-list";
 import { Pane, Prose } from "./bits";
@@ -35,29 +36,23 @@ export function MemoryPage({ d, filePath, reading }: { d: AgentDetails; filePath
     <Pane>
       <header className="border-b border-loki-border pb-4">
         <h2 className="m-0 wrap-anywhere text-2xl font-bold text-loki-fg">{title}</h2>
-        <div className="mt-4 grid grid-cols-[112px_minmax(0,1fr)] items-center gap-x-3 gap-y-1 text-xs">
-          <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
-            <FileTextIcon className="size-3.5" aria-hidden />
-            <span>Path</span>
-          </span>
-          <span className="loki-mono truncate rounded-sm px-1 py-0.5 text-loki-fg" title={filePath}>
-            {filePath}
-          </span>
+        <PropertyGrid>
+          <PropertyRow icon={<FileTextIcon className="size-3.5" aria-hidden />} label="Path">
+            <span className="loki-mono truncate rounded-sm px-1 py-0.5 text-loki-fg" title={filePath}>
+              {filePath}
+            </span>
+          </PropertyRow>
           {file && (
             <>
-              <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
-                <ClockIcon className="size-3.5" aria-hidden />
-                <span>Updated</span>
-              </span>
-              <span className="rounded-sm px-1 py-0.5 text-loki-fg">{loadingView ? `${ago(file.modified_at)} · Loading…` : ago(file.modified_at)}</span>
-              <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
-                <HardDriveIcon className="size-3.5" aria-hidden />
-                <span>Size</span>
-              </span>
-              <span className="rounded-sm px-1 py-0.5 text-loki-fg">{formatBytes(file.bytes)}</span>
+              <PropertyRow icon={<ClockIcon className="size-3.5" aria-hidden />} label="Updated">
+                <span className="rounded-sm px-1 py-0.5 text-loki-fg">{loadingView ? `${ago(file.modified_at)} · Loading…` : ago(file.modified_at)}</span>
+              </PropertyRow>
+              <PropertyRow icon={<HardDriveIcon className="size-3.5" aria-hidden />} label="Size">
+                <span className="rounded-sm px-1 py-0.5 text-loki-fg">{formatBytes(file.bytes)}</span>
+              </PropertyRow>
             </>
           )}
-        </div>
+        </PropertyGrid>
       </header>
       <Prose content={content} loadingView={loadingView} empty="Nothing to show here (binary, too large, or gone)" />
     </Pane>

@@ -178,29 +178,18 @@ export function ConfirmSheet({
   onClose: () => void;
 }) {
   return (
-    <Sheet label={title} onClose={busy ? undefined : onClose} placement="bottom" className={PHONE_SHEET} style={PHONE_SHEET_STYLE}>
-      <div className="flex-1 min-w-0 grid gap-0.5">
-        <h2 className={`${PHONE_TITLE} m-0`} style={PHONE_TYPE.emph}>
-          {title}
-        </h2>
-        <div className="text-loki-muted" style={PHONE_TYPE.body}>
-          {children}
-        </div>
+    <PhoneSheet
+      label={title}
+      title={title}
+      error={error}
+      busy={busy}
+      onClose={onClose}
+      primary={{ label: busy ? (busyAction ?? action) : error ? "Try again" : action, tone, onClick: onConfirm }}
+    >
+      <div className="text-loki-muted" style={PHONE_TYPE.body}>
+        {children}
       </div>
-      {error && (
-        <p role="alert" className={PHONE_ERROR} style={PHONE_TYPE.meta}>
-          {error}
-        </p>
-      )}
-      <div className="grid grid-cols-[1fr_2fr] gap-2">
-        <Button size="touch" tone="paper" disabled={busy} onClick={onClose} className="justify-center">
-          Cancel
-        </Button>
-        <Button size="touch" tone={tone} disabled={busy} onClick={onConfirm} className="justify-center">
-          {busy ? (busyAction ?? action) : error ? "Try again" : action}
-        </Button>
-      </div>
-    </Sheet>
+    </PhoneSheet>
   );
 }
 

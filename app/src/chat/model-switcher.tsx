@@ -4,7 +4,7 @@ import { Icon } from "../shared/icons";
 import { LIST_CLS, LIST_ITEM_CLS, LIST_ROW_CLS, LIST_ROW_COPY, LIST_ROW_NAME, LIST_ROW_PREVIEW, LIST_ROW_TITLE } from "../components";
 import { formatKeys } from "../shell/keymap";
 import { REASONING_EFFORTS, harnessOf, harnesses, selectionOf, type Harness, type ModelEntry, type ReasoningEffort } from "../../../core/models.ts";
-import { effortEntriesFor, effortTitle, groupModelEntries, modelLists, nameInHarness, preferredModelEntry, type ModelGroup } from "./model-picker";
+import { effortTitle, effortsForHandle, groupModelEntries, modelLists, nameInHarness, preferredModelEntry, type ModelGroup } from "./model-picker";
 
 export interface SwitchRow {
   key: string;
@@ -91,7 +91,7 @@ export function switcherGroups(
         const group = all.find((g) => g.handle === u.handle);
         if (!harness || !group) return [];
         const name = nameInHarness(group, harness);
-        const where = [u.reasoning_effort && effortsOf(entries, u.handle).length ? `${effortTitle(u.reasoning_effort)} effort` : null, harness.name]
+        const where = [u.reasoning_effort && effortsForHandle(entries, u.handle).length ? `${effortTitle(u.reasoning_effort)} effort` : null, harness.name]
           .filter(Boolean)
           .join(" · ");
         return [
@@ -102,7 +102,7 @@ export function switcherGroups(
             name,
             line: where,
             off: !group.available,
-            current: group.handle === current && (u.reasoning_effort ?? null) === (effortsOf(entries, u.handle).length ? currentEffort : null),
+            current: group.handle === current && (u.reasoning_effort ?? null) === (effortsForHandle(entries, u.handle).length ? currentEffort : null),
             effort: u.reasoning_effort,
           },
         ];
@@ -149,11 +149,6 @@ export function switcherGroups(
   return [...lead, ...sorted.map((entry) => entry.group)];
 }
 
-function effortsOf(entries: ModelEntry[], handle: string): ReasoningEffort[] {
-  const list = effortEntriesFor(entries, handle).flatMap((e) => (e.reasoning_effort ? [e.reasoning_effort] : []));
-  return list.length > 1 ? list : [];
-}
-
 export function stepEffort(offered: ReasoningEffort[], at: ReasoningEffort | null, step: 1 | -1): ReasoningEffort | null {
   if (!offered.length) return at;
   const i = at ? offered.indexOf(at) : -1;
@@ -176,7 +171,7 @@ export function useModelSwitch(src: SwitchSource, query: string) {
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const first = live.at(0) ?? null;
   const active = live.find((r) => r.key === activeKey) ?? (query ? first : (live.find((r) => r.current) ?? first));
-  const offered = active ? effortsOf(entries ?? [], active.group.handle) : [];
+  const offered = active ? effortsForHandle(entries ?? [], active.group.handle) : [];
   const [effortPick, setEffortPick] = useState<{ handle: string; effort: ReasoningEffort } | null>(null);
   const effort =
     active && effortPick?.handle === active.group.handle

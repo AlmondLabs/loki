@@ -4,7 +4,6 @@ import { WorkersPanel } from "./workers-pane";
 import type { SubagentView } from "../../../core/subagents.ts";
 import {
   useCallback,
-  useContext,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -20,7 +19,7 @@ import { PaneHeader, notify, type Tab } from "../components";
 import { draftKey, useDraft } from "../shared/drafts";
 import { dayLabel, unreadBoundary } from "../shared/thread";
 import { Conversation } from "../chat/conversation";
-import { OpenDocument, OpenChatDocument, type DocumentTarget } from "../chat/document-context";
+import { ChatDocumentScope } from "../chat/document-scope";
 import { OpenWorker, OpenChat, type MessageLayout, type TranscriptRow } from "../chat/transcript";
 import type { ModelEntry } from "../chat/model-picker";
 import { keyFor, registerActions } from "../shell/keymap";
@@ -192,11 +191,6 @@ export function CanvasPane(props: DeskPaneProps) {
   ) : undefined;
 
   const subagents = view.subagents ?? NO_SUBAGENTS;
-  const openChatDocument = useContext(OpenChatDocument);
-  const openDocument = useMemo(
-    () => (openChatDocument && agentId && conversationId ? (target: DocumentTarget) => openChatDocument(agentId, conversationId, target) : null),
-    [openChatDocument, agentId, conversationId],
-  );
   return (
     <OpenWorker.Provider value={openWorker}>
       <div className="absolute inset-0 flex flex-col bg-loki-bg" ref={paneRef}>
@@ -221,7 +215,7 @@ export function CanvasPane(props: DeskPaneProps) {
               aria-hidden={tab !== "messages"}
               onFocus={(e: FocusEvent) => (threadFocus.current = e.target as HTMLElement)}
             >
-              <OpenDocument.Provider value={openDocument}>
+              <ChatDocumentScope agentId={agentId} conversationId={conversationId}>
                 <DeskMessages
                   key={scope}
                   desk={desk}
@@ -244,7 +238,7 @@ export function CanvasPane(props: DeskPaneProps) {
                   prefill={prefillFor("messages")}
                   suggestions={runtime ? { source: catchUp, rt: runtime } : null}
                 />
-              </OpenDocument.Provider>
+              </ChatDocumentScope>
             </div>
             {subagents.length > 0 && agentId && (
               <div

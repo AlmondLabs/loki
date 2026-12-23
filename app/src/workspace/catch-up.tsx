@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { OUTSIDE_ENDS, type AttentionItem } from "../../../core/attention/model.ts";
 import { otherLanesCount, type ResolvedLane } from "../../../core/attention/lanes.ts";
 import type { LabelView } from "../../../core/labels.ts";
@@ -9,7 +9,7 @@ import { useConversation, type ChatViews, type HandoffSource, type OutsideSource
 import type { ModelEntry } from "../chat/model-picker";
 import type { UsualChoice } from "../chat/model-switcher";
 import { Conversation } from "../chat/conversation";
-import { OpenDocument, OpenChatDocument, type DocumentTarget } from "../chat/document-context";
+import { ChatDocumentScope } from "../chat/document-scope";
 import { OpenWorker, OpenChat } from "../chat/transcript";
 import { bumpTick, tickOf, waitingCount, type ChatTick, type SuggestionSource } from "../chat/suggestion-card";
 import { draftKey, useDraft } from "../shared/drafts";
@@ -328,16 +328,11 @@ function Card({
     () => (onOpenWorker ? (workerChat?: string) => (onOpenWorker(agentId, id, workerChat), onClose()) : null),
     [onOpenWorker, agentId, id, onClose],
   );
-  const openChatDocument = useContext(OpenChatDocument);
-  const openDocument = useMemo(
-    () => (openChatDocument ? (target: DocumentTarget) => openChatDocument(agentId, id, target) : null),
-    [openChatDocument, agentId, id],
-  );
   return (
     <div className="loki-flow-card">
       <OpenChat.Provider value={openChat}>
         <OpenWorker.Provider value={openWorker}>
-          <OpenDocument.Provider value={openDocument}>
+          <ChatDocumentScope agentId={agentId} conversationId={id}>
             <Conversation
               view={{
                 rows: thread.rows,
@@ -387,7 +382,7 @@ function Card({
               suggestionsTick={suggestionsTick}
               suggestions={{ source: deck.chats, rt: current.runtime }}
             />
-          </OpenDocument.Provider>
+          </ChatDocumentScope>
         </OpenWorker.Provider>
       </OpenChat.Provider>
       {picker && <div className={CARD_PICKER_CLS}>{picker}</div>}

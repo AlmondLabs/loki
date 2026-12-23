@@ -2,6 +2,7 @@ import { BotIcon, FileTextIcon, FolderIcon, Link2Icon, TagIcon } from "lucide-re
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { LabelView } from "../../../core/labels.ts";
 import { LabelChips } from "../chat/labels";
+import { PropertyGrid, PropertyRow } from "../components";
 import { DESK_NAME_MAX, cleanDeskName } from "../shell/sidebar-model";
 import { AgentFace } from "./agent-chip";
 import { avatarUrl } from "./env";
@@ -184,31 +185,21 @@ export function ChatPageHeader({
         )}
       </div>
 
-      <div className="mt-4 grid grid-cols-[112px_minmax(0,1fr)] items-center gap-x-3 gap-y-1 text-xs">
-        <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
-          <BotIcon className="size-3.5" aria-hidden />
-          <span>Agent</span>
-        </span>
-        <span className="truncate rounded-sm px-1 py-0.5 font-semibold text-loki-fg">{agentName ?? "Agent"}</span>
+      <PropertyGrid>
+        <PropertyRow icon={<BotIcon className="size-3.5" aria-hidden />} label="Agent">
+          <span className="truncate rounded-sm px-1 py-0.5 font-semibold text-loki-fg">{agentName ?? "Agent"}</span>
+        </PropertyRow>
 
         {shortFolder && (
-          <>
-            <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
-              <FolderIcon className="size-3.5" aria-hidden />
-              <span>Folder</span>
-            </span>
+          <PropertyRow icon={<FolderIcon className="size-3.5" aria-hidden />} label="Folder">
             <span className="loki-mono loki-truncate rounded-sm px-1 py-0.5 text-loki-fg" title={folder ?? undefined}>
               {shortFolder}
             </span>
-          </>
+          </PropertyRow>
         )}
 
         {showPurpose && (
-          <>
-            <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
-              <FileTextIcon className="size-3.5" aria-hidden />
-              <span>Purpose</span>
-            </span>
+          <PropertyRow icon={<FileTextIcon className="size-3.5" aria-hidden />} label="Purpose">
             {editingPurpose ? (
               <input
                 aria-label="Chat purpose"
@@ -247,15 +238,11 @@ export function ChatPageHeader({
                 {purpose}
               </span>
             )}
-          </>
+          </PropertyRow>
         )}
 
         {showLabels && (
-          <>
-            <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
-              <TagIcon className="size-3.5" aria-hidden />
-              <span>Labels</span>
-            </span>
+          <PropertyRow icon={<TagIcon className="size-3.5" aria-hidden />} label="Labels">
             <div className="flex min-w-0 flex-wrap items-center gap-2 px-1 py-0.5">
               {labels.length > 0 && <LabelChips labels={labels} list={labelList} onPick={onShowLabel} />}
               {canEditMeta && onEditLabels && (
@@ -268,19 +255,15 @@ export function ChatPageHeader({
                 </button>
               )}
             </div>
-          </>
+          </PropertyRow>
         )}
 
         {links && (
-          <>
-            <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
-              <Link2Icon className="size-3.5" aria-hidden />
-              <span>Linked</span>
-            </span>
+          <PropertyRow icon={<Link2Icon className="size-3.5" aria-hidden />} label="Linked">
             <div className="min-w-0 px-1 py-0.5">{links}</div>
-          </>
+          </PropertyRow>
         )}
-      </div>
+      </PropertyGrid>
 
       {error && (
         <p role="alert" className="m-0 mt-2 text-xs text-loki-negative">

@@ -1,7 +1,7 @@
 import { FolderIcon, UserIcon } from "lucide-react";
 import { useState } from "react";
 
-import { Button, Field, Meta, Sheet, SheetFooter, SheetHeader, TextArea } from "../components";
+import { Button, Field, Meta, PropertyGrid, PropertyRow, Sheet, SheetFooter, SheetHeader, TextArea } from "../components";
 import type { ContentRow } from "../shell/content-list";
 import { Pane, Prose } from "./bits";
 import type { AgentDetails, AgentSkill } from "./types";
@@ -104,22 +104,18 @@ function SkillView({
           <header className="border-b border-loki-border pb-4">
             <h2 className="m-0 wrap-anywhere text-2xl font-bold text-loki-fg">{viewSkill.name}</h2>
             {viewSkill.description && <p className="mt-1 mb-0 text-sm leading-normal text-loki-muted">{viewSkill.description}</p>}
-            <div className="mt-4 grid grid-cols-[112px_minmax(0,1fr)] items-center gap-x-3 gap-y-1 text-xs">
-              <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
-                <UserIcon className="size-3.5" aria-hidden />
-                <span>Origin</span>
-              </span>
-              <span className="rounded-sm px-1 py-0.5 text-loki-fg">
-                <SkillOrigin skill={viewSkill} agentName={d.agent.name} />
-              </span>
-              <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
-                <FolderIcon className="size-3.5" aria-hidden />
-                <span>File</span>
-              </span>
-              <span className="loki-mono truncate rounded-sm px-1 py-0.5 text-loki-fg" title={viewSkill.path}>
-                {loadingView ? `${viewSkill.path} · Loading…` : viewSkill.path}
-              </span>
-            </div>
+            <PropertyGrid>
+              <PropertyRow icon={<UserIcon className="size-3.5" aria-hidden />} label="Origin">
+                <span className="rounded-sm px-1 py-0.5 text-loki-fg">
+                  <SkillOrigin skill={viewSkill} agentName={d.agent.name} />
+                </span>
+              </PropertyRow>
+              <PropertyRow icon={<FolderIcon className="size-3.5" aria-hidden />} label="File">
+                <span className="loki-mono truncate rounded-sm px-1 py-0.5 text-loki-fg" title={viewSkill.path}>
+                  {loadingView ? `${viewSkill.path} · Loading…` : viewSkill.path}
+                </span>
+              </PropertyRow>
+            </PropertyGrid>
           </header>
           <Prose content={content} loadingView={loadingView} empty="Nothing to show here" />
         </>

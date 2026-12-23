@@ -1,17 +1,6 @@
 import { useState, type ReactNode } from "react";
-import {
-  GOAL_HORIZONS,
-  HORIZON_LABEL,
-  HORIZON_RANK,
-  childHorizonFor,
-  goalAncestors,
-  goalHealth,
-  goalSubtreeSummary,
-  supportingGoalsSummaryLabel,
-  weeklyHabitProgress,
-  type Goal,
-  type GoalHorizon,
-} from "../../../core/goals.ts";
+import { GOAL_HORIZONS, HORIZON_LABEL, childHorizonFor, goalHealth, type Goal, type GoalHorizon } from "../../../core/goals.ts";
+import { goalDetailMetrics, parentForHorizon, useGoalLaunchers } from "../goals/goal-helpers";
 import { goalRowPreview, resolveDiscoverAgentId } from "../goals/views";
 import { GoalChildrenCard, GoalHabitCard, GoalNotes, GoalProgressCard } from "../goals/goal-detail";
 import { buildOptionLabels } from "../goals/goal-editor-sheet";
@@ -44,26 +33,11 @@ export function PhoneGoals({
   const suggested = allGoals.filter((g) => g.status === "suggested");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [adding, setAdding] = useState<{ horizon: GoalHorizon; parentId: string } | null>(null);
-  const [discovering, setDiscovering] = useState(false);
 
   const selected = allGoals.find((g) => g.id === selectedId) ?? null;
   const back = <BackButton onClick={selected ? () => setSelectedId(null) : onBack} label={selected ? "Goals" : backLabel} />;
   const defaultAgentId = resolveDiscoverAgentId(agents, null, snap?.settings.partner_agent_id);
-
-  const handleDiscover = async (agentId: string | null) => {
-    const started = await goals.startDiscover(agentId);
-    if (started) onOpenChat(started.agent_id, started.conversation_id, started.brief);
-  };
-
-  const requestDiscover = () => {
-    if (agents.length > 1) setDiscovering(true);
-    else void handleDiscover(defaultAgentId);
-  };
-
-  const handleWork = async (goalId: string) => {
-    const started = await goals.startWork(goalId);
-    if (started) onOpenChat(started.agent_id, started.conversation_id, started.brief);
-  };
+  const { discovering, setDiscovering, handleDiscover, requestDiscover, handleWork } = useGoalLaunchers(goals, agents.length, defaultAgentId, onOpenChat);
 
   return (
     <>
@@ -245,12 +219,7 @@ export function PhoneGoalDetail({
   onSelectGoal: (id: string) => void;
   onAddChild: (parent: Goal) => void;
 }) {
-  const health = goalHealth(goal, now, goals);
-  const week = goal.lead_habit ? weeklyHabitProgress(goal.lead_habit, new Date(now), timezone) : null;
-  const ancestors = goalAncestors(goals, goal.id);
-  const subtree = goalSubtreeSummary(goal.id, goals);
-  const summaryLabel = supportingGoalsSummaryLabel(subtree);
-  const showChildren = subtree.descendants.length > 0 || (goal.horizon !== "short" && (goal.status === "active" || goal.status === "paused"));
+  const { health, habitWeek: week, ancestors, subtree, summaryLabel, showChildren } = goalDetailMetrics(goal, goals, timezone, now);
 
   return (
     <PageShell left={back} title={goal.title} sub={`${HORIZON_LABEL[goal.horizon]} · ${health.label}`} banner={banner}>
@@ -331,10 +300,7 @@ export function PhoneNewGoalSheet({
 
   const pickHorizon = (next: GoalHorizon) => {
     setHorizon(next);
-    if (parentId) {
-      const parent = goals.find((g) => g.id === parentId);
-      if (parent && HORIZON_RANK[parent.horizon] < HORIZON_RANK[next]) setParentId("");
-    }
+    setParentId((current) => parentForHorizon(goals, next, current));
   };
 
   const submit = async () => {

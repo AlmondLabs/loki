@@ -2,7 +2,7 @@ import { linksSeenFrom, type ChatLink } from "../../../core/chat-links.ts";
 import { LinkHeader } from "../chat/link-header";
 import { WorkersHeader } from "../chat/workers-header";
 import type { SubagentView } from "../../../core/subagents.ts";
-import { useCallback, useContext, useEffect, useEffectEvent, useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useState, type ComponentProps, type ReactNode } from "react";
 import type { LabelView } from "../../../core/labels.ts";
 import { LabelsSheet } from "./labels-sheet";
 import type { Runtime } from "../../../core/attention/protocol.ts";
@@ -13,7 +13,7 @@ import type { ModelEntry } from "../chat/model-picker";
 import { OpenWorker, OpenChat } from "../chat/transcript";
 import type { WholeRow } from "../../../core/attention/transcript.ts";
 import { Conversation, type ChatStatus, type ConversationView } from "../chat/conversation";
-import { OpenDocument, OpenChatDocument, type DocumentTarget } from "../chat/document-context";
+import { ChatDocumentScope } from "../chat/document-scope";
 import type { SuggestionsProps } from "../chat/suggestion-card";
 import { useThreadRows, type ChatViews } from "../../../core/attention/use-attention.ts";
 import { avatarUrl } from "../workspace/env";
@@ -307,14 +307,9 @@ function ScreenThread({
 }) {
   const rows = useThreadRows(chats, thread.agentId, thread.conversationId);
   const layout = useThreadLayout(thread, rows, item, heldLook);
-  const openChatDocument = useContext(OpenChatDocument);
-  const openDocument = useMemo(
-    () => (openChatDocument ? (target: DocumentTarget) => openChatDocument(thread.agentId, thread.conversationId, target) : null),
-    [openChatDocument, thread.agentId, thread.conversationId],
-  );
   return (
     <OpenChat.Provider value={openConversation}>
-      <OpenDocument.Provider value={openDocument}>
+      <ChatDocumentScope agentId={thread.agentId} conversationId={thread.conversationId}>
         <Conversation
           {...conversation}
           touch
@@ -323,7 +318,7 @@ function ScreenThread({
           view={{ ...view, rows }}
           layout={layout}
         />
-      </OpenDocument.Provider>
+      </ChatDocumentScope>
     </OpenChat.Provider>
   );
 }

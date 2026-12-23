@@ -8,7 +8,7 @@ import { formatKeys } from "../shell/keymap";
 import { DrawnMenu } from "../shell/menu-items";
 import { type MenuEntry } from "../shell/native-menu";
 import { osWords } from "../shell/os-words";
-import { ModelPill, effortEntriesFor, modelName, type ModelEntry } from "../chat/model-picker";
+import { ModelPill, modelName, shownEffortFor, type ModelEntry } from "../chat/model-picker";
 import type { UsualChoice } from "../chat/model-switcher";
 import { openCommandCenter, useShareModels } from "../shell/command-center";
 import type { Attachment } from "../../../core/attention/content.ts";
@@ -83,7 +83,7 @@ export function NewChat({
   const inheritedModel = agentId ? (defaultModel?.(agentId) ?? agentUsual.at(0) ?? null) : null;
   const modelHandle = pickedModel?.handle ?? inheritedModel?.handle ?? null;
   const modelEffort = pickedModel ? (pickedModel.reasoning_effort ?? null) : (inheritedModel?.reasoning_effort ?? null);
-  const shownEffort = effortEntriesFor(models ?? [], modelHandle).length > 1 ? modelEffort : null;
+  const shownEffort = shownEffortFor(models, modelHandle, modelEffort);
 
   useEffect(() => {
     if (hasModelPicker) onLoadModels?.();

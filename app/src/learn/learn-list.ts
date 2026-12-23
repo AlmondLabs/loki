@@ -10,6 +10,19 @@ export function dueWord(c: CardWithSchedule, now = Date.now()): string {
   return `In ${describeGap(new Date(c.schedule.due).getTime() - now)}`;
 }
 
+export function reviewEmptyCopy(cardsCount: number, passedCount: number, nextDue: number | undefined, now: number): { title: string; body: string } {
+  if (cardsCount === 0) {
+    return {
+      title: "Nothing to learn yet",
+      body: "Cards are written in the background from conversations that have gone quiet.",
+    };
+  }
+  const parts: string[] = [];
+  if (passedCount) parts.push(`${passedCount} card${passedCount === 1 ? "" : "s"} this sitting.`);
+  if (nextDue) parts.push(`The next one is due in ${describeGap(nextDue - now)}.`);
+  return { title: passedCount ? "Done for now" : "Nothing due", body: parts.join(" ") };
+}
+
 export function reviewRows(queue: readonly CardWithSchedule[], now: number): ContentRow[] {
   return queue.map((c) => ({
     id: c.card.id,

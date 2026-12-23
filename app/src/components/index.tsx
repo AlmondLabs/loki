@@ -1177,3 +1177,5 @@ export function EmptyPane({ icon, title, children, className, ...rest }: HTMLAtt
     </div>
   );
 }
+
+export { PropertyGrid, PropertyRow } from "./property-grid";

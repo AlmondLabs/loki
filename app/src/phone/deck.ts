@@ -1,5 +1,5 @@
 import { dateChoice as coreDateChoice, returnChoices as coreReturnChoices } from "../../../core/attention/return-times.ts";
-import { archivable, type AttentionItem } from "../../../core/attention/model.ts";
+import { archivable, isGmailCard, needsAccountSignIn, type AttentionItem } from "../../../core/attention/model.ts";
 import { agentLanes, type Lane } from "../../../core/attention/lanes.ts";
 import { idOf, flowQueue, stampOf } from "../../../core/attention/queue.ts";
 import type { CardVia, MoveResult } from "../../../core/attention/use-attention.ts";
@@ -85,9 +85,9 @@ export function cardActions(item: AttentionItem, opts: { typed: boolean; sending
   const extra = (via: CardActionKind): CardAction => ({ via, gesture: null, refused: opts.sending ? "sending" : null });
   if (item.pendingApproval) return [...gestures, ...(opts.always ? [extra("always")] : []), extra("later")];
   const provider = item.outside?.provider;
-  const handoffRefusal: Refusal | null = opts.sending ? "sending" : item.outside?.disconnected ? "disconnected" : null;
+  const handoffRefusal: Refusal | null = opts.sending ? "sending" : needsAccountSignIn(item) ? "disconnected" : null;
   const handoff: CardAction[] = provider && opts.handoff ? [{ via: "handoff", gesture: null, refused: handoffRefusal }] : [];
-  return [...gestures, ...(provider === "gmail" ? [extra("label")] : []), ...handoff];
+  return [...gestures, ...(isGmailCard(item) ? [extra("label")] : []), ...handoff];
 }
 
 export function rotationFor(dx: number, width: number): number {

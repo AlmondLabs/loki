@@ -17,9 +17,7 @@ import type { PendingApproval, PendingQuestion } from "../../../core/attention/m
 import type { SlashCommand } from "../../../core/attention/commands.ts";
 import type { Attachment } from "../../../core/attention/content.ts";
 import type { ModelSelection, ReasoningEffort } from "../../../core/models.ts";
-import { Title, sentence } from "../components";
-import { AgentChip, AgentFace } from "../workspace/agent-chip";
-import { avatarUrl } from "../workspace/env";
+import { sentence } from "../components";
 import { QuestionCard } from "./question-card";
 import { LinkCard } from "./link-card";
 import { linkAskOf, type LinkSeen } from "../../../core/chat-links.ts";
@@ -31,7 +29,7 @@ import type { MessageLayout, TranscriptRow } from "./transcript";
 import { threadId } from "./transcript-window";
 import { AnnotationOverlay, AnnotationTray, useInlineAnnotations } from "./inline-annotations-ui";
 import type { WholeRow } from "../../../core/attention/transcript.ts";
-import { ModelPicker, ModelPill, effortEntriesFor, modelName, type ModelEntry } from "./model-picker";
+import { ModelPicker, ModelPill, modelName, shownEffortFor, type ModelEntry } from "./model-picker";
 import type { UsualChoice } from "./model-switcher";
 import { openCommandCenter, useShareModels, type CommandScope } from "../shell/command-center";
 import { MODES, ModeSwitch, selectedMode, titleCase } from "./permission-mode";
@@ -208,7 +206,7 @@ export function Conversation({
 
   const pillRef = useRef<HTMLButtonElement>(null);
   const hasModelPicker = !!actions.onPickModel;
-  const effort = effortEntriesFor(models ?? [], model).length > 1 ? reasoningEffort : null;
+  const effort = shownEffortFor(models, model, reasoningEffort);
   const hasModeMenu = !!actions.onPickMode && (!modes || modes.length > 0);
   const onApprove = approval ? actions.onApprove : undefined;
   const hasContent = !!draft.trim() || images.length > 0 || annotations.length > 0;
@@ -440,50 +438,6 @@ export function boxPlaceholder(view: Pick<ConversationView, "status" | "approval
   if (view.question) return view.question.questions.length > 1 ? `Message ${who}, or answer above` : "Answer in your own words, or pick above";
   if (view.approval) return touch ? "Reply, or approve or deny the step" : "Reply, or allow or deny the step";
   return view.status === "idle" ? `Message ${who}` : `Message ${who} — sends when this turn ends`;
-}
-
-export function ConversationHeader({
-  title,
-  purpose,
-  agentName,
-  agentId,
-  children,
-  below,
-  right,
-}: {
-  title: ReactNode;
-  purpose?: string | null;
-  agentName: string | null | undefined;
-  agentId: string | null | undefined;
-  children?: ReactNode;
-  below?: ReactNode;
-  right?: ReactNode;
-}) {
-  return (
-    <div
-      className="flex flex-none items-center justify-between gap-3"
-      style={{
-        padding: "12px 20px",
-        borderBottom: "1px solid var(--loki-border)",
-      }}
-    >
-      <div className="min-w-0">
-        <Title className="loki-truncate">{title}</Title>
-        {purpose && (
-          <div className="mt-0.5 truncate text-xs text-loki-muted" title={purpose}>
-            {purpose}
-          </div>
-        )}
-        <div className="flex min-w-0 items-center gap-2" style={{ marginTop: 4 }}>
-          <AgentFace name={agentName} src={agentId ? avatarUrl(agentId) : null} size={18} />
-          <AgentChip name={agentName} />
-          {children}
-        </div>
-        {below && <div style={{ marginTop: 4 }}>{below}</div>}
-      </div>
-      {right}
-    </div>
-  );
 }
 
 export interface ThreadHandle {

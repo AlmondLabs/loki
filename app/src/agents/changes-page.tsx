@@ -1,6 +1,6 @@
 import { BrainIcon, ClockIcon, FilesIcon, GitCommitHorizontalIcon, HistoryIcon, UserIcon, WrenchIcon } from "lucide-react";
 import type { MemoryCommit } from "../../../core/frame-types.ts";
-import { Chip, Meta, sentence } from "../components";
+import { Chip, Meta, PropertyGrid, PropertyRow, sentence } from "../components";
 import { ago } from "../shared/ago";
 import type { ContentRow } from "../shell/content-list";
 import type { FilterPill } from "../shell/filter-pills";
@@ -67,18 +67,12 @@ export function CommitView({ commit, reading }: { commit: MemoryCommit; reading:
     <div className="grid gap-6">
       <header className="border-b border-loki-border pb-4">
         <h2 className="m-0 wrap-anywhere text-2xl font-bold leading-snug text-loki-fg">{commit.message}</h2>
-        <div className="mt-4 grid grid-cols-[112px_minmax(0,1fr)] items-center gap-x-3 gap-y-1 text-xs">
-          <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
-            <GitCommitHorizontalIcon className="size-3.5" aria-hidden />
-            <span>Commit</span>
-          </span>
-          <span className="loki-mono rounded-sm px-1 py-0.5 text-loki-fg">{commit.sha.slice(0, 8)}</span>
+        <PropertyGrid>
+          <PropertyRow icon={<GitCommitHorizontalIcon className="size-3.5" aria-hidden />} label="Commit">
+            <span className="loki-mono rounded-sm px-1 py-0.5 text-loki-fg">{commit.sha.slice(0, 8)}</span>
+          </PropertyRow>
           {(pass || commit.author) && (
-            <>
-              <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
-                <UserIcon className="size-3.5" aria-hidden />
-                <span>Author</span>
-              </span>
+            <PropertyRow icon={<UserIcon className="size-3.5" aria-hidden />} label="Author">
               <span className="inline-flex items-center gap-2 rounded-sm px-1 py-0.5 text-loki-fg">
                 {pass ? (
                   <Chip static tag>
@@ -88,21 +82,17 @@ export function CommitView({ commit, reading }: { commit: MemoryCommit; reading:
                   commit.author
                 )}
               </span>
-            </>
+            </PropertyRow>
           )}
-          <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
-            <ClockIcon className="size-3.5" aria-hidden />
-            <span>Committed</span>
-          </span>
-          <span className="rounded-sm px-1 py-0.5 text-loki-fg" title={new Date(commit.at).toLocaleString()}>
-            {ago(commit.at)}
-          </span>
-          <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
-            <FilesIcon className="size-3.5" aria-hidden />
-            <span>Changed</span>
-          </span>
-          <span className="rounded-sm px-1 py-0.5 text-loki-fg">{loadingView ? `${filesSaid(commit.files)} · Loading…` : filesSaid(commit.files)}</span>
-        </div>
+          <PropertyRow icon={<ClockIcon className="size-3.5" aria-hidden />} label="Committed">
+            <span className="rounded-sm px-1 py-0.5 text-loki-fg" title={new Date(commit.at).toLocaleString()}>
+              {ago(commit.at)}
+            </span>
+          </PropertyRow>
+          <PropertyRow icon={<FilesIcon className="size-3.5" aria-hidden />} label="Changed">
+            <span className="rounded-sm px-1 py-0.5 text-loki-fg">{loadingView ? `${filesSaid(commit.files)} · Loading…` : filesSaid(commit.files)}</span>
+          </PropertyRow>
+        </PropertyGrid>
       </header>
       {content === null && !loadingView && <Meta wrap>Nothing to show here</Meta>}
       {content !== null && (

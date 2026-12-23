@@ -1,12 +1,11 @@
 import type { Dispatch, SetStateAction } from "react";
-import { OUTSIDE_ENDS, type AttentionItem } from "../../../core/attention/model.ts";
+import { archivable, isGmailCard, needsAccountSignIn, type AttentionItem } from "../../../core/attention/model.ts";
 import { inLane, type ResolvedLane } from "../../../core/attention/lanes.ts";
 import { idOf, stampOf, type Decision } from "../../../core/attention/queue.ts";
 import type { MoveResult, OutsideReplyExtra, OutsideReplyResult } from "../../../core/attention/use-attention.ts";
 import type { MailAddressing, ReplyThen } from "../../../core/frame-types.ts";
 import { newId } from "../shared/new-id";
 import { keyFor } from "../shell/keymap";
-import { isMainChat } from "../../../core/chat-scope.ts";
 
 export type PickerKind = "handoff" | "later" | "label";
 
@@ -93,12 +92,7 @@ const DECISION: Record<Move, { action: Decision["action"]; via: NonNullable<Deci
 
 const REFUSED: Record<Move, string> = { read: "Not marked read", later: "Not put off", archive: "Not archived" };
 
-export const needsSignIn = (item: AttentionItem | undefined): boolean => {
-  const cause = item?.outside?.disconnected;
-  return !!cause && cause !== "temporarily_failing";
-};
-
-export const takesLabels = (item: AttentionItem | undefined): boolean => item?.outside?.provider === "gmail";
+export { needsAccountSignIn as needsSignIn, isGmailCard as takesLabels };
 
 export function createDeckMoves(host: DeckMovesHost) {
   const { moves } = host;
@@ -232,7 +226,7 @@ export function createDeckMoves(host: DeckMovesHost) {
     const item = host.selected();
     if (!item || replyOf(item).busy) return;
     if (hasReply(item)) return void sendThen(item, "later");
-    if (needsSignIn(item)) {
+    if (needsAccountSignIn(item)) {
       decide(item, "later");
       host.say("Later");
       refuse(item, "Skipped for this visit: nothing changed in its account");
@@ -268,8 +262,7 @@ export function createDeckMoves(host: DeckMovesHost) {
   const archive = () => {
     const item = host.selected();
     if (!item || replyOf(item).busy) return;
-    if (!item.outside && isMainChat(item.id)) return host.say("Main chats stay");
-    if (item.outside && !OUTSIDE_ENDS[item.outside.provider].archive) return host.say("A Jira card ends with read");
+    if (!archivable(item)) return host.say(item.outside ? "A Jira card ends with read" : "Main chats stay");
     if (hasReply(item)) return void sendThen(item, "archive");
     const at = decide(item, "archive");
     host.say("Archived");
@@ -282,7 +275,7 @@ export function createDeckMoves(host: DeckMovesHost) {
 
   const label = () => {
     const item = host.selected();
-    if (item && takesLabels(item)) host.pick(idOf(item), "label");
+    if (item && isGmailCard(item)) host.pick(idOf(item), "label");
   };
 
   const pickLabels = async (labelIds: string[]): Promise<string | null> => {
