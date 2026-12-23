@@ -76,6 +76,19 @@ export function effortEntriesFor(entries: ModelEntry[], handle: string | null | 
   });
 }
 
+export function effortsForHandle(entries: ModelEntry[], handle: string | null | undefined): ReasoningEffort[] {
+  const list = effortEntriesFor(entries, handle).flatMap((e) => (e.reasoning_effort ? [e.reasoning_effort] : []));
+  return list.length > 1 ? list : [];
+}
+
+export function shownEffortFor(
+  entries: ModelEntry[] | null | undefined,
+  handle: string | null | undefined,
+  effort: ReasoningEffort | null,
+): ReasoningEffort | null {
+  return effortEntriesFor(entries ?? [], handle).length > 1 ? effort : null;
+}
+
 export function shortModel(handle: string | null | undefined): string {
   if (!handle) return "model";
   const i = handle.indexOf("/");

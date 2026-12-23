@@ -22,7 +22,19 @@ import {
   RejectedDetail,
   SourceLine,
 } from "./learn-parts";
-import { cardRows, deletedRows, dismissedRowId, holdDeckKeys, leadRowId, leadRows, lessonRowId, rejectedRowId, reviewRows, workerLine } from "./learn-list";
+import {
+  cardRows,
+  deletedRows,
+  dismissedRowId,
+  holdDeckKeys,
+  leadRowId,
+  leadRows,
+  lessonRowId,
+  rejectedRowId,
+  reviewEmptyCopy,
+  reviewRows,
+  workerLine,
+} from "./learn-list";
 import { useDeckPass } from "./use-deck-pass";
 import { useLearnView } from "./use-learn-view";
 import { LEARN_VIEW_LABEL, stepLearnView, type LearnView as View } from "./views";
@@ -362,21 +374,21 @@ function ReviewView({ recall, pass, children }: { recall: LearnModel; pass: Retu
 function ReviewBody({ snap, pass, children }: { snap: LearnSnapshot | null; pass: ReturnType<typeof useDeckPass>; children: React.ReactNode }) {
   const now = useNow();
   if (!snap) return <Meta>Loading…</Meta>;
+  const copy = reviewEmptyCopy(snap.cards.length, pass.passed.size, pass.nextDue, now);
   if (snap.cards.length === 0) {
     const ran = snap.worker.last_run_at
       ? ` The worker last ran ${describeGap(now - new Date(snap.worker.last_run_at).getTime())} ago: ${snap.worker.last_run_note ?? ""}.`
       : " The worker has not run yet.";
     return (
-      <Empty card title="Nothing to learn yet">
+      <Empty card title={copy.title}>
         Cards are written in the background from conversations that have gone quiet — nothing to do here but come back.{ran}
       </Empty>
     );
   }
   if (!pass.current) {
     return (
-      <Empty card title={pass.passed.size ? "Done for now" : "Nothing due"}>
-        {pass.passed.size ? `${pass.passed.size} card${pass.passed.size === 1 ? "" : "s"} this sitting. ` : ""}
-        {pass.nextDue ? `The next one is due in ${describeGap(pass.nextDue - now)}.` : ""}
+      <Empty card title={copy.title}>
+        {copy.body}
       </Empty>
     );
   }

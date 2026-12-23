@@ -1,11 +1,12 @@
 import { useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { useNow } from "../components/use-now";
-import { ANSWERS, describeGap, isNew, previews, type Grade } from "../../../core/learn/fsrs.ts";
+import { ANSWERS, isNew, previews, type Grade } from "../../../core/learn/fsrs.ts";
 import { learnTitle, updatedSinceReview, type CardSource, type CardWithSchedule } from "../../../core/learn/model.ts";
 import { lessonBrief } from "../../../core/learn/extract.ts";
 import type { Learn as LearnModel } from "../shell/use-learn";
 import { LeadDetail, LearnIntro } from "../learn/learn-parts";
+import { reviewEmptyCopy } from "../learn/learn-list";
 import type { useDeckPass } from "../learn/use-deck-pass";
 import { ago } from "../shared/ago";
 import { avatarUrl } from "../workspace/env";
@@ -297,15 +298,8 @@ function Deleted({ recall, banner, back }: { recall: LearnModel; banner: ReactNo
 
 function Rest({ cards, passed, nextDue }: { cards: number; passed: number; nextDue: number | undefined }) {
   const now = useNow();
-  if (cards === 0)
-    return <EmptyState headline="Nothing to learn yet" body="Cards are written in the background from conversations that have gone quiet." status={false} />;
-  return (
-    <EmptyState
-      headline={passed ? "Done for now" : "Nothing due"}
-      body={nextDue ? `The next one is due in ${describeGap(nextDue - now)}.` : undefined}
-      status={false}
-    />
-  );
+  const copy = reviewEmptyCopy(cards, passed, nextDue, now);
+  return <EmptyState headline={copy.title} body={copy.body || undefined} status={false} />;
 }
 
 function Source({ source, at, fresh = null, tags = [] }: { source: CardSource; at: string | null; fresh?: string | null; tags?: string[] }) {

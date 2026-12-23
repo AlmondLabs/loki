@@ -127,6 +127,13 @@ export const OUTSIDE_ENDS: Record<AccountProvider, { archive: boolean; handoff: 
 export const archivable = (item: Pick<AttentionItem, "id" | "outside">): boolean =>
   item.outside ? OUTSIDE_ENDS[item.outside.provider].archive : !isMainChat(item.id);
 
+export const needsAccountSignIn = (item: Pick<AttentionItem, "outside"> | undefined): boolean => {
+  const cause = item?.outside?.disconnected;
+  return !!cause && cause !== "temporarily_failing";
+};
+
+export const isGmailCard = (item: Pick<AttentionItem, "outside"> | undefined): boolean => item?.outside?.provider === "gmail";
+
 export const keyOf = (agentId: string, conversationId: string) => `${agentId}/${conversationId}`;
 
 export function senderKeyOf(o: Pick<OutsideFacts, "account_id" | "sender_address">): { agentId: string; conversationId: string } | null {

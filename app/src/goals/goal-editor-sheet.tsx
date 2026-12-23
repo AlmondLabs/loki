@@ -14,6 +14,7 @@ import {
 import type { InputOf } from "../../../core/frames.ts";
 import { Button, Field, Sheet, SheetFooter, SheetHeader, TextArea } from "../components";
 import { PopUp } from "../settings/layout";
+import { parentForHorizon } from "./goal-helpers";
 
 export function buildOptionLabels(
   goals: readonly Goal[],
@@ -107,10 +108,7 @@ export function GoalEditorSheet({
   const pickHorizon = (next: GoalHorizon) => {
     setHorizon(next);
     if (!goal) setCadence(defaultCadenceFor(next));
-    if (parentId) {
-      const parent = goals.find((g) => g.id === parentId);
-      if (parent && HORIZON_RANK[parent.horizon] < HORIZON_RANK[next]) setParentId("");
-    }
+    setParentId((current) => parentForHorizon(goals, next, current));
   };
 
   const submit = async () => {

@@ -9,7 +9,7 @@ import { createDrafts, draftKey, drafts, type SavedLayer } from "../app/src/shar
 import { submitDraft } from "../app/src/chat/use-draft.ts";
 import type { InlineAnnotation } from "../app/src/chat/inline-annotations.ts";
 import { Card, CardConversation } from "../app/src/phone/flow.tsx";
-import { ConversationHeader } from "../app/src/chat/conversation.tsx";
+import { ChatPageHeader } from "../app/src/workspace/chat-page-header.tsx";
 import { attentionItem } from "./fixtures/attention.ts";
 
 function setup() {
@@ -179,9 +179,23 @@ describe("the Inbox mark and the purpose line", () => {
 
   test("the chat header shows its purpose under the name, and nothing when it has none", () => {
     const header = (purpose: string | null) =>
-      withPage(() => renderToStaticMarkup(createElement(ConversationHeader, { title: "site", purpose, agentName: "ira", agentId: "a1" })));
+      withPage(() =>
+        renderToStaticMarkup(
+          createElement(ChatPageHeader, {
+            title: "site",
+            purpose,
+            agentName: "ira",
+            agentId: "a1",
+            labels: [],
+            labelList: null,
+            canRename: false,
+            canEditMeta: false,
+          }),
+        ),
+      );
     expect(header("the website: deploys and copy")).toContain("the website: deploys and copy");
-    expect(header(null)).not.toContain("loki-chat-purpose");
+    expect(header("the website: deploys and copy")).toContain("Purpose");
+    expect(header(null)).not.toContain("Purpose");
   });
 });
 

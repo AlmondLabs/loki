@@ -11,6 +11,7 @@ import type { GoalsModel } from "../shell/use-goals";
 import { GoalDetail } from "./goal-detail";
 import { GoalDiscoverSheet } from "./goal-discover-sheet";
 import { GoalEditorSheet } from "./goal-editor-sheet";
+import { useGoalLaunchers } from "./goal-helpers";
 import {
   GOALS_VIEW_LABEL,
   defaultHorizonForView,
@@ -92,21 +93,16 @@ export function Goals({
   const [editingGoal, setEditingGoal] = useState<Goal | null>(null);
   const [childParentGoal, setChildParentGoal] = useState<Goal | null>(null);
   const [pickedAgentId, setPickedAgentId] = useState<string | null>(null);
-  const [discovering, setDiscovering] = useState(false);
   const detailRef = useRef<HTMLDivElement>(null);
 
   const state = goalsViewState(goals.snap, view, query, selectedId, pickedAgentId, agents);
   const rows = buildGoalRows(state.visible, state.allGoals, view, now);
-
-  const handleDiscover = async (agentId: string | null) => {
-    const started = await goals.startDiscover(agentId);
-    if (started) onOpenChat(started.agent_id, started.conversation_id, started.brief);
-  };
-
-  const requestDiscover = () => {
-    if (agents.length > 1) setDiscovering(true);
-    else void handleDiscover(state.discoverAgentId);
-  };
+  const { discovering, setDiscovering, handleDiscover, requestDiscover, handleWork } = useGoalLaunchers(
+    goals,
+    agents.length,
+    state.discoverAgentId,
+    onOpenChat,
+  );
 
   const discoverAction =
     state.allGoals.length > 0 && agents.length > 0 ? (
@@ -134,11 +130,6 @@ export function Goals({
       empty={state.emptyText}
     />
   );
-
-  const handleWork = async (goalId: string) => {
-    const started = await goals.startWork(goalId);
-    if (started) onOpenChat(started.agent_id, started.conversation_id, started.brief);
-  };
 
   const detail = (
     <div ref={detailRef} tabIndex={-1} className="flex h-full min-w-0 flex-col bg-loki-bg" onPointerDown={(e) => e.stopPropagation()}>

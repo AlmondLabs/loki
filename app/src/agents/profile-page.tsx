@@ -4,7 +4,7 @@ import { MAIN_CHAT_ID } from "../../../core/chat-scope.ts";
 import { CheckIcon, CpuIcon, MessageSquareIcon, StarIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
 
-import { Button, Dot, Field, Meta, Sheet, SheetFooter, SheetHeader, Switch, sentence } from "../components";
+import { Button, Dot, Field, Meta, PropertyGrid, PropertyRow, Sheet, SheetFooter, SheetHeader, Switch, sentence } from "../components";
 import { modelName } from "../chat/model-picker";
 import { OwnedAccounts, type AccountsApi, type AgentName } from "../settings/accounts";
 import { Block, PopUp, Setting } from "../settings/layout";
@@ -106,26 +106,20 @@ export function ProfilePage({
               )}
             </div>
           </div>
-          <div className="mt-4 grid grid-cols-[112px_minmax(0,1fr)] items-center gap-x-3 gap-y-1 text-xs">
-            <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
-              <CheckIcon className="size-3.5" aria-hidden />
-              <span>Status</span>
-            </span>
-            <span className="inline-flex items-center gap-2 rounded-sm px-1 py-0.5 text-loki-fg">
-              {running && <span aria-hidden className="size-1.5 flex-none rounded-full bg-loki-positive" />}
-              <span>{running ? "Working now" : "Idle"}</span>
-            </span>
-            <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
-              <MessageSquareIcon className="size-3.5" aria-hidden />
-              <span>Chats</span>
-            </span>
-            <span className="rounded-sm px-1 py-0.5 text-loki-fg">{`${myDesks.length} live chat${myDesks.length === 1 ? "" : "s"}`}</span>
-            <span className="inline-flex items-center gap-2 py-0.5 text-loki-muted">
-              <CpuIcon className="size-3.5" aria-hidden />
-              <span>Model</span>
-            </span>
-            <span className="truncate rounded-sm px-1 py-0.5 text-loki-fg">{[modelDisplay, ...bits].join(" · ")}</span>
-          </div>
+          <PropertyGrid>
+            <PropertyRow icon={<CheckIcon className="size-3.5" aria-hidden />} label="Status">
+              <span className="inline-flex items-center gap-2 rounded-sm px-1 py-0.5 text-loki-fg">
+                {running && <span aria-hidden className="size-1.5 flex-none rounded-full bg-loki-positive" />}
+                <span>{running ? "Working now" : "Idle"}</span>
+              </span>
+            </PropertyRow>
+            <PropertyRow icon={<MessageSquareIcon className="size-3.5" aria-hidden />} label="Chats">
+              <span className="rounded-sm px-1 py-0.5 text-loki-fg">{`${myDesks.length} live chat${myDesks.length === 1 ? "" : "s"}`}</span>
+            </PropertyRow>
+            <PropertyRow icon={<CpuIcon className="size-3.5" aria-hidden />} label="Model">
+              <span className="truncate rounded-sm px-1 py-0.5 text-loki-fg">{[modelDisplay, ...bits].join(" · ")}</span>
+            </PropertyRow>
+          </PropertyGrid>
         </section>
 
         <Block title="Identity">
