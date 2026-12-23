@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join, relative, resolve, sep } from "node:path";
+import { mimeTypeForPath } from "../core/mime.ts";
 import { appDistCandidates } from "./paths.ts";
 
 export function hostOs(p: string = process.platform): "macos" | "windows" | "linux" {
@@ -45,9 +46,6 @@ const TYPES: Record<string, string> = {
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".webmanifest": "application/manifest+json; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".ico": "image/x-icon",
   ".woff2": "font/woff2",
   ".woff": "font/woff",
   ".txt": "text/plain; charset=utf-8",
@@ -96,7 +94,7 @@ export function createStaticApp(dist: string | null): StaticHandler {
       return notFound(res);
     }
     res.writeHead(200, {
-      "content-type": TYPES[ext.toLowerCase()] ?? "application/octet-stream",
+      "content-type": TYPES[ext.toLowerCase()] ?? mimeTypeForPath(file),
       "content-length": body.length,
       "cache-control": hashedByVite ? "public, max-age=31536000, immutable" : "no-cache",
     });

@@ -1,13 +1,15 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import type { GoogleService } from "../../core/frame-types.ts";
+import { mimeTypeForPath } from "../../core/mime.ts";
 import type { ModTool, ToolContext } from "../../daemon/mods/api.ts";
 import { accountIdOf, accountLabel, servicesOf, type Accounts, type AccountRecord } from "../accounts.ts";
 import type { GmailClient } from "../gmail.ts";
 import { signInAgainFor, type GoogleAuth } from "../google-auth.ts";
 import { list, rec, str } from "../json-file.ts";
 import { safeFilename } from "../outside-files.ts";
+import { confinePath } from "../path-guard.ts";
 
 export { list, rec, str };
 
@@ -117,9 +119,8 @@ export function count(args: Record<string, unknown>, key: string, fallback: numb
 
 export function inChatFolder(ctx: Pick<ToolContext, "cwd">, path: string): string {
   if (!ctx.cwd) throw new Error("this chat has no folder to keep files in: set one for the chat first");
-  const full = resolve(ctx.cwd, path);
-  const rel = relative(resolve(ctx.cwd), full);
-  if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) throw new Error(`${path} is outside this chat's folder (${ctx.cwd})`);
+  const full = confinePath(ctx.cwd, path);
+  if (!full) throw new Error(`${path} is outside this chat's folder (${ctx.cwd})`);
   return full;
 }
 
@@ -155,23 +156,7 @@ export async function readInChat(ctx: ToolContext, path: string): Promise<{ full
 }
 
 export function fileTypeOf(name: string): string {
-  const ext = name.toLowerCase().split(".").pop() ?? "";
-  const types: Record<string, string> = {
-    pdf: "application/pdf",
-    csv: "text/csv",
-    txt: "text/plain",
-    md: "text/markdown",
-    json: "application/json",
-    png: "image/png",
-    jpg: "image/jpeg",
-    jpeg: "image/jpeg",
-    gif: "image/gif",
-    xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-    zip: "application/zip",
-  };
-  return types[ext] ?? "application/octet-stream";
+  return mimeTypeForPath(name);
 }
 
 export const md5 = (data: Uint8Array): string => createHash("md5").update(data).digest("hex");

@@ -1,8 +1,8 @@
 import type * as acp from "@agentclientprotocol/sdk/unstable";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { readFileSync } from "node:fs";
 import type { EnginesView, EngineView } from "../../core/frame-types.ts";
 import { REASONING_EFFORTS, type ChatEngineView, type ModelEntry, type ReasoningEffort } from "../../core/models.ts";
+import { writeJsonAtomic } from "../../mod/json-file.ts";
 import type { ChatEngine } from "../kernel/index.ts";
 import { builtInAgent, commandFound, readAcpAgents, writeAcpAgents, type AcpAgentConfig } from "./agents.ts";
 
@@ -182,8 +182,7 @@ export class AcpCatalog {
   private writeCache(): void {
     if (!this.deps.cacheFile) return;
     try {
-      mkdirSync(dirname(this.deps.cacheFile), { recursive: true });
-      writeFileSync(this.deps.cacheFile, `${JSON.stringify(Object.fromEntries(this.offered), null, 2)}\n`);
+      writeJsonAtomic(this.deps.cacheFile, Object.fromEntries(this.offered), { pretty: true, newline: true, pidTemp: true });
     } catch {}
   }
 

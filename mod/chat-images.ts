@@ -1,16 +1,14 @@
-import { createReadStream, existsSync } from "node:fs";
-import { pipeline } from "node:stream";
+import { existsSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import { IMAGE_NAME } from "../daemon/chat-images.ts";
-import type { Authorize } from "./server.ts";
+import { streamFile, type Authorize } from "./server.ts";
 import { log } from "./log.ts";
 import { messageOf } from "../core/errors.ts";
+import { mimeTypeForPath } from "../core/mime.ts";
 import { writeFileAtomic } from "./json-file.ts";
 
-const TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", gif: "image/gif", webp: "image/webp", heic: "image/heic" };
-
-const typeOf = (name: string) => TYPES[name.split(".")[1]] ?? "application/octet-stream";
+const typeOf = (name: string) => mimeTypeForPath(name);
 
 export type ImageRoute = (req: IncomingMessage, res: ServerResponse, url: URL) => boolean;
 
@@ -34,12 +32,7 @@ export function chatImageRoute(opts: {
     const file = join(opts.dir, name);
     const send = () => {
       res.writeHead(200, { "content-type": typeOf(name), "cache-control": "private, max-age=31536000, immutable", "access-control-allow-origin": "*" });
-      // Outside (Node): with pipe, a read that fails after the check above (the file removed, a disk error) is an error
-      // event nobody listens for, which ends the daemon. pipeline ends this answer instead, and a client that goes away
-      // part-way closes the file.
-      pipeline(createReadStream(file), res, (err) => {
-        if (err && err.code !== "ERR_STREAM_PREMATURE_CLOSE") log.error("chat-images:read-failed", { error: err.message });
-      });
+      streamFile(res, file, { logEvent: "chat-images:read-failed" });
     };
     if (existsSync(file)) {
       send();

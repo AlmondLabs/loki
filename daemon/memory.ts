@@ -1,7 +1,7 @@
 import type { Context } from "@earendil-works/chord/context";
 import { defineExtension, section, type ConversationId, type DocumentReader, type Extension } from "@earendil-works/pi-durable";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { isDoctorChat, isReflectionChat } from "../core/chat-scope.ts";
 import { AgentInfoDoc, ChatDoc } from "./kernel/index.ts";
 import { piTool, type ChatTool } from "./chat-tools.ts";
@@ -11,6 +11,7 @@ import { frozenSectionBody, hasBaselinePrompt, type PromptDeltaTracker } from ".
 import { serial } from "./repo-queue.ts";
 import { sections } from "./section-cache.ts";
 import { briefDescription, skillDescription } from "../mod/skills.ts";
+import { isPathInside } from "../mod/path-guard.ts";
 
 const FILE_LIMIT = 64 * 1024;
 const READ_LIMIT = 40 * 1024;
@@ -161,9 +162,9 @@ const gitOwned = (segment: string): boolean => [".git", ".gitattributes", ".gitm
 function inside(root: string, path: unknown): string {
   if (typeof path !== "string" || !path.trim()) throw new Error("path required");
   const full = resolve(root, path);
-  const rel = relative(root, full);
-  // Outside (Windows): a path on another drive is relative to nothing: `relative` gives it back absolute, with no "..".
-  if (!rel || rel.startsWith("..") || isAbsolute(rel) || rel.split(sep).some(gitOwned)) throw new Error(`${path} is not a memory file`);
+  if (!isPathInside(root, full, { allowRoot: false }) || relative(root, full).split(sep).some(gitOwned)) {
+    throw new Error(`${path} is not a memory file`);
+  }
   return full;
 }
 

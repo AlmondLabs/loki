@@ -1,6 +1,7 @@
 import { defineExtension, defineTool, type Extension, type Registry, type ToolRegistration } from "@earendil-works/pi-durable";
-import { existsSync, mkdirSync, readFileSync, unwatchFile, watchFile, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readFileSync, unwatchFile, watchFile } from "node:fs";
+import { join } from "node:path";
+import { writeJsonAtomic } from "../../mod/json-file.ts";
 import type { McpServerView, McpView } from "../../core/frame-types.ts";
 import { AgentInfoDoc } from "../kernel/index.ts";
 import { auth, type FetchLike } from "@modelcontextprotocol/client";
@@ -402,8 +403,7 @@ export class McpTools {
       const { [agentId]: _was, ...others } = this.off;
       this.off = others;
     }
-    mkdirSync(dirname(this.offPath), { recursive: true });
-    writeFileSync(this.offPath, `${JSON.stringify({ off: this.off }, null, 2)}\n`);
+    writeJsonAtomic(this.offPath, { off: this.off }, { pretty: true, newline: true, pidTemp: true });
     this.install();
     return this.view();
   }

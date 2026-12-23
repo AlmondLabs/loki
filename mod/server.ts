@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { readFileSync } from "node:fs";
+import { createReadStream, readFileSync } from "node:fs";
+import { pipeline } from "node:stream";
 import { timingSafeEqual } from "node:crypto";
 import { WS_PROTOCOL, tokenFromProtocols } from "../core/ws-auth.ts";
 import { WebSocketServer, WebSocket } from "./ws.ts";
@@ -8,6 +9,7 @@ import { scopeFor } from "../core/chat-scope.ts";
 import { uploadRoute } from "./uploads.ts";
 import { messageOf } from "../core/errors.ts";
 import { GOOGLE_OAUTH_CALLBACK } from "./google-signin.ts";
+import { log } from "./log.ts";
 
 export interface LokiServer {
   server: Server;
@@ -33,6 +35,14 @@ export function sameSecret(given: string | null | undefined, secret: string): bo
 export function sendJson(res: ServerResponse, status: number, body: object, headers: Record<string, string> = {}): void {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers });
   res.end(JSON.stringify(body));
+}
+
+export function streamFile(res: ServerResponse, file: string, opts: { logEvent: string; start?: number; end?: number }): void {
+  const stream = opts.start !== undefined && opts.end !== undefined ? createReadStream(file, { start: opts.start, end: opts.end }) : createReadStream(file);
+  // Outside (Node): pipeline ends the answer on read failure and closes the file when the client disconnects mid-stream.
+  pipeline(stream, res, (err) => {
+    if (err && err.code !== "ERR_STREAM_PREMATURE_CLOSE") log.error(opts.logEvent, { error: err.message });
+  });
 }
 
 export type Route = (req: IncomingMessage, res: ServerResponse, url: URL) => boolean;

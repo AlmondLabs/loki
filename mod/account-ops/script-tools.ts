@@ -7,7 +7,7 @@ import { jiraThreadText } from "../jira-view.ts";
 import type { People } from "../people.ts";
 import type { SlackPeople } from "../slack-people.ts";
 import type { SlackClient } from "../slack.ts";
-import { md5, writeAttachmentFile } from "../google-tools/core.ts";
+import { md5, optText, textArg, writeAttachmentFile } from "../google-tools/core.ts";
 import { slackTsIso } from "../reply-addressing.ts";
 import { inert } from "./fence.ts";
 import { slackThreadText } from "./slack.ts";
@@ -79,17 +79,6 @@ const messageOut = (m: ThreadMessage) => {
     ...(m.id ? { id: m.id } : {}),
     ...(attachments.length ? { attachments } : {}),
   };
-};
-
-const optText = (args: Record<string, unknown>, key: string): string | undefined => {
-  const v = args[key];
-  return typeof v === "string" && v.trim() ? v.trim() : undefined;
-};
-
-const textArg = (args: Record<string, unknown>, key: string): string => {
-  const v = args[key];
-  if (typeof v === "string" && v.trim()) return v.trim();
-  throw new Error(`\`${key}\` is required`);
 };
 
 function scriptTool(

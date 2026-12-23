@@ -1,7 +1,8 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { messageOf } from "../../core/errors.ts";
 import { channelOf, compareVersions, type Channel } from "../../core/version.ts";
+import { writeJsonAtomic } from "../../mod/json-file.ts";
 
 export const UPDATE_EVENT = "loki:update";
 export const STABLE_URL = "https://github.com/AlmondLabs/loki/releases/latest/download/desktop.json";
@@ -100,8 +101,7 @@ function readFile(dir: string): UpdatesFile | null {
 function writeFile(dir: string, file: UpdatesFile): void {
   const path = join(dir, CHANNEL_FILE);
   try {
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(path, `${JSON.stringify(file, null, 2)}\n`);
+    writeJsonAtomic(path, file, { pretty: true, newline: true, pidTemp: true });
   } catch (error) {
     throw new Error(`could not write ${path}: ${messageOf(error)}`, { cause: error });
   }
