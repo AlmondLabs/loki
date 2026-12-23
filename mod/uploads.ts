@@ -1,9 +1,11 @@
 import { createWriteStream, existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
-import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, extname, join } from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Authorize } from "./server.ts";
 import { log } from "./log.ts";
 import { messageOf } from "../core/errors.ts";
+import { sanitizeFilename } from "../core/filename.ts";
+import { isPathInside } from "./path-guard.ts";
 
 export const UPLOAD_MAX_BYTES = 25 * 1024 * 1024;
 
@@ -16,11 +18,7 @@ export interface Uploaded {
 }
 
 export function safeName(raw: string): string {
-  const base = basename(raw.replace(/\\/g, "/"))
-    .replace(/[\u0000-\u001f<>:"|?*]/g, "")
-    .replace(/^\.+/, "")
-    .trim();
-  return base.slice(0, 180) || "file";
+  return sanitizeFilename(raw, { fallback: "file" });
 }
 
 export function dayFolder(now = new Date()): string {
@@ -42,8 +40,7 @@ export function freePath(dir: string, name: string, exists: (p: string) => boole
  * drive comes back from `relative` absolute, with no "..": that is outside too.
  */
 export function insideDir(root: string, p: string): boolean {
-  const rel = relative(resolve(root), resolve(p));
-  return !!rel && !rel.startsWith("..") && !isAbsolute(rel) && rel !== ".";
+  return isPathInside(root, p, { allowRoot: false });
 }
 
 export function uploadRoute(

@@ -3,21 +3,12 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { SlackFile } from "../core/frame-types.ts";
 import { messageOf } from "../core/errors.ts";
+import { CHAT_IMAGE_EXTENSIONS, imageExtForMime } from "../core/mime.ts";
 import { writeFileAtomic } from "./json-file.ts";
 import { log } from "./log.ts";
 import type { SlackThumb } from "./slack-markup.ts";
 
-const EXTENSIONS: Record<string, string> = {
-  "image/png": "png",
-  "image/jpeg": "jpg",
-  "image/jpg": "jpg",
-  "image/pjpeg": "jpg",
-  "image/gif": "gif",
-  "image/webp": "webp",
-  "image/heic": "heic",
-};
-
-const extensionOf = (type: string): string | undefined => EXTENSIONS[type.split(";")[0].trim().toLowerCase()];
+const extensionOf = (type: string): string | null => imageExtForMime(type);
 
 const MISS_MS = 30 * 60_000;
 
@@ -39,7 +30,7 @@ export class OutsidePreviews {
     const had = this.known.get(key) ?? this.pending.get(key);
     if (had !== undefined) return typeof had === "string" ? Promise.resolve(had) : had;
     const stem = createHash("sha256").update(key).digest("hex").slice(0, 32);
-    const saved = [...new Set(Object.values(EXTENSIONS))].map((ext) => `${stem}.${ext}`).find((name) => existsSync(join(this.dir, name)));
+    const saved = CHAT_IMAGE_EXTENSIONS.map((ext) => `${stem}.${ext}`).find((name) => existsSync(join(this.dir, name)));
     if (saved) {
       this.known.set(key, saved);
       return Promise.resolve(saved);

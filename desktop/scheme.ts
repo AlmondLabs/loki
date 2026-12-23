@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
+import { mimeTypeForPath } from "../core/mime.ts";
 
 export const SCHEME = "loki";
 export const APP_ORIGIN = `${SCHEME}://app`;
@@ -12,16 +13,12 @@ const TYPES: Record<string, string> = {
   ".css": "text/css; charset=utf-8",
   ".json": "application/json",
   ".webmanifest": "application/manifest+json",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".webp": "image/webp",
   ".woff2": "font/woff2",
   ".wasm": "application/wasm",
 };
 
 export function contentType(file: string): string {
-  return TYPES[extname(file).toLowerCase()] ?? "application/octet-stream";
+  return TYPES[extname(file).toLowerCase()] ?? mimeTypeForPath(file);
 }
 
 export function appFile(pathname: string): string | null {

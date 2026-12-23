@@ -5,6 +5,7 @@ import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
 import { mkdir, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { chatSubdir } from "../core/chat-scope.ts";
 import { ChatDoc } from "./kernel/index.ts";
 
 export async function toolResultsDir(
@@ -16,7 +17,7 @@ export async function toolResultsDir(
   return resultsDirOf(lokiDir, (await read.snapshot(ChatDoc, conversationId, context))?.id || `conversation-${conversationId}`);
 }
 
-export const resultsDirOf = (lokiDir: string, chatId: string): string => join(lokiDir, "tool-results", chatId.replace(/[^A-Za-z0-9_.-]+/g, "_"));
+export const resultsDirOf = (lokiDir: string, chatId: string): string => join(lokiDir, "tool-results", chatSubdir(chatId));
 
 let saved = 0;
 

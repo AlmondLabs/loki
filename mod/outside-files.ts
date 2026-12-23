@@ -1,15 +1,15 @@
 import { createHash } from "node:crypto";
-import { createReadStream, existsSync, mkdirSync, readdirSync, rmSync, statSync, utimesSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync, utimesSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { extname, join } from "node:path";
-import { pipeline } from "node:stream";
+import { join } from "node:path";
 import type { PreparedOutsideFile } from "../core/frame-types.ts";
 import { messageOf } from "../core/errors.ts";
+import { sanitizeFilename } from "../core/filename.ts";
 import { OUTSIDE_FILE_MAX_BYTES } from "./http-download.ts";
 import { num, readJson, rec, str, writeFileAtomic, writeJsonAtomic } from "./json-file.ts";
 import { log } from "./log.ts";
-import type { Authorize, Route } from "./server.ts";
+import { streamFile, type Authorize, type Route } from "./server.ts";
 
 export const OUTSIDE_CACHE_MAX_BYTES = 200 * 1024 * 1024;
 export const OUTSIDE_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -51,26 +51,7 @@ function parseMeta(raw: unknown): CachedMeta | null {
 }
 
 export function safeFilename(name: string): string {
-  const base = name.replaceAll("\\", "/").split("/").pop() ?? "";
-  let cleaned = "";
-  for (let i = 0; i < base.length; i++) {
-    const code = base.charCodeAt(i);
-    if (code < 0x20 || code === 0x7f) continue;
-    const ch = base[i];
-    cleaned += ch === "/" || ch === "\\" || ch === ":" ? "_" : ch;
-  }
-  cleaned = cleaned
-    .replace(/^\.+/, "")
-    .replace(/\.{2,}/g, "_")
-    .trim();
-  if (!cleaned) return "attachment";
-  if (cleaned.length <= MAX_FILENAME_CHARS) return cleaned;
-  const ext = extname(cleaned);
-  if (ext && ext.length < MAX_FILENAME_CHARS - 8) {
-    const stem = cleaned.slice(0, MAX_FILENAME_CHARS - ext.length);
-    return `${stem}${ext}`;
-  }
-  return cleaned.slice(0, MAX_FILENAME_CHARS);
+  return sanitizeFilename(name, { fallback: "attachment", maxLength: MAX_FILENAME_CHARS });
 }
 
 export type OutsideFileFetch = () => Promise<{ data: Buffer; name: string; mimeType: string }>;
@@ -283,15 +264,11 @@ export function outsideFileRoute(opts: { prefix: string; dir: string; authorize:
         "content-range": `bytes ${String(parsed.start)}-${String(parsed.end)}/${String(size)}`,
         "content-length": String(parsed.end - parsed.start + 1),
       });
-      pipeline(createReadStream(file, { start: parsed.start, end: parsed.end }), res, (err) => {
-        if (err && err.code !== "ERR_STREAM_PREMATURE_CLOSE") log.error("outside-files:read-failed", { error: err.message });
-      });
+      streamFile(res, file, { logEvent: "outside-files:read-failed", start: parsed.start, end: parsed.end });
       return true;
     }
     res.writeHead(200, { ...commonHeaders, "content-length": String(size) });
-    pipeline(createReadStream(file), res, (err) => {
-      if (err && err.code !== "ERR_STREAM_PREMATURE_CLOSE") log.error("outside-files:read-failed", { error: err.message });
-    });
+    streamFile(res, file, { logEvent: "outside-files:read-failed" });
     return true;
   };
 }

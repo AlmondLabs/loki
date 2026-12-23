@@ -1,5 +1,5 @@
-import { isAbsolute, relative, sep } from "node:path";
 import { basename } from "node:path";
+import { insideDir } from "./uploads.ts";
 import { peerMeaning, pushMeaning } from "../core/frames.ts";
 import type { PeerLink } from "./peer-link.ts";
 import { scopeFor } from "../core/chat-scope.ts";
@@ -130,11 +130,6 @@ function chatOfFrame(msg: Record<string, unknown>): ChatRef | null {
 }
 
 const toTarget = (where: Location): Target => (where.at === "mac" ? { mac: where.mac, reachable: where.reachable } : null);
-
-const insideDir = (dir: string, path: string): boolean => {
-  const rel = relative(dir, path);
-  return !!rel && !rel.startsWith("..") && !isAbsolute(rel) && !rel.split(sep).includes("..");
-};
 
 const unescapeAttr = (s: string) =>
   s

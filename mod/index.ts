@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { homedir } from "node:os";
-import { SHARED_SCOPE, scopeFor, type Scope } from "../core/chat-scope.ts";
+import { SHARED_SCOPE, chatSubdir, scopeFor, type Scope } from "../core/chat-scope.ts";
 import type { ChatRef, ModApi } from "../daemon/mods/api.ts";
 import { ScopeDebouncer } from "./lifecycle-events.ts";
 import { appVersion, DEFAULT_LAN_PORT, DEFAULT_MOD_PORT, MCP_OAUTH_CALLBACK, lokiDir, paths } from "./paths.ts";
@@ -716,7 +716,6 @@ export function activateLoki(api: ModApi, host: Host): () => void {
         }
       : undefined,
   });
-  const chatSubdir = (chatId: string) => chatId.replace(/[^A-Za-z0-9_.-]+/g, "_");
   toolDisposers.push(
     ...registerAccountScriptTools(api, {
       accounts,

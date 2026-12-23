@@ -1,15 +1,8 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { imageExtForMime } from "../core/mime.ts";
 import { writeFileAtomic } from "../mod/json-file.ts";
-
-const EXTENSIONS: Record<string, string> = {
-  "image/png": "png",
-  "image/jpeg": "jpg",
-  "image/gif": "gif",
-  "image/webp": "webp",
-  "image/heic": "heic",
-};
 
 export const IMAGE_NAME = /^[0-9a-f]{32}\.(png|jpg|gif|webp|heic)$/;
 
@@ -22,7 +15,7 @@ export class ChatImages {
   }
 
   name(image: { data: string; mimeType: string }): string | null {
-    const ext = EXTENSIONS[image.mimeType];
+    const ext = imageExtForMime(image.mimeType);
     if (!ext) return null;
     const name = `${createHash("sha256").update(image.data).digest("hex").slice(0, 32)}.${ext}`;
     if (this.known.has(name)) return name;

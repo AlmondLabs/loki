@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import { messageOf } from "../../core/errors.ts";
+import { imageExtForMime } from "../../core/mime.ts";
 
 export const SPILL_CHARS = 50_000;
 export const START_CHARS = 4_000;
@@ -23,17 +24,8 @@ export interface ScriptMapped {
   savedImages: string[];
 }
 
-const IMAGE_EXT: Readonly<Partial<Record<string, string>>> = {
-  "image/png": "png",
-  "image/jpeg": "jpg",
-  "image/jpg": "jpg",
-  "image/webp": "webp",
-  "image/gif": "gif",
-  "image/svg+xml": "svg",
-};
-
 function imageExtension(mimeType: string): string {
-  return IMAGE_EXT[mimeType.split(";")[0].trim().toLowerCase()] ?? "bin";
+  return imageExtForMime(mimeType, { allowSvg: true }) ?? "bin";
 }
 
 const tokensOf = (chars: number) => Math.ceil(chars / 4);

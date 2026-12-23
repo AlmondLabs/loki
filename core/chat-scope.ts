@@ -28,6 +28,8 @@ export function backendName(key: string): string {
   return b64.replace(/=+$/, "");
 }
 
+export const chatSubdir = (chatId: string): string => chatId.replace(/[^A-Za-z0-9_.-]+/g, "_");
+
 export function conversationDirName(conversationId: string, agentId?: string | null): string {
   return backendName(isMainChat(conversationId) && agentId ? `${MAIN_CHAT_ID}:${agentId}` : `conversation:${conversationId}`);
 }

@@ -3,6 +3,7 @@ import { homedir as osHomedir } from "node:os";
 import { basename, isAbsolute, relative, resolve } from "node:path";
 import { isKnownBinaryPath, isMarkdownPath, mimeTypeForPath, parseDocumentHref } from "../core/document-links.ts";
 import type { Replies } from "../core/frames.ts";
+import { isPathInside } from "../mod/path-guard.ts";
 
 export const CHAT_FILE_MAX_BYTES = 1024 * 1024;
 const BINARY_SNIFF_BYTES = 8192;
@@ -28,8 +29,7 @@ function expandHome(rawPath: string, home: string): string {
 }
 
 export function isInsideRoot(target: string, root: string): boolean {
-  const rel = process.platform === "win32" ? relative(root.toLowerCase(), target.toLowerCase()) : relative(root, target);
-  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+  return isPathInside(root, target, { allowRoot: true });
 }
 
 function decodeXmlAttr(value: string): string {
