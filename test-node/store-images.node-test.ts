@@ -32,20 +32,29 @@ function store(): { dir: string; file: string } {
   db.exec("PRAGMA journal_mode = WAL");
   db.exec("CREATE TABLE entries (id INTEGER PRIMARY KEY, record TEXT NOT NULL)");
   const insert = db.prepare("INSERT INTO entries (id, record) VALUES (?, ?)");
-  insert.run(1, toolResult([{ data: big, mimeType: "image/png" }]));
-  insert.run(2, toolResult([{ data: small, mimeType: "image/png" }]));
-  insert.run(3, toolResult([{ data: big, mimeType: "image/gif" }]));
-  insert.run(4, pasted);
-  db.close();
+  try {
+    insert.run(1, toolResult([{ data: big, mimeType: "image/png" }]));
+    insert.run(2, toolResult([{ data: small, mimeType: "image/png" }]));
+    insert.run(3, toolResult([{ data: big, mimeType: "image/gif" }]));
+    insert.run(4, pasted);
+  } finally {
+    insert.finalize();
+  }
+  db.close(true);
   return { dir, file };
 }
 
 const records = (file: string): string[] => {
   const db = new Database(file, { readonly: true });
   try {
-    return (db.prepare("SELECT record FROM entries ORDER BY id").all() as Array<{ record: string }>).map((r) => r.record);
+    const stmt = db.prepare("SELECT record FROM entries ORDER BY id");
+    try {
+      return (stmt.all() as Array<{ record: string }>).map((r) => r.record);
+    } finally {
+      stmt.finalize();
+    }
   } finally {
-    db.close();
+    db.close(true);
   }
 };
 

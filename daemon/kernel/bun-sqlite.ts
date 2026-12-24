@@ -169,7 +169,7 @@ export class BunSqliteDatabase extends BunSqliteExecutor implements SqliteDataba
       try {
         if (this.mode === "read-write") this.database.exec("PRAGMA wal_checkpoint(TRUNCATE)");
       } finally {
-        this.database.close();
+        this.database.close(true);
       }
     });
   }

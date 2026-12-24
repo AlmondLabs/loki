@@ -23,11 +23,16 @@ async function storeAtVersion1(file: string): Promise<void> {
 const versionOf = (file: string): number => {
   const db = new Database(file, { readonly: true });
   try {
-    const row = db.prepare<{ version: number }>("SELECT version FROM durable_schema WHERE singleton = 1").get();
-    assert.ok(row);
-    return row.version;
+    const stmt = db.prepare<{ version: number }>("SELECT version FROM durable_schema WHERE singleton = 1");
+    try {
+      const row = stmt.get();
+      assert.ok(row);
+      return row.version;
+    } finally {
+      stmt.finalize();
+    }
   } finally {
-    db.close();
+    db.close(true);
   }
 };
 
@@ -54,7 +59,7 @@ void test("a store already on the current schema, a missing file, and a file pi-
     assert.equal(backupBeforeMigration(file, 1, day), null);
     assert.equal(backupBeforeMigration(join(dir, "none.sqlite"), CURRENT_SQLITE_SCHEMA_VERSION, day), null);
     const other = join(dir, "other.sqlite");
-    new Database(other).close();
+    new Database(other).close(true);
     assert.equal(backupBeforeMigration(other, CURRENT_SQLITE_SCHEMA_VERSION, day), null);
     assert.equal(existsSync(join(dir, "backup-schema-1-2026-10-26")), false);
   } finally {

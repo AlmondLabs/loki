@@ -193,12 +193,21 @@ export function writeCookies(file: string, opts: { password?: string; domainHash
   try {
     db.exec("CREATE TABLE meta (key TEXT NOT NULL UNIQUE PRIMARY KEY, value TEXT)");
     db.exec("CREATE TABLE cookies (host_key TEXT NOT NULL, name TEXT NOT NULL, value TEXT NOT NULL, encrypted_value BLOB NOT NULL)");
-    db.prepare("INSERT INTO meta (key, value) VALUES ('version', ?)").run(opts.domainHash === false ? "21" : "24");
+    const meta = db.prepare("INSERT INTO meta (key, value) VALUES ('version', ?)");
+    try {
+      meta.run(opts.domainHash === false ? "21" : "24");
+    } finally {
+      meta.finalize();
+    }
     const insert = db.prepare("INSERT INTO cookies (host_key, name, value, encrypted_value) VALUES (?, ?, '', ?)");
-    insert.run(".slack.com", "d", encryptCookie(COOKIE_STORED, opts));
-    insert.run(".example.com", "d", encryptCookie("not-slack", opts));
+    try {
+      insert.run(".slack.com", "d", encryptCookie(COOKIE_STORED, opts));
+      insert.run(".example.com", "d", encryptCookie("not-slack", opts));
+    } finally {
+      insert.finalize();
+    }
   } finally {
-    db.close();
+    db.close(true);
   }
 }
 

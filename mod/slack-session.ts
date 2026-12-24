@@ -230,20 +230,22 @@ export class SlackSessions {
     let rows: Array<{ host: string; value: string; encrypted: Buffer }>;
     const db = new Database(file, { readonly: true });
     try {
-      rows = db
-        .prepare<Record<string, unknown>>(
-          "SELECT host_key, value, encrypted_value FROM cookies WHERE name = 'd' AND (host_key = 'slack.com' OR host_key LIKE '%.slack.com') ORDER BY length(encrypted_value) DESC",
-        )
-        .all()
-        .map((r) => ({
+      const select = db.prepare<Record<string, unknown>>(
+        "SELECT host_key, value, encrypted_value FROM cookies WHERE name = 'd' AND (host_key = 'slack.com' OR host_key LIKE '%.slack.com') ORDER BY length(encrypted_value) DESC",
+      );
+      try {
+        rows = select.all().map((r) => ({
           host: str(r.host_key),
           value: str(r.value),
           encrypted: r.encrypted_value instanceof Uint8Array ? Buffer.from(r.encrypted_value) : Buffer.alloc(0),
         }));
+      } finally {
+        select.finalize();
+      }
     } catch (err) {
       throw new SlackSessionError(`cannot read Slack session: Slack's cookies could not be read (${messageOf(err)})`, "unreadable");
     } finally {
-      db.close();
+      db.close(true);
     }
     const plain = rows.find((r) => r.value.startsWith("xoxd-"));
     if (plain) return decodedCookie(plain.value);
