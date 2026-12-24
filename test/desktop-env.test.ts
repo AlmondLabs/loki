@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { ensureToken, homeFrom, lokiGlobals, newToken, pageOs, settingsPage } from "../desktop/env.ts";
+import { isAbsolute, join, resolve } from "node:path";
+import { ensureToken, homeFrom, lokiGlobals, newToken, pageOs, resolveBundleDir, settingsPage } from "../desktop/env.ts";
 import { isBenignWindowError } from "../app/src/workspace/env.ts";
 
 const made: string[] = [];
@@ -75,6 +75,36 @@ describe("home and the page's globals", () => {
     expect(settingsPage("A")).toBeNull();
     expect(settingsPage("a".repeat(33))).toBeNull();
     expect(settingsPage(7)).toBeNull();
+  });
+});
+
+describe("resolving the desktop bundle folder", () => {
+  test("prefers dirname(mod.filename) when absolute, even when require.main is missing and appPath is relative", () => {
+    const bundleDir = resolve("opt", "loki", "desktop", "dist");
+    expect(resolveBundleDir({ filename: join(bundleDir, "main.cjs") }, undefined, ".")).toBe(bundleDir);
+    expect(resolveBundleDir({ filename: join(bundleDir, "main.cjs") }, undefined, "")).toBe(bundleDir);
+  });
+
+  test("falls back to mod.path when mod.filename is relative or missing", () => {
+    const bundleDir = resolve("opt", "loki", "desktop", "dist");
+    expect(resolveBundleDir({ filename: "main.cjs", path: bundleDir }, undefined, ".")).toBe(bundleDir);
+    expect(resolveBundleDir({ path: bundleDir }, undefined, ".")).toBe(bundleDir);
+  });
+
+  test("ignores relative mainFilename and falls back to an absolute appPath", () => {
+    const appPath = resolve("opt", "loki", "desktop", "dist");
+    expect(resolveBundleDir(undefined, "browser_init", appPath)).toBe(appPath);
+    expect(resolveBundleDir({ filename: "main.cjs", path: "." }, "main.cjs", appPath)).toBe(appPath);
+  });
+
+  test("resolves relative or empty fallbacks to an absolute path", () => {
+    const fromDot = resolveBundleDir(undefined, undefined, ".");
+    expect(isAbsolute(fromDot)).toBe(true);
+    expect(fromDot).toBe(resolve("."));
+
+    const fromEmpty = resolveBundleDir(undefined, undefined, "");
+    expect(isAbsolute(fromEmpty)).toBe(true);
+    expect(fromEmpty).toBe(resolve("."));
   });
 });
 

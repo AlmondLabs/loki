@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { copyFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import {
   app,
   BrowserWindow,
@@ -21,7 +21,7 @@ import {
   type WebFrameMain,
 } from "electron";
 import { machineDaemon, RUNTIME_EVENT } from "./daemon.ts";
-import { ensureToken, homeFrom, lokiGlobals, pageOs, settingsPage } from "./env.ts";
+import { ensureToken, homeFrom, lokiGlobals, pageOs, resolveBundleDir, settingsPage } from "./env.ts";
 import { launchInstall } from "./install.ts";
 import { handleInvokes, sendEvent, sendResizes, windowHandlers, type InvokeHandler } from "./ipc.ts";
 import { BunInstalls, machineBunInstallHost } from "./bun-install.ts";
@@ -34,8 +34,8 @@ import { UPDATE_EVENT } from "./update/updates.ts";
 import { linkLeavesLoki, mainWindowOptions, sameOrigin, settingsWindowOptions } from "./windows.ts";
 
 const log = (line: string) => console.error(`loki: ${line}`);
-// Outside (Bun.build): CJS bundles inline `__dirname` to the source file's build-time path; read the running entry's folder instead.
-const bundleDir = require.main?.filename ? dirname(require.main.filename) : app.getAppPath();
+// Outside (Bun.build): CJS bundles inline `__dirname` and direct `module.filename` reads to build-time paths; pass `module` to a helper so Node resolves the running bundle's folder at runtime.
+const bundleDir = resolveBundleDir(module, require.main?.filename, app.getAppPath());
 const checkout = join(bundleDir, "..", "..");
 const devUrl = process.env.LOKI_DEV_URL || null;
 const os = pageOs(process.platform);

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, isAbsolute, join, resolve } from "node:path";
 
 export type PageOs = "macos" | "windows" | "linux";
 
@@ -61,6 +61,18 @@ export function ensureToken(dir: string, log: (line: string) => void): string | 
 
 export function settingsPage(page: unknown): string | null {
   return typeof page === "string" && /^[a-z-]{1,32}$/.test(page) ? page : null;
+}
+
+export interface BundleModuleLike {
+  readonly filename?: string;
+  readonly path?: string;
+}
+
+export function resolveBundleDir(mod: BundleModuleLike | undefined, mainFilename: string | undefined, appPath: string): string {
+  for (const candidate of [mod?.filename ? dirname(mod.filename) : undefined, mod?.path, mainFilename ? dirname(mainFilename) : undefined, appPath]) {
+    if (candidate && isAbsolute(candidate)) return candidate;
+  }
+  return resolve(appPath || ".");
 }
 
 export function lokiGlobals(opts: { token: string; env: NodeJS.ProcessEnv; os: PageOs; settings?: unknown }): LokiGlobals {
