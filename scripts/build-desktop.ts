@@ -6,10 +6,10 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 
 export const DESKTOP_OUT = "desktop/dist";
 
-export async function buildDesktop(): Promise<void> {
+export async function buildDesktop(outdir = join(root, DESKTOP_OUT)): Promise<void> {
   const result = await Bun.build({
     entrypoints: [join(root, "desktop", "main.ts"), join(root, "desktop", "preload.ts")],
-    outdir: join(root, DESKTOP_OUT),
+    outdir,
     naming: "[name].cjs",
     target: "node",
     format: "cjs",

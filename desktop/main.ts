@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { copyFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
   app,
   BrowserWindow,
@@ -34,12 +34,14 @@ import { UPDATE_EVENT } from "./update/updates.ts";
 import { linkLeavesLoki, mainWindowOptions, sameOrigin, settingsWindowOptions } from "./windows.ts";
 
 const log = (line: string) => console.error(`loki: ${line}`);
-const checkout = join(__dirname, "..", "..");
+// Outside (Bun.build): CJS bundles inline `__dirname` to the source file's build-time path; read the running entry's folder instead.
+const bundleDir = require.main?.filename ? dirname(require.main.filename) : app.getAppPath();
+const checkout = join(bundleDir, "..", "..");
 const devUrl = process.env.LOKI_DEV_URL || null;
 const os = pageOs(process.platform);
 const mac = os === "macos";
 const pageRoot = app.isPackaged ? join(process.resourcesPath, "resources", "app") : join(checkout, "app", "dist");
-const preload = join(__dirname, "preload.cjs");
+const preload = join(bundleDir, "preload.cjs");
 const assets = app.isPackaged ? join(process.resourcesPath, "assets") : join(checkout, "desktop", "assets");
 const appIcon = app.isPackaged ? join(assets, "icon.png") : join(checkout, "desktop", "build", "icon.png");
 const pageOrigin = devUrl ?? APP_ORIGIN;
