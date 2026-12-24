@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { buildDesktop } from "../scripts/build-desktop.ts";
 
 describe("the release bundle's build", () => {
   const src = readFileSync(new URL("../scripts/build-mod.ts", import.meta.url), "utf8");
@@ -35,6 +37,26 @@ describe("the release bundle's build", () => {
       expect(readFileSync(new URL(`../mod/${f}`, import.meta.url), "utf8"), f).not.toMatch(/from "ws"/);
     }
     expect(readFileSync(new URL("../mod/server.ts", import.meta.url), "utf8")).toContain('from "./ws.ts"');
+  });
+});
+
+describe("the desktop bundle", () => {
+  test("main.cjs and preload.cjs do not inline __dirname or the build checkout path", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "loki-desktop-bundle-"));
+    const root = join(import.meta.dirname, "..");
+    const rootSlash = root.split("\\").join("/");
+    try {
+      await buildDesktop(dir);
+      for (const file of ["main.cjs", "preload.cjs"]) {
+        const text = readFileSync(join(dir, file), "utf8");
+        expect(text.length, file).toBeGreaterThan(0);
+        expect(text, `${file} var __dirname`).not.toContain("var __dirname");
+        expect(text, `${file} root`).not.toContain(root);
+        expect(text, `${file} rootSlash`).not.toContain(rootSlash);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
