@@ -7,9 +7,9 @@ import { PopUp } from "../settings/layout";
 import { Providers } from "../settings/providers";
 import { isConnected } from "../settings/provider-model";
 import { platform, type Platform } from "../workspace/env";
-import type { DaemonStatus, NeedsNode, Preparing, WelcomeStep } from "./bootstrap";
+import type { DaemonStatus, NeedsBun, Preparing, WelcomeStep } from "./bootstrap";
 import { formatKeys } from "./keymap";
-import { nodeWords, toolsWords } from "./os-words";
+import { bunWords, toolsWords } from "./os-words";
 import { useAgentDraft, type CreateAgent } from "./use-agent-draft";
 import { CheckIcon } from "lucide-react";
 import { Glyph } from "../shared/icons";
@@ -36,13 +36,13 @@ export function Welcome({
   daemon,
   onRetryDaemon,
   onInstallTools,
-  onInstallNode,
+  onInstallBun,
 }: ProviderProps & {
   step: WelcomeStep;
   daemon: DaemonStatus | null;
   onRetryDaemon: () => Promise<void>;
   onInstallTools: () => Promise<string | null>;
-  onInstallNode: () => Promise<string | null>;
+  onInstallBun: () => Promise<string | null>;
   models: string[] | null;
   onLoadModels: () => void;
   onCreate: CreateAgent;
@@ -63,7 +63,7 @@ export function Welcome({
     return (
       <Sheet label="Welcome" width={640} top="10vh" scroll className="grid gap-4 p-6">
         <Intro title="Getting loki ready" line="loki checks this computer has what it runs your agents on. This happens on first launch." />
-        <PrepareStep status={daemon} onRetry={onRetryDaemon} onInstallTools={onInstallTools} onInstallNode={onInstallNode} />
+        <PrepareStep status={daemon} onRetry={onRetryDaemon} onInstallTools={onInstallTools} onInstallBun={onInstallBun} />
       </Sheet>
     );
 
@@ -212,12 +212,12 @@ export function PrepareStep({
   status,
   onRetry,
   onInstallTools,
-  onInstallNode = () => Promise.resolve(null),
+  onInstallBun = () => Promise.resolve(null),
 }: {
   status: DaemonStatus | null;
   onRetry: () => Promise<void>;
   onInstallTools: () => Promise<string | null>;
-  onInstallNode?: () => Promise<string | null>;
+  onInstallBun?: () => Promise<string | null>;
 }) {
   const [busy, setBusy] = useState(false);
   const [asked, setAsked] = useState(false);
@@ -233,18 +233,18 @@ export function PrepareStep({
       setProblem(err);
     });
   };
-  const installNode = () => {
+  const installBun = () => {
     setProblem(null);
     setBusy(true);
-    void onInstallNode()
+    void onInstallBun()
       .then((err) => {
         setAsked(!err);
         setProblem(err);
       })
       .finally(() => setBusy(false));
   };
-  if (status?.needsNode)
-    return <NodeNeeded os={platform} needs={status.needsNode} busy={busy} asked={asked} problem={problem} onInstall={installNode} onCheck={retry} />;
+  if (status?.needsBun)
+    return <BunNeeded os={platform} needs={status.needsBun} busy={busy} asked={asked} problem={problem} onInstall={installBun} onCheck={retry} />;
   if (status?.toolsMissing) return <Tools os={status.toolsMissing} busy={busy} asked={asked} problem={problem} onInstall={install} onCheck={retry} />;
   if (status?.preparing) return <Preparation preparing={status.preparing} error={status.error} busy={busy} onRetry={retry} />;
   return <DaemonProblem error={status?.error ?? null} busy={busy} onRetry={retry} />;
@@ -328,7 +328,7 @@ export function Tools({
   );
 }
 
-export function NodeNeeded({
+export function BunNeeded({
   os,
   needs,
   busy,
@@ -338,14 +338,14 @@ export function NodeNeeded({
   onCheck,
 }: {
   os: Platform;
-  needs: NeedsNode;
+  needs: NeedsBun;
   busy: boolean;
   asked: boolean;
   problem: string | null;
   onInstall: () => void;
   onCheck: () => void;
 }) {
-  const words = nodeWords(os, needs);
+  const words = bunWords(os, needs);
   return (
     <div className="grid gap-2">
       <div className="text-sm font-bold text-loki-fg">{words.title}</div>

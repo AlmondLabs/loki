@@ -5,21 +5,16 @@ import { join } from "node:path";
 describe("the release bundle's build", () => {
   const src = readFileSync(new URL("../scripts/build-mod.ts", import.meta.url), "utf8");
 
-  test("gives the ESM bundle a `require`, or the inlined ws throws on Node's first import", () => {
+  test("bundles the daemon and worker for Bun with Bun.build", () => {
+    expect(src).toContain("Bun.build(");
+    expect(src).toContain('target: "bun"');
     expect(src).toContain('format: "esm"');
-    expect(src).toMatch(/banner:\s*\{\s*js:\s*'import \{ createRequire as \w+ \} from "node:module"; const require = \w+\(import\.meta\.url\);'/);
-  });
-
-  test("the daemon is bundled for Node with the `require` banner (plan 017)", () => {
-    expect(src).toContain('entryPoints: [here("../daemon/main.ts")]');
-    expect(src).toContain("outfile: `${out}/daemon/daemon.mjs`");
-    expect(src.match(/banner:\s*\{\s*js:\s*'import \{ createRequire as \w+ \} from "node:module"; const require = \w+\(import\.meta\.url\);'/g)).toHaveLength(
-      1,
-    );
+    expect(src).toContain('entrypoints: [here("../daemon/main.ts")]');
+    expect(src).toContain('naming: "daemon.mjs"');
   });
 
   test("the script sandbox's worker and QuickJS wasm ship beside the daemon, where daemon/scripts.ts and the package look", () => {
-    expect(src).toContain("outfile: `${out}/daemon/codemode-worker.mjs`");
+    expect(src).toContain('naming: "codemode-worker.mjs"');
     expect(src).toContain('packageDir("@earendil-works/pi-codemode", root)');
     expect(src).toContain('join(codemode, "dist/runtime/worker.js")');
     expect(src).toMatch(/\["package\.json", "quickjs\.wasm"\]/);
@@ -33,7 +28,7 @@ describe("the release bundle's build", () => {
     expect(src).not.toMatch(/here\(`?["']?\.\.\/node_modules\//);
   });
 
-  test("the mod takes ws from one module, the package esbuild inlines", () => {
+  test("the mod takes ws from one module, the package Bun.build inlines", () => {
     const ws = readFileSync(new URL("../mod/ws.ts", import.meta.url), "utf8");
     expect(ws).toContain('export { WebSocket, WebSocketServer } from "ws";');
     for (const f of readdirSync(new URL("../mod/", import.meta.url)).filter((n) => n.endsWith(".ts") && n !== "ws.ts")) {
@@ -45,20 +40,17 @@ describe("the release bundle's build", () => {
 
 describe("the daemon bundle", () => {
   test("bundles daemon/main.ts with built-in mod code", async () => {
-    const { build } = await import("esbuild");
-    const result = await build({
-      entryPoints: [join(import.meta.dirname, "..", "daemon", "main.ts")],
-      bundle: true,
-      platform: "node",
+    const result = await Bun.build({
+      entrypoints: [join(import.meta.dirname, "..", "daemon", "main.ts")],
+      target: "bun",
       format: "esm",
       packages: "external",
-      write: false,
       metafile: true,
-      logLevel: "silent",
     });
-    const inputs = Object.keys(result.metafile.inputs).map((f) => f.split("\\").join("/"));
-    expect(inputs).toContain("mod/index.ts");
-    expect(inputs).toContain("mod/peer-memory.ts");
+    expect(result.success).toBe(true);
+    const inputs = Object.keys(result.metafile?.inputs ?? {}).map((f) => f.split("\\").join("/"));
+    expect(inputs.some((f) => f.endsWith("mod/index.ts"))).toBe(true);
+    expect(inputs.some((f) => f.endsWith("mod/peer-memory.ts"))).toBe(true);
   });
 });
 
@@ -66,7 +58,6 @@ describe("the daemon bundle", () => {
 // looks beside the bundle for files that are not there unless the flows are registered first.
 describe("sign-in flows in a bundle", () => {
   test("load from a bundle once registered, as daemon/main.ts does before anything asks", async () => {
-    const { build } = await import("esbuild");
     const { mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
     const { tmpdir } = await import("node:os");
     const { pathToFileURL } = await import("node:url");
@@ -76,24 +67,22 @@ describe("sign-in flows in a bundle", () => {
       const entry = join(dir, "entry.ts");
       // Outside (pi-ai): the loader the providers call is internal to pi-ai, so it is imported by its file, the one the
       // helper registers into.
+      const bunOauth = join(import.meta.dirname, "..", "node_modules", "@earendil-works", "pi-ai", "dist", "bun-oauth.js");
       const loader = join(import.meta.dirname, "..", "node_modules", "@earendil-works", "pi-ai", "dist", "auth", "oauth", "load.js");
       writeFileSync(
         entry,
-        `import { registerBunOAuthFlows } from "@earendil-works/pi-ai/bun-oauth";\nimport { loadOpenAIChatGPTOAuth } from ${JSON.stringify(loader)};\nregisterBunOAuthFlows();\nexport const flow = await loadOpenAIChatGPTOAuth();\n`,
+        `import { registerBunOAuthFlows } from ${JSON.stringify(bunOauth)};\nimport { loadOpenAIChatGPTOAuth } from ${JSON.stringify(loader)};\nregisterBunOAuthFlows();\nexport const flow = await loadOpenAIChatGPTOAuth();\n`,
       );
-      const outfile = join(dir, "out", "bundle.mjs");
-      await build({
-        entryPoints: [entry],
-        bundle: true,
-        platform: "node",
+      const outdir = join(dir, "out");
+      const result = await Bun.build({
+        entrypoints: [entry],
+        outdir,
+        naming: "bundle.mjs",
+        target: "bun",
         format: "esm",
-        target: "node26",
-        outfile,
-        nodePaths: [join(import.meta.dirname, "..", "node_modules")],
-        banner: { js: 'import { createRequire as __r } from "node:module"; const require = __r(import.meta.url);' },
-        logLevel: "silent",
       });
-      const mod = (await import(pathToFileURL(outfile).href)) as { flow: unknown };
+      expect(result.success).toBe(true);
+      const mod = (await import(pathToFileURL(join(outdir, "bundle.mjs")).href)) as { flow: unknown };
       expect(mod.flow).toBeTruthy();
     } finally {
       rmSync(dir, { recursive: true, force: true });

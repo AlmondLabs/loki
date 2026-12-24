@@ -17,7 +17,7 @@ const here = import.meta.dirname;
 
 function crashMidTurn(file: string, phase: "generation" | "tool"): Promise<void> {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ["--experimental-strip-types", "--no-warnings", join(here, "crash-child.ts"), file, phase], {
+    const child = spawn(process.execPath, [join(here, "crash-child.ts"), file, phase], {
       stdio: ["ignore", "pipe", "inherit"],
       env: { ...process.env, LOKI_CRASH_SIGNAL: "1" },
     });

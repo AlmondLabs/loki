@@ -48,9 +48,9 @@ function git(args: string[], cwd: string): string {
   return execFileSync("git", args, { cwd, encoding: "utf8" });
 }
 
-function runNode(l: Linter, cwd: string): Promise<number> {
+function runLinter(l: Linter, cwd: string): Promise<number> {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [...(l.nodeArgs ?? []), l.bin, ...l.args], { cwd, stdio: "inherit" });
+    const child = spawn(l.bin, l.args, { cwd, stdio: "inherit" });
     child.on("error", () => resolve(1));
     child.on("exit", (code) => resolve(code ?? 1));
   });
@@ -75,11 +75,11 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   if (onlyTellCiWhetherAll) console.log(`all=${String(plan.all)}`);
   else if (plan.all) {
     console.log(`Linting everything: ${plan.why}.`);
-    process.exitCode = await lintAll(linters([]), (l) => runNode(l, root));
+    process.exitCode = await lintAll(linters([]), (l) => runLinter(l, root));
   } else if (plan.files.length === 0) {
     console.log("No code changed: nothing to lint.");
   } else {
     console.log(`Linting the ${plan.files.length} files the diff reaches.`);
-    process.exitCode = await lintAll(linters([], plan.files), (l) => runNode(l, root));
+    process.exitCode = await lintAll(linters([], plan.files), (l) => runLinter(l, root));
   }
 }

@@ -1,9 +1,9 @@
+import { Database } from "bun:sqlite";
 import { strict as assert } from "node:assert";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import type { Run } from "../daemon/image-shrink.ts";
 import { shrinkStoreImages } from "../daemon/store-images.ts";
@@ -28,7 +28,7 @@ const pasted = JSON.stringify({ kind: "pi.user", model: [{ role: "user", content
 function store(): { dir: string; file: string } {
   const dir = mkdtempSync(join(tmpdir(), "loki-shrink-test-"));
   const file = join(dir, "agent.sqlite");
-  const db = new DatabaseSync(file);
+  const db = new Database(file);
   db.exec("PRAGMA journal_mode = WAL");
   db.exec("CREATE TABLE entries (id INTEGER PRIMARY KEY, record TEXT NOT NULL)");
   const insert = db.prepare("INSERT INTO entries (id, record) VALUES (?, ?)");
@@ -41,7 +41,7 @@ function store(): { dir: string; file: string } {
 }
 
 const records = (file: string): string[] => {
-  const db = new DatabaseSync(file, { readOnly: true });
+  const db = new Database(file, { readonly: true });
   try {
     return (db.prepare("SELECT record FROM entries ORDER BY id").all() as Array<{ record: string }>).map((r) => r.record);
   } finally {
@@ -105,7 +105,7 @@ void test("while loki holds the lock the command stops, reading and writing noth
     writeFileSync(join(dir, "stores", "agent.sqlite"), "");
     writeFileSync(join(dir, "daemon.lock"), String(process.pid));
     const script = join(import.meta.dirname, "..", "scripts", "shrink-images.ts");
-    const r = spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", script, "--apply", "--dir", dir], { encoding: "utf8" });
+    const r = spawnSync(process.execPath, [script, "--apply", "--dir", dir], { encoding: "utf8" });
     if (process.platform !== "darwin") {
       assert.equal(r.status, 0);
       return;

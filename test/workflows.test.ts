@@ -173,9 +173,9 @@ describe("install: node_modules from a cache main seeds", () => {
     }
   });
 
-  test("keys on the lockfile, package.json's dependency fields, Node's major and the system, and runs bun install on a miss", () => {
+  test("keys on the lockfile, package.json's dependency fields, Bun's version and the system, and runs bun install on a miss", () => {
     const key = steps.find((s) => s.id === "key")?.run ?? "";
-    for (const part of ["bun.lock", "dependencies", "devDependencies", "overrides", "RUNNER_OS", "RUNNER_ARCH", "process.versions.node"])
+    for (const part of ["bun.lock", "dependencies", "devDependencies", "overrides", "RUNNER_OS", "RUNNER_ARCH", "process.versions.bun"])
       expect(key).toContain(part);
     const ci = steps.find((s) => s.run === "bun install --frozen-lockfile") as Step & { if?: string };
     expect(ci.if).toBe("steps.cache.outputs.cache-hit != 'true'");
@@ -338,10 +338,8 @@ describe("supply chain", () => {
         [packaged, signed, checked, smoked, shipped].every((n, i, a) => i === 0 || n > (a[i - 1] ?? 0)),
         job,
       ).toBe(true);
-      expect(steps[signed]?.run, job).toBe(`node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/sign-update.ts "$VERSION" ${file}`);
-      expect(steps[checked]?.run, job).toBe(
-        `node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/check-update-key.ts --version "$VERSION" ${file}.sig`,
-      );
+      expect(steps[signed]?.run, job).toBe(`bun scripts/sign-update.ts "$VERSION" ${file}`);
+      expect(steps[checked]?.run, job).toBe(`bun scripts/check-update-key.ts --version "$VERSION" ${file}.sig`);
       expect(JSON.stringify(steps[checked]), job).not.toMatch(/SIGNING|LOKI_UPDATE_KEY/);
     }
   });

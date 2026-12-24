@@ -13,17 +13,16 @@ the files a push changes, so a push never carries a format, lint or type error:
 
 ```bash
 bun run format:check   # bun fmt; bun run format fixes it
-bun run lint           # oxlint (type-aware: typescript-eslint's strict + stylistic rules, React hooks and Compiler rules), ESLint for what it lacks, and the workflow comment check
+bun run lint           # bun lint on .oxlintrc.json (type-aware TS + React hooks/Compiler) and eslint.config.mjs, plus the workflow comment check
 bun run typecheck      # bun check: TypeScript 7's checker on tsconfig.json, strict; the whole project in about a second
-bun run test               # vitest, including the style tests (file names, PR titles, design tokens, pinned actions)
-bun run test:node
+bun run test           # bun test --parallel, including the style tests (file names, PR titles, design tokens, pinned actions)
+bun run test:node      # Bun test runner for SQLite stores, crash/resume, and daemon process tests
 bun run build:app && bun run build:mod && bun run smoke
 ```
 
-`.oxlintrc.json` turns on every oxlint category that finds bugs (correctness, suspicious, perf); a rule that is off
+`.oxlintrc.json` turns on every category that finds bugs (correctness, suspicious, perf); a rule that is off
 there says why, and the ones that still fire somewhere carry their count until a PR fixes them and turns them on.
-`eslint.config.mjs` keeps the rules oxlint has no version of: `naming-convention`, `no-restricted-syntax` and loki's own `loki/comments` (§5). `bun run lint:fast` runs the same with ESLint's cache, for while you work;
-`bun run lint` never uses the cache, and it is the one to run before pushing.
+`eslint.config.mjs` keeps the rules `.oxlintrc.json` has no version of: `naming-convention`, `no-restricted-syntax` and loki's own `loki/comments` (§5). `bun run lint` runs both configs in parallel via `bun lint` (and `bun run lint:fast` runs the same command, since `bun lint` needs no cache).
 
 ## 1. Formatting
 
@@ -238,11 +237,10 @@ that touches `app/` (new findings against `main`); it does not fail CI, so it is
   that needs one keeps a small `until`). **review**.
 - **Portable**: paths through `node:path`, never a hard-coded `/`; tests pass on macOS, Linux and Windows (CI runs
   all three). **checked**: CI.
-- **Leave nothing behind**: test files share a worker's process and loaded modules, and run in a random order.
-  `test/fixtures/reset-after-file.ts` puts back mocks, stubbed globals and env, timers, mocked modules, the working
+- **Leave nothing behind**: `bun test --parallel` runs each file in a fresh global object, and
+  `test/fixtures/reset-after-file.ts` still puts back mocks, stubbed globals and env, timers, mocked modules, the working
   folder and `process.env` after each file; a file undoes anything else it changes in `afterAll` (servers, children,
-  temp folders, module-level state through the module's own API). An order-dependent failure is a leak in the file
-  that ran before: rerun with the printed seed (`bun run test --sequence.seed=<seed>`). **checked**: the random order.
+  temp folders, module-level state through the module's own API). **checked**: CI.
 - A bug fix comes with the test that would have caught it. **review**.
 
 ## 9. Commits and pull requests

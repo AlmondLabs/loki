@@ -6,23 +6,23 @@ import { invoke, listen } from "./desktop";
 import { welcomeStep } from "../settings/provider-model";
 
 /**
- * The shell's `daemon_status` answer, and what its `loki:runtime` event carries: the Node loki's daemon runs on, why it could not start,
+ * The shell's `daemon_status` answer, and what its `loki:runtime` event carries: the Bun loki's daemon runs on, why it could not start,
  * and what comes before it starts (plan 2026-11-15-2319, KTD7).
  */
 export interface DaemonStatus {
-  node: string | null;
+  bun: string | null;
   error: string | null;
   /** The runtime download under way, or the one that failed when `error` is set beside it. */
   preparing: Preparing | null;
   /** The system whose git is missing: the Mac's command line tools, or Linux's package. */
   toolsMissing: "macos" | "linux" | null;
-  /** No Node new enough on this machine: the newest one found, if any, and where, and the version needed. */
-  needsNode: NeedsNode | null;
+  /** No Bun new enough on this machine: the newest one found, if any, and where, and the version needed. */
+  needsBun: NeedsBun | null;
   /** Another loki's daemon is serving `~/.loki`, so this one waits for it to go. */
   otherLoki: { pid: number; command: string } | null;
 }
 
-export interface NeedsNode {
+export interface NeedsBun {
   found: string | null;
   at: string | null;
   needed: string;
@@ -40,13 +40,13 @@ export interface Preparing {
 /** How often the status is asked again until the daemon runs: the fallback for an event sent before the page listened. */
 const RECHECK_MS = 4000;
 
-const settled = (s: DaemonStatus | null) => !!s?.node && !s.error;
+const settled = (s: DaemonStatus | null) => !!s?.bun && !s.error;
 
 export function useDaemonStatus(): {
   status: DaemonStatus | null;
   retry: () => Promise<void>;
   installTools: () => Promise<string | null>;
-  installNode: () => Promise<string | null>;
+  installBun: () => Promise<string | null>;
 } {
   const [status, setStatus] = useState<DaemonStatus | null>(null);
   const waiting = inDesktop && !settled(status);
@@ -85,7 +85,7 @@ export function useDaemonStatus(): {
       setStatus(await invoke("retry_daemon"));
     } catch (e) {
       const error = messageOf(e);
-      setStatus((s) => ({ node: s?.node ?? null, preparing: null, toolsMissing: null, needsNode: s?.needsNode ?? null, otherLoki: null, error }));
+      setStatus((s) => ({ bun: s?.bun ?? null, preparing: null, toolsMissing: null, needsBun: s?.needsBun ?? null, otherLoki: null, error }));
     }
   }, []);
   const installTools = useCallback(async () => {
@@ -97,17 +97,17 @@ export function useDaemonStatus(): {
       return messageOf(e);
     }
   }, []);
-  const installNode = useCallback(async () => {
+  const installBun = useCallback(async () => {
     if (!inDesktop) return null;
     try {
-      await invoke("install_node");
+      await invoke("install_bun");
       setStatus(await invoke("daemon_status"));
       return null;
     } catch (e) {
       return messageOf(e);
     }
   }, []);
-  return { status, retry, installTools, installNode };
+  return { status, retry, installTools, installBun };
 }
 
 export type WelcomeStep = "prepare" | "provider" | "agent";
@@ -120,6 +120,6 @@ export interface DaemonLink {
 }
 
 export function welcomeFor(daemon: DaemonStatus | null, link: DaemonLink): WelcomeStep | null {
-  if (link.status !== "open") return (daemon?.error ?? daemon?.preparing ?? daemon?.toolsMissing ?? daemon?.needsNode) ? "prepare" : null;
+  if (link.status !== "open") return (daemon?.error ?? daemon?.preparing ?? daemon?.toolsMissing ?? daemon?.needsBun) ? "prepare" : null;
   return link.agentsLoaded ? welcomeStep({ agents: link.agents.length, providers: link.providers }) : null;
 }

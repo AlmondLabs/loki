@@ -1,4 +1,3 @@
-import { build } from "esbuild";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,21 +7,19 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 export const DESKTOP_OUT = "desktop/dist";
 
 export async function buildDesktop(): Promise<void> {
-  await build({
-    absWorkingDir: root,
-    entryPoints: { main: "desktop/main.ts", preload: "desktop/preload.ts" },
-    outdir: DESKTOP_OUT,
-    outExtension: { ".js": ".cjs" },
-    bundle: true,
-    platform: "node",
+  const result = await Bun.build({
+    entrypoints: [join(root, "desktop", "main.ts"), join(root, "desktop", "preload.ts")],
+    outdir: join(root, DESKTOP_OUT),
+    naming: "[name].cjs",
+    target: "node",
     format: "cjs",
-    target: "node24",
     external: ["electron"],
     minify: true,
-    keepNames: true,
     sourcemap: "linked",
-    logLevel: "warning",
   });
+  if (!result.success) {
+    throw new Error(`build:desktop failed:\n${result.logs.map((l) => `${l.level}: ${l.message}`).join("\n")}`);
+  }
 }
 
 export function stageApp(): void {

@@ -36,7 +36,7 @@ describe("whether a PR needs the Mac job", () => {
       "test/temp.test.ts",
       "bun.lock",
       ".github/workflows/ci.yml",
-      "vitest.config.ts",
+      "bunfig.toml",
     ])
       expect(needs("app/src/card.tsx", path), path).toBe(true);
   });

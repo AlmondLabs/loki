@@ -52,7 +52,7 @@ loki (Electron main process, desktop/main.ts)     windows, loki:// scheme, menus
 ```
 
 1. **The shell starts the daemon and keeps it alive.** At launch, beside the window rather than before it, main makes
-   sure of git (`desktop/tools.ts`), finds the machine's Node (`desktop/node-search.ts`; see "Finding Node and other
+   sure of git (`desktop/tools.ts`), finds the machine's Bun (`desktop/bun-search.ts`; see "Finding Bun and other
    programs" below), stops a daemon an earlier loki left behind (`desktop/procs.ts`, matched by its command line and
    start time), and starts a new one (`desktop/daemon.ts`). The daemon is a child process on that Node, with PATH
    starting at that Node's folder, no `ELECTRON_*` or `NODE_OPTIONS` in its environment, and an IPC channel main uses
@@ -353,7 +353,7 @@ every chat gets, the chats, then the mods.
     asking first, run by `daemon/acp/scripts.ts` in the daemon's sandbox with `searchTools` (BM25 + `unavailableNote`),
     `describeTool`, the same one-card approval (with `first_call.destructive` highlighted), and the same fence. When
     `chat.only` is set (ACP `reflection` and `/doctor` passes), those tools are served directly. The built-in agents are
-    Claude Code (through npx, pinned), Cursor (`cursor-agent acp`),
+    Claude Code (through `bunx`, pinned), Cursor (`cursor-agent acp`),
     Antigravity (`agy acp`), Muse Code (`muse acp`), and OpenCode (`opencode acp`), plus the person's own in
     `state/acp.json` (`agents.ts`); what each last offered (models, via `configOptions` or `SessionModelState`,
     modes, commands) is kept in `state/acp-offered.json` for the picker. Settings › Engines shows how each stands and
@@ -731,14 +731,14 @@ timer written by hand stays a convention, as its shape is also ordinary code:
    the agent's turns, work, plan and thoughts, proposals and the Composer. The phone keeps its own thread and cards:
    `chat/conversation.tsx` draws the Timeline and the Composer unless it is given `touch`, and `workspace/outside-card.tsx`
    draws an outside thread with the item components only when asked (`items`).
-5. `desktop/`: the Electron shell, TypeScript that `scripts/build-desktop.ts` bundles with esbuild into
+5. `desktop/`: the Electron shell, TypeScript that `scripts/build-desktop.ts` bundles with `Bun.build` into
    `desktop/dist` (main and preload; `bun run start` and `bun run dev` rebuild it on every launch). Its modules take
-   Electron's API as a parameter, so vitest tests them without Electron. `main.ts` wires it: the windows, the
+   Electron's API as a parameter, so `bun test` runs them without Electron. `main.ts` wires it: the windows, the
    single-instance lock, the scheme, the commands the page calls, the tray and the updater; `windows.ts` the two
    windows and which links leave loki; `scheme.ts` serves the page; `preload.ts` and `ipc.ts` the
    page's bridge and main's checked side of it; `env.ts` the token file and `__LOKI__`'s values; `daemon.ts` starts,
-   supervises and stops the daemon, writing its log through `daemon-log.ts`; `node-search.ts` finds the machine's Node
-   and `node-install.ts` runs nodejs.org's installer; `tools.ts` fetches PortableGit on Windows (pinned in
+   supervises and stops the daemon, writing its log through `daemon-log.ts`; `bun-search.ts` finds the machine's Bun
+   and `bun-install.ts` downloads and verifies the official Bun release archive; `tools.ts` fetches PortableGit on Windows (pinned in
    `runtime.json`) and checks for git; `procs.ts` finds a leftover daemon; `install.ts` puts the bundles
    in place; `menus.ts` the Mac's menu bar and pop-up menus, where an action's Lucide icon, drawn by the page as a PNG,
    shows as a template image that follows dark mode and the highlight (the page sends the menu as data,
@@ -753,7 +753,7 @@ timer written by hand stays a convention, as its shape is also ordinary code:
    against the commit rules, run by `pr-title.yml`), `check-update-key.ts` (a release build's update signatures
    against the shell's update key, run by `release.yml`), `shrink-images.ts` (the pictures already in the stores),
    `springs.ts` (the kit's springs into `tokens.css`), `cask.ts` and `release.ts`.
-7. `test/` (vitest, on Node) and `test-node/` (Node's own runner, for what needs real SQLite, sockets or processes:
+7. `test/` (`bun test --parallel`) and `test-node/` (Node's own runner, for what needs real SQLite, sockets or processes:
    resuming after a crash, store backup, migration and images, mods from a folder, the LAN socket, and paired Macs'
    pairing, links, groups, agents, memory and remote chats).
 
@@ -786,18 +786,17 @@ place, and the Mac's side of it is what shipped first.
    never killed.
 6. **Finding Node and other programs.** loki runs its daemon on the machine's Node and downloads no Node of its own
    (plan 2026-11-25-1029, which replaced the runtime download of plan 2026-11-15-2319). Before every daemon start, and
-   on Welcome's Check Again, `desktop/node-search.ts` looks at `LOKI_NODE_BIN`, then PATH, then the folders a GUI app
+   on Welcome's Check Again, `desktop/bun-search.ts` looks at `LOKI_BUN_BIN`, then PATH, then `~/.bun/bin` and the folders a GUI app
    does not see on its short PATH: Homebrew's prefixes, Volta, bun, npm's global bin, `~/.local/bin`, nvm and fnm (on
-   Linux `/usr/local/bin`, `/usr/bin` and Linuxbrew in Homebrew's place), and on Windows npm's global folder, the
-   nodejs.org installer's folder, Volta, nvm-windows, fnm, scoop and bun. It takes the newest Node at or above
-   `NODE_MIN` (26, `package.json`'s `engines`) with `npx` beside it. A Node under `~/.loki/runtime`, where a Tauri loki
-   downloaded one, never counts, and a miss is never kept, so a Node installed while loki runs is found without a
-   restart. The daemon inherits a PATH that starts with that Node's folder, so agents, MCP servers, background tasks
-   and Claude Code's `npx` use the same Node.
-   With none new enough, `DaemonStatus` carries `needsNode` (with the newest Node that was too old, if any) and
-   Welcome shows its Node step. **Install Node** calls `install_node` (`desktop/node-install.ts`, one install at a
-   time): main reads nodejs.org's `index.json` for the newest LTS, downloads its `.pkg` (Mac) or `x64.msi` (Windows)
-   with that release's `SHASUMS256.txt`, checks the file as it arrives, writes it to a new private temporary folder,
+   Linux `/usr/local/bin`, `/usr/bin` and Linuxbrew in Homebrew's place), and on Windows scoop, `~/.bun/bin`, npm's global folder, the
+   nodejs.org installer's folder, Volta, nvm-windows, fnm. It takes the newest Bun at or above
+   `BUN_MIN` (1.5, `package.json`'s `engines`), preferring one with `bunx` beside it. A Bun under `~/.loki/runtime`
+   never counts, and a miss is never kept, so a Bun installed while loki runs is found without a
+   restart. The daemon inherits a PATH that starts with that Bun's folder, with the remaining CLI directories appended so agents, MCP servers, background tasks
+   and Claude Code's `bunx` all resolve cleanly.
+   With none new enough, `DaemonStatus` carries `needsBun` (with the newest Bun that was too old, if any) and
+   Welcome shows its Bun step. **Install Bun** calls `install_bun` (`desktop/bun-install.ts`, one install at a
+   time): main fetches GitHub Releases' `SHASUMS256.txt` for Bun, downloads the archive for this OS/arch, verifies SHA-256 on stream write and again before unpacking, and installs `bun` and `bunx` into `~/.bun/bin`.
    checks it again just before it opens it (`open -W` on the Mac, `msiexec /i` on Windows), and when the installer
    closes searches again and starts the daemon. `msiexec`'s 0 and 3010 are installed, 1602 cancelled, anything else a
    failure Welcome shows. On Linux the step shows nvm's install commands and points at nodejs.org instead. loki never
@@ -813,7 +812,7 @@ place, and the Mac's side of it is what shipped first.
    `mod/programs.ts`, which tries each `PATHEXT` name on Windows.
 7. **Home and folders.** `~` is `USERPROFILE` on Windows (what Node's `os.homedir()` reads), `HOME` elsewhere; the
    old-root link and the skill link fall back to a junction where Windows refuses a symlink.
-8. **Builds.** CI runs on a PR: the vitest and Node suites, the mod bundle and the smoke test on macOS, Ubuntu and
+8. **Builds.** CI runs on a PR: the `bun test` and Node suites, the mod bundle and the smoke test on macOS, Ubuntu and
    Windows; types, formatting, lint and the page build once, on Ubuntu (`ci.yml`). `pr-title.yml` checks the PR's
    title and `react-doctor.yml`, advisory, scans a PR that touches `app/`. A release builds with electron-builder
    (`electron-builder.yml`) the `.dmg`, signed ad hoc, the per-user NSIS `-setup.exe`, and the AppImage and `.deb` on

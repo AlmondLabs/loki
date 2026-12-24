@@ -78,7 +78,7 @@ const DIGEST_TEXT_LIMIT = 700;
 const LOAD_AT_ONCE = 4;
 const HYDRATE_PAGE_SIZE = 50;
 
-// Outside (node:sqlite): `DatabaseSync` resolves reads in microtasks, so multi-page hydration starves libuv I/O unless each slice yields a macrotask.
+// Outside (bun:sqlite): `Database` resolves reads in microtasks, so multi-page hydration starves I/O unless each slice yields a macrotask.
 // Use `setTimeout(..., 0).unref()` rather than `setImmediate(...).unref()`: libuv's `uv_backend_timeout()` ignores unref'd immediates, stalling `uv__io_poll` when no other handle wakes the loop.
 const yieldToEventLoop = (): Promise<void> =>
   new Promise((resolve) => {

@@ -9,6 +9,7 @@
 // conditions: The above copyright notice and this permission notice shall be included in all copies or substantial
 // portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
 
+import { Database } from "bun:sqlite";
 import { createDecipheriv, createHash, pbkdf2Sync } from "node:crypto";
 import { existsSync } from "node:fs";
 import { copyFile, cp, mkdtemp, rm } from "node:fs/promises";
@@ -226,13 +227,11 @@ export class SlackSessions {
   }
 
   private async cookie(file: string): Promise<string> {
-    // Outside (Node): imported here so Node's notice that SQLite is experimental shows only once Slack is used.
-    const { DatabaseSync } = await import("node:sqlite");
     let rows: Array<{ host: string; value: string; encrypted: Buffer }>;
-    const db = new DatabaseSync(file);
+    const db = new Database(file, { readonly: true });
     try {
       rows = db
-        .prepare(
+        .prepare<Record<string, unknown>>(
           "SELECT host_key, value, encrypted_value FROM cookies WHERE name = 'd' AND (host_key = 'slack.com' OR host_key LIKE '%.slack.com') ORDER BY length(encrypted_value) DESC",
         )
         .all()

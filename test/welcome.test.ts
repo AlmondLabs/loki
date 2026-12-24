@@ -2,15 +2,15 @@ import { describe, expect, test } from "vitest";
 import { createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { welcomeFor, type DaemonStatus, type Preparing } from "../app/src/shell/bootstrap.ts";
-import { NodeNeeded, PrepareStep, Preparation, Tools } from "../app/src/shell/welcome.tsx";
+import { BunNeeded, PrepareStep, Preparation, Tools } from "../app/src/shell/welcome.tsx";
 import type { ConnectProvider } from "../core/attention/protocol.ts";
 
 const status = (s: Partial<DaemonStatus>): DaemonStatus => ({
-  node: null,
+  bun: null,
   error: null,
   preparing: null,
   toolsMissing: null,
-  needsNode: null,
+  needsBun: null,
   otherLoki: null,
   ...s,
 });
@@ -39,7 +39,7 @@ describe("Welcome prepares the machine", () => {
     expect(out).toContain('role="progressbar"');
     expect(out).toContain('aria-valuenow="39"');
     expect(out).not.toContain("<button");
-    expect(out).not.toContain("Install Node");
+    expect(out).not.toContain("Install Bun");
   });
 
   test("before the server says the size, the bar has no value and the line no total", () => {
@@ -108,15 +108,15 @@ describe("Welcome prepares the machine", () => {
     expect(out).not.toContain("Install Command Line Tools");
   });
 
-  test("covers AE1: no Node on the Mac shows Install Node and Check Again, and the button installs", () => {
-    const out = html(status({ needsNode: { found: null, at: null, needed: "26" }, error: "no Node 26 or newer" }));
-    expect(out).toContain("No Node 26 or newer was found");
-    expect(out).toContain(">Install Node</button>");
+  test("no Bun on the Mac shows Install Bun and Check Again, and the button installs", () => {
+    const out = html(status({ needsBun: { found: null, at: null, needed: "1.5" }, error: "no Bun 1.5 or newer" }));
+    expect(out).toContain("No Bun 1.5 or newer was found");
+    expect(out).toContain(">Install Bun</button>");
     expect(out).toContain(">Check Again</button>");
     let installed = 0;
-    const tree = NodeNeeded({
+    const tree = BunNeeded({
       os: "macos",
-      needs: { found: null, at: null, needed: "26" },
+      needs: { found: null, at: null, needed: "1.5" },
       busy: false,
       asked: false,
       problem: null,
@@ -127,11 +127,11 @@ describe("Welcome prepares the machine", () => {
     expect(installed).toBe(1);
   });
 
-  test("a Node too old is named with where it is", () => {
+  test("a Bun too old is named with where it is", () => {
     const out = renderToStaticMarkup(
-      createElement(NodeNeeded, {
+      createElement(BunNeeded, {
         os: "windows",
-        needs: { found: "20.11.1", at: "C:\\nodejs\\node.exe", needed: "26" },
+        needs: { found: "1.4.5", at: "C:\\bun\\bun.exe", needed: "1.5" },
         busy: false,
         asked: false,
         problem: null,
@@ -139,15 +139,15 @@ describe("Welcome prepares the machine", () => {
         onCheck: () => {},
       }),
     );
-    expect(out).toContain("Node 20.11.1 at C:\\nodejs\\node.exe is older than 26.");
-    expect(out).toContain(">Install Node</button>");
+    expect(out).toContain("Bun 1.4.5 at C:\\bun\\bun.exe is older than 1.5.");
+    expect(out).toContain(">Install Bun</button>");
   });
 
-  test("covers AE3: Linux gets the commands and Check Again, no installer", () => {
+  test("Linux gets the bun.sh command and Check Again, no installer", () => {
     const out = renderToStaticMarkup(
-      createElement(NodeNeeded, {
+      createElement(BunNeeded, {
         os: "linux",
-        needs: { found: null, at: null, needed: "26" },
+        needs: { found: null, at: null, needed: "1.5" },
         busy: false,
         asked: false,
         problem: null,
@@ -155,13 +155,13 @@ describe("Welcome prepares the machine", () => {
         onCheck: () => {},
       }),
     );
-    expect(out).toContain("nvm install --lts");
-    expect(out).not.toContain("Install Node</button>");
+    expect(out).toContain("curl -fsSL https://bun.sh/install | bash");
+    expect(out).not.toContain("Install Bun</button>");
     expect(out.match(/<button/g)?.length).toBe(1);
   });
 
   test("any other reason the daemon could not start: the reason, where the log is, and check again", () => {
-    const out = html(status({ node: "26.1.0", error: "daemon exited: EADDRINUSE" }));
+    const out = html(status({ bun: "1.5.0", error: "daemon exited: EADDRINUSE" }));
     expect(out).toContain("EADDRINUSE");
     expect(out).toContain("~/.loki/logs/daemon.log");
     expect(out).toContain(">Check Again</button>");
@@ -180,7 +180,7 @@ describe("when Welcome shows", () => {
     expect(welcomeFor(status({ preparing: fetching({ done: 0, total: null }) }), down)).toBe("prepare");
     expect(welcomeFor(status({ toolsMissing: "macos" }), down)).toBe("prepare");
     expect(welcomeFor(status({ error: "could not download" }), down)).toBe("prepare");
-    expect(welcomeFor(status({ needsNode: { found: null, at: null, needed: "26" } }), down)).toBe("prepare");
+    expect(welcomeFor(status({ needsBun: { found: null, at: null, needed: "1.5" } }), down)).toBe("prepare");
   });
 
   test("before the start sequence has said anything, nothing shows: a returning launch with its runtime goes straight in", () => {
@@ -190,13 +190,13 @@ describe("when Welcome shows", () => {
 
   test("a returning person with PortableGit being fetched: Preparing, then the app, never the provider step", () => {
     expect(welcomeFor(status({ preparing: fetching() }), down)).toBe("prepare");
-    expect(welcomeFor(status({ node: "/n" }), { ...open(2, [anthropic]), agentsLoaded: false })).toBeNull();
-    expect(welcomeFor(status({ node: "/n" }), open(2, [anthropic]))).toBeNull();
-    expect(welcomeFor(status({ node: "/n" }), open(2, null))).toBeNull();
+    expect(welcomeFor(status({ bun: "/b" }), { ...open(2, [anthropic]), agentsLoaded: false })).toBeNull();
+    expect(welcomeFor(status({ bun: "/b" }), open(2, [anthropic]))).toBeNull();
+    expect(welcomeFor(status({ bun: "/b" }), open(2, null))).toBeNull();
   });
 
   test("once the runtime and git are ready, a new machine moves on to the provider step", () => {
-    expect(welcomeFor(status({ node: "/n" }), open(0, [{ ...anthropic, connected: { is_connected: false } }]))).toBe("provider");
-    expect(welcomeFor(status({ node: "/n" }), open(0, [anthropic]))).toBe("agent");
+    expect(welcomeFor(status({ bun: "/b" }), open(0, [{ ...anthropic, connected: { is_connected: false } }]))).toBe("provider");
+    expect(welcomeFor(status({ bun: "/b" }), open(0, [anthropic]))).toBe("agent");
   });
 });

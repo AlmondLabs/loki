@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 const repo = fileURLToPath(new URL("..", import.meta.url));
 const resources = process.env.LOKI_SMOKE_RESOURCES ?? join(repo, "desktop", "resources");
 const daemonEntry = join(resources, "daemon", "daemon.mjs");
+const bunBin = process.env.LOKI_BUN_BIN ?? process.execPath;
 const START_MS = 30_000;
 const REQUEST_MS = 20_000;
 
@@ -44,7 +45,7 @@ async function start(home: string): Promise<Daemon> {
   const dir = join(home, ".loki");
   const tokenFile = join(dir, "token");
   let output = "";
-  const child = spawn(process.execPath, [daemonEntry, "--loki-daemon", "--dir", dir, "--token-file", tokenFile], {
+  const child = spawn(bunBin, [daemonEntry, "--loki-daemon", "--dir", dir, "--token-file", tokenFile], {
     cwd: home,
     env: {
       ...process.env,
@@ -131,7 +132,7 @@ async function main(): Promise<void> {
   let earlier = "";
   try {
     try {
-      const ran = execFileSync(process.execPath, [daemonEntry, "--check-scripts"], {
+      const ran = execFileSync(bunBin, [daemonEntry, "--check-scripts"], {
         cwd: home,
         encoding: "utf8",
         stdio: ["ignore", "pipe", "pipe"],

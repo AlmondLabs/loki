@@ -77,7 +77,7 @@ describe("daemon lock", () => {
           { length: 12 },
           () =>
             new Promise<string>((resolve) => {
-              const c = spawn(process.execPath, ["--experimental-strip-types", "--disable-warning=ExperimentalWarning", "--input-type=module", "-e", script]);
+              const c = spawn(process.execPath, ["-e", script]);
               children.push(c);
               let out = "";
               let err = "";

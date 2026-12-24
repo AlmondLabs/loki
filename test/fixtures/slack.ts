@@ -1,7 +1,7 @@
+import { Database } from "bun:sqlite";
 import { createCipheriv, createHash, pbkdf2Sync } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 
 export const SAFE_STORAGE_PASSWORD = "fixture-safe-storage-password";
 export const COOKIE_STORED = "xoxd-fixture%2Bcookie%2Fvalue%3D%3D";
@@ -189,7 +189,7 @@ export function encryptCookie(value: string, opts: { password?: string; host?: s
 }
 
 export function writeCookies(file: string, opts: { password?: string; domainHash?: boolean } = {}): void {
-  const db = new DatabaseSync(file);
+  const db = new Database(file);
   try {
     db.exec("CREATE TABLE meta (key TEXT NOT NULL UNIQUE PRIMARY KEY, value TEXT)");
     db.exec("CREATE TABLE cookies (host_key TEXT NOT NULL, name TEXT NOT NULL, value TEXT NOT NULL, encrypted_value BLOB NOT NULL)");

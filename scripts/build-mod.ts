@@ -1,4 +1,3 @@
-import { build } from "esbuild";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -28,8 +27,8 @@ mkdirSync(`${out}/daemon`, { recursive: true });
 
 const { version } = JSON.parse(readFileSync(here("../package.json"), "utf8")) as { version: string };
 
-// Outside (esbuild): `legalComments` keeps only `/*!` and `@license` comments, and agent-slack's MIT license asks that
-// its notice go with every copy of the ported Slack files, so the notice rides in the bundle as a footer.
+// Outside (Bun.build): agent-slack's MIT license asks that its notice go with every copy of the ported Slack files,
+// so the notice rides in the bundle as a footer.
 const agentSlackNotice = `/*!
  * loki's Slack session reader and client are ported from agent-slack (https://github.com/stablyai/agent-slack).
  *
@@ -54,41 +53,34 @@ const quickjs = packageDir("quickjs-wasi", codemode);
 const appDist = here("../app/dist");
 const hasApp = existsSync(`${appDist}/index.html`);
 
-await Promise.all([
-  build({
-    entryPoints: [here("../daemon/main.ts")],
+const formatLogs = (result: BunBuildOutput) => result.logs.map((l) => `${l.level}: ${l.message}`).join("\n");
+
+const [daemonBuild, workerBuild] = await Promise.all([
+  Bun.build({
+    entrypoints: [here("../daemon/main.ts")],
     define: { "process.env.LOKI_VERSION": JSON.stringify(version) },
-    outfile: `${out}/daemon/daemon.mjs`,
-    bundle: true,
-    minify: true,
-    keepNames: true,
-    platform: "node",
+    outdir: `${out}/daemon`,
+    naming: "daemon.mjs",
+    target: "bun",
     format: "esm",
-    target: "node26",
-    // Outside (esbuild): it cannot bundle the keychain binding's native code, which ships beside the daemon.
-    external: ["esbuild", "@napi-rs/keyring"],
-    // Outside (esbuild): `ws` reaches Node's builtins with require(), and without a `require` in scope esbuild's ESM
-    // shim throws "Dynamic require of \"events\" is not supported" the moment Node imports the bundle.
-    banner: { js: 'import { createRequire as __lokiCreateRequire } from "node:module"; const require = __lokiCreateRequire(import.meta.url);' },
-    footer: { js: agentSlackNotice },
-    legalComments: "none",
-    logLevel: "warning",
+    minify: true,
+    // Outside (Bun.build): the keychain binding's native code ships beside the daemon.
+    external: ["@napi-rs/keyring"],
+    footer: agentSlackNotice,
   }),
   // Outside (pi-codemode): it finds its worker thread beside its own module, which bundling moves, and looks for the
   // QuickJS wasm in node_modules/quickjs-wasi beside the daemon, with the package file whose exports name it.
-  build({
-    entryPoints: [join(codemode, "dist/runtime/worker.js")],
-    outfile: `${out}/daemon/codemode-worker.mjs`,
-    bundle: true,
-    minify: true,
-    keepNames: true,
-    platform: "node",
+  Bun.build({
+    entrypoints: [join(codemode, "dist/runtime/worker.js")],
+    outdir: `${out}/daemon`,
+    naming: "codemode-worker.mjs",
+    target: "bun",
     format: "esm",
-    target: "node26",
-    legalComments: "none",
-    logLevel: "warning",
+    minify: true,
   }),
 ]);
+if (!daemonBuild.success) throw new Error(`build:mod daemon failed:\n${formatLogs(daemonBuild)}`);
+if (!workerBuild.success) throw new Error(`build:mod worker failed:\n${formatLogs(workerBuild)}`);
 
 for (const { name, dir } of [{ name: "@napi-rs/keyring", dir: keyring }, ...binaries]) {
   cpSync(dir, `${out}/daemon/node_modules/${name}`, { recursive: true, dereference: true });

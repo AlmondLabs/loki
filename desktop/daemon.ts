@@ -8,7 +8,7 @@ import { killTree } from "../daemon/tree-kill.ts";
 import { openDaemonLog } from "./daemon-log.ts";
 import { pageOs } from "./env.ts";
 import { devCheckout } from "./install.ts";
-import { cliBinDirs, findNode, machineNodeHost, versionText, type NodeSearch, type Version } from "./node-search.ts";
+import { cliBinDirs, findBun, machineBunHost, versionText, type BunSearch, type Version } from "./bun-search.ts";
 import { listProcs, lockHolder, readLockPid, STOP_GRACE_MS, stopLeftover, type LockHolder, type StopHost } from "./procs.ts";
 import {
   developerDir,
@@ -31,10 +31,10 @@ export const EXIT_WINDOW_MS = 60_000;
 export const PROGRESS_EVERY_MS = 250;
 export const RUNTIME_EVENT = "loki:runtime";
 
-export interface NeedsNode {
+export interface NeedsBun {
   found: string | null;
   at: string | null;
-  needed: "26";
+  needed: "1.5";
 }
 
 export interface OtherLoki {
@@ -43,15 +43,15 @@ export interface OtherLoki {
 }
 
 export interface DaemonStatus {
-  node: string | null;
+  bun: string | null;
   error: string | null;
   preparing: Preparing | null;
   toolsMissing: "macos" | "linux" | null;
-  needsNode: NeedsNode | null;
+  needsBun: NeedsBun | null;
   otherLoki: OtherLoki | null;
 }
 
-export const emptyStatus = (): DaemonStatus => ({ node: null, error: null, preparing: null, toolsMissing: null, needsNode: null, otherLoki: null });
+export const emptyStatus = (): DaemonStatus => ({ bun: null, error: null, preparing: null, toolsMissing: null, needsBun: null, otherLoki: null });
 
 export interface DaemonChild {
   readonly pid: number | undefined;
@@ -86,7 +86,7 @@ export interface DaemonDeps {
   parentPid: number;
   env: NodeJS.ProcessEnv;
   entry: string;
-  findNode: () => Promise<NodeSearch>;
+  findBun: () => Promise<BunSearch>;
   extraPath?: () => readonly string[];
   git: GitDeps | null;
   toolsMissing: () => Promise<"macos" | "linux" | null>;
@@ -113,33 +113,22 @@ export function progressDue(last: number | null, now: number, p: Preparing): boo
   return p.done === 0 || p.total === p.done || last === null || now - last >= PROGRESS_EVERY_MS;
 }
 
-export function needsNodeOf(old: { version: Version; at: string } | null): NeedsNode {
-  return { found: old ? versionText(old.version) : null, at: old?.at ?? null, needed: "26" };
+export function needsBunOf(old: { version: Version; at: string } | null): NeedsBun {
+  return { found: old ? versionText(old.version) : null, at: old?.at ?? null, needed: "1.5" };
 }
 
-export function nodeMissingMessage(n: NeedsNode): string {
-  const what = n.found && n.at ? `Node ${n.found} at ${n.at} is older than ${n.needed}` : `no Node ${n.needed} or newer`;
-  return `${what}: install Node ${n.needed} or newer, or set LOKI_NODE_BIN, then check again`;
+export function bunMissingMessage(n: NeedsBun): string {
+  const what = n.found && n.at ? `Bun ${n.found} at ${n.at} is older than ${n.needed}` : `no Bun ${n.needed} or newer`;
+  return `${what}: install Bun ${n.needed} or newer, or set LOKI_BUN_BIN, then check again`;
 }
 
-export function daemonCommand(d: { node: string; entry: string; dir: string; tokenFile: string; parentPid: number }): {
+export function daemonCommand(d: { bun: string; entry: string; dir: string; tokenFile: string; parentPid: number }): {
   command: string;
   args: string[];
 } {
   return {
-    command: d.node,
-    args: [
-      "--disable-warning=ExperimentalWarning",
-      ...(d.entry.endsWith(".ts") ? ["--experimental-strip-types"] : []),
-      d.entry,
-      "--loki-daemon",
-      "--dir",
-      d.dir,
-      "--token-file",
-      d.tokenFile,
-      "--parent-pid",
-      String(d.parentPid),
-    ],
+    command: d.bun,
+    args: [d.entry, "--loki-daemon", "--dir", d.dir, "--token-file", d.tokenFile, "--parent-pid", String(d.parentPid)],
   };
 }
 
@@ -296,20 +285,20 @@ export class DaemonSupervisor {
   private async startOnce(): Promise<void> {
     const gitPath = await this.prepareGit();
     if (gitPath === null) return;
-    const [tools, search, otherLoki] = await Promise.all([this.deps.toolsMissing(), this.deps.findNode(), this.checkLock()]);
+    const [tools, search, otherLoki] = await Promise.all([this.deps.toolsMissing(), this.deps.findBun(), this.checkLock()]);
     if (tools) {
       this.publish({ ...emptyStatus(), toolsMissing: tools });
       return;
     }
     if (!search.found) {
-      const needsNode = needsNodeOf(search.old);
-      this.deps.log(nodeMissingMessage(needsNode));
-      this.publish({ ...emptyStatus(), error: nodeMissingMessage(needsNode), needsNode });
+      const needsBun = needsBunOf(search.old);
+      this.deps.log(bunMissingMessage(needsBun));
+      this.publish({ ...emptyStatus(), error: bunMissingMessage(needsBun), needsBun });
       return;
     }
-    const nodeShown = versionText(search.version);
+    const bunShown = versionText(search.version);
     const { command, args } = daemonCommand({
-      node: search.node,
+      bun: search.bun,
       entry: this.deps.entry,
       dir: this.deps.lokiDir,
       tokenFile: join(this.deps.lokiDir, "token"),
@@ -324,16 +313,16 @@ export class DaemonSupervisor {
     const failed = await this.launch();
     if (failed) {
       this.deps.log(failed);
-      this.publish({ ...emptyStatus(), node: nodeShown, error: failed, otherLoki });
+      this.publish({ ...emptyStatus(), bun: bunShown, error: failed, otherLoki });
       return;
     }
-    this.deps.log(`daemon on ${search.node} (${nodeShown})`);
+    this.deps.log(`daemon on ${search.bun} (${bunShown})`);
     this.deps.git?.prune();
     this.exits = [];
     this.held = false;
     this.looping = false;
     this.supervising = true;
-    this.publish({ ...emptyStatus(), node: nodeShown, otherLoki });
+    this.publish({ ...emptyStatus(), bun: bunShown, otherLoki });
   }
 
   private async launch(): Promise<string | null> {
@@ -344,7 +333,7 @@ export class DaemonSupervisor {
     try {
       child = await this.deps.spawn(request);
     } catch (error) {
-      return `could not start node: ${messageOf(error)}`;
+      return `could not start bun: ${messageOf(error)}`;
     }
     if (this.stops !== stops) {
       void this.terminate(child);
@@ -546,9 +535,9 @@ export function daemonEntry(lokiDir: string, checkout: string | null): string {
 export function machineDaemon(o: MachineDaemonOptions): DaemonSupervisor {
   const os = pageOs(o.platform);
   const windows = o.platform === "win32";
-  const nodeHost = () => machineNodeHost(os, o.home, o.env);
+  const bunHost = () => machineBunHost(os, o.home, o.env);
   const toolsHost = (): ToolsHost => {
-    const h = nodeHost();
+    const h = bunHost();
     return { os, path: h.path, env: h.env, isFile: h.isFile };
   };
   const gitHost = {
@@ -573,8 +562,8 @@ export function machineDaemon(o: MachineDaemonOptions): DaemonSupervisor {
     parentPid: o.pid,
     env: o.env,
     entry: daemonEntry(o.lokiDir, devCheckout(o.packaged, o.env, o.checkout)),
-    findNode: () => findNode(nodeHost()),
-    extraPath: () => cliBinDirs(nodeHost()),
+    findBun: () => findBun(bunHost()),
+    extraPath: () => cliBinDirs(bunHost()),
     git:
       o.packaged && windows
         ? { missing: () => gitMissing(toolsHost()), ensure: (progress) => ensurePortableGit(gitHost, progress), prune: () => prunePortableGit(gitHost, o.log) }

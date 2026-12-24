@@ -1,7 +1,7 @@
+import { Database } from "bun:sqlite";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { SHRINK_ABOVE_BYTES, shrinkImage, type Run } from "./image-shrink.ts";
 import { copyStore } from "./store-backup.ts";
 
@@ -33,7 +33,7 @@ export async function shrinkStoreImages(
   file: string,
   opts: { apply: boolean; backupDir: string; run?: Run; platform?: NodeJS.Platform },
 ): Promise<StoreImagesReport> {
-  const db = new DatabaseSync(file, { readOnly: !opts.apply });
+  const db = new Database(file, { readonly: !opts.apply });
   const work = mkdtempSync(join(tmpdir(), "loki-store-images-"));
   const report: StoreImagesReport = { file, pictures: 0, before: 0, after: 0, backup: null };
   const changed: Array<{ id: number; record: string }> = [];
