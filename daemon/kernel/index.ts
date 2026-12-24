@@ -198,8 +198,7 @@ export class AgentStore {
   }
 
   static async open(where: { file: string } | { storage: Storage }, options: StoreOptions, context: Context): Promise<AgentStore> {
-    const storage =
-      "storage" in where ? where.storage : await (await import("@earendil-works/pi-durable/storage/sqlite/node")).openNodeSqliteStorage(where.file);
+    const storage = "storage" in where ? where.storage : await (await import("./bun-sqlite.ts")).openBunSqliteStorage(where.file);
     const given = options.settings;
     const current = typeof given === "function" ? given : () => given;
     const settings = (): HarnessSettings => ({ ...AFTER_FAILED_RUN, extensions: chosenByDefault(options.registry), ...current() });

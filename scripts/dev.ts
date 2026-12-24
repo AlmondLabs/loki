@@ -87,7 +87,7 @@ const vite = hot ? await viteThere(DEV_URL) : "none";
 const electronArgs = [join(DESKTOP_OUT, "main.cjs")];
 if (process.argv.includes("--check")) {
   console.log(`electron: would bundle desktop/ into ${DESKTOP_OUT} and run ${electron} ${electronArgs.join(" ")}`);
-  console.log(`node: ${process.version} at ${process.execPath}`);
+  console.log(`runtime: ${process.versions.bun ? `bun ${process.versions.bun}` : `node ${process.version}`} at ${process.execPath}`);
   if (hot) {
     console.log(
       vite === "ours"
@@ -107,7 +107,7 @@ if (process.argv.includes("--check")) {
 }
 
 env = { ...process.env };
-env.LOKI_NODE_BIN ??= process.execPath;
+env.LOKI_BUN_BIN ??= process.execPath;
 if (hot) {
   delete env.LOKI_BUILT_PAGE;
   env.LOKI_DEV_URL = DEV_URL;
@@ -200,7 +200,7 @@ void (async () => {
   console.error(
     [
       `loki dev: the mod is not answering at ${MOD_HEALTH} after ${MOD_WAIT_MS / 1000} s, so the desk has nothing to link to`,
-      `  ${hot ? '(Vite\'s "ws proxy error" lines above are that). ' : ""}The mod runs inside loki's daemon, which the window starts on a Node 26+;`,
+      `  ${hot ? '(Vite\'s "ws proxy error" lines above are that). ' : ""}The mod runs inside loki's daemon, which the window starts on Bun 1.5+;`,
       `  the window's own output above says whether it found one, and the daemon's log is ${daemonLog}.`,
     ].join("\n"),
   );

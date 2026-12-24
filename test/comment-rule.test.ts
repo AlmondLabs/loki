@@ -5,7 +5,9 @@ import { commentsRule } from "../eslint-comments.mjs";
 
 RuleTester.describe = describe;
 RuleTester.it = test;
-RuleTester.itOnly = test.only;
+RuleTester.itOnly = (name, fn) => {
+  throw new Error(`Unexpected focused RuleTester case: ${name} (${typeof fn})`);
+};
 
 const tester = new RuleTester({ languageOptions: { parser: tseslint.parser } });
 const inside = (comment: string) => `export const x = 1;\n${comment}\nexport const y = 2;`;

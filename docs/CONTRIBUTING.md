@@ -5,7 +5,7 @@ welcome, and so is a fork that takes it somewhere else.
 
 ## Setup
 
-macOS 13.3+, Node 26 or newer (it runs Vite, the tests and loki's daemon), bun (it installs the packages and runs package.json's scripts on Node; `brew install oven-sh/bun/bun`) and Xcode's command line tools (for git). There is nothing to compile: `bun install` brings Electron, and the shell is TypeScript that esbuild bundles in well under a second each time the window starts.
+macOS 13.3+, Bun 1.5 or newer (`curl -fsSL https://bun.sh/install | bash`), and Xcode's command line tools (for git). There is nothing to compile: `bun install` brings Electron, and the shell is TypeScript that `Bun.build` bundles in well under a second each time the window starts.
 
 ```bash
 bun install
@@ -42,7 +42,7 @@ files pass there. The test in `test/agents.test.ts` that makes file symlinks nee
 shell on Windows (CI's runner is one).
 
 To make the release's files for your own system: `bun run build:app && bun run build:mod`, then
-`node --experimental-strip-types scripts/build-desktop.ts --stage`, then `bunx electron-builder` with `--mac`, `--win`
+`bun scripts/build-desktop.ts --stage`, then `bunx electron-builder` with `--mac`, `--win`
 or `--linux`; they land in `desktop/release/` (`electron-builder.yml` says what each system gets). A build made this
 way is not signed with loki's update key.
 
@@ -55,11 +55,11 @@ How code, comments, docs, tests and commits are written is [style.md](style.md);
 on the files your branch changes and the whole project's types (`scripts/pre-push.ts`, a second or two). Before pushing, run:
 
 ```bash
-bun run test                                          # mod, shared, app logic, and the style tests: file names, design tokens (vitest, on Node)
+bun run test                                      # mod, shared, app logic, and the style tests: file names, design tokens (bun test --parallel)
 bun run test:node                                 # the tests that need Node's own runner: SQLite stores, a crash and resume
 bun run typecheck                                 # bun check: TypeScript 7's checker, the whole project in about a second
 bun run format:check                              # bun fmt; bun run format fixes it
-bun run lint                                      # uncached; bun run lint:fast caches results while you work
+bun run lint                                      # bun lint on .oxlintrc.json and eslint.config.mjs, plus workflow comments
 bun run build:app && bun run build:mod            # the web app build and the daemon and mod bundles the app ships
 bun run smoke                                     # the bundle build:mod made, started in a scratch home: sign-in, agents across a restart
 bun run doctor                                    # optional: react-doctor's report on the React code (not in CI)
@@ -83,7 +83,7 @@ should be read for the other two, since nobody on the project runs them. `test/t
 Workflow actions are pinned to a commit with the tag in a comment (`test/workflows.test.ts` checks it); to move one,
 look up the new tag's commit (`gh api repos/<owner>/<action>/commits/<tag> --jq .sha`) and change both. CI installs
 with `bun install --frozen-lockfile` at the bun version in package.json's `packageManager`; a `bun.lock` written by
-another bun version may not match, so upgrade bun there and in `devDependencies` together.
+another bun version may not match, so upgrade bun in `packageManager` when moving to a newer release.
 
 ## Where things are
 
@@ -97,8 +97,8 @@ another bun version may not match, so upgrade bun there and in `devDependencies`
   phone, `app/src/shared/` what both use, `app/src/components/` the chrome primitives
   ([architecture](architecture.md#where-the-code-lives) has the full map). Every desktop shortcut lives in
   `app/src/shell/keymap.ts`.
-- `desktop/` the shell, on Electron: finding (`node-search.ts`) and installing (`node-install.ts`) Node, starting, supervising and stopping the daemon (`daemon.ts`), installing the bundled daemon, mod and web app into `~/.loki` (`install.ts`), the `loki://` scheme (`scheme.ts`), the page's bridge (`preload.ts`, `ipc.ts`), the windows, tray, menus and updates. Mac-only parts (tray, badge, global key, menu bar) are set up only on the Mac. `scripts/build-desktop.ts` bundles it into `desktop/dist`.
-- `test/` the vitest suite, `test-node/` the tests that need Node's own runner, `test/fixtures/` fake servers and logs.
+- `desktop/` the shell, on Electron: finding (`bun-search.ts`) and installing (`bun-install.ts`) Bun, starting, supervising and stopping the daemon (`daemon.ts`), installing the bundled daemon, mod and web app into `~/.loki` (`install.ts`), the `loki://` scheme (`scheme.ts`), the page's bridge (`preload.ts`, `ipc.ts`), the windows, tray, menus and updates. Mac-only parts (tray, badge, global key, menu bar) are set up only on the Mac. `scripts/build-desktop.ts` bundles it into `desktop/dist`.
+- `test/` the `bun test` suite, `test-node/` the tests that need Node's own runner, `test/fixtures/` fake servers and logs.
 - `docs/plans/` design history, dated. New behaviour gets a short plan there first.
 
 ## Rules of the house

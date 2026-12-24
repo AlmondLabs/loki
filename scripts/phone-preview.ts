@@ -346,20 +346,11 @@ interface Daemon {
 async function startDaemon(env: Record<string, string>, ports: Ports, log: string[]): Promise<Daemon> {
   const lokiDir = env.LOKI_DIR;
   const tokenFile = join(lokiDir, "token");
-  const child = spawn(
-    process.execPath,
-    [
-      "--experimental-strip-types",
-      "--disable-warning=ExperimentalWarning",
-      join(repo, "daemon", "main.ts"),
-      "--loki-daemon",
-      "--dir",
-      lokiDir,
-      "--token-file",
-      tokenFile,
-    ],
-    { cwd: env.HOME, env, stdio: ["ignore", "pipe", "pipe"] },
-  );
+  const child = spawn(process.execPath, [join(repo, "daemon", "main.ts"), "--loki-daemon", "--dir", lokiDir, "--token-file", tokenFile], {
+    cwd: env.HOME,
+    env,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
   const keep = (d: Buffer) => {
     log.push(d.toString());
     if (log.length > 200) log.shift();

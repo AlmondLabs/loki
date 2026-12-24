@@ -1,7 +1,7 @@
+import { Database } from "bun:sqlite";
 import { createCipheriv, createHash, pbkdf2Sync } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 
 export const SAFE_STORAGE_PASSWORD = "fixture-safe-storage-password";
 export const COOKIE_STORED = "xoxd-fixture%2Bcookie%2Fvalue%3D%3D";
@@ -189,16 +189,25 @@ export function encryptCookie(value: string, opts: { password?: string; host?: s
 }
 
 export function writeCookies(file: string, opts: { password?: string; domainHash?: boolean } = {}): void {
-  const db = new DatabaseSync(file);
+  const db = new Database(file);
   try {
     db.exec("CREATE TABLE meta (key TEXT NOT NULL UNIQUE PRIMARY KEY, value TEXT)");
     db.exec("CREATE TABLE cookies (host_key TEXT NOT NULL, name TEXT NOT NULL, value TEXT NOT NULL, encrypted_value BLOB NOT NULL)");
-    db.prepare("INSERT INTO meta (key, value) VALUES ('version', ?)").run(opts.domainHash === false ? "21" : "24");
+    const meta = db.prepare("INSERT INTO meta (key, value) VALUES ('version', ?)");
+    try {
+      meta.run(opts.domainHash === false ? "21" : "24");
+    } finally {
+      meta.finalize();
+    }
     const insert = db.prepare("INSERT INTO cookies (host_key, name, value, encrypted_value) VALUES (?, ?, '', ?)");
-    insert.run(".slack.com", "d", encryptCookie(COOKIE_STORED, opts));
-    insert.run(".example.com", "d", encryptCookie("not-slack", opts));
+    try {
+      insert.run(".slack.com", "d", encryptCookie(COOKIE_STORED, opts));
+      insert.run(".example.com", "d", encryptCookie("not-slack", opts));
+    } finally {
+      insert.finalize();
+    }
   } finally {
-    db.close();
+    db.close(true);
   }
 }
 

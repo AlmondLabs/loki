@@ -64,26 +64,26 @@ const TOOLS: Record<"macos" | "linux", ToolsWords> = {
   },
 };
 
-export function nodeWords(os: Platform, needs: { found: string | null; at: string | null; needed: string }): ToolsWords {
+export function bunWords(os: Platform, needs: { found: string | null; at: string | null; needed: string }): ToolsWords {
   const missing =
     needs.found && needs.at
-      ? `Node ${needs.found} at ${needs.at} is older than ${needs.needed}.`
-      : `No Node ${needs.needed} or newer was found on ${WORDS[os].machine}.`;
-  const needed = `${missing} loki runs your agents on Node, and Claude Code chats use it too.`;
+      ? `Bun ${needs.found} at ${needs.at} is older than ${needs.needed}.`
+      : `No Bun ${needs.needed} or newer was found on ${WORDS[os].machine}.`;
+  const needed = `${missing} loki runs your agents on Bun, and Claude Code chats use it too.`;
   if (os === "linux")
     return {
-      title: "Node",
+      title: "Bun",
       needed,
       install: null,
       asked: null,
-      commands: ["curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash", "nvm install --lts"],
-      where: "in a terminal, or a current version from nodejs.org. Then check again.",
+      commands: ["curl -fsSL https://bun.sh/install | bash"],
+      where: "in a terminal, or from bun.sh. Then check again.",
     };
   return {
-    title: "Node",
+    title: "Bun",
     needed,
-    install: "Install Node",
-    asked: os === "macos" ? "When the installer has finished, check again if loki has not carried on." : null,
+    install: "Install Bun",
+    asked: null,
     commands: [],
     where: null,
   };

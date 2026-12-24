@@ -12,13 +12,13 @@ tour; this is the reference. Paths are the defaults; Preferences › About shows
 - **Or, as a preview, 64-bit Windows 10 or 11, or a current 64-bit desktop Linux** (the `.deb` for Debian and
   Ubuntu, the AppImage elsewhere). Built and tested in CI, not yet tried on real machines; what differs is under
   [Windows and Linux](#windows-and-linux).
-- **Node 26 or newer.** loki runs your agents in its own daemon, a Node process the window starts and keeps
-  running (see [docs/architecture.md](architecture.md)), on the Node already on your computer; Claude Code chats, and
-  any agent or MCP server you add that runs `node` or `npx`, use the same one. loki finds it wherever an installer put
-  it (PATH, Homebrew, nvm, fnm, Volta, npm's global folder, scoop and the like), even when you open loki from the
-  Finder, the Start menu or a launcher, and takes the newest at 26 or above that has `npx` beside it.
-  `LOKI_NODE_BIN` names one to use instead. When there is none, Welcome offers to install it ([First
-  launch](#first-launch)). loki never downloads a Node of its own, and never updates or removes the one you have.
+- **Bun 1.5 or newer.** loki runs your agents in its own daemon, a Bun process the window starts and keeps
+  running (see [docs/architecture.md](architecture.md)), on the Bun already on your computer (`LOKI_BUN_BIN` names
+  one to use instead). loki finds it wherever an installer put
+  it (PATH, `~/.bun/bin`, Homebrew, Scoop and the like), even when you open loki from the
+  Finder, the Start menu or a launcher, and takes the newest at 1.5 or above (preferring one with `bunx` beside it).
+  When there is none, Welcome offers to install it ([First
+  launch](#first-launch)). loki never downloads a Bun of its own, and never updates or removes the one you have.
 - **git**, which agents keep their memory and skills with. On the Mac it comes with Apple's command line tools; when
   they are missing, Welcome asks for them (below). On Windows, when git or Git Bash is missing, loki downloads
   PortableGit from Git for Windows' releases into `~/.loki/runtime`, checked against the SHA-256 the release carries.
@@ -110,7 +110,7 @@ Whichever way, loki needs Node and git (Requirements), and helps with whichever 
    **Try Again**. On a Mac without Apple's command line tools it asks for them: **Install Command Line Tools** shows
    macOS's own installer, and **Check Again**, once that has finished, goes on. On Linux without git it names the
    package command, with **Check Again**.
-   With no Node 26 or newer (or only an older one, which it names), it shows **Install Node**. On a Mac or Windows
+   With no Bun 1.5 or newer (or only an older one, which it names), it shows **Install Bun**. On a Mac or Windows
    that downloads the current long-term-support installer from nodejs.org, checks it against nodejs.org's published
    checksums, and opens it; the installer asks for your administrator password itself, as it would if you had opened
    it. When it has finished, loki finds the new Node and carries on, with no restart; **Check Again** looks at once,
@@ -181,7 +181,7 @@ everything loki wrote.
 - **Linux:** delete `~/.local/share/loki` (the AppImage and its icon) and `~/.local/share/applications/loki.desktop`,
   or, for the `.deb`, `sudo apt remove loki`. Then, if you want, delete `~/.loki`.
 
-A Node that **Install Node** put on your computer stays when loki goes; it is an ordinary install of Node, removed the
+A Bun that **Install Bun** put in `~/.bun/bin` stays when loki goes; it is an ordinary install of Bun, removed the
 way your system removes any program.
 
 ## The window
@@ -635,7 +635,7 @@ loki's mod runs inside the daemon and owns the shared state and the sockets the 
 
 ## Install (development)
 
-You need Node 26 or newer and Xcode's command line tools (for git); `bun install` brings Electron, and nothing is
+You need Bun 1.5 or newer and Xcode's command line tools (for git); `bun install` brings Electron, and nothing is
 compiled. Node runs Vite, the tests and loki's daemon, and bun (`brew install oven-sh/bun/bun`) installs the packages
 and runs the scripts on that Node. The window runs the daemon on your Node as a release does. It looks where
 installers put it: `LOKI_NODE_BIN`, PATH, then `/opt/homebrew/bin`, `/usr/local/bin`, volta, bun, npm's global bin,
@@ -649,7 +649,7 @@ bun run start
 ```
 
 `bun run start` builds the page into `app/dist` when one of its sources is newer (about fifteen seconds), bundles the
-shell (`desktop/`) with esbuild in well under a second, and opens the Electron window on `app/dist`, served from
+shell (`desktop/`) with `Bun.build` in well under a second, and opens the Electron window on `app/dist`, served from
 `loki://app`. The window finds Node and starts the daemon from the checkout (`daemon/main.ts`, which hosts the built-in mod).
 The script waits for the mod: if nothing answers on its port after a minute and a half, it says so and names the
 daemon's log, `~/.loki/logs/daemon.log`. Ctrl-C stops all of it. A change to the shell itself shows the next time you
@@ -682,8 +682,8 @@ When something does not come up:
 1. **The window opens but the app never links** (Vite prints `ws proxy error … 41414`): the daemon is not
    running, or its mod failed. `~/.loki/logs/daemon.log` has the daemon's output, its error at start included,
    and `~/.loki/mod.log` the mod's.
-2. **Welcome says there is no Node 26 or newer**: none anywhere loki looks. Install one (**Install Node**, or your
-   usual way), or point `LOKI_NODE_BIN` at one it does not find, then **Check Again**.
+2. **Welcome says there is no Bun 1.5 or newer**: none anywhere loki looks. Install one (**Install Bun**, or your
+   usual way), or point `LOKI_BUN_BIN` at one it does not find, then **Check Again**.
 3. **The installed app is running**: its daemon holds `~/.loki`, so yours waits (`daemon.log` says it exited with
    code 3). Quit the app.
 
@@ -784,8 +784,8 @@ closes the previous session on your next message, starts a fresh context on the 
 note pointing to earlier thread rows via `history_search` and `history_read` (or an honest note when a custom ACP engine
 cannot attach loki's HTTP MCP tools). Switching back from an ACP harness to loki resets loki's active model context so
 raw ACP tool calls are never replayed and keeps all earlier rows visible and searchable via history tools; ACP chats can
-also move directly between paired Macs at any time while idle. loki starts Claude Code itself, always through `npx` at the adapter version
-this loki pins (npx, which comes with the Node loki runs on, fetches it the first time), so it needs a `claude` that is
+also move directly between paired Macs at any time while idle. loki starts Claude Code itself, always through `bunx` at the adapter version
+this loki pins (`bunx`, which comes with the Bun loki runs on, fetches it the first time), so it needs a `claude` that is
 signed in (`claude /login` in a terminal). In such a chat:
 
 - the replies, tool calls and their diffs show as in any chat, and stay in loki's history and Flow;
@@ -1930,7 +1930,7 @@ to invoke one of its tools.
 
 `LOKI_DIR` (everything loki keeps, default `~/.loki`: for tests and a second loki), `LOKI_PORT` (the mod's socket,
 default 41414), `LOKI_LAN_PORT` (the phone listener, default 41415), `LOKI_SKILLS_DIR` (the global skills, default `~/.agents/skills`),
-`LOKI_NODE_BIN` / `LOKI_TAILSCALE_BIN` (binaries), `LOKI_INSTALL=1` (make a dev build install its bundles into `~/.loki` as a release does; its daemon still runs the checkout), `LOKI_NO_INSTALL=1` (stop a release build from
+`LOKI_BUN_BIN` / `LOKI_TAILSCALE_BIN` (binaries), `LOKI_INSTALL=1` (make a dev build install its bundles into `~/.loki` as a release does; its daemon still runs the checkout), `LOKI_NO_INSTALL=1` (stop a release build from
 installing, and make a dev build run the bundles already installed), `LOKI_KEYCHAIN=0` (secrets kept in memory for the daemon's life,
 never the system keychain: for tests and scratch runs). A few move one folder or file on its own, mostly for tests:
 `LOKI_UPLOADS_DIR`, `LOKI_RECALL_DIR` and `LOKI_STATE_DIR`.

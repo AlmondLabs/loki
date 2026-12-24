@@ -3,25 +3,31 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { changedFiles, checksFor } from "../scripts/pre-push.ts";
 
-const binOf = (pkg: string, bin: string) => `${pkg}/${bin}`;
-const names = (files: string[]) => checksFor(files, binOf).map((c) => c.name);
+const names = (files: string[]) => checksFor(files).map((c) => c.name);
 
 describe("the pre-push hook", () => {
   test("formats, lints and typechecks a push that changes code, linting only the changed files and typechecking the whole project", () => {
-    const checks = checksFor(["core/x.ts", "app/src/y.tsx", "docs/z.md"], binOf);
-    expect(checks.map((c) => c.name)).toEqual(["format", "oxlint", "eslint", "types"]);
+    const checks = checksFor(["core/x.ts", "app/src/y.tsx", "docs/z.md"]);
+    expect(checks.map((c) => c.name)).toEqual(["format", "lint", "eslint", "types"]);
     expect(checks.find((c) => c.name === "format")).toEqual({
       name: "format",
-      bin: "bun/bin/bun.exe",
+      bin: "bun",
       args: ["fmt", "--no-script", "--check", "--no-error-on-unmatched-pattern", "core/x.ts", "app/src/y.tsx"],
-      node: false,
     });
-    expect(checks.find((c) => c.name === "oxlint")?.args).toEqual(["--no-error-on-unmatched-pattern", "core/x.ts", "app/src/y.tsx"]);
+    expect(checks.find((c) => c.name === "lint")).toEqual({
+      name: "lint",
+      bin: "bun",
+      args: ["lint", "--no-script", "--config", ".oxlintrc.json", "--no-error-on-unmatched-pattern", "core/x.ts", "app/src/y.tsx"],
+    });
+    expect(checks.find((c) => c.name === "eslint")).toEqual({
+      name: "eslint",
+      bin: "bun",
+      args: ["lint", "--no-script", "--config", "eslint.config.mjs", "--no-warn-ignored", "--no-error-on-unmatched-pattern", "core/x.ts", "app/src/y.tsx"],
+    });
     expect(checks.find((c) => c.name === "types")).toEqual({
       name: "types",
-      bin: "bun/bin/bun.exe",
+      bin: "bun",
       args: ["check", "--no-script", "-p", "tsconfig.json"],
-      node: false,
     });
   });
 

@@ -5,7 +5,7 @@ import type { PageOs } from "./env.ts";
 
 export type Version = readonly [number, number, number];
 
-export const NODE_MIN: Version = [26, 0, 0];
+export const BUN_MIN: Version = [1, 5, 0];
 
 export function parseVersion(text: string): Version | null {
   const match = /^(\d+)\.(\d+)(?:\.(\d+))?/.exec(text.trim().replace(/^v/, ""));
@@ -19,7 +19,7 @@ export function compareVersions(a: Version, b: Version): number {
 
 export const versionText = (v: Version): string => v.join(".");
 
-export interface NodeHost {
+export interface BunHost {
   os: PageOs;
   home: string;
   root: string;
@@ -32,13 +32,12 @@ export interface NodeHost {
   realpath?: (path: string) => string;
 }
 
-export type NodeSearch = { found: true; node: string; dir: string; version: Version } | { found: false; old: { version: Version; at: string } | null };
+export type BunSearch = { found: true; bun: string; dir: string; version: Version } | { found: false; old: { version: Version; at: string } | null };
 
 const pathFor = (os: PageOs) => (os === "windows" ? win32 : posix);
 const programNames = (os: PageOs, program: string): string[] => (os === "windows" ? [`${program}.exe`] : [program]);
-const scriptNames = (os: PageOs, program: string): string[] => (os === "windows" ? [`${program}.cmd`, `${program}.exe`] : [program]);
 
-function newestVersioned(h: NodeHost, dir: string, binOf: (versionDir: string) => string): string | null {
+function newestVersioned(h: BunHost, dir: string, binOf: (versionDir: string) => string): string | null {
   const p = pathFor(h.os);
   let best: { v: Version; dir: string } | null = null;
   for (const name of h.list(dir)) {
@@ -51,17 +50,31 @@ function newestVersioned(h: NodeHost, dir: string, binOf: (versionDir: string) =
   return best?.dir ?? null;
 }
 
+const isInsideRuntime = (file: string, home: string, os: PageOs): boolean => {
+  const p = pathFor(os);
+  const runtimeDir = p.join(home, ".loki", "runtime");
+  const norm = (s: string) => (os === "windows" ? s.replaceAll("/", "\\").toLowerCase() : s);
+  const target = norm(file);
+  const prefix = norm(runtimeDir) + p.sep;
+  return target.startsWith(prefix);
+};
+
 /**
- * Where installers put Node, beyond PATH: a GUI app's PATH is
- * `/usr/bin:/bin:/usr/sbin:/sbin`, so without this list a Homebrew or nvm `node` would never be found.
+ * Where installers put Bun (and Node / CLI tools for user MCP servers and ACP agents), beyond PATH: a GUI app's PATH
+ * is `/usr/bin:/bin:/usr/sbin:/sbin`, so without this list `~/.bun/bin` or Homebrew's `bun` would never be found.
  */
-export function binDirs(h: NodeHost): string[] {
+export function binDirs(h: BunHost): string[] {
   const p = pathFor(h.os);
   const env = (key: string) => h.env[key] || null;
   const dirs: string[] = (h.path ?? "").split(h.os === "windows" ? ";" : ":");
   if (h.os === "windows") {
     const roaming = env("APPDATA") ?? p.join(h.home, "AppData", "Roaming");
     const local = env("LOCALAPPDATA") ?? p.join(h.home, "AppData", "Local");
+    const bunInstall = env("BUN_INSTALL") ?? p.join(h.home, ".bun");
+    dirs.push(p.join(bunInstall, "bin"));
+    const scoop = env("SCOOP") ?? p.join(h.home, "scoop");
+    dirs.push(p.join(scoop, "shims"));
+    dirs.push(p.join(scoop, "apps", "bun", "current"));
     dirs.push(p.join(roaming, "npm"));
     const programFiles = env("ProgramFiles");
     if (programFiles) dirs.push(p.join(programFiles, "nodejs"));
@@ -71,14 +84,13 @@ export function binDirs(h: NodeHost): string[] {
     const nvm = newestVersioned(h, env("NVM_HOME") ?? p.join(roaming, "nvm"), (d) => d);
     if (nvm) dirs.push(nvm);
     for (const f of [env("FNM_DIR"), p.join(roaming, "fnm"), p.join(local, "fnm")]) if (f) dirs.push(p.join(f, "aliases", "default"));
-    const scoop = env("SCOOP") ?? p.join(h.home, "scoop");
-    dirs.push(p.join(scoop, "shims"));
     for (const app of ["nodejs", "nodejs-lts"]) dirs.push(p.join(scoop, "apps", app, "current"), p.join(scoop, "persist", app, "bin"));
-    dirs.push(p.join(h.home, ".bun", "bin"));
   } else {
+    const bunInstall = env("BUN_INSTALL") ?? p.join(h.home, ".bun");
+    dirs.push(p.join(bunInstall, "bin"));
     const system = h.os === "macos" ? ["opt/homebrew/bin", "usr/local/bin"] : ["usr/local/bin", "usr/bin", "home/linuxbrew/.linuxbrew/bin"];
     dirs.push(...system.map((d) => p.join(h.root, d)));
-    for (const d of [".volta/bin", ".bun/bin", ".npm-global/bin", ".local/bin"]) dirs.push(p.join(h.home, d));
+    for (const d of [".volta/bin", ".npm-global/bin", ".local/bin"]) dirs.push(p.join(h.home, d));
     const nvm = newestVersioned(h, p.join(h.home, ".nvm", "versions", "node"), (d) => p.join(d, "bin"));
     if (nvm) dirs.push(nvm);
     const fnm = [p.join(h.home, ".local", "share", "fnm"), p.join(h.home, ".fnm")];
@@ -89,7 +101,7 @@ export function binDirs(h: NodeHost): string[] {
 }
 
 /** Standard user and Homebrew CLI directories (plus `~/.opencode/bin`) that exist on this machine, for a GUI app's short PATH. */
-export function cliBinDirs(h: NodeHost): string[] {
+export function cliBinDirs(h: BunHost): string[] {
   const p = pathFor(h.os);
   const extra = h.os === "windows" ? [p.join(h.home, ".local", "bin"), p.join(h.home, ".opencode", "bin")] : [p.join(h.home, ".opencode", "bin")];
   const all = [...new Set([...binDirs(h), ...extra].filter((d) => d !== ""))];
@@ -97,19 +109,19 @@ export function cliBinDirs(h: NodeHost): string[] {
 }
 
 /**
- * The machine's Node for the daemon and its agents: `LOKI_NODE_BIN` when it is new enough, else the newest Node at or
- * above `NODE_MIN` with `npx` beside it. A miss names the newest Node that was too old, if any.
+ * The machine's Bun for the daemon and its agents: `LOKI_BUN_BIN` when it is new enough, else the newest Bun at or
+ * above `BUN_MIN` (preferring one with `bunx` beside it). A miss names the newest Bun that was too old, if any.
  */
-export async function findNode(h: NodeHost): Promise<NodeSearch> {
+export async function findBun(h: BunHost): Promise<BunSearch> {
   const p = pathFor(h.os);
-  const chosen = h.env.LOKI_NODE_BIN;
+  const chosen = h.env.LOKI_BUN_BIN;
   if (chosen && h.isFile(chosen)) {
     const v = await h.version(chosen);
-    if (v && compareVersions(v, NODE_MIN) >= 0) return { found: true, node: chosen, dir: p.dirname(chosen), version: v };
+    if (v && compareVersions(v, BUN_MIN) >= 0) return { found: true, bun: chosen, dir: p.dirname(chosen), version: v };
   }
   const rawCandidates = binDirs(h)
-    .flatMap((d) => programNames(h.os, "node").map((n) => p.join(d, n)))
-    .filter((file) => h.isFile(file));
+    .flatMap((d) => programNames(h.os, "bun").map((n) => p.join(d, n)))
+    .filter((file) => h.isFile(file) && !isInsideRuntime(file, h.home, h.os));
   const seenReal = new Set<string>();
   const candidates: string[] = [];
   for (const file of rawCandidates) {
@@ -121,46 +133,48 @@ export async function findNode(h: NodeHost): Promise<NodeSearch> {
         continue;
       }
     }
-    if (seenReal.has(resolved)) continue;
+    if (isInsideRuntime(resolved, h.home, h.os) || seenReal.has(resolved)) continue;
     seenReal.add(resolved);
     candidates.push(file);
   }
-  const hasNpx = (file: string) => scriptNames(h.os, "npx").some((n) => h.isFile(p.join(p.dirname(file), n)));
-  const withNpx = candidates.filter(hasNpx);
-  const withoutNpx = candidates.filter((file) => !hasNpx(file));
-  const withNpxVersions = await Promise.all(withNpx.map(async (file) => ({ file, v: await h.version(file) })));
-  let best: { file: string; v: Version } | null = null;
-  let old: { version: Version; at: string } | null = null;
-  for (const { file, v } of withNpxVersions) {
-    if (!v) continue;
-    if (compareVersions(v, NODE_MIN) < 0) {
-      if (!old || compareVersions(v, old.version) > 0) old = { version: v, at: file };
-      continue;
+  const hasBunx = (file: string) => programNames(h.os, "bunx").some((n) => h.isFile(p.join(p.dirname(file), n)));
+  const withBunx = candidates.filter(hasBunx);
+  const withoutBunx = candidates.filter((file) => !hasBunx(file));
+  const pick = async (list: readonly string[], priorOld: { version: Version; at: string } | null) => {
+    let best: { file: string; v: Version } | null = null;
+    let old = priorOld;
+    const versions = await Promise.all(list.map(async (file) => ({ file, v: await h.version(file) })));
+    for (const { file, v } of versions) {
+      if (!v) continue;
+      if (compareVersions(v, BUN_MIN) < 0) {
+        if (!old || compareVersions(v, old.version) > 0) old = { version: v, at: file };
+        continue;
+      }
+      if (!best || compareVersions(v, best.v) > 0) best = { file, v };
     }
-    if (!best || compareVersions(v, best.v) > 0) best = { file, v };
-  }
-  if (best) return { found: true, node: best.file, dir: p.dirname(best.file), version: best.v };
-  const withoutNpxVersions = await Promise.all(withoutNpx.map(async (file) => ({ file, v: await h.version(file) })));
-  for (const { file, v } of withoutNpxVersions) {
-    if (v && compareVersions(v, NODE_MIN) < 0 && (!old || compareVersions(v, old.version) > 0)) old = { version: v, at: file };
-  }
-  return { found: false, old };
+    return { best, old };
+  };
+  const first = await pick(withBunx, null);
+  if (first.best) return { found: true, bun: first.best.file, dir: p.dirname(first.best.file), version: first.best.v };
+  const second = await pick(withoutBunx, first.old);
+  if (second.best) return { found: true, bun: second.best.file, dir: p.dirname(second.best.file), version: second.best.v };
+  return { found: false, old: second.old };
 }
 
-export function nodeVersion(bin: string): Promise<Version | null> {
+export function bunVersion(bin: string): Promise<Version | null> {
   return new Promise((resolve) => {
     execFile(bin, ["--version"], { timeout: 10_000, windowsHide: true }, (error, stdout) => resolve(error ? null : parseVersion(stdout)));
   });
 }
 
-export function machineNodeHost(os: PageOs, home: string, env: NodeJS.ProcessEnv): NodeHost {
+export function machineBunHost(os: PageOs, home: string, env: NodeJS.ProcessEnv): BunHost {
   return {
     os,
     home,
     root: os === "windows" ? "" : "/",
     path: env.PATH ?? env.Path,
     env,
-    version: nodeVersion,
+    version: bunVersion,
     isFile: (file) => {
       try {
         return statSync(file).isFile();

@@ -104,9 +104,6 @@ jobs:
           # Outside (GitHub Actions): checkout leaves its token in .git/config, where the install scripts bun runs next
           # could read it.
           persist-credentials: false
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
-        with:
-          node-version: 26
       - name: set up the bun in package.json's packageManager
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -124,9 +121,9 @@ jobs:
         env:
           LOKI_UPDATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           LOKI_UPDATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/sign-update.ts "$VERSION" desktop/release/loki.app.tar.gz
+        run: bun scripts/sign-update.ts "$VERSION" desktop/release/loki.app.tar.gz
       - name: check the update key
-        run: node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/check-update-key.ts --version "$VERSION" desktop/release/loki.app.tar.gz.sig
+        run: bun scripts/check-update-key.ts --version "$VERSION" desktop/release/loki.app.tar.gz.sig
       - name: smoke-test the packaged app
         run: bun run smoke --electron
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
@@ -158,9 +155,6 @@ jobs:
           # Outside (GitHub Actions): checkout leaves its token in .git/config, where the install scripts bun runs next
           # could read it.
           persist-credentials: false
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
-        with:
-          node-version: 26
       - name: set up the bun in package.json's packageManager
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -176,9 +170,9 @@ jobs:
         env:
           LOKI_UPDATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           LOKI_UPDATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/sign-update.ts "$VERSION" desktop/release/loki_"$VERSION"_x64-setup.exe
+        run: bun scripts/sign-update.ts "$VERSION" desktop/release/loki_"$VERSION"_x64-setup.exe
       - name: check the update key
-        run: node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/check-update-key.ts --version "$VERSION" desktop/release/loki_"$VERSION"_x64-setup.exe.sig
+        run: bun scripts/check-update-key.ts --version "$VERSION" desktop/release/loki_"$VERSION"_x64-setup.exe.sig
       - name: smoke-test the packaged app
         run: bun run smoke --electron
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
@@ -210,9 +204,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends xvfb
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
-        with:
-          node-version: 26
       - name: set up the bun in package.json's packageManager
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -228,9 +219,9 @@ jobs:
         env:
           LOKI_UPDATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           LOKI_UPDATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/sign-update.ts "$VERSION" desktop/release/loki_"$VERSION"_amd64.AppImage
+        run: bun scripts/sign-update.ts "$VERSION" desktop/release/loki_"$VERSION"_amd64.AppImage
       - name: check the update key
-        run: node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/check-update-key.ts --version "$VERSION" desktop/release/loki_"$VERSION"_amd64.AppImage.sig
+        run: bun scripts/check-update-key.ts --version "$VERSION" desktop/release/loki_"$VERSION"_amd64.AppImage.sig
       - name: smoke-test the packaged app
         run: xvfb-run -a bun run smoke --electron
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0

@@ -124,7 +124,7 @@ function harness(overrides: Partial<DaemonDeps> = {}) {
     parentPid: 777,
     env: { PATH: "/usr/bin:/bin", ELECTRON_RUN_AS_NODE: "1", NODE_OPTIONS: "--inspect", HOME: "/home/x" },
     entry: join(lokiDir, "daemon", "daemon.mjs"),
-    findNode: () => Promise.resolve({ found: true, node: "/opt/node/bin/node", dir: "/opt/node/bin", version: [26, 1, 0] }),
+    findBun: () => Promise.resolve({ found: true, bun: "/opt/bun/bin/bun", dir: "/opt/bun/bin", version: [1, 5, 0] }),
     git: null,
     toolsMissing: () => Promise.resolve(null),
     installTools: () => Promise.resolve(),
@@ -171,24 +171,13 @@ function harness(overrides: Partial<DaemonDeps> = {}) {
 
 describe("the daemon's command and environment", () => {
   test("its sources run with type stripping, its bundle as it is, and both are told loki's pid", () => {
-    const base = { node: "/usr/local/bin/node", dir: "/home/x/.loki", tokenFile: "/home/x/.loki/token", parentPid: 4242 };
+    const base = { bun: "/usr/local/bin/bun", dir: "/home/x/.loki", tokenFile: "/home/x/.loki/token", parentPid: 4242 };
     expect(daemonCommand({ ...base, entry: "/src/loki/daemon/main.ts" })).toEqual({
-      command: "/usr/local/bin/node",
-      args: [
-        "--disable-warning=ExperimentalWarning",
-        "--experimental-strip-types",
-        "/src/loki/daemon/main.ts",
-        "--loki-daemon",
-        "--dir",
-        "/home/x/.loki",
-        "--token-file",
-        "/home/x/.loki/token",
-        "--parent-pid",
-        "4242",
-      ],
+      command: "/usr/local/bin/bun",
+      args: ["/src/loki/daemon/main.ts", "--loki-daemon", "--dir", "/home/x/.loki", "--token-file", "/home/x/.loki/token", "--parent-pid", "4242"],
     });
     const bundle = daemonCommand({ ...base, entry: "/data/daemon/daemon.mjs" });
-    expect(bundle.args.slice(0, 2)).toEqual(["--disable-warning=ExperimentalWarning", "/data/daemon/daemon.mjs"]);
+    expect(bundle.args.slice(0, 2)).toEqual(["/data/daemon/daemon.mjs", "--loki-daemon"]);
   });
 
   test("the found Node's folder comes first on PATH, then PortableGit's, and no ELECTRON_ or NODE_OPTIONS reaches it", () => {
@@ -222,20 +211,20 @@ describe("the daemon's command and environment", () => {
     const h = harness({ extraPath: () => ["/opt/homebrew/bin", "/home/x/.opencode/bin"] });
     await h.daemon.start();
     const { request } = must(h.requests[0], "a spawn");
-    expect(request.env.PATH).toBe("/opt/node/bin:/usr/bin:/bin:/opt/homebrew/bin:/home/x/.opencode/bin");
+    expect(request.env.PATH).toBe("/opt/bun/bin:/usr/bin:/bin:/opt/homebrew/bin:/home/x/.opencode/bin");
   });
 
   test("a start spawns that command with that environment", async () => {
     const h = harness();
     await h.daemon.start();
     const { request } = must(h.requests[0], "a spawn");
-    expect(request.command).toBe("/opt/node/bin/node");
+    expect(request.command).toBe("/opt/bun/bin/bun");
     expect(request.args).toContain("--loki-daemon");
     expect(request.args.slice(-2)).toEqual(["--parent-pid", "777"]);
-    expect(request.env.PATH.split(":")[0]).toBe("/opt/node/bin");
+    expect(request.env.PATH.split(":")[0]).toBe("/opt/bun/bin");
     expect(Object.keys(request.env).some((k) => k.startsWith("ELECTRON_") || k === "NODE_OPTIONS")).toBe(false);
     expect(request.log).toBe(join("home", "x", ".loki", "logs", "daemon.log"));
-    expect(h.daemon.status()).toEqual({ ...emptyStatus(), node: "26.1.0" });
+    expect(h.daemon.status()).toEqual({ ...emptyStatus(), bun: "1.5.0" });
   });
 });
 
@@ -329,7 +318,7 @@ describe("supervision", () => {
     expect(h.requests).toHaveLength(1);
     await h.clock.advance(1);
     expect(h.requests).toHaveLength(2);
-    expect(h.published.at(-1)).toEqual({ ...emptyStatus(), node: "26.1.0" });
+    expect(h.published.at(-1)).toEqual({ ...emptyStatus(), bun: "1.5.0" });
   });
 
   test("the third exit in a minute says the daemon keeps stopping, and a quiet minute clears it", async () => {
@@ -345,7 +334,7 @@ describe("supervision", () => {
     expect(h.daemon.status().error).toContain("keeps stopping (3 times in the last minute)");
     await h.clock.advance(60_000);
     expect(h.daemon.status().error).toBeNull();
-    expect(h.daemon.status().node).toBe("26.1.0");
+    expect(h.daemon.status().bun).toBe("1.5.0");
   });
 
   test("exit 3 holds and tries again every 30 seconds", async () => {
@@ -460,22 +449,22 @@ describe("before the daemon starts", () => {
     const h = harness({ lockHolder: () => Promise.resolve(serving) });
     await h.daemon.start();
     expect(h.events).toEqual(["spawn 100"]);
-    expect(h.daemon.status()).toEqual({ ...emptyStatus(), node: "26.1.0", otherLoki: { pid: 55, command: "/Applications/loki.app/Contents/MacOS/loki" } });
+    expect(h.daemon.status()).toEqual({ ...emptyStatus(), bun: "1.5.0", otherLoki: { pid: 55, command: "/Applications/loki.app/Contents/MacOS/loki" } });
   });
 
-  test("with no Node found the status carries needsNode and no daemon is spawned", async () => {
-    const old = harness({ findNode: () => Promise.resolve({ found: false, old: { version: [20, 11, 1], at: "/usr/local/bin/node" } }) });
+  test("with no Bun found the status carries needsBun and no daemon is spawned", async () => {
+    const old = harness({ findBun: () => Promise.resolve({ found: false, old: { version: [1, 4, 5], at: "/usr/local/bin/bun" } }) });
     await old.daemon.start();
     expect(old.requests).toHaveLength(0);
     const status = old.daemon.status();
-    expect(status.needsNode).toEqual({ found: "20.11.1", at: "/usr/local/bin/node", needed: "26" });
-    expect(status.node).toBeNull();
-    expect(status.error).toContain("Node 20.11.1 at /usr/local/bin/node is older than 26");
-    const none = harness({ findNode: () => Promise.resolve({ found: false, old: null }) });
+    expect(status.needsBun).toEqual({ found: "1.4.5", at: "/usr/local/bin/bun", needed: "1.5" });
+    expect(status.bun).toBeNull();
+    expect(status.error).toContain("Bun 1.4.5 at /usr/local/bin/bun is older than 1.5");
+    const none = harness({ findBun: () => Promise.resolve({ found: false, old: null }) });
     await none.daemon.start();
     expect(none.requests).toHaveLength(0);
-    expect(none.daemon.status().needsNode).toEqual({ found: null, at: null, needed: "26" });
-    expect(await none.daemon.retry()).toMatchObject({ needsNode: { needed: "26" } });
+    expect(none.daemon.status().needsBun).toEqual({ found: null, at: null, needed: "1.5" });
+    expect(await none.daemon.retry()).toMatchObject({ needsBun: { needed: "1.5" } });
   });
 
   test("a Mac without the command line tools shows the tools step and starts nothing", async () => {
@@ -485,11 +474,11 @@ describe("before the daemon starts", () => {
     expect(h.published).toEqual([{ ...emptyStatus(), toolsMissing: "macos" }]);
   });
 
-  test("Windows without Git Bash shows PortableGit being fetched (its middle no more than every quarter second), then puts it on the daemon's PATH after Node", async () => {
+  test("Windows without Git Bash shows PortableGit being fetched (its middle no more than every quarter second), then puts it on the daemon's PATH after Bun", async () => {
     const h = harness({
       platform: "win32",
       env: { Path: "C:\\Windows" },
-      findNode: () => Promise.resolve({ found: true, node: "C:\\nodejs\\node.exe", dir: "C:\\nodejs", version: [26, 1, 0] }),
+      findBun: () => Promise.resolve({ found: true, bun: "C:\\bun\\bun.exe", dir: "C:\\bun", version: [1, 5, 0] }),
       git: {
         missing: () => true,
         ensure: (progress) => {
@@ -506,8 +495,8 @@ describe("before the daemon starts", () => {
     const fetching = h.published.flatMap((s) => (s.preparing ? [s.preparing] : []));
     expect(fetching.map((p) => p.done)).toEqual([0, 0, 100]);
     expect(h.published.every((s) => s.toolsMissing === null && s.error === null)).toBe(true);
-    expect(must(h.requests[0], "a spawn").request.env.PATH).toBe("C:\\nodejs;C:\\git\\cmd;C:\\git\\bin;C:\\Windows");
-    expect(h.published.at(-1)).toEqual({ ...emptyStatus(), node: "26.1.0" });
+    expect(must(h.requests[0], "a spawn").request.env.PATH).toBe("C:\\bun;C:\\git\\cmd;C:\\git\\bin;C:\\Windows");
+    expect(h.published.at(-1)).toEqual({ ...emptyStatus(), bun: "1.5.0" });
   });
 
   test("a failed PortableGit download says what failed beside what was being fetched", async () => {

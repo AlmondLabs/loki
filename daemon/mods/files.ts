@@ -1,7 +1,6 @@
 import { mkdirSync, readdirSync, rmSync, statSync, watch } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import type * as esbuild from "esbuild";
 import type { LokiMod } from "./api.ts";
 import type { ModRegistry } from "./registry.ts";
 import { messageOf } from "../../core/errors.ts";
@@ -9,44 +8,26 @@ import { messageOf } from "../../core/errors.ts";
 /**
  * Mods from a folder, reloaded when they change (plan 017, U4). A mod is one file whose default export is a LokiMod,
  * `.js`, `.mjs` or `.ts`. A runtime caches a module by its URL, so each load imports a fresh one: the file is bundled
- * with esbuild to a new file, which also refreshes everything it imports (the technique of mod/boot.ts). Without
- * esbuild (an installed app), a `.js` or `.mjs` mod is imported under a new query instead, which Node treats as new.
+ * with Bun.build to a new file, which also refreshes everything it imports.
  */
 
 const MOD_FILES = new Set([".js", ".mjs", ".ts"]);
 
 let loads = 0;
 
-async function bundler(): Promise<typeof esbuild | null> {
-  try {
-    return await import("esbuild");
-  } catch {
-    return null;
-  }
-}
-
 export async function importMod(file: string, buildDir: string): Promise<LokiMod> {
-  let url = pathToFileURL(file);
-  const esbuild = await bundler();
-  if (esbuild) {
-    mkdirSync(buildDir, { recursive: true });
-    const outfile = join(buildDir, `${basename(file, extname(file))}-${Date.now()}-${loads++}.mjs`);
-    await esbuild.build({
-      entryPoints: [file],
-      outfile,
-      bundle: true,
-      platform: "node",
-      format: "esm",
-      target: "node26",
-      packages: "external",
-      logLevel: "silent",
-    });
-    url = pathToFileURL(outfile);
-  } else if (extname(file) === ".ts") {
-    throw new Error("a .ts mod needs esbuild, which this install does not have; use .mjs");
-  } else {
-    url.searchParams.set("v", String(loads++));
-  }
+  mkdirSync(buildDir, { recursive: true });
+  const name = `${basename(file, extname(file))}-${Date.now()}-${loads++}.mjs`;
+  const result = await Bun.build({
+    entrypoints: [file],
+    outdir: buildDir,
+    naming: name,
+    target: "bun",
+    format: "esm",
+    packages: "external",
+  });
+  if (!result.success) throw new Error(result.logs.map((l) => l.message).join("\n") || `could not build mod ${basename(file)}`);
+  const url = pathToFileURL(join(buildDir, name));
   const module = (await import(url.href)) as { default?: LokiMod };
   const mod = module.default;
   if (!mod || typeof mod.activate !== "function") throw new Error(`${basename(file)} has no default export with activate()`);

@@ -868,7 +868,7 @@ export function Shell() {
                   daemon={daemon.status}
                   onRetryDaemon={daemon.retry}
                   onInstallTools={daemon.installTools}
-                  onInstallNode={daemon.installNode}
+                  onInstallBun={daemon.installBun}
                   models={modelList}
                   onLoadModels={loadModels}
                   onModelsChanged={forgetModels}

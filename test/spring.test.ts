@@ -7,7 +7,7 @@ const tokens = readFileSync(join(import.meta.dirname, "..", "app", "src", "kit",
 const points = (easing: string) => easing.slice("linear(".length, -1).split(", ").map(Number);
 
 describe("springs", () => {
-  test("tokens.css carries exactly what kit/spring.ts computes (run node --experimental-strip-types scripts/springs.ts)", () => {
+  test("tokens.css carries exactly what kit/spring.ts computes (run bun scripts/springs.ts)", () => {
     expect(tokens).toContain(springTokens());
   });
 

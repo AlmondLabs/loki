@@ -1,7 +1,7 @@
+import { Database } from "bun:sqlite";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { SHRINK_ABOVE_BYTES, shrinkImage, type Run } from "./image-shrink.ts";
 import { copyStore } from "./store-backup.ts";
 
@@ -33,14 +33,18 @@ export async function shrinkStoreImages(
   file: string,
   opts: { apply: boolean; backupDir: string; run?: Run; platform?: NodeJS.Platform },
 ): Promise<StoreImagesReport> {
-  const db = new DatabaseSync(file, { readOnly: !opts.apply });
+  const db = new Database(file, { readonly: !opts.apply });
   const work = mkdtempSync(join(tmpdir(), "loki-store-images-"));
   const report: StoreImagesReport = { file, pictures: 0, before: 0, after: 0, backup: null };
   const changed: Array<{ id: number; record: string }> = [];
   try {
-    const rows = db
-      .prepare(`SELECT id, record FROM entries WHERE record LIKE '%"type":"image"%' AND json_extract(record, '$.kind') = 'pi.tool-result'`)
-      .all() as Array<{ id: number; record: string }>;
+    const select = db.prepare(`SELECT id, record FROM entries WHERE record LIKE '%"type":"image"%' AND json_extract(record, '$.kind') = 'pi.tool-result'`);
+    let rows: Array<{ id: number; record: string }>;
+    try {
+      rows = select.all() as Array<{ id: number; record: string }>;
+    } finally {
+      select.finalize();
+    }
     for (const row of rows) {
       const record: unknown = JSON.parse(row.record);
       let touched = false;
@@ -64,20 +68,24 @@ export async function shrinkStoreImages(
 
     report.backup = copyStore(db, file, opts.backupDir);
     const update = db.prepare("UPDATE entries SET record = ? WHERE id = ?");
-    db.exec("BEGIN");
     try {
-      for (const c of changed) update.run(c.record, c.id);
-      db.exec("COMMIT");
-    } catch (error) {
-      db.exec("ROLLBACK");
-      throw error;
+      db.exec("BEGIN");
+      try {
+        for (const c of changed) update.run(c.record, c.id);
+        db.exec("COMMIT");
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
+    } finally {
+      update.finalize();
     }
     db.exec("VACUUM");
     // Outside (SQLite): the write-ahead log keeps what VACUUM rewrote until a checkpoint: fold it in, so the space comes back now.
     db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
     return report;
   } finally {
-    db.close();
+    db.close(true);
     rmSync(work, { recursive: true, force: true });
   }
 }

@@ -274,7 +274,7 @@ function LokiPage({
       </Block>
       {inDesktop && (
         <Block title="Requirements" help="What loki needs on this machine, and where it found it.">
-          <NodeFact daemon={daemon} />
+          <BunFact daemon={daemon} />
         </Block>
       )}
       {inDesktop && <InstallFold install={harness.install} />}
@@ -283,9 +283,9 @@ function LokiPage({
   );
 }
 
-function NodeFact({ daemon }: { daemon: DaemonStatus | null }) {
-  const value = !daemon ? "—" : daemon.error ? <Note tone="warn">{daemon.error}</Note> : (daemon.node ?? "Starting…");
-  return <Fact label="Node" value={value} mono={!!daemon?.node && !daemon.error} />;
+function BunFact({ daemon }: { daemon: DaemonStatus | null }) {
+  const value = !daemon ? "—" : daemon.error ? <Note tone="warn">{daemon.error}</Note> : (daemon.bun ?? "Starting…");
+  return <Fact label="Bun" value={value} mono={!!daemon?.bun && !daemon.error} />;
 }
 
 export function SystemFact({ os = platform, shell = inDesktop }: { os?: Platform; shell?: boolean }) {

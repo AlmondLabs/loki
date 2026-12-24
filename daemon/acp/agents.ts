@@ -24,8 +24,8 @@ export const CLAUDE_ADAPTER_VERSION = "0.114.0";
 export const CLAUDE_CODE: AcpAgentConfig = {
   id: "claude-code",
   name: "Claude Code",
-  command: "npx",
-  args: ["-y", `@agentclientprotocol/claude-agent-acp@${CLAUDE_ADAPTER_VERSION}`],
+  command: "bunx",
+  args: [`@agentclientprotocol/claude-agent-acp@${CLAUDE_ADAPTER_VERSION}`],
   login: "claude /login",
 };
 

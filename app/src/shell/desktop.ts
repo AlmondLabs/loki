@@ -15,7 +15,7 @@ export interface DesktopCommands {
   daemon_status: { result: DaemonStatus };
   retry_daemon: { result: DaemonStatus };
   install_tools: { result: undefined };
-  install_node: { result: "installed" | "opened" | "cancelled" };
+  install_bun: { result: "installed" | "opened" | "cancelled" };
   open_settings: { args: { page: string | null }; result: undefined };
   set_waiting: { args: { count: number }; result: undefined };
   set_global_shortcut: { args: { enabled: boolean }; result: undefined };

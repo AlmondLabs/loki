@@ -9,8 +9,8 @@ when you ask loki to install Node, npm for an ACP adapter) is listed under
 ## What runs where
 
 - **The shell** (`desktop/`, Electron's main process) opens the window, writes the capability token, installs the
-  daemon and mod bundles under `~/.loki` on each launch, and starts loki's daemon on the machine's own Node 26 or
-  newer, which it finds on PATH and in the folders installers use (`LOKI_NODE_BIN` names one), never on a Node under
+  daemon and mod bundles under `~/.loki` on each launch, and starts loki's daemon on the machine's own Bun 1.5 or
+  newer, which it finds on PATH and in the folders installers use (`LOKI_BUN_BIN` names one), never on a Bun under
   `~/.loki/runtime`. It restarts the daemon when it exits and stops it when loki quits; the daemon also stops itself
   when loki's process is gone. It relays nothing: the page talks to the daemon itself. The packaged app switches off
   Electron's fuses that would let it run as plain Node: `RunAsNode` (`ELECTRON_RUN_AS_NODE`), `NODE_OPTIONS` and the
@@ -404,13 +404,9 @@ scripts, no `eval`.
   arrives and used only when its SHA-256 matches the one pinned in `desktop/runtime.json`, which is built into the
   app; one that does not match is deleted, and nothing of it is unpacked or run. A development build fetches nothing.
 - **Nothing installed without you.** loki never runs `sudo` and never asks Windows for administrator rights itself.
-  When no Node 26 or newer is found, Welcome's Install Node, if you choose it, reads nodejs.org's release list over
-  HTTPS for the current long-term-support version, downloads its official installer (the `.pkg` on the Mac, the
-  `.msi` on Windows) into a new folder only you can read, and checks it against the SHA-256 in that release's
-  `SHASUMS256.txt` from nodejs.org, once as it arrives and again just before it opens it; a file that does not match is
-  not opened. It then opens the installer as you would (`open` on the Mac, `msiexec /i` on Windows), and the
-  installer asks for your administrator password itself. loki never updates or removes that Node. On Linux, Welcome
-  shows the commands for you to run instead. On a Mac without Apple's command line tools, Welcome's Install Command
+  When no Bun 1.5 or newer is found, Welcome's Install Bun, if you choose it, fetches the latest official release archive from
+  GitHub Releases (`oven-sh/bun`) into a private temporary folder, checks it against the release's `SHASUMS256.txt` both as it arrives
+  and before unpacking, and places `bun` and `bunx` in `~/.bun/bin`. On Linux, Welcome shows the `bun.sh` install command instead. On a Mac without Apple's command line tools, Welcome's Install Command
   Line Tools runs `xcode-select --install`, which only shows macOS's own installer for you to accept; on Linux without
 Line 425 -> line after refactor:
   git, Welcome names the package command for you to run. The daemon, the mod and the web app come inside the
@@ -448,7 +444,7 @@ Line 425 -> line after refactor:
   line, and why macOS's own check for downloaded apps never looks at it. On Windows the setup is fetched by PowerShell
   without the mark a browser puts on a download, so SmartScreen's unknown-publisher screen does not show (Smart App
   Control, where it is on, may still block it), and it installs for you alone.
-- **Claude Code, when you choose it for a chat.** loki runs the ACP adapter with `npx`, at a version each loki
+- **Claude Code, when you choose it for a chat.** loki runs the ACP adapter with `bunx`, at a version each loki
   release pins (`daemon/acp/agents.ts`), so npm fetches that version from its registry the first time. An ACP agent
   of your own runs the command you wrote for it.
 
@@ -475,7 +471,7 @@ Line 425 -> line after refactor:
 2. The agent's web searches, to DuckDuckGo's plain HTML results, which need no key.
 3. Tool calls to your MCP servers, as above.
 4. The update check to GitHub, as above, and on Windows without git, PortableGit from github.com.
-5. nodejs.org's release list, checksums and installer, when you choose Install Node in Welcome.
+5. GitHub Releases (`oven-sh/bun`), when you choose Install Bun in Welcome.
 6. npm's registry, for the pinned Claude Code adapter, the first time a chat uses it.
 7. A skill's upstream git repo, when the skill is refreshed from it.
 8. A provider's sign-in page in your browser, when you sign in to it.

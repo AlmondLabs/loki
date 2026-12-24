@@ -24,7 +24,7 @@ Cloned the repo and want it running on a Mac? Three tools, then two commands (Wi
 
 ```bash
 xcode-select --install          # Xcode's command line tools (and git), once
-brew install node               # Node 26 or newer: loki's daemon, Vite, the tests
+curl -fsSL https://bun.sh/install | bash  # Bun 1.5 or newer: loki's daemon, builds, tests, and scripts
 brew install oven-sh/bun/bun    # bun: installs the packages and runs the scripts
 bun install && bun run start
 ```
@@ -141,8 +141,8 @@ build made on your own Mac never carries the flag.
 You need a Mac with Apple silicon and macOS 13.3 or later (Intel Macs are not supported), 64-bit Windows 10 or 11, or
 a current 64-bit desktop Linux, and:
 
-1. **Node 26 or newer**, which loki's daemon and agents run on. loki finds the one you have, wherever an
-   installer put it; when there is none, Welcome offers **Install Node**, which runs nodejs.org's official installer
+1. **Bun 1.5 or newer**, which loki's daemon and agents run on. loki finds the one you have, wherever an
+   installer put it; when there is none, Welcome offers **Install Bun**, which downloads and verifies the official release
    on a Mac or Windows, and on Linux shows the commands to install it.
 2. **git**, which keeps each agent's memory as a repo with history. On a Mac it comes with Apple's command line
    tools, which Welcome offers to install; on Windows loki fetches PortableGit when git is missing; on Linux, your
@@ -185,14 +185,13 @@ desktop/        the desktop shell (Electron, TypeScript; macOS, Windows, Linux):
                 the daemon, hosts the web app, updates the app
 scripts/        dev (`bun run start`), build-desktop (the shell's bundle), build-mod (the daemon and mod bundles the app
                 ships), trial (the timing trial), cask (Homebrew), release (date versions, notes)
-test/           vitest tests, on Node; test-node/ the tests that need Node's own runner (SQLite stores, resuming after a crash)
+test/           bun test suite; test-node/ the tests that need Node's own runner (SQLite stores, resuming after a crash)
 docs/           the manual, learn (the mental model), architecture, design direction, dated plans and research; CONTRIBUTING, SECURITY and RELEASING
 ```
 
 ## Development
 
-You need Node 26 or newer (`brew install node`: it runs Vite, the tests and loki's daemon), bun
-(`brew install oven-sh/bun/bun`: it installs the packages and runs package.json's scripts, each on Node) and Xcode's
+You need Bun 1.5 or newer (`curl -fsSL https://bun.sh/install | bash`: it installs packages and runs scripts, builds, tests and loki's daemon) and Xcode's
 command line tools (`xcode-select --install`, for git). A development window runs the checkout's own daemon,
 `daemon/main.ts`, which hosts the built-in mod directly.
 
@@ -201,12 +200,12 @@ bun install
 bun run start                                     # the Electron window on the built page (app/dist); changes wait for update in the window; Ctrl-C stops it
 bun run dev                                       # the same window on Vite with hot reload, and app/dist rebuilt for the phone as you edit
 bun run dev:vite                                  # Vite alone, for a browser tab
-bun run test && bun run typecheck && bun run lint # vitest (the shell's tests too), bun check (TypeScript 7), oxlint (typescript-eslint + React compiler rules) and eslint
+bun run test && bun run typecheck && bun run lint # bun test (the shell's tests too), bun check (TypeScript 7), bun lint (.oxlintrc.json + eslint.config.mjs)
 bun run test:node                                 # the tests that need Node: SQLite stores, resuming after a crash, mod reloads
 bun run build:mod                                 # the daemon and mod bundles the app ships
 ```
 
-Both window commands bundle the shell (`desktop/`) with esbuild as they start, so a change to it shows at the next
+Both window commands bundle the shell (`desktop/`) with `Bun.build` as they start, so a change to it shows at the next
 start, with nothing to compile.
 
 The app is built with the React Compiler, so memo boundaries hold without hand-written `useCallback`;

@@ -1,0 +1,3 @@
+[test]
+preload = ["./test/fixtures/reset-after-file.ts"]
+timeout = 20000

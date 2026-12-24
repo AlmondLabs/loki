@@ -1,13 +1,13 @@
+import { Database } from "bun:sqlite";
 import { strict as assert } from "node:assert";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { openNodeSqliteDatabase } from "@earendil-works/chord/sqlite/node";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { applySqliteMigrations, CURRENT_SQLITE_SCHEMA_VERSION, SQLITE_MIGRATIONS } from "@earendil-works/pi-durable/storage/sqlite";
+import { openBunSqliteDatabase } from "../daemon/kernel/bun-sqlite.ts";
 import { StoreManager } from "../daemon/kernel/stores.ts";
 import { backupBeforeMigration } from "../daemon/store-backup.ts";
 import { trialRegistry } from "./trial-registry.ts";
@@ -16,16 +16,23 @@ const ctx = BACKGROUND_CONTEXT;
 const day = new Date("2026-10-26T12:00:00Z");
 
 async function storeAtVersion1(file: string): Promise<void> {
-  const db = await openNodeSqliteDatabase(file);
+  const db = await openBunSqliteDatabase(file);
   await applySqliteMigrations(db, SQLITE_MIGRATIONS.slice(0, 1));
   await db.close();
 }
 const versionOf = (file: string): number => {
-  const db = new DatabaseSync(file, { readOnly: true });
+  const db = new Database(file, { readonly: true });
   try {
-    return (db.prepare("SELECT version FROM durable_schema WHERE singleton = 1").get() as { version: number }).version;
+    const stmt = db.prepare<{ version: number }>("SELECT version FROM durable_schema WHERE singleton = 1");
+    try {
+      const row = stmt.get();
+      assert.ok(row);
+      return row.version;
+    } finally {
+      stmt.finalize();
+    }
   } finally {
-    db.close();
+    db.close(true);
   }
 };
 
@@ -52,7 +59,7 @@ void test("a store already on the current schema, a missing file, and a file pi-
     assert.equal(backupBeforeMigration(file, 1, day), null);
     assert.equal(backupBeforeMigration(join(dir, "none.sqlite"), CURRENT_SQLITE_SCHEMA_VERSION, day), null);
     const other = join(dir, "other.sqlite");
-    new DatabaseSync(other).close();
+    new Database(other).close(true);
     assert.equal(backupBeforeMigration(other, CURRENT_SQLITE_SCHEMA_VERSION, day), null);
     assert.equal(existsSync(join(dir, "backup-schema-1-2026-10-26")), false);
   } finally {

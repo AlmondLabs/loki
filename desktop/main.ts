@@ -24,7 +24,7 @@ import { machineDaemon, RUNTIME_EVENT } from "./daemon.ts";
 import { ensureToken, homeFrom, lokiGlobals, pageOs, settingsPage } from "./env.ts";
 import { launchInstall } from "./install.ts";
 import { handleInvokes, sendEvent, sendResizes, windowHandlers, type InvokeHandler } from "./ipc.ts";
-import { machineNodeInstallHost, NodeInstalls } from "./node-install.ts";
+import { BunInstalls, machineBunInstallHost } from "./bun-install.ts";
 import { menuBarTemplate, popupTemplate, type MenuSpec, type PopupEntry } from "./menus.ts";
 import { watchPageBuild } from "./page-reload.ts";
 import { APP_ORIGIN, SCHEME, serveApp } from "./scheme.ts";
@@ -91,7 +91,7 @@ const daemon = machineDaemon({
   log,
 });
 
-const nodeInstalls = new NodeInstalls(machineNodeInstallHost(os, log));
+const bunInstalls = new BunInstalls(machineBunInstallHost(os, home, log));
 
 const updater = createUpdater({
   lokiDir,
@@ -238,8 +238,8 @@ function shellHandlers(installReport: ReturnType<typeof launchInstall>): Record<
       if (!mac) throw new Error("native pop-up menus are the Mac's");
       return popup(sender, Array.isArray(args.entries) ? (args.entries as PopupEntry[]) : [], numberArg(args, "x"), numberArg(args, "y"));
     },
-    install_node: async () => {
-      const outcome = await nodeInstalls.install();
+    install_bun: async () => {
+      const outcome = await bunInstalls.install();
       if (outcome.kind === "failed") throw new Error(outcome.message);
       if (outcome.kind !== "cancelled") await daemon.retry();
       return outcome.kind;

@@ -35,12 +35,10 @@ the same rules in [docs/style.md](docs/style.md), which is the source of truth; 
 - **Styles** stay on the scales in [docs/design.md](docs/design.md) (`test/tokens.test.ts` checks).
 - **Tests** inject the clock, the file root, runners and fetch; no real network, home or keychain; no sleeps; paths
   through `node:path` so they pass on Windows.
-- **Tests share a process.** Test files run in one worker after another, with the app's modules loaded once, and in a
-  random order. `test/fixtures/reset-after-file.ts` puts back mocks, stubbed globals and env, timers, mocked modules,
-  the working folder and `process.env` after each file. Anything else a file changes, it undoes in `afterAll`: servers
-  closed, children killed, temp folders removed, module-level state (a registry, a cache, a listener) reset through
-  the module's own API. A failure that depends on the order is a leak: rerun with the seed vitest printed
-  (`bun run test --sequence.seed=<seed>`) and fix the file that leaked, not the one that failed.
+- **Tests isolate per file.** `bun test --parallel` runs each file in a fresh global object; `test/fixtures/reset-after-file.ts`
+  still puts back mocks, stubbed globals and env, timers, mocked modules, the working folder and `process.env` after each
+  file. Anything else a file changes, it undoes in `afterAll`: servers closed, children killed, temp folders removed,
+  module-level state reset through the module's own API.
 
 ## Before you push
 
@@ -48,11 +46,10 @@ the same rules in [docs/style.md](docs/style.md), which is the source of truth; 
 branch changes, and the whole project's types, in a second or two. Don't skip it with `--no-verify`; it is not the
 whole list below.
 
-While you work, check with `bun run lint:fast`: it reuses ESLint's earlier results. The cache can miss an error a
-type change in another file causes, so before pushing run the uncached `bun run lint` below. `bun run typecheck`
-checks the whole project in about a second and keeps no cache.
+`bun run lint` runs uncached through `bun lint` in under a second (so `bun run lint:fast` is the same command), and
+`bun run typecheck` checks the whole project in about a second and keeps no cache.
 
-Run every check, with CI's toolchain (the newest Node 26, the bun in package.json's `packageManager`, `SHELL=/bin/bash`), and push only when all pass (`bun run verify` runs them in parallel, and `bun run verify:pr` scopes lint, tests, and the app build to your branch diff while iterating):
+Run every check, with CI's toolchain (the bun in package.json's `packageManager`, `SHELL=/bin/bash`), and push only when all pass (`bun run verify` runs them in parallel, and `bun run verify:pr` scopes lint, tests, and the app build to your branch diff while iterating):
 
 ```bash
 bun run verify
@@ -74,7 +71,7 @@ included, before saying it is done.
   `daemon`, `mod`, `core`, `app`, `shell`, `release`, `deps`, `style`. Check the title before opening the PR:
 
   ```bash
-  PR_TITLE="fix(chat): what changed" node --experimental-strip-types scripts/check-pr-title.ts
+  PR_TITLE="fix(chat): what changed" bun scripts/check-pr-title.ts
   ```
 - The PR body: what changed and why, decisions for review, tests, what was checked by hand, the checks run.
   Screenshots for UI changes.

@@ -89,7 +89,7 @@ export class AcpCatalog {
             : (health?.status ?? "unknown");
         const detail =
           status === "not_found"
-            ? `${a.command} is not on loki's PATH${a.command === "npx" ? "; install Node" : ""}`
+            ? `${a.command} is not on loki's PATH${a.command === "bunx" ? "; install Bun" : a.command === "npx" ? "; install Node" : ""}`
             : status === "signed_out"
               ? a.login
                 ? `run ${a.login} in a terminal, then send again`
