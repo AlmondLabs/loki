@@ -33,11 +33,14 @@ export async function shrinkStoreImages(
   file: string,
   opts: { apply: boolean; backupDir: string; run?: Run; platform?: NodeJS.Platform },
 ): Promise<StoreImagesReport> {
-  const db = new Database(file, { readonly: !opts.apply });
+  // Outside (SQLite): opening a WAL-mode store with `{ readonly: true }` fails with SQLITE_CANTOPEN (14) when `-shm`
+  // is absent; open existing read-write and enforce read-only dry runs with `PRAGMA query_only = ON`.
+  const db = new Database(file, { create: false });
   const work = mkdtempSync(join(tmpdir(), "loki-store-images-"));
   const report: StoreImagesReport = { file, pictures: 0, before: 0, after: 0, backup: null };
   const changed: Array<{ id: number; record: string }> = [];
   try {
+    if (!opts.apply) db.exec("PRAGMA query_only = ON");
     const select = db.prepare(`SELECT id, record FROM entries WHERE record LIKE '%"type":"image"%' AND json_extract(record, '$.kind') = 'pi.tool-result'`);
     let rows: Array<{ id: number; record: string }>;
     try {
