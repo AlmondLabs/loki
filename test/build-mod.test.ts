@@ -1,7 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { buildDesktop } from "../scripts/build-desktop.ts";
 
 describe("the release bundle's build", () => {
@@ -56,6 +59,58 @@ describe("the desktop bundle", () => {
       }
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("main.cjs resolves its checkout path from its runtime location when require.main is missing and app.getAppPath() is relative", async () => {
+    const base = realpathSync(mkdtempSync(join(tmpdir(), "loki-desktop-runtime-")));
+    const expectedCheckout = join(base, "checkout");
+    const bundleDir = join(expectedCheckout, "desktop", "dist");
+    const fakeHome = join(base, "home");
+    const fakeAppData = join(base, "appdata");
+    const stubDir = join(bundleDir, "node_modules", "electron");
+    try {
+      mkdirSync(stubDir, { recursive: true });
+      mkdirSync(fakeHome, { recursive: true });
+      mkdirSync(fakeAppData, { recursive: true });
+      await buildDesktop(bundleDir);
+      writeFileSync(join(stubDir, "package.json"), JSON.stringify({ name: "electron", main: "index.cjs" }));
+      writeFileSync(
+        join(stubDir, "index.cjs"),
+        [
+          `const fakeAppData = ${JSON.stringify(fakeAppData)};`,
+          "module.exports = {",
+          "  app: {",
+          "    isPackaged: false,",
+          '    getAppPath: () => ".",',
+          "    getPath: () => fakeAppData,",
+          "    setPath: (name, value) => {",
+          '      if (name === "userData") console.log(JSON.stringify({ userData: value }));',
+          "    },",
+          "    commandLine: { appendSwitch: () => {} },",
+          "    requestSingleInstanceLock: () => false,",
+          "    quit: () => {},",
+          "  },",
+          "  protocol: { registerSchemesAsPrivileged: () => {} },",
+          "};",
+        ].join("\n"),
+      );
+      const run = spawnSync(process.execPath, ["-e", `await import(${JSON.stringify(pathToFileURL(join(bundleDir, "main.cjs")).href)})`], {
+        cwd: tmpdir(),
+        env: { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome },
+        encoding: "utf8",
+      });
+      expect(run.status, run.stderr).toBe(0);
+      const line = run.stdout
+        .trim()
+        .split("\n")
+        .find((entry) => entry.startsWith("{"));
+      expect(line, run.stdout + run.stderr).toBeTruthy();
+      const parsed = JSON.parse(line ?? "{}") as { userData?: string };
+      const expectedKey = createHash("sha256").update(expectedCheckout).digest("hex").slice(0, 12);
+      expect(parsed.userData).toBe(join(fakeAppData, "loki-dev", expectedKey));
+    } finally {
+      rmSync(base, { recursive: true, force: true });
     }
   });
 });

@@ -295,6 +295,7 @@ async function electronSmoke(given: string): Promise<void> {
     if (!running()) throw new Error(`the app exited with ${String(app.exitCode ?? app.signalCode)} before its daemon answered`);
     if (!healthy) throw new Error(`the app's daemon did not answer /health on port ${port} within ${ELECTRON_START_MS / 1000}s`);
     ok("the packaged app starts its daemon, which serves /health");
+    if (output.includes("preload script must have absolute path")) fail("the packaged app's preload path was not absolute");
     daemonPid = Number.parseInt(readFileSync(join(dir, "daemon.lock"), "utf8"), 10);
     if (!Number.isInteger(daemonPid) || daemonPid <= 0) throw new Error("the daemon wrote no pid to ~/.loki/daemon.lock");
     stopApp(app);

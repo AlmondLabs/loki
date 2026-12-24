@@ -84,7 +84,7 @@ for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
 }
 
 const vite = hot ? await viteThere(DEV_URL) : "none";
-const electronArgs = [join(DESKTOP_OUT, "main.cjs")];
+const electronArgs = [join(root, DESKTOP_OUT, "main.cjs")];
 if (process.argv.includes("--check")) {
   console.log(`electron: would bundle desktop/ into ${DESKTOP_OUT} and run ${electron} ${electronArgs.join(" ")}`);
   console.log(`runtime: ${process.versions.bun ? `bun ${process.versions.bun}` : `node ${process.version}`} at ${process.execPath}`);
