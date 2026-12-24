@@ -65,7 +65,10 @@ export function selectTests(changes: readonly Change[], tests: ReadonlyMap<strin
 }
 
 export function bunTestArgs(selection: Selection, flags: readonly string[]): string[] {
-  return selection.all ? ["test", "--parallel", ...flags, "test/"] : ["test", "--parallel", "--pass-with-no-tests", ...flags, ...selection.files];
+  // Outside (bun test): --parallel workers ignore bunfig.toml's timeout and default to 5000ms.
+  return selection.all
+    ? ["test", "--parallel", "--timeout=20000", ...flags, "test/"]
+    : ["test", "--parallel", "--timeout=20000", "--pass-with-no-tests", ...flags, ...selection.files];
 }
 
 function changesSince(base: string): Change[] {

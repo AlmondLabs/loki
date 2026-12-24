@@ -70,10 +70,11 @@ describe("which tests a PR runs", () => {
 });
 
 test("a shard flag reaches bun test whether the selection is everything or the files the diff reaches", () => {
-  expect(bunTestArgs({ all: true, why: "" }, ["--shard=1/2"])).toEqual(["test", "--parallel", "--shard=1/2", "test/"]);
+  expect(bunTestArgs({ all: true, why: "" }, ["--shard=1/2"])).toEqual(["test", "--parallel", "--timeout=20000", "--shard=1/2", "test/"]);
   expect(bunTestArgs({ all: false, files: ["test/a.test.ts"] }, ["--shard=2/2"])).toEqual([
     "test",
     "--parallel",
+    "--timeout=20000",
     "--pass-with-no-tests",
     "--shard=2/2",
     "test/a.test.ts",

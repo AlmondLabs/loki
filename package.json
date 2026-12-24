@@ -18,7 +18,7 @@
     "format:check": "bun fmt --no-script --check",
     "verify": "bun scripts/verify.ts",
     "verify:pr": "bun scripts/verify.ts --pr",
-    "test": "bun test --parallel test/",
+    "test": "bun test --parallel --timeout=20000 test/",
     "test:pr": "bun scripts/select-tests.ts",
     "test:node": "bun test --timeout 30000 ./test-node/*.node-test.ts",
     "build:app": "vite build --config app/vite.config.ts",
