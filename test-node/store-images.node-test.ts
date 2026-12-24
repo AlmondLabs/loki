@@ -74,6 +74,20 @@ void test("the report counts only a large tool-result picture, and without apply
   }
 });
 
+void test("dry run reads a WAL-mode store even when -wal and -shm sidecars are absent", async () => {
+  const { dir, file } = store();
+  try {
+    rmSync(`${file}-wal`, { force: true });
+    rmSync(`${file}-shm`, { force: true });
+    const report = await shrinkStoreImages(file, { apply: false, backupDir: join(dir, "backup"), run: sips, platform: "darwin" });
+    assert.equal(report.pictures, 1);
+    assert.equal(report.backup, null);
+    assert.equal(existsSync(join(dir, "backup")), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 void test("apply copies the store first, then shrinks the large picture and leaves the rest byte for byte", async () => {
   const { dir, file } = store();
   try {

@@ -17,7 +17,10 @@ export function copyStore(db: Database, file: string, dir: string): string {
 
 export function backupBeforeMigration(file: string, current: number, now = new Date()): string | null {
   if (!existsSync(file)) return null;
-  const db = new Database(file, { readonly: true });
+  // Outside (SQLite): opening a WAL-mode store with `{ readonly: true }` fails with SQLITE_CANTOPEN (14) when `-shm`
+  // is absent (such as after a clean close that unlinked sidecars); open existing read-write so SQLite can map `-shm`
+  // and run `VACUUM INTO ?` without modifying the store.
+  const db = new Database(file, { create: false });
   try {
     const tableStmt = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'durable_schema'");
     const table = tableStmt.get();

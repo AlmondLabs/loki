@@ -87,3 +87,21 @@ void test("the daemon's store manager copies a version-1 store, then pi-durable 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+void test("a WAL-mode store without -wal or -shm sidecars still opens for backup check and migration copy", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "loki-backup-"));
+  try {
+    const file = join(dir, "agent-local-a.sqlite");
+    await storeAtVersion1(file);
+    rmSync(`${file}-wal`, { force: true });
+    rmSync(`${file}-shm`, { force: true });
+    assert.equal(backupBeforeMigration(file, 1, day), null);
+    rmSync(`${file}-wal`, { force: true });
+    rmSync(`${file}-shm`, { force: true });
+    const copy = backupBeforeMigration(file, CURRENT_SQLITE_SCHEMA_VERSION, day);
+    assert.equal(copy, join(dir, "backup-schema-1-2026-10-26", "agent-local-a.sqlite"));
+    assert.equal(versionOf(copy), 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
