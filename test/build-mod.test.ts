@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { runInNewContext } from "node:vm";
 import { buildDesktop } from "../scripts/build-desktop.ts";
 
 describe("the release bundle's build", () => {
@@ -111,6 +112,42 @@ describe("the desktop bundle", () => {
       expect(parsed.userData).toBe(join(fakeAppData, "loki-dev", expectedKey));
     } finally {
       rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  test("preload.cjs only requires electron and runs inside a sandboxed preload", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "loki-desktop-preload-"));
+    try {
+      await buildDesktop(dir);
+      const text = readFileSync(join(dir, "preload.cjs"), "utf8");
+      const requires = [...text.matchAll(/\brequire\((["'])([^"']+)\1\)/g)].map((m) => m[2]);
+      expect(requires).toEqual(["electron"]);
+
+      const exposed = new Map<string, unknown>();
+      const fakeGlobals = { token: "t", modPort: 41414, desk: null, os: "macos" };
+      const sandboxElectron = {
+        contextBridge: {
+          exposeInMainWorld: (key: string, value: unknown) => {
+            exposed.set(key, value);
+          },
+        },
+        ipcRenderer: {
+          sendSync: (channel: string) => (channel === "loki:globals" ? fakeGlobals : null),
+          invoke: () => Promise.resolve(null),
+          on: () => {},
+        },
+      };
+      const sandboxRequire = (id: string) => {
+        if (id === "electron") return sandboxElectron;
+        throw new Error(`module not found: ${id}`);
+      };
+      runInNewContext(text, { require: sandboxRequire, exports: {}, module: { exports: {} } });
+      expect(exposed.get("__LOKI__")).toEqual(fakeGlobals);
+      const desktop = exposed.get("lokiDesktop") as { invoke?: unknown; listen?: unknown } | undefined;
+      expect(typeof desktop?.invoke).toBe("function");
+      expect(typeof desktop?.listen).toBe("function");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 });
