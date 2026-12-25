@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from "electron";
-import { EVENT_CHANNEL, INVOKE_CHANNEL } from "./ipc.ts";
+import { EVENT_CHANNEL, INVOKE_CHANNEL } from "./channels.ts";
 
 const globals: unknown = ipcRenderer.sendSync("loki:globals");
 if (globals) contextBridge.exposeInMainWorld("__LOKI__", globals);

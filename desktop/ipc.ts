@@ -1,9 +1,8 @@
 import { realpathSync } from "node:fs";
 import { isAbsolute, relative } from "node:path";
+import { EVENT_CHANNEL, INVOKE_CHANNEL, WINDOW_RESIZED_EVENT } from "./channels.ts";
 
-export const INVOKE_CHANNEL = "loki:invoke";
-export const EVENT_CHANNEL = "loki:event";
-export const WINDOW_RESIZED_EVENT = "loki:window-resized";
+export { EVENT_CHANNEL, INVOKE_CHANNEL, WINDOW_RESIZED_EVENT };
 
 export interface InvokeEvent<Frame, Sender> {
   readonly senderFrame: Frame | null;
