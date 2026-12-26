@@ -1926,6 +1926,21 @@ card.
 A server that cannot start, stops, or needs sign-in is reported dynamically when a script calls `searchTools` or tries
 to invoke one of its tools.
 
+### Exposing loki as an MCP server
+
+loki can also expose a read-only Streamable HTTP MCP server at `http://127.0.0.1:41414/mcp` so other tools on this
+computer (Claude Code, Cursor, VS Code) can read your agents, chats, and memory.
+
+1. Open **Preferences › MCP servers** and switch on **Allow external tools to read loki**. It is off by default.
+2. Click **Copy Config** to copy an `mcpServers` JSON snippet with the loopback URL and a dedicated Bearer token stored
+   in the system keychain.
+3. Click **Reveal** to inspect the token, or **Rotate Token** to invalidate the old token immediately without affecting
+   the desktop app or paired phones.
+
+The endpoint is loopback only (never served on the phone LAN listener) and returns `404` while switched off or `401`
+without a valid Bearer token. It exposes 7 read-only tools: `agent_list`, `chat_list`, `chat_read`, `chat_search`,
+`memory_list`, `memory_read`, and `memory_search`. Hidden, background pass, advisor, and helper chats are excluded.
+
 ## Environment variables
 
 `LOKI_DIR` (everything loki keeps, default `~/.loki`: for tests and a second loki), `LOKI_PORT` (the mod's socket,

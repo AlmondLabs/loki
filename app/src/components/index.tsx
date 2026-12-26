@@ -759,19 +759,29 @@ export function Switch({
   label,
   small = false,
   hideLabel = false,
+  disabled = false,
 }: {
   on: boolean;
   onToggle: () => void;
   label: string;
   small?: boolean;
   hideLabel?: boolean;
+  disabled?: boolean;
 }) {
   return (
-    <label className={cx("inline-flex cursor-pointer items-center gap-2", small ? "text-xs" : "text-sm", on ? "text-foreground" : "text-muted-foreground")}>
+    <label
+      className={cx(
+        "inline-flex items-center gap-2",
+        disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
+        small ? "text-xs" : "text-sm",
+        on ? "text-foreground" : "text-muted-foreground",
+      )}
+    >
       <SwitchPrimitive.Root
         data-slot="switch"
         data-size={small ? "sm" : "default"}
         checked={on}
+        disabled={disabled}
         onCheckedChange={() => onToggle()}
         aria-label={hideLabel ? label : undefined}
         className="peer group/switch relative inline-flex shrink-0 items-center rounded-full border border-transparent transition-colors after:absolute after:-inset-x-3 after:-inset-y-2 data-[size=default]:h-4 data-[size=default]:w-7 data-[size=sm]:h-3 data-[size=sm]:w-5 data-checked:bg-primary data-unchecked:bg-input data-disabled:cursor-not-allowed data-disabled:opacity-50"

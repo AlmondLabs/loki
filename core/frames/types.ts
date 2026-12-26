@@ -30,6 +30,7 @@ import type {
   LocalAgent,
   MacIdentity,
   MailCompose,
+  McpServerStatus,
   McpView,
   MemoryCommit,
   MemoryFile,
@@ -158,6 +159,7 @@ export interface Replies {
   chat_skill_enabled: { name: string; link_path: string };
   chat_approvals: { always: string[] };
   chat_mcp: McpView;
+  mcp_server: McpServerStatus;
   chat_engines: EnginesView;
   chat_labels: { labels: LabelView[] };
   chat_requirements: { agent_id: string; missing: string[] };

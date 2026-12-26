@@ -45,6 +45,11 @@ export function daemonCalls(request: FrameRequest) {
         const r = await request("chat_mcp_secret", { name, value }, WAIT_MS);
         return r.ok ? { ref: r.reply.ref } : r.error;
       },
+      exposed: {
+        get: () => attempt(request, "mcp_server_get", {}),
+        set: (enabled: boolean) => attempt(request, "mcp_server_set", { enabled }),
+        rotate: () => attempt(request, "mcp_server_rotate", {}),
+      },
       approvals: {
         list: async (): Promise<string[] | string> => {
           const r = await request("chat_approvals_get", {}, WAIT_MS);

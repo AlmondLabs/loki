@@ -138,7 +138,7 @@ export function parseQueryTerms(raw: string): string[] {
   return terms;
 }
 
-function parseBound(raw: unknown, kind: "after" | "before"): number | null {
+export function parseBound(raw: unknown, kind: "after" | "before"): number | null {
   if (raw === undefined || raw === null) return null;
   if (typeof raw !== "string") throw new Error(`invalid ${kind} date: expected an ISO date string`);
   const s = raw.trim();
@@ -149,19 +149,19 @@ function parseBound(raw: unknown, kind: "after" | "before"): number | null {
   return ms;
 }
 
-function parseRole(raw: unknown): TranscriptRow["role"] | null {
+export function parseRole(raw: unknown): TranscriptRow["role"] | null {
   if (raw === undefined || raw === null || raw === "") return null;
   if (typeof raw === "string" && ROLES.has(raw as TranscriptRow["role"])) return raw as TranscriptRow["role"];
   const label = typeof raw === "string" ? `"${raw}"` : JSON.stringify(raw);
   throw new Error(`invalid role ${label}: expected user, assistant, tool, or event`);
 }
 
-function clampLimit(raw: unknown): number {
+export function clampLimit(raw: unknown): number {
   if (typeof raw !== "number" || !Number.isFinite(raw)) return HITS;
   return Math.max(1, Math.min(MAX_HITS, Math.floor(raw)));
 }
 
-function clampOffset(raw: unknown): number {
+export function clampOffset(raw: unknown): number {
   if (typeof raw !== "number" || !Number.isFinite(raw)) return 0;
   return Math.max(0, Math.floor(raw));
 }
@@ -172,7 +172,7 @@ function rowTimestamp(row: TranscriptRow): number | null {
   return Number.isNaN(ms) ? null : ms;
 }
 
-function hasActiveFilters(opts: SearchOptions): boolean {
+export function hasActiveFilters(opts: SearchOptions): boolean {
   return (
     (opts.role !== undefined && opts.role !== null) ||
     opts.hasImages !== undefined ||
@@ -194,7 +194,7 @@ interface SearchHitItem {
   archived?: boolean;
 }
 
-interface MatchedRow {
+export interface MatchedRow {
   row: number;
   rowObj: TranscriptRow;
   excerpt: string;
@@ -206,7 +206,7 @@ interface MatchedRow {
   archived?: boolean;
 }
 
-function matchRows(
+export function matchRows(
   rows: readonly TranscriptRow[],
   terms: readonly string[],
   opts: SearchOptions,
@@ -309,7 +309,7 @@ function toHitItem(m: MatchedRow): SearchHitItem {
   };
 }
 
-function formatSearchResult(
+export function formatSearchResult(
   matches: readonly MatchedRow[],
   label: string,
   opts: SearchOptions,

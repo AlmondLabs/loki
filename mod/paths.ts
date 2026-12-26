@@ -24,6 +24,7 @@ export const paths = {
   outsideFiles: join(lokiDir(), "outside-files"),
   state: stateDir,
   lan: join(stateDir, "lan.json"),
+  mcpServer: join(stateDir, "mcp-server.json"),
   devices: join(stateDir, "devices.json"),
   peers: join(stateDir, "peers.json"),
   token: join(lokiDir(), "token"),
@@ -41,6 +42,7 @@ export function appVersion(root: string): string | null {
 }
 
 export const DEFAULT_MOD_PORT = 41414;
+export const MCP_SERVER_PATH = "/mcp";
 export const MCP_OAUTH_CALLBACK = "/mcp/oauth/callback";
 export const DEFAULT_LAN_PORT = 41415;
 

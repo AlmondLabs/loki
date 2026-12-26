@@ -90,7 +90,7 @@ export function readMemoryFile(agentId: string, path: string, dir = backendDir()
   }
 }
 
-function containedFile(rootPath: string, path: string): { path: string; bytes: number } | null {
+export function containedFile(rootPath: string, path: string): { path: string; bytes: number } | null {
   try {
     const root = resolve(rootPath);
     const candidate = resolve(root, path);

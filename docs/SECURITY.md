@@ -26,6 +26,13 @@ when you ask loki to install Node, npm for an ACP adapter) is listed under
   relies on the profile folder's own permissions), except `/health` (liveness, the open chat ids and a few counts)
   and the MCP sign-in callback described below. Requests without it are refused. Only something that can read your
   files can connect.
+- **The exposed MCP server.** When switched on in Preferences › MCP servers (off by default, stored in
+  `~/.loki/state/mcp-server.json`), the same loopback listener serves a read-only Streamable HTTP MCP endpoint at
+  `http://127.0.0.1:41414/mcp` (`mod/mcp-server.ts`). It is never mounted on the LAN listener. While off it returns
+  `404`; while on, every request must carry a dedicated 32-byte random hex Bearer token stored in the system keychain
+  (`loki-mcp-server-token`, separate from `~/.loki/token`, compared in constant time), else it returns `401`. Rotating
+  the token in Preferences immediately invalidates the old one. All 7 tools are read-only and exclude hidden, pass,
+  advisor, and helper chats; `memory_read` enforces symlink-resolved containment and refuses binary or oversized files.
 - **The page** (`app/`, React) runs in Electron's Chromium, from loki's own `loki://app` scheme, with context
   isolation and the renderer sandbox on and no Node in the page. It reaches the shell only through
   `window.lokiDesktop`, which the preload (`desktop/preload.ts`) defines, and main answers a call only when it comes

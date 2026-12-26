@@ -14,6 +14,7 @@ import {
   historyFrames,
   lanFrames,
   linkFrames,
+  mcpServerFrames,
   replyFrames,
   seenFrame,
   seenFrames,
@@ -26,6 +27,7 @@ import {
   type HistoryDeps,
   type LanDeps,
   type LinkDeps,
+  type McpServerDeps,
   type ReplyDeps,
   type SeenDeps,
   type SuggestionDeps,
@@ -50,6 +52,7 @@ export type ModuleDeps = ChatsDeps &
   LinkDeps &
   UsageDeps &
   AccountsDeps &
+  McpServerDeps &
   DaemonDeps;
 
 export function frameModules(deps: ModuleDeps): FrameHandlers[] {
@@ -69,6 +72,7 @@ export function frameModules(deps: ModuleDeps): FrameHandlers[] {
     linkFrames(deps),
     usageFrames(deps),
     accountFrames(deps),
+    mcpServerFrames(deps),
     daemonFrames(deps),
   ];
 }

@@ -452,6 +452,12 @@ and build (`daemon`) and the usage ledger (`usage`). Built-in product code and t
    row (`core/harness.ts` reads the `<loki-advisor-answer>` block into it), and `OpenAdvisor` is the context that
    opens the advisor chat by its runtime id, which hidden chats need: `desk/advisor-pane.tsx` in place of the chat's
    pane on the Mac, a conversation page on the phone.
+8. **The exposed MCP server** (`mod/mcp-server.ts`). Off by default (`~/.loki/state/mcp-server.json`), with a
+   dedicated 32-byte random hex Bearer token kept in `host.secrets`. Mounted at `MCP_SERVER_PATH` (`/mcp`) on the
+   loopback server only (never on the LAN listener), sharing `McpHttpRelay` from `daemon/mcp/proxy.ts` with
+   `LoopbackMcpHttp`. Exposes 7 read-only tools (`agent_list`, `chat_list`, `chat_read`, `chat_search`, `memory_list`,
+   `memory_read`, `memory_search`) reusing `ChatListing` visibility rules, `daemon/history-tools.ts`, and
+   `daemon/memory-search.ts`.
 
 ## The ports, and why there are two
 
@@ -459,7 +465,7 @@ Both listeners belong to loki's mod inside the daemon. Each is guarded.
 
 | port | listener | trusts | serves |
 | --- | --- | --- | --- |
-| 41414 | loopback (`mod/server.ts`) | the token in `~/.loki/token`: in the WebSocket subprotocol on `/ws` (`loki.t.<token>`, `core/ws-auth.ts`), as `?t=` only for the GETs an `<img>` makes | `/ws` (every frame), `/health` (no token), `/uploads`, `/chat-images/`, agent faces, the MCP sign-in's return |
+| 41414 | loopback (`mod/server.ts`) | the token in `~/.loki/token`: in the WebSocket subprotocol on `/ws` (`loki.t.<token>`, `core/ws-auth.ts`), as `?t=` only for the GETs an `<img>` makes; a dedicated keychain Bearer token on `/mcp` | `/ws` (every frame), `/health` (no token), `/uploads`, `/chat-images/`, agent faces, the MCP sign-in's return, `/mcp` (read-only MCP server, off by default) |
 | 41415 | LAN, off by default (`mod/lan.ts`) | a per-device `HttpOnly` cookie from pairing; a paired Mac's bearer token on `/peer/*` | the built web app as a single-page app, `/health`, `/pair`, `/me`, `/unpair`, and the same `/ws`, `/uploads`, `/chat-images/` and faces; for paired Macs, over the tailnet only, `/peer/pair`, `/peer/hello`, `/peer/unpair`, `/peer/uploads` and `/peer/chat-images/` |
 
 1. **Why a socket at all.** The daemon runs in Node and the app runs in a browser context (the desktop window, a tab or a
