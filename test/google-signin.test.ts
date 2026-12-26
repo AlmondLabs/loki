@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "bun:test";
 import { memorySecrets } from "../daemon/credentials.ts";
 import { Accounts } from "../mod/accounts.ts";
 import { GOOGLE_OAUTH_CALLBACK, GOOGLE_SCOPES, GoogleSignIn } from "../mod/google-signin.ts";
@@ -85,12 +85,12 @@ describe("signing in to Gmail", () => {
   test("an unknown, replayed or expired state is refused and nothing is kept", async () => {
     const { secrets, accounts, google, signIn, advance } = fixture();
     const unknown = await signIn.finish({ state: "not-ours", code: "x" });
-    expect(unknown).toMatchObject({ ok: false, message: expect.stringContaining("not one loki started") as unknown });
+    expect(unknown).toMatchObject({ ok: false, message: expect.stringContaining("not one loki started") });
 
     const late = google.authorize(signIn.start({ owner_agent_id: "agent-work" }));
     advance(10 * 60 * 1000 + 1);
-    expect(await signIn.finish(late)).toMatchObject({ ok: false, message: expect.stringContaining("longer than 10 minutes") as unknown });
-    expect(await signIn.finish(late)).toMatchObject({ ok: false, message: expect.stringContaining("not one loki started") as unknown });
+    expect(await signIn.finish(late)).toMatchObject({ ok: false, message: expect.stringContaining("longer than 10 minutes") });
+    expect(await signIn.finish(late)).toMatchObject({ ok: false, message: expect.stringContaining("not one loki started") });
 
     expect(google.tokenRequests()).toHaveLength(0);
     expect(accounts.list()).toEqual([]);
@@ -145,7 +145,7 @@ describe("signing in to Gmail", () => {
       const result = signIn.finish(google.authorize(signIn.start({ owner_agent_id: "agent-work" })));
       expect(await at).toBe(url);
       expire();
-      expect(await result).toMatchObject({ ok: false, message: expect.stringContaining("Gmail did not connect") as unknown });
+      expect(await result).toMatchObject({ ok: false, message: expect.stringContaining("Gmail did not connect") });
     }
     expect(accounts.list()).toEqual([]);
     expect(secrets.entries.size).toBe(0);
@@ -160,7 +160,7 @@ describe("signing in to Gmail", () => {
 
     google.state.email = "bo@acme.com";
     const noGmail = await signIn.finish(google.authorize(signIn.start({ owner_agent_id: "agent-work" }), [drive, "openid"]));
-    expect(noGmail).toMatchObject({ ok: false, message: expect.stringContaining("Gmail was unticked") as unknown });
+    expect(noGmail).toMatchObject({ ok: false, message: expect.stringContaining("Gmail was unticked") });
     expect(accounts.get("gmail:bo@acme.com")).toBeNull();
     expect(secrets.entries.has("account:gmail:bo@acme.com")).toBe(false);
   });
@@ -214,7 +214,7 @@ describe("signing in to Gmail", () => {
     google.state.email = "bo@acme.com";
     expect(await signIn.finish(google.authorize(again()))).toMatchObject({
       ok: false,
-      message: expect.stringContaining("you signed in as bo@acme.com, not ada@acme.com: nothing was changed") as unknown,
+      message: expect.stringContaining("you signed in as bo@acme.com, not ada@acme.com: nothing was changed"),
     });
     google.state.email = "ada@acme.com";
     const [, drive] = ALL_SCOPES;

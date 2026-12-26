@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import type { AccountStatus } from "../core/frame-types.ts";
 import { JiraClient, JiraError, jiraUploadTimeoutMs } from "../mod/jira.ts";
 import type { JiraEvent, JiraEventPage, JiraSecret, JiraTicket } from "../mod/jira.ts";
@@ -347,7 +347,7 @@ describe("a ticket's fields for its card (plan 089)", () => {
       priority: "High",
       sprint: "Sprint 12",
       labels: ["security", "q4"],
-      description: expect.objectContaining({ type: "doc" }) as unknown,
+      description: expect.objectContaining({ type: "doc" }),
       created: "2026-11-10T08:00:00.000Z",
     });
     await c.issue("OPS-1");

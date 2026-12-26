@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { popupEntries, tidyEntries, type MenuEntry } from "../app/src/shell/native-menu.ts";

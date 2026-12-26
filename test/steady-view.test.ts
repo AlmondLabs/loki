@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import type { OutsideMessage, OutsideWindow } from "../core/frame-types.ts";
 import { refreshAsk, withNewer, type Shown } from "../app/src/workspace/outside-card.tsx";
 import { atBottom } from "../app/src/workspace/slack-thread.tsx";

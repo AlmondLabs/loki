@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "bun:test";
 import { FRAMES, stateFolders } from "../core/frames.ts";
 import { PeerState, type PersonState } from "../mod/peer-state.ts";
 

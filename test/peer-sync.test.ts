@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { PeerSync, type PeerSyncer } from "../mod/peer-sync.ts";
 
 const MINI = "bbbbbbbb-2222-4222-8222-222222222222";

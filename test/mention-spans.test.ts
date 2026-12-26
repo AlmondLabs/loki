@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { liveMentions, mentionSpans, writeMentions } from "../core/mentions.ts";
 
 const grace = { display: "Grace Lee", id: "U1" };

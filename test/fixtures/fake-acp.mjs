@@ -285,6 +285,20 @@ async function prompt(params) {
     say(id, "thoughtful");
     return { stopReason: "end_turn", usage: { ...usage, thoughtTokens: 42 } };
   }
+  if (text.includes("token-usage")) {
+    update(id, {
+      sessionUpdate: "token_usage",
+      model: "fake-sonnet",
+      usage: { inputTokens: 60, outputTokens: 15, cachedReadTokens: 25, cachedWriteTokens: 5, thoughtTokens: 10, totalTokens: 75 },
+    });
+    update(id, {
+      sessionUpdate: "token_usage",
+      model: "fake-sonnet",
+      usage: { inputTokens: 40, outputTokens: 5, cachedReadTokens: 10, cachedWriteTokens: 2, thoughtTokens: 4, totalTokens: 45 },
+    });
+    say(id, "counted");
+    return { stopReason: "end_turn" };
+  }
   if (text.includes("opencode-todowrite")) {
     update(id, {
       sessionUpdate: "tool_call",

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { editOf, formOf, pairsText, parsePairs, secureValues, tokenLabel } from "../app/src/settings/mcp.tsx";
 import type { McpServerView } from "../core/frame-types.ts";
 

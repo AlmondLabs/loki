@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { cn } from "../app/src/lib/utils.ts";
 
 describe("cn", () => {

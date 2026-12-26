@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { sortChats } from "../mod/frames/misc.ts";
 import { bridgeOf } from "./fixtures/frames.ts";
 import { PHONE_FRAMES } from "../core/frames.ts";
@@ -128,9 +128,9 @@ describe("bridge: viewed", () => {
       const c = client("c1");
       bridge.onMessage(c, { type: "viewed_mark", agent_id: "a", conversation_id: "x" });
       const frame = must(broadcasts.at(-1), "the chat's marks");
-      expect(frame).toMatchObject({ type: "seen_chat", key: "a/x", viewed: expect.any(String) as unknown, seen: null, rest: null });
+      expect(frame).toMatchObject({ type: "seen_chat", key: "a/x", viewed: expect.any(String), seen: null, rest: null });
       bridge.onMessage(c, { type: "seen_list" });
-      expect(c.sent.at(-1)).toMatchObject({ type: "seen", viewed: { "a/x": expect.any(String) as unknown } });
+      expect(c.sent.at(-1)).toMatchObject({ type: "seen", viewed: { "a/x": expect.any(String) } });
       expect(PHONE_FRAMES.has("viewed_mark")).toBe(true);
       for (const type of ["learn_lead_start", "learn_lead_dismiss", "learn_lead_restore"] as const) expect(PHONE_FRAMES.has(type)).toBe(true);
       expect(PHONE_FRAMES.has("learn_settings")).toBe(false);

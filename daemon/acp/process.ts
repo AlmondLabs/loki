@@ -182,7 +182,7 @@ export class AcpProcess {
             fs: { readTextFile: false, writeTextFile: false },
             terminal: false,
             elicitation: { url: {}, form: {} },
-            session: { compaction: {}, notices: {} },
+            session: { compaction: {}, notices: {}, tokenUsage: {} },
           },
           clientInfo: { name: "loki", version: this.clientVersion },
         }),

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { windowTitle } from "../app/src/shell/use-window-chrome.ts";
 
 const desk = { title: "notes", status: "live", scope: "ira/notes", agentName: "ira" } as const;

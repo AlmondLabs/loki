@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { motionFor } from "../app/src/phone/transitions.ts";
 import { edgeCommits } from "../app/src/phone/edge-swipe.ts";
 import { dismisses, rubberBand } from "../app/src/components/sheet-motion.ts";

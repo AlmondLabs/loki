@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { askQuestions, buildQuestionAnswer, environmentReminder, environmentNote, ENV_NOTE_EVERY_MS } from "../core/attention/content.ts";
 
 describe("the question card's input (user_ask)", () => {

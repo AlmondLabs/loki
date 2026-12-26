@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import type { AttentionItem } from "../core/attention/model.ts";
 import {
   AGE_POINTS_PER_HOUR,

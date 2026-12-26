@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { needsMac } from "../scripts/mac-scope.ts";
 
 const sources: Record<string, string> = {

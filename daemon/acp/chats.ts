@@ -54,6 +54,26 @@ function parseSessionModelState(response: unknown): AcpModelState | null {
   return { currentModelId, availableModels: parsed };
 }
 
+function finiteCount(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+// Outside (ACP): SDK 2.16.1 dropped `usage` from `PromptResponse` in favor of `token_usage` updates, while older agents still send it.
+function legacyPromptUsage(response: acp.PromptResponse): acp.Usage | null {
+  const raw: unknown = Reflect.get(response, "usage");
+  if (!isRecord(raw)) return null;
+  const totalTokens = finiteCount(raw.totalTokens);
+  if (totalTokens === undefined) return null;
+  return {
+    totalTokens,
+    inputTokens: finiteCount(raw.inputTokens),
+    outputTokens: finiteCount(raw.outputTokens),
+    cachedReadTokens: finiteCount(raw.cachedReadTokens),
+    cachedWriteTokens: finiteCount(raw.cachedWriteTokens),
+    thoughtTokens: finiteCount(raw.thoughtTokens),
+  };
+}
+
 const SIGN_IN_WAIT_MS = 10 * 60_000;
 const STOP_WAIT_MS = 10_000;
 const MODE_WAIT_MS = 1_500;
@@ -1067,6 +1087,7 @@ export class AcpChats {
       planSeq: 0,
       model: null,
       cost: 0,
+      usage: null,
       writeChain: Promise.resolve(),
     };
     live.turn = turn;
@@ -1178,7 +1199,7 @@ export class AcpChats {
         );
         if (ps) this.push(live.agentId, live.conversationId, [{ kind: "device", pending_switch: null }]);
       }
-      usage = response.usage ?? null;
+      usage = turn.usage ?? legacyPromptUsage(response);
       outcome.text = await finishTurn(this.streamHost(), live, store, chat, turn, usage, info.engine);
       if (response.stopReason !== "end_turn") outcome.error = stopNote(response.stopReason) ?? `the agent stopped: ${response.stopReason}`;
       this.catalog.went(live.agent, { status: "ready", detail: null });

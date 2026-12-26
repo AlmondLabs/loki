@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { blake2b512, createBlake2b512 } from "../desktop/update/blake2b.ts";
 
 const nodes = (data: Uint8Array) => createHash("blake2b512").update(data).digest("hex");

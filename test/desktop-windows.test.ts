@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { linkLeavesLoki, mainWindowOptions, sameOrigin, settingsWindowOptions, WINDOW_GROUND } from "../desktop/windows.ts";
 
 describe("the windows' look", () => {

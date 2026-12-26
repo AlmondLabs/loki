@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { firstMessageStep, type FirstMessage } from "../app/src/workspace/use-first-message.ts";
 
 const waiting: FirstMessage = { scope: "ada/new", runtime: { agent_id: "ada", conversation_id: "new" }, text: "hello", images: [], left: false };

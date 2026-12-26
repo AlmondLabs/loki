@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "bun:test";
 import { Listeners } from "../core/listeners.ts";
 import { keyedQueue, serialQueue } from "../core/serial.ts";
 import { coalesce, debounce } from "../core/timers.ts";

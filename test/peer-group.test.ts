@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { PeerGroup } from "../mod/peer-group.ts";
 
 const A = "aaaaaaaa-1111-4111-8111-111111111111";

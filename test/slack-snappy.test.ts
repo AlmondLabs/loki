@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { snappyUncompress } from "../mod/slack-snappy.ts";
 
 // https://github.com/google/snappy/blob/main/format_description.txt

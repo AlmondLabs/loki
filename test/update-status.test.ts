@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { followStatus, UPDATE_EVENT, type StatusCalls, type UpdateStatus } from "../app/src/shell/use-loki-update.ts";
 
 const status = (kind: "idle" | "checking"): UpdateStatus => ({ channel: "stable", current: "2026.1116.0", state: { kind } });

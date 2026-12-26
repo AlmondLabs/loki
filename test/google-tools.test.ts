@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "bun:test";
 import { memorySecrets } from "../daemon/credentials.ts";
 import type { ModApi, ModTool } from "../daemon/mods/api.ts";
 import { ModRegistry } from "../daemon/mods/registry.ts";
@@ -103,7 +103,7 @@ describe("who may use a Google account (plan 2026-11-11, U7, KTD12)", () => {
     expect(await f.call(OLD, "google_drive_list")).toEqual({
       refused: "this Google account has not let loki use Drive: sign in again for it in Preferences › Accounts",
     });
-    expect(await f.call(OLD, "google_gmail_search", { query: "invoice" })).toMatchObject({ items: expect.any(Array) as unknown });
+    expect(await f.call(OLD, "google_gmail_search", { query: "invoice" })).toMatchObject({ items: expect.any(Array) });
   });
 
   test("a disconnected account, or none named when the agent owns two, is refused with the way out", async () => {
@@ -115,7 +115,7 @@ describe("who may use a Google account (plan 2026-11-11, U7, KTD12)", () => {
     expect((await f.call(WORK, "google_drive_list")).refused).toBe(
       "this agent owns several Google accounts: name one with `account` (ada@acme.com, bo@acme.com)",
     );
-    expect(await f.call(WORK, "google_drive_list", { account: "bo@acme.com" })).toMatchObject({ items: expect.any(Array) as unknown });
+    expect(await f.call(WORK, "google_drive_list", { account: "bo@acme.com" })).toMatchObject({ items: expect.any(Array) });
   });
 
   test("google_accounts lists the agent's own accounts and their services", async () => {

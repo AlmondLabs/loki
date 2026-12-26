@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "bun:test";
 import type { ChatSummary, FlowRow, LanStatus, TailnetDevice } from "../core/frame-types.ts";
 import { memorySecrets } from "../daemon/credentials.ts";
 import { memoryRepos } from "../daemon/memory-sync.ts";

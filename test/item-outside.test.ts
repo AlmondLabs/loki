@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { must } from "./fixtures/must.ts";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";

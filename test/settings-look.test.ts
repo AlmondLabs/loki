@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { NAV_ROW_PADDING, NAV_TEXT_INSET } from "../app/src/settings/page-list.tsx";

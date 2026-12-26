@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { isReadOnlyCommand } from "../daemon/read-only-command.ts";
 
 describe("a shell command that only reads (plan 094, KTD2)", () => {

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -645,13 +645,13 @@ describe("a read-only subagent chat's gate", () => {
     try {
       const chat = await workerOf(s, "c~subagent~kestrel", s.folder);
       const [offList] = await s.turn(chat, [["write", { path: "a.ts", content: "gone" }]]);
-      expect(offList).toMatchObject({ failed: true, text: expect.stringContaining("Tool write is not available") as unknown });
+      expect(offList).toMatchObject({ failed: true, text: expect.stringContaining("Tool write is not available") });
       await chat.configure({ tools: null, modelTools: null }, ctx);
       expect((await chat.agent(ctx)).tools.map((t) => t.name)).toContain("write");
       const [write] = await s.turn(chat, [["write", { path: "a.ts", content: "gone" }]]);
       expect(write).toMatchObject({
         failed: true,
-        text: expect.stringContaining("A read-only subagent reads and never changes anything, so it cannot use write.") as unknown,
+        text: expect.stringContaining("A read-only subagent reads and never changes anything, so it cannot use write."),
       });
       expect(readFileSync(join(s.folder, "a.ts"), "utf8")).toBe("export const answer = 42;\n");
       expect(cards(s)).toEqual([]);
@@ -668,7 +668,7 @@ describe("a read-only subagent chat's gate", () => {
         ["bash", { command: "rm a.ts" }],
         ["bash", { command: "git status" }],
       ]);
-      for (const result of [rm, git]) expect(result).toMatchObject({ failed: true, text: expect.stringContaining("only commands that read") as unknown });
+      for (const result of [rm, git]) expect(result).toMatchObject({ failed: true, text: expect.stringContaining("only commands that read") });
       expect(existsSync(join(s.folder, "a.ts"))).toBe(true);
       expect(cards(s)).toEqual([]);
       const folders = { dataDir: s.dataDir, backendDir: s.backend, home: s.home };
@@ -698,8 +698,8 @@ describe("a read-only subagent chat's gate", () => {
         ["read", { path: join(s.dataDir, "stores", `${AGENT}.sqlite`) }],
         ["read", { path: "a.ts" }],
       ]);
-      expect(store).toMatchObject({ failed: true, text: expect.stringContaining("inside loki's data folder") as unknown });
-      expect(file).toMatchObject({ failed: false, text: expect.stringContaining("export const answer = 42;") as unknown });
+      expect(store).toMatchObject({ failed: true, text: expect.stringContaining("inside loki's data folder") });
+      expect(file).toMatchObject({ failed: false, text: expect.stringContaining("export const answer = 42;") });
       expect(cards(s)).toEqual([]);
     } finally {
       await s.cleanup();
@@ -747,9 +747,9 @@ describe("a read-only subagent chat's gate", () => {
         ["read", { path: join(own, "bash-1.log") }],
         ["read", { path: join(other, "bash-1.log") }],
       ]);
-      expect(skill).toMatchObject({ failed: false, text: expect.stringContaining("Read the diff first.") as unknown });
-      expect(mine).toMatchObject({ failed: false, text: expect.stringContaining("the worker's long output") as unknown });
-      expect(theirs).toMatchObject({ failed: true, text: expect.stringContaining("loki's data folder") as unknown });
+      expect(skill).toMatchObject({ failed: false, text: expect.stringContaining("Read the diff first.") });
+      expect(mine).toMatchObject({ failed: false, text: expect.stringContaining("the worker's long output") });
+      expect(theirs).toMatchObject({ failed: true, text: expect.stringContaining("loki's data folder") });
       expect(cards(s)).toEqual([]);
     } finally {
       await s.cleanup();

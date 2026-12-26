@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { reasoningEffortFromSettings, type ModelEntry } from "../core/models.ts";
 import { effortEntriesFor, groupModelEntries, preferredModelEntry } from "../app/src/chat/model-picker.tsx";
 

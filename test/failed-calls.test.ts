@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import type { ConversationView } from "@earendil-works/pi-durable";
 import { ChatEventConverter, unansweredDetail, unansweredWhy } from "../daemon/chat-events.ts";
 import { DOCTOR_INSTRUCTIONS } from "../daemon/doctor.ts";

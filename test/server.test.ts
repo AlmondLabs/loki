@@ -1,7 +1,7 @@
 import type { IncomingMessage } from "node:http";
 import { connect } from "node:net";
 import type { Duplex } from "node:stream";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { attachWs, sameSecret, startServer, type Client } from "../mod/server.ts";
 import { WS_PROTOCOL, tokenFromProtocols, tokenProtocols } from "../core/ws-auth.ts";
 import { WebSocket as WsClient } from "../mod/ws.ts";

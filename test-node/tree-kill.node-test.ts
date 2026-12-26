@@ -6,7 +6,7 @@ import { alive } from "../daemon/parent-watch.ts";
 import { killTree } from "../daemon/tree-kill.ts";
 
 const GRANDCHILD = "setInterval(() => {}, 1000)";
-const CHILD = `const c = require("node:child_process").spawn(process.execPath, ["-e", ${JSON.stringify(GRANDCHILD)}], { stdio: "ignore" }); console.log(c.pid); setInterval(() => {}, 1000);`;
+const CHILD = `const c = require("node:child_process").spawn(process.execPath, ["-e", ${JSON.stringify(GRANDCHILD)}], { stdio: "ignore" }); process.stdout.write(String(c.pid) + "\\n"); setInterval(() => {}, 1000);`;
 
 async function gone(pid: number, within: number): Promise<boolean> {
   const until = Date.now() + within;

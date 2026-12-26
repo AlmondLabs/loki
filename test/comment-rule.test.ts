@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { ESLint, RuleTester } from "eslint";
 import tseslint from "typescript-eslint";
 import { commentsRule } from "../eslint-comments.mjs";

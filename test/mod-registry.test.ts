@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
@@ -111,7 +111,7 @@ describe("mod registry", () => {
     const reports: string[] = [];
     const mods = new ModRegistry((m) => reports.push(m));
     const result = await mods.load({ name: "future", apiVersion: 2, activate: () => {} });
-    expect(result).toEqual({ refused: expect.stringContaining("needs mod API 2") as unknown });
+    expect(result).toEqual({ refused: expect.stringContaining("needs mod API 2") });
     expect(reports[0]).toContain("future");
     expect(mods.names()).toEqual([]);
   });
@@ -127,7 +127,7 @@ describe("mod registry", () => {
         throw new Error("boom");
       },
     });
-    expect(result).toEqual({ refused: expect.stringContaining("boom") as unknown });
+    expect(result).toEqual({ refused: expect.stringContaining("boom") });
     expect(mods.names()).toEqual(["good"]);
     expect(
       mods.registry
@@ -153,7 +153,7 @@ describe("mod registry", () => {
         throw new Error("boom");
       },
     });
-    expect(result).toEqual({ refused: expect.stringContaining("boom") as unknown });
+    expect(result).toEqual({ refused: expect.stringContaining("boom") });
     expect(mods.names()).toEqual(["loki"]);
     expect(running).toEqual(["first"]);
     expect(reports).toEqual([

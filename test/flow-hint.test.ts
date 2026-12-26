@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import type { AttentionItem } from "../core/attention/model.ts";
 import { FLOW_HINT_KEY, createFlowHint, hintShows } from "../app/src/phone/flow-hint.tsx";
 

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { LINK_CLOSED, RequestWaiters } from "../app/src/workspace/request-waiters.ts";
 
 describe("requests waiting on the mod's answer", () => {

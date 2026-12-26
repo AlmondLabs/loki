@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -801,6 +801,22 @@ describe("ACP protocol & lifecycle fixes", () => {
     expect(deviceEvents.some((e) => e.mode === "plan" && e.engine?.model === "sonnet")).toBe(true);
   });
 
+  test("multiple token_usage session updates in one turn sum cleanly without PromptResponse.usage", async () => {
+    const s = setup();
+    const id = await s.chat();
+    await s.say(id, "token-usage");
+    const { store, conversation } = await s.stored(id);
+    const tokenUsage = must(await store.usage(conversation.id, ctx));
+    expect(tokenUsage.models["acp:fake/fake-sonnet"]).toMatchObject({
+      input: 100,
+      output: 20,
+      cacheRead: 35,
+      cacheWrite: 7,
+      reasoning: 14,
+      totalTokens: 176,
+    });
+  });
+
   test("resumeSession, closeSession on leaving an ACP engine, and persisted cost_so_far across restart", async () => {
     const dir = mkdtempSync(join(tmpdir(), "loki-acp-rpc-log-"));
     cleanups.push(() => Promise.resolve(rmSync(dir, { recursive: true, force: true })));
@@ -1567,6 +1583,7 @@ describe("Claude Code and ACP reliability fixes", () => {
       planSeq: 0,
       model: null,
       cost: 0,
+      usage: null,
       writeChain: Promise.resolve(),
     };
     const live: Live = {

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { DECELERATION, project, releaseCommits, releaseVelocity } from "../app/src/kit/let-go.ts";
 
 describe("speed at letting go", () => {

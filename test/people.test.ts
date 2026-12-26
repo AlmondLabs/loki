@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "bun:test";
 import type { GoogleContactSource } from "../core/frame-types.ts";
 import { memorySecrets } from "../daemon/credentials.ts";
 import type { ModApi, ModTool } from "../daemon/mods/api.ts";

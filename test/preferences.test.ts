@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { afterSegmentKey } from "../app/src/settings/preferences.ts";
 import { createElement, isValidElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";

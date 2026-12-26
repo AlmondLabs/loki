@@ -1,6 +1,6 @@
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "bun:test";
 import { DEFAULT_GOALS_SETTINGS, EMPTY_GOALS_PULSE } from "../core/goals.ts";
 import { resolveDiscoverAgentId } from "../app/src/goals/views.ts";
 import type { GoalsModel } from "../app/src/shell/use-goals.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { archivedDesks, liveDesks } from "../app/src/shell/chat-tree.tsx";
 
 import type { ChatSummary } from "../core/frame-types.ts";

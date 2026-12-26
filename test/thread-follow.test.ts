@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import type { TranscriptRow } from "../core/attention/transcript.ts";
 import { drawnRows, isNewSend, keepsFollowing, lastShown, newSince, nextAbove, REST_MS, restTimer, revealFrom } from "../app/src/item/thread-follow.ts";
 import { CHUNK } from "../app/src/chat/transcript-window.ts";

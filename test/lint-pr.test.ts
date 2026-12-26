@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { importersOf, lintPlan } from "../scripts/lint-pr.ts";
 
 const sources = new Map([

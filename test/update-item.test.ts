@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import type { MouseEvent } from "react";
 import type { Action, ExternalToast } from "sonner";
 import type { AttentionItem } from "../core/attention/model.ts";

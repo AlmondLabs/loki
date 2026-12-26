@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { readAcpAgents, type AcpAgentConfig } from "../daemon/acp/agents.ts";
 import { AcpCatalog } from "../daemon/acp/catalog.ts";
 

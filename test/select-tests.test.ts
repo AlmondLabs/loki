@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { affectedTests, bunTestArgs, selectTests, treeReaders } from "../scripts/select-tests.ts";
 
 const tests = new Map([

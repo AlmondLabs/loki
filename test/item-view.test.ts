@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { emptyLive } from "../core/attention/model.ts";
 import type { JiraCardTicket, OutsideFacts, OutsideMessage, ReplyProposal, Suggestion } from "../core/frame-types.ts";
 import type { TranscriptRow } from "../core/attention/transcript.ts";

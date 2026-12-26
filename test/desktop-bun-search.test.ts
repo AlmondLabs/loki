@@ -1,5 +1,5 @@
 import { posix, win32 } from "node:path";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import type { PageOs } from "../desktop/env.ts";
 import { binDirs, BUN_MIN, cliBinDirs, compareVersions, findBun, parseVersion, type BunHost } from "../desktop/bun-search.ts";
 

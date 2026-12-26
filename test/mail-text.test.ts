@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { htmlToText, tidyMail } from "../core/mail-text.ts";
 
 describe("HTML mail as text", () => {

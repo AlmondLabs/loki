@@ -1,6 +1,6 @@
 import { createElement, useContext } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { OpenChatDocument, OpenDocument, type DocumentTarget } from "../app/src/chat/document-context.ts";
 import { ChatDocumentScope } from "../app/src/chat/document-scope.tsx";
 import { effortsForHandle, shownEffortFor, type ModelEntry } from "../app/src/chat/model-picker.tsx";

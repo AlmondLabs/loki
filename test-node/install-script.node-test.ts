@@ -95,7 +95,7 @@ async function serve(root: string): Promise<{ url: string; close: () => void }> 
         res.statusCode = err ? 404 : 200;
         res.end(err ? "Not Found" : data);
       });
-    }).listen(0, "127.0.0.1", function () { console.log(this.address().port); });
+    }).listen(0, "127.0.0.1", function () { process.stdout.write(String(this.address().port) + "\\n"); });
   `;
   const server = spawn(process.execPath, ["-e", code, root], { stdio: ["ignore", "pipe", "inherit"] });
   const [port] = (await once(server.stdout, "data")) as [Buffer];

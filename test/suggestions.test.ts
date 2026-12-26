@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import type { ChatEvent } from "../core/attention/model.ts";
 import type { Suggestion, SuggestionTarget } from "../core/frame-types.ts";
 import { ChatDirectory } from "../mod/chat-directory.ts";
@@ -118,7 +118,7 @@ describe("sending a suggestion", () => {
       text: made.text,
       images: [],
       send_id: made.id,
-      context: expect.stringContaining(`<loki-suggested from_agent="${FRIDAY}" from_chat="conv-source" title="Fix the flaky lock test"/>`) as unknown,
+      context: expect.stringContaining(`<loki-suggested from_agent="${FRIDAY}" from_chat="conv-source" title="Fix the flaky lock test"/>`),
     });
     expect(sent).not.toHaveProperty("steer");
     expect((sent as { context: string }).context).toContain('a suggestion an agent made in the chat "suggestions plan"');
@@ -141,7 +141,7 @@ describe("sending a suggestion", () => {
     await w.s.decide(SOURCE, made.id, "send", "phone");
     expect(w.calls).toEqual([
       { type: "chat_create", agent_id: IRA, cwd: "/work/site", title: made.title, home: "mac-mini" },
-      expect.objectContaining({ type: "chat_send", agent_id: IRA, conversation_id: "conv-made-1", send_id: made.id }) as unknown,
+      expect.objectContaining({ type: "chat_send", agent_id: IRA, conversation_id: "conv-made-1", send_id: made.id }),
     ]);
     expect(w.stored()[0]).toMatchObject({ status: "sent", made_conversation_id: "conv-made-1", decided_by: "phone" });
   });

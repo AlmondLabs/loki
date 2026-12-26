@@ -1,5 +1,5 @@
 import type { MenuItemConstructorOptions, NativeImage } from "electron";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { keysToAccelerator, menuBarTemplate, popupTemplate, type PopupEntry } from "../desktop/menus.ts";
 
 const fakeImage = (png: number[]) => ({ png }) as unknown as NativeImage;

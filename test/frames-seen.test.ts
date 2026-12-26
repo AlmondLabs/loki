@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,7 +17,7 @@ describe("the seen push", () => {
       const { bridge } = bridgeWith({ seen });
       const c = client("d1");
       bridge.onMessage(c, { type: "seen_list" });
-      expect(seenFrame({ seen })).toEqual(c.sent.at(-1) as never);
+      expect(seenFrame({ seen })).toEqual(c.sent.at(-1));
       expect(Object.keys((c.sent.at(-1) as { focus: object }).focus)).toEqual(["a/c1"]);
       seen.flush();
     } finally {

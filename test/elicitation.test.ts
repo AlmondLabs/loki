@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { decodeFormElicitationAnswers, formElicitationToQuestions } from "../daemon/acp/elicitation.ts";
 
 describe("formElicitationToQuestions and decodeFormElicitationAnswers", () => {

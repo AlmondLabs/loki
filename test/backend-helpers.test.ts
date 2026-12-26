@@ -1,7 +1,7 @@
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, test } from "vitest";
+import { afterAll, describe, expect, test } from "bun:test";
 import { sanitizeFilename } from "../core/filename.ts";
 import { imageExtForMime, mimeTypeForPath } from "../core/mime.ts";
 import { inChatFolder } from "../mod/google-tools/core.ts";

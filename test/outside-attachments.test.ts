@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, test } from "vitest";
+import { afterAll, describe, expect, test } from "bun:test";
 import { memorySecrets } from "../daemon/credentials.ts";
 import type { ModApi, ModTool, ToolContext } from "../daemon/mods/api.ts";
 import { Accounts } from "../mod/accounts.ts";

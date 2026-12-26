@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { NO_LOOKS, nextLook, type Looks } from "../app/src/shared/use-viewed.ts";
 
 const ids = { agentId: "a", conversationId: "c" };

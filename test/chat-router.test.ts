@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { ChatDirectory } from "../mod/chat-directory.ts";
 import { ChatRouter } from "../mod/chat-router.ts";
 import { PeerRefusal } from "../mod/peer-link.ts";

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "bun:test";
 import { newId } from "../app/src/shared/new-id.ts";
 import { FRAMES } from "../core/frames.ts";
 

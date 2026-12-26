@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test } from "bun:test";
 import { compareVersions, parseVersion } from "../core/version.ts";
 import { byVersion, nightlyVersion, stableVersion } from "../scripts/release.ts";
 

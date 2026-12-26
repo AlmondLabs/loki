@@ -1,5 +1,5 @@
 import { generateKeyPairSync, randomBytes, scryptSync } from "node:crypto";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { blake2b } from "../desktop/update/blake2b.ts";
 import { parseSignature, publicKeyFile, signedVersion, verifyUpdate } from "../desktop/update/minisign.ts";
 import { checkPair, readSecretKey, scryptParams, signUpdate, trustedComment } from "../scripts/sign-update.ts";

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { dueLane, followLane, followStep, latestEdge, nextChange, timesLabel, untilTime } from "../core/attention/lane-times.ts";
 import type { Lane, LaneWindow } from "../core/attention/lanes.ts";
 

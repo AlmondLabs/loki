@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { BunInstalls, checksumOf, installBun, pickBunAsset, type BunInstallHost } from "../desktop/bun-install.ts";
 import type { PageOs } from "../desktop/env.ts";
 

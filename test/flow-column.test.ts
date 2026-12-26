@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { agentLaneId, laneItems, type Lane, type ResolvedLane } from "../core/attention/lanes.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { validateToolArguments } from "@earendil-works/pi-ai/utils/validation";
 import { planItems } from "../core/harness.ts";
 import { PLAN_TOOL, planExtension } from "../daemon/plan.ts";

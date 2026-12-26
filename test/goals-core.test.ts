@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import {
   DEFAULT_GOALS_SETTINGS,
   GOAL_CHECKIN_CHAT_TITLE,

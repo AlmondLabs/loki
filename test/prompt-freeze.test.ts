@@ -6,7 +6,7 @@ import { createRegistry, MemoryStorage } from "@earendil-works/pi-durable";
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "bun:test";
 import { Approvals } from "../daemon/approvals.ts";
 import { BackgroundTasks } from "../daemon/background.ts";
 import { builtinExtensions } from "../daemon/extensions.ts";

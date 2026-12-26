@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { serial } from "../daemon/repo-queue.ts";
 import { SECTION_TTL_MS, SectionCache, sections } from "../daemon/section-cache.ts";
 

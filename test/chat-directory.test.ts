@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { ChatDirectory, type ChatRef } from "../mod/chat-directory.ts";
 import { scopeFor } from "../core/chat-scope.ts";
 

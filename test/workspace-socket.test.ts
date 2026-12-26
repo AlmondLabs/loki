@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { macsFromFrame, withMark, withScope } from "../app/src/workspace/workspace-pushes.ts";
 import { keepSame } from "../core/same-data.ts";
 

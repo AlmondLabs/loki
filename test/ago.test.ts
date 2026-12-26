@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { ago } from "../app/src/shared/ago.ts";
 
 const NOW = Date.parse("2026-10-20T12:00:00Z");
