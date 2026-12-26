@@ -39,4 +39,22 @@ describe("the daemon's settings calls (plan 052)", () => {
     expect(await calls.engines.check("fake")).toBe("no chat_engine_check here");
     expect(await calls.mcp.approvals.set("read", false)).toBe("no chat_approvals_set here");
   });
+
+  test("exposed MCP server calls forward get, set, and rotate", async () => {
+    const status = { enabled: true, url: "http://127.0.0.1:41414/mcp", token: "a".repeat(64) };
+    const { request, sent } = fakeRequest({
+      mcp_server_get: status,
+      mcp_server_set: { ...status, enabled: false, token: null },
+      mcp_server_rotate: { ...status, token: "b".repeat(64) },
+    });
+    const calls = daemonCalls(request);
+    expect(await calls.mcp.exposed.get()).toEqual(status);
+    expect(await calls.mcp.exposed.set(false)).toEqual({ ...status, enabled: false, token: null });
+    expect(await calls.mcp.exposed.rotate()).toEqual({ ...status, token: "b".repeat(64) });
+    expect(sent.map((s) => [s.type, s.payload])).toEqual([
+      ["mcp_server_get", {}],
+      ["mcp_server_set", { enabled: false }],
+      ["mcp_server_rotate", {}],
+    ]);
+  });
 });

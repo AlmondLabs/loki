@@ -37,71 +37,17 @@ function inspectJsonRpc(raw: Buffer): { requestIds: string[]; cancelledIds: stri
   return { requestIds, cancelledIds };
 }
 
-export class LoopbackMcpHttp<T> {
-  private readonly opts: { resolve: (token: string) => T | undefined; server: (target: T) => McpServer; noPortError: string };
-  private http: HttpServer | null = null;
-  private urlValue: string | null = null;
-  private starting: Promise<string> | null = null;
+export class McpHttpRelay {
   private readonly active = new Set<AbortController>();
   private readonly inflight = new Map<string, Set<AbortController>>();
 
-  constructor(opts: { resolve: (token: string) => T | undefined; server: (target: T) => McpServer; noPortError: string }) {
-    this.opts = opts;
-  }
-
-  url(): string | null {
-    return this.urlValue;
-  }
-
-  start(): Promise<string> {
-    if (this.urlValue) return Promise.resolve(this.urlValue);
-    if (this.starting) return this.starting;
-    this.starting = (async () => {
-      // Outside (Node): an unhandled rejection ends the daemon, so a request that fails fails alone.
-      const http = createServer((req, res) => {
-        this.serve(req, res).catch(() => {
-          if (res.headersSent) res.destroy();
-          else res.writeHead(500).end();
-        });
-      });
-      await new Promise<void>((resolve, reject) => {
-        http.once("error", reject);
-        http.listen(0, "127.0.0.1", () => resolve());
-      });
-      this.http = http;
-      const address = http.address();
-      if (!address || typeof address === "string") throw new Error(this.opts.noPortError);
-      this.urlValue = `http://127.0.0.1:${address.port}/mcp`;
-      return this.urlValue;
-    })().finally(() => {
-      this.starting = null;
-    });
-    return this.starting;
-  }
-
-  async stop(): Promise<void> {
-    const http = this.http;
-    this.http = null;
-    this.urlValue = null;
-    this.starting = null;
+  stop(): void {
     for (const controller of this.active) controller.abort();
     this.active.clear();
     this.inflight.clear();
-    if (http) {
-      await new Promise<void>((resolve) => {
-        http.close(() => resolve());
-        http.closeAllConnections();
-      });
-    }
   }
 
-  private async serve(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const token = /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1];
-    const target = token ? this.opts.resolve(token) : undefined;
-    if (!target || !token) {
-      res.writeHead(401).end();
-      return;
-    }
+  async serve(req: IncomingMessage, res: ServerResponse, tokenKey: string, serverFactory: () => McpServer): Promise<void> {
     const chunks: Buffer[] = [];
     let total = 0;
     for await (const chunk of req) {
@@ -119,7 +65,7 @@ export class LoopbackMcpHttp<T> {
     const bodyBuf = method === "GET" || method === "HEAD" ? undefined : Buffer.concat(chunks);
     const { requestIds, cancelledIds } = bodyBuf && bodyBuf.length > 0 ? inspectJsonRpc(bodyBuf) : { requestIds: [], cancelledIds: [] };
     for (const cancelledId of cancelledIds) {
-      const controllers = this.inflight.get(`${token}\0${cancelledId}`);
+      const controllers = this.inflight.get(`${tokenKey}\0${cancelledId}`);
       if (controllers) for (const controller of controllers) controller.abort();
     }
     const abort = new AbortController();
@@ -130,7 +76,7 @@ export class LoopbackMcpHttp<T> {
     this.active.add(abort);
     const keys: string[] = [];
     for (const requestId of requestIds) {
-      const key = `${token}\0${requestId}`;
+      const key = `${tokenKey}\0${requestId}`;
       keys.push(key);
       let controllers = this.inflight.get(key);
       if (!controllers) {
@@ -145,7 +91,7 @@ export class LoopbackMcpHttp<T> {
       signal: abort.signal,
       ...(bodyBuf ? { body: bodyBuf } : {}),
     });
-    const handler = createMcpHandler(() => this.opts.server(target), { responseMode: "json" });
+    const handler = createMcpHandler(serverFactory, { responseMode: "json" });
     try {
       const response = await handler.fetch(request);
       if (isClosed(res)) return;
@@ -190,5 +136,71 @@ export class LoopbackMcpHttp<T> {
       }
       await handler.close();
     }
+  }
+}
+
+export class LoopbackMcpHttp<T> {
+  private readonly opts: { resolve: (token: string) => T | undefined; server: (target: T) => McpServer; noPortError: string };
+  private http: HttpServer | null = null;
+  private urlValue: string | null = null;
+  private starting: Promise<string> | null = null;
+  private readonly relay = new McpHttpRelay();
+
+  constructor(opts: { resolve: (token: string) => T | undefined; server: (target: T) => McpServer; noPortError: string }) {
+    this.opts = opts;
+  }
+
+  url(): string | null {
+    return this.urlValue;
+  }
+
+  start(): Promise<string> {
+    if (this.urlValue) return Promise.resolve(this.urlValue);
+    if (this.starting) return this.starting;
+    this.starting = (async () => {
+      // Outside (Node): an unhandled rejection ends the daemon, so a request that fails fails alone.
+      const http = createServer((req, res) => {
+        this.serve(req, res).catch(() => {
+          if (res.headersSent) res.destroy();
+          else res.writeHead(500).end();
+        });
+      });
+      await new Promise<void>((resolve, reject) => {
+        http.once("error", reject);
+        http.listen(0, "127.0.0.1", () => resolve());
+      });
+      this.http = http;
+      const address = http.address();
+      if (!address || typeof address === "string") throw new Error(this.opts.noPortError);
+      this.urlValue = `http://127.0.0.1:${address.port}/mcp`;
+      return this.urlValue;
+    })().finally(() => {
+      this.starting = null;
+    });
+    return this.starting;
+  }
+
+  async stop(): Promise<void> {
+    const http = this.http;
+    this.http = null;
+    this.urlValue = null;
+    this.starting = null;
+    this.relay.stop();
+    if (http) {
+      await new Promise<void>((resolve) => {
+        http.close(() => resolve());
+        http.closeAllConnections();
+      });
+    }
+  }
+
+  private async serve(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const token = /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1];
+    const target = token ? this.opts.resolve(token) : undefined;
+    if (!target || !token) {
+      res.writeHead(401).end();
+      return;
+    }
+    await this.relay.serve(req, res, token, () => this.opts.server(target));
   }
 }

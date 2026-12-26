@@ -22,7 +22,8 @@ import { readUsualModels, recordUsualModel } from "./usual-models.ts";
 import { installSkill, listGlobalSkills } from "./skills.ts";
 import { SkillSources } from "./skill-sources.ts";
 import { reflectionState } from "./reflection.ts";
-import { memoryDiff, memoryLog, memorySkills, memoryTree, profilePath, readLocalAgent, readMemoryFile } from "./agents.ts";
+import { backendDir, memoryDiff, memoryLog, memorySkills, memoryTree, profilePath, readLocalAgent, readMemoryFile } from "./agents.ts";
+import { LokiMcpServer } from "./mcp-server.ts";
 
 import { frameModules, seenChatFrame, welcomeFrames, type ModuleDeps } from "./frames/index.ts";
 import { join } from "node:path";
@@ -457,6 +458,30 @@ export function activateLoki(api: ModApi, host: Host): () => void {
   const stopGoals = host.goals?.onChange(() => broadcast({ type: "goals_changed" }));
   const stopModels = chatBackend.onModelsChange?.(() => broadcast({ type: "models_changed" }));
 
+  const mcpServer = new LokiMcpServer({
+    stateFile: paths.mcpServer,
+    port: modPort,
+    version: appVersion(paths.root) ?? "0.0.0",
+    secrets: host.secrets,
+    chatSource: chats,
+    chatImagesDir: paths.chatImages,
+    backendDir: backendDir(),
+    agents: async () =>
+      (await chatBackend.agents()).map((a) => {
+        const local = readLocalAgent(a.id);
+        const mac = macs.mac(a.home_mac || null);
+        return {
+          id: a.id,
+          name: a.name,
+          description: local?.description ?? null,
+          home_mac: a.home_mac ?? null,
+          reachable: mac.reachable,
+        };
+      }),
+    chats: () => macs.summaries(),
+    onError: (err) => log.error("mcp-server:error", messageOf(err)),
+  });
+  void mcpServer.init().catch((err: unknown) => log.error("mcp-server:init-failed", messageOf(err)));
   const moduleDeps: ModuleDeps = {
     accounts,
     threads,
@@ -537,6 +562,7 @@ export function activateLoki(api: ModApi, host: Host): () => void {
     replies,
     decidedBy: (c) => (c.deviceId ? "phone" : c.peerId ? macs.mac(c.peerId).name : "desktop"),
     usage: host.usage,
+    mcpServer,
     daemon: host.daemon,
     lan: {
       status: () => phones().status(),
@@ -588,6 +614,7 @@ export function activateLoki(api: ModApi, host: Host): () => void {
         uploads: paths.uploads,
         routes: [
           oauthCallbackRoute(MCP_OAUTH_CALLBACK, (params) => host.chat.mcpOauthCallback(params)),
+          mcpServer.route(),
           chatImageRoute({ prefix: "/chat-images/", dir: paths.chatImages, authorize: tokenAuth(token), denied: 403, fetchRemote: chatImageFromPeers }),
           outsideFileRoute({ prefix: "/outside-files/", dir: paths.outsideFiles, authorize: tokenAuth(token), denied: 403 }),
         ],
@@ -742,6 +769,7 @@ export function activateLoki(api: ModApi, host: Host): () => void {
     log("shutdown");
     watcher.stop();
     replies.stop();
+    mcpServer.stop();
     sockets.stop();
     macs.stop();
     titleRefreshes.clear();

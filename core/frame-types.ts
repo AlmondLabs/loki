@@ -603,6 +603,12 @@ export interface McpView {
   config_path: string;
 }
 
+export interface McpServerStatus {
+  enabled: boolean;
+  url: string;
+  token: string | null;
+}
+
 export type AccountProvider = "gmail" | "slack" | "jira";
 export type AccountDisconnectCause = "sign_in_again" | "admin_blocks" | "slack_signed_out" | "temporarily_failing";
 export type GoogleService = "gmail" | "drive" | "sheets" | "docs" | "calendar";

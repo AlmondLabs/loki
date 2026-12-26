@@ -1,6 +1,6 @@
-import { useEffect, useEffectEvent, useId, useState } from "react";
-import { Button, Checkbox, Chip, Dot, Field, Row, Sheet, SheetFooter, SheetHeader, TextArea, sentence } from "../components";
-import type { McpServerView, McpView } from "../../../core/frame-types.ts";
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import { Button, Checkbox, Chip, Dot, Field, Row, Sheet, SheetFooter, SheetHeader, Switch, TextArea, sentence } from "../components";
+import type { McpServerStatus, McpServerView, McpView } from "../../../core/frame-types.ts";
 import { openExternal } from "../workspace/env";
 import { Block, PopUp, Setting } from "./layout";
 import { messageOf } from "../../../core/errors.ts";
@@ -12,6 +12,11 @@ export interface McpApi {
   signOut: (name: string) => Promise<McpView | string>;
   agent: (agentId: string, server: string, on: boolean) => Promise<McpView | string>;
   secret: (name: string, value: string) => Promise<{ ref: string } | string>;
+  exposed?: {
+    get: () => Promise<McpServerStatus | string>;
+    set: (enabled: boolean) => Promise<McpServerStatus | string>;
+    rotate: () => Promise<McpServerStatus | string>;
+  };
   approvals: { list: () => Promise<string[] | string>; set: (tool: string, on: boolean) => Promise<string[] | string> };
 }
 
@@ -98,6 +103,7 @@ export function Mcp({ api }: { api: McpApi }) {
           </Button>
         </Setting>
       </Block>
+      {api.exposed && <ExposedServer api={api.exposed} />}
       {editing && (
         <Sheet label={editing === "new" ? "Add a server" : `Edit ${editing.entry}`} onClose={() => setEditing(null)} width={520} top="8vh" scroll>
           <ServerForm
@@ -498,5 +504,116 @@ export function AlwaysAllowed({ api }: { api: McpApi["approvals"] }) {
         </div>
       )}
     </>
+  );
+}
+
+function ExposedServer({ api }: { api: NonNullable<McpApi["exposed"]> }) {
+  const [status, setStatus] = useState<McpServerStatus | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [revealed, setRevealed] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (copyTimer.current) clearTimeout(copyTimer.current);
+    },
+    [],
+  );
+
+  const apply = (r: McpServerStatus | string) => {
+    if (typeof r === "string") setError(r);
+    else {
+      setError(null);
+      setStatus(r);
+    }
+  };
+  const load = useEffectEvent(() => api.get());
+  useEffect(() => {
+    let live = true;
+    void load().then((r) => live && apply(r));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const toggle = (enabled: boolean) => {
+    setBusy(true);
+    setRevealed(false);
+    setCopied(false);
+    void api
+      .set(enabled)
+      .then(apply)
+      .finally(() => setBusy(false));
+  };
+
+  const rotate = () => {
+    setBusy(true);
+    setCopied(false);
+    void api
+      .rotate()
+      .then(apply)
+      .finally(() => setBusy(false));
+  };
+
+  const copyConfig = () => {
+    if (!status?.token) return;
+    const snippet = JSON.stringify(
+      {
+        mcpServers: {
+          loki: {
+            url: status.url,
+            headers: { Authorization: `Bearer ${status.token}` },
+          },
+        },
+      },
+      null,
+      2,
+    );
+    void navigator.clipboard.writeText(snippet).then(
+      () => {
+        setError(null);
+        setCopied(true);
+        if (copyTimer.current) clearTimeout(copyTimer.current);
+        copyTimer.current = setTimeout(() => setCopied(false), 2000);
+      },
+      (err: unknown) => setError(messageOf(err)),
+    );
+  };
+
+  return (
+    <Block title="Expose loki over MCP" help="Lets external MCP clients on this computer read agents, chats, and memory (off by default).">
+      <Setting
+        label="Allow external tools to read loki"
+        help={status ? "Read-only access to agents, chats, and memory on this computer." : (error ?? "Asking loki…")}
+      >
+        {status && <Switch on={status.enabled} onToggle={() => toggle(!status.enabled)} disabled={busy} label="Allow external tools to read loki" hideLabel />}
+      </Setting>
+      {status?.enabled && (
+        <>
+          <Setting label="Endpoint URL" help="Streamable HTTP endpoint, loopback only.">
+            <span className="loki-mono loki-meta">{status.url}</span>
+          </Setting>
+          <Setting label="Bearer token" help="Stored in the system keychain, separate from loki's desktop token.">
+            <span className="loki-mono loki-meta">{revealed ? (status.token ?? "") : "••••••••"}</span>
+            <Button size="sm" disabled={busy || !status.token} onClick={() => setRevealed(!revealed)}>
+              {revealed ? "Hide" : "Reveal"}
+            </Button>
+            <Button size="sm" disabled={busy || !status.token} onClick={copyConfig}>
+              {copied ? "Copied" : "Copy Config"}
+            </Button>
+            <Button size="sm" disabled={busy} onClick={rotate}>
+              Rotate Token
+            </Button>
+          </Setting>
+        </>
+      )}
+      {error && status && (
+        <div role="alert" className="loki-meta loki-meta--negative loki-meta--wrap">
+          {error}
+        </div>
+      )}
+    </Block>
   );
 }

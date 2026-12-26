@@ -12,6 +12,7 @@ import type {
   LanStatus,
   LanVia,
   LocalAgent,
+  McpServerStatus,
   MemoryCommit,
   MemoryFile,
   MemorySkill,
@@ -362,6 +363,24 @@ export function usageFrames({ usage }: UsageDeps): FrameHandlers {
       const priced = Object.fromEntries([...new Set(rows.map((r) => r.model))].map((m) => [m, usage.priced(m)]));
       return reply<UsageReply>({ rows, priced, seeded_until: usage.seeded() });
     },
+  };
+}
+
+// mcp server
+export interface McpServerDeps {
+  mcpServer?: {
+    status: () => Promise<McpServerStatus>;
+    setEnabled: (enabled: boolean) => Promise<McpServerStatus>;
+    rotate: () => Promise<McpServerStatus>;
+  };
+}
+
+export function mcpServerFrames({ mcpServer }: McpServerDeps): FrameHandlers {
+  const off = "the MCP server is not available in this mod";
+  return {
+    mcp_server_get: () => guard(mcpServer, off, (s) => s.status()),
+    mcp_server_set: ({ enabled }) => guard(mcpServer, off, (s) => s.setEnabled(enabled)),
+    mcp_server_rotate: () => guard(mcpServer, off, (s) => s.rotate()),
   };
 }
 
