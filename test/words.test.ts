@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import ts from "typescript";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 
 const APP = join(import.meta.dirname, "..", "app", "src");
 const PROPS = new Set(["title", "label", "placeholder", "aria-label", "description", "help"]);

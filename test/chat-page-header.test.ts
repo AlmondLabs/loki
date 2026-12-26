@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { ChatPageHeader } from "../app/src/workspace/chat-page-header.tsx";
 
 const render = (over: Partial<Parameters<typeof ChatPageHeader>[0]> = {}) =>

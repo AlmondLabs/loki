@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { FRAMES } from "../core/frames.ts";
 import { bucketOf, cacheHitRate, summarize, type UsageOrigin, type UsageRow } from "../core/usage.ts";
 import { hitRateText } from "../app/src/shared/usage-words.ts";

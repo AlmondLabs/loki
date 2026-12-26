@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { builtinModels } from "@earendil-works/pi-ai/providers/all";
 import { KeychainCredentials, memorySecrets } from "../daemon/credentials.ts";
 import { deviceIdIn, Providers } from "../daemon/providers.ts";
@@ -26,7 +26,7 @@ describe("providers on the daemon", () => {
       "the anthropic provider",
     );
     expect(anthropic.auth_methods?.map((m) => m.id)).toEqual(["api_key"]);
-    expect(anthropic.auth_methods?.[0].fields).toEqual([{ key: "api_key", label: expect.any(String) as unknown, secret: true, required: true }]);
+    expect(anthropic.auth_methods?.[0].fields).toEqual([{ key: "api_key", label: expect.any(String), secret: true, required: true }]);
     expect(list.find((p) => p.id === "openai-codex")?.auth_methods?.map((m) => m.id)).toEqual(["oauth"]);
     await expect(providers.signIn("anthropic")).rejects.toThrow("does not sign in to anthropic");
   });

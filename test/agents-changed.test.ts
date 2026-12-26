@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { chatFrames, type ChatBackend } from "../mod/frames/chat.ts";
 import type { FrameContext } from "../mod/frames/context.ts";
 import { FrameChatClient } from "../core/attention/chat-client.ts";

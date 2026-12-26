@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { IMAGE_NAME } from "../daemon/chat-images.ts";
 import { gmailCardView, gmailThread, gmailThreadText, mailAttachments, mailHeader, mailParts } from "../mod/account-ops/gmail.ts";
 import { MAIL_HTML_MAX } from "../mod/account-ops/thread.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import type { SlackPerson } from "../core/frame-types.ts";
 import type { SlackUser } from "../mod/slack.ts";
 import { ChannelMembers, SlackPeople, searchPeople } from "../mod/slack-people.ts";

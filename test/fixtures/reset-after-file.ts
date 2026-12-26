@@ -1,4 +1,4 @@
-import { afterAll, vi } from "vitest";
+import { afterAll, vi } from "bun:test";
 
 const cwd = process.cwd();
 const env = { ...process.env };
@@ -8,7 +8,7 @@ afterAll(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.useRealTimers();
-  // Outside (vitest): after resetModules source modules load again in the next file, so one file's vi.mock never
+  // Outside (bun test): after resetModules source modules load again in the next file, so one file's vi.mock never
   // reaches another, while node_modules stay loaded.
   vi.resetModules();
   if (process.cwd() !== cwd) process.chdir(cwd);

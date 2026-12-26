@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { addressesIn, isDirectMail, mailTraits, parseMailTraits } from "../core/mail-filter.ts";
 
 const OWN = ["ada@acme.com", "ada@example.org"];

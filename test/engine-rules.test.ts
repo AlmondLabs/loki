@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { DEFAULT_MODE, modeOf } from "../core/chat-links.ts";
 import { engineSwitchRefused } from "../daemon/engine.ts";
 import type { ChatEngine } from "../daemon/kernel/index.ts";

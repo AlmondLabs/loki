@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { insertMention, isDismissed, mentionAt } from "../app/src/workspace/mentions.tsx";
 import { PickedPeople } from "../core/attention/picked-people.ts";
 

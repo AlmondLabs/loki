@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { DevReload } from "../daemon/dev-reload.ts";
 import type { Severity } from "../core/log-line.ts";
 import type { RestartAnswer } from "../mod/frames/misc.ts";

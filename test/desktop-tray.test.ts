@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { CATCH_UP_SHORTCUT, setCatchUpShortcut, trafficLights, waitingMarks, type ShortcutHost } from "../desktop/tray.ts";
 
 function fakeShortcuts(free = true) {

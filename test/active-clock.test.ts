@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { createActiveClock } from "../core/attention/active-clock.ts";
 
 describe("active clock", () => {

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { GoogleError } from "../mod/google-auth.ts";
 import { MailReactions, reactionOf } from "../mod/mail-reactions.ts";
 import { emojiName, reactionEmoji } from "../mod/slack-markup.ts";

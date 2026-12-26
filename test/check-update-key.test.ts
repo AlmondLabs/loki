@@ -1,5 +1,5 @@
 import { generateKeyPairSync } from "node:crypto";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { publicKeyFile, signatureFile, UPDATE_PUBLIC_KEY } from "../desktop/update/minisign.ts";
 import { checkUpdateKey, publicKeyId, signatureKeyId } from "../scripts/check-update-key.ts";
 

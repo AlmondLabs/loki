@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "bun:test";
 import type { MailAddressing, OutsideChange } from "../core/frame-types.ts";
 import { FRAMES } from "../core/frames.ts";
 import { memorySecrets } from "../daemon/credentials.ts";

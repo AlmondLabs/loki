@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "bun:test";
 import { activeClockCount, clockSnapshot, subscribeClock } from "../app/src/components/use-now.ts";
 import { modUrl } from "../app/src/workspace/env.ts";
 import { createKeyedListeners } from "../core/listeners.ts";

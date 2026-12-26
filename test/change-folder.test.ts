@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { applyChatEvent, emptyLive, folderMoveAnswer, type ChatEvent } from "../core/attention/model.ts";
 import { piece } from "./fixtures/chat-events.ts";
 import { environmentReminder } from "../core/attention/content.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { isRemoteImage } from "../app/src/chat/markdown.tsx";
 
 describe("markdown images", () => {

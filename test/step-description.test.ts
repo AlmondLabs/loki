@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -75,7 +75,7 @@ describe("bash's step description", () => {
       await s.bashTurn({ description: "Say hello", command: "echo hello" });
       expect(s.offered[0]).toMatchObject({
         properties: { description: { type: "string" } },
-        required: expect.arrayContaining(["description", "command"]) as unknown,
+        required: expect.arrayContaining(["description", "command"]),
       });
     } finally {
       await s.cleanup();

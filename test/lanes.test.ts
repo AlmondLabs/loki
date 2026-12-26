@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import type { AttentionItem } from "../core/attention/model.ts";
 import { agentLane, agentLanes, agentLaneId, inLane, parseLanes, laneItems, otherLanesCount, type Lane } from "../core/attention/lanes.ts";
 import { attentionItem } from "./fixtures/attention.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
   DESK_NAME_MAX,

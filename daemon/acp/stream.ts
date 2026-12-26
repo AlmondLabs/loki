@@ -34,6 +34,7 @@ export interface Turn {
   planSeq: number;
   model: string | null;
   cost: number;
+  usage: acp.Usage | null;
   writeChain: Promise<void>;
 }
 
@@ -273,6 +274,18 @@ function recordPlanUpdate(host: StreamHost, live: Live, turn: Turn, entries: rea
   completeCall(host, live, turn, id, call, false, text, text);
 }
 
+function addUsage(acc: acp.Usage | null, next: acp.Usage): acp.Usage {
+  const sum = (a: number | null | undefined, b: number | null | undefined): number => (a ?? 0) + (b ?? 0);
+  return {
+    totalTokens: sum(acc?.totalTokens, next.totalTokens),
+    inputTokens: sum(acc?.inputTokens, next.inputTokens),
+    outputTokens: sum(acc?.outputTokens, next.outputTokens),
+    cachedReadTokens: sum(acc?.cachedReadTokens, next.cachedReadTokens),
+    cachedWriteTokens: sum(acc?.cachedWriteTokens, next.cachedWriteTokens),
+    thoughtTokens: sum(acc?.thoughtTokens, next.thoughtTokens),
+  };
+}
+
 export async function finishTurn(
   host: StreamHost,
   live: Live,
@@ -485,6 +498,10 @@ export function applySessionNotification(host: StreamHost, live: Live, n: acp.Se
       if (u.plan.type === "items") recordPlanUpdate(host, live, turn, u.plan.entries, now);
       return;
     case "plan_removed":
+      return;
+    case "token_usage":
+      if (u.model) turn.model = u.model;
+      turn.usage = addUsage(turn.usage, u.usage);
       return;
     case "usage_update": {
       const model = adapter.usageModelOf(u);

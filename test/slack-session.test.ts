@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { SlackSessionError, SlackSessions, securityKeychain, type KeychainReader } from "../mod/slack-session.ts";
 import {
   COOKIE_DECODED,
@@ -103,7 +103,7 @@ describe("reading the Slack desktop app's sessions", () => {
     writeFileSync(join(dir, "Local Storage", "leveldb", "000009.log"), levelLog([[{ key: storageKey("localConfig_v2"), value: null }]], 90));
     await expect(sessionsFor(keychain().read).workspaces()).rejects.toMatchObject({
       reason: "signed_out",
-      message: expect.stringContaining("cannot read Slack session") as unknown,
+      message: expect.stringContaining("cannot read Slack session"),
     });
   });
 
@@ -122,14 +122,14 @@ describe("reading the Slack desktop app's sessions", () => {
     const refuse: KeychainReader = () => Promise.reject(new Error("User canceled the operation."));
     await expect(sessionsFor(refuse).workspaces()).rejects.toMatchObject({
       reason: "keychain",
-      message: expect.stringContaining("allow it when macOS asks") as unknown,
+      message: expect.stringContaining("allow it when macOS asks"),
     });
   });
 
   test("no Slack data on this Mac", async () => {
     await expect(sessionsFor(keychain().read).workspaces()).rejects.toMatchObject({
       reason: "not_found",
-      message: expect.stringContaining("cannot read Slack session") as unknown,
+      message: expect.stringContaining("cannot read Slack session"),
     });
   });
 

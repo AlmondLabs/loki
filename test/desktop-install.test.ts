@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "bun:test";
 import { BUNDLE_STAMP, devCheckout, findResources, installBundles, installWanted, launchInstall, linkCheckout, MANAGED_MARKER } from "../desktop/install.ts";
 
 const temps: string[] = [];

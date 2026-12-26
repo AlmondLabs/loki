@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import type { AccountStatus } from "../core/frame-types.ts";
 import { SlackClient, SlackError, uploadTimeoutMs } from "../mod/slack.ts";
 import type { SlackSession } from "../mod/slack-session.ts";

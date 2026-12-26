@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { parse as parseYaml } from "yaml";
 import { dmgName, renderCask } from "../scripts/cask.ts";
 import { must } from "./fixtures/must.ts";

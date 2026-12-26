@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { workflowCommentProblems } from "../scripts/workflow-comments.ts";
 
 const lines = (text: string) => workflowCommentProblems(text).map((p) => p.line);

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import type { AttentionItem, PendingQuestion } from "../core/attention/model.ts";
 import { draftWriter, submitDraft } from "../app/src/chat/use-draft.ts";
 import { EMPTY_DECK, commitCard, threadNotice, undoCard } from "../app/src/phone/deck.ts";

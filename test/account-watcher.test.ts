@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "bun:test";
 import { memorySecrets } from "../daemon/credentials.ts";
 import { AccountWatcher, type AccountSync } from "../mod/account-watcher.ts";
 import { Accounts, type AccountRecord } from "../mod/accounts.ts";

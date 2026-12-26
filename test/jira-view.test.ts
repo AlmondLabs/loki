@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import type { OutsideWindowAsk } from "../core/frame-types.ts";
 import { JiraClient, type JiraSecret } from "../mod/jira.ts";
 import { jiraCardView, jiraThreadText } from "../mod/jira-view.ts";

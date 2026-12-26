@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "bun:test";
 import type { ModelEntry, ModelSelection } from "../core/models.ts";
 
 import type * as ModelSwitcherMod from "../app/src/chat/model-switcher.tsx";

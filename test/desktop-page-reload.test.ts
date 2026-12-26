@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { watchPageBuild } from "../desktop/page-reload.ts";
 
 function fakes() {

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { chosenFolder, folderName, foldersOf, shownFolders } from "../app/src/phone/new-chat-folders.ts";
 
 describe("the phone's New chat folder", () => {

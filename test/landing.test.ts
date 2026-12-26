@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import type { ChatSummary } from "../core/frame-types.ts";
 import { landing, landingKey } from "../app/src/shell/landing.ts";
 

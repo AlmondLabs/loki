@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { alive, watchParent } from "../daemon/parent-watch.ts";
 import { killTree } from "../daemon/tree-kill.ts";
 

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { createReplyHold, typedReplyOnCard } from "../app/src/shared/reply-hold.ts";
 import { createDrafts, draftKey, EMPTY_DRAFT, type SavedLayer } from "../app/src/shared/drafts.ts";
 import { createOutsideReplies } from "../app/src/shared/outside-replies.ts";

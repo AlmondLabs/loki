@@ -2,7 +2,7 @@ import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "bun:test";
 import { linuxInstaller, macInstaller, nodeInstallFs, unsupportedReason, windowsInstaller, type InstallFs, type Run } from "../desktop/update/install.ts";
 import { publicKeyFile, signatureFile } from "../desktop/update/minisign.ts";
 import { githubRemote, newerRelease, platformKey, type Fetch, type PlatformKey } from "../desktop/update/remote.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { holdPlace, placeAfterReveal } from "../app/src/item/use-keep-place.ts";
 
 function thread(heights: number[], scrollTop: number, awayFromBottom = true) {

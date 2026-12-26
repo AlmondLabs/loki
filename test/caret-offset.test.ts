@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { fitLeft } from "../app/src/shared/caret-offset.ts";
 
 describe("a type-ahead list's place under the caret", () => {

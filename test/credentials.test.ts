@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { KeychainCredentials, memorySecrets, syncSecrets } from "../daemon/credentials.ts";
 
 describe("provider credentials", () => {

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import type { SlackNames } from "../mod/slack-markup.ts";
 import { messageMarkup, reactionEmoji, readSlackMessage, searchEmoji, slackAttachments, slackBlocks, slackFileParts } from "../mod/slack-markup.ts";
 

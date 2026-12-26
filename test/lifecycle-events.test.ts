@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "bun:test";
 import { ChatRegistry } from "../mod/chats.ts";
 import { ScopeDebouncer } from "../mod/lifecycle-events.ts";
 import { join } from "node:path";

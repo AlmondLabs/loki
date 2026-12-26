@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "bun:test";
 import { SHARED_SCOPE } from "../core/chat-scope.ts";
 import type { ChatSummary, FlowRow } from "../core/frame-types.ts";
 import { RemoteChats, peerChatsReply } from "../mod/remote-chats.ts";

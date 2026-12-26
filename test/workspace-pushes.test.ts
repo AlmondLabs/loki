@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import type { LanStatus } from "../core/frame-types.ts";
 import type { PushFrame } from "../core/frames.ts";
 import { EMPTY_DESK_SOCKET, STATE_PUSHES, applyPush, opened, type DeskSocketState } from "../app/src/workspace/workspace-pushes.ts";

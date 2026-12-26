@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { adapterFor, mcpServerFromTool, normalizeCapabilities, normalizeMcpToolName, normalizeOpenCodeMcpToolName } from "../daemon/acp/adapter.ts";
 
 describe("ACP adapter boundary and MCP tool normalization", () => {

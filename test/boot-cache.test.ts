@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "bun:test";
 import { readCachedDesks, readCachedThread, writeCachedDesks, writeCachedThread } from "../app/src/workspace/boot-cache.ts";
 import type { TranscriptRow } from "../app/src/chat/transcript.ts";
 import type { ChatSummary } from "../core/frame-types.ts";

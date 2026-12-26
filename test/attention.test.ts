@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { createCardMoves, ledgerMoveOf, type CardMovesHost, type MoveFacts } from "../core/attention/use-attention.ts";
 import { keyOf, type AttentionItem } from "../core/attention/model.ts";
 import { stampOf } from "../core/attention/queue.ts";

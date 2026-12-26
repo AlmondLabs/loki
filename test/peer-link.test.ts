@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { WebSocketServer, type WebSocket } from "../mod/ws.ts";
 import { PeerLink, type LinkStatus } from "../mod/peer-link.ts";
 

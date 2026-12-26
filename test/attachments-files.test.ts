@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { attachmentTag, withAttachments } from "../core/attention/content.ts";
 import { messageFiles, stripHarnessMarkup } from "../core/harness.ts";
 import { emptyLive } from "../core/attention/model.ts";

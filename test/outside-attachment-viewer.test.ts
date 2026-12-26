@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import type { JiraCardTicket, OutsideMessage } from "../core/frame-types.ts";
 import { JiraTicket } from "../app/src/workspace/jira-ticket.tsx";
 import { MailFiles } from "../app/src/workspace/mail-thread.tsx";

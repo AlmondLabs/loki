@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import type { AgentsDeps, LanDeps } from "../mod/frames/misc.ts";
 import type { ChatBackend } from "../mod/frames/chat.ts";
 import type { PayloadOf } from "../core/frames.ts";

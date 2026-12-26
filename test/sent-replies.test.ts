@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { createSentReplies, sentKey } from "../core/attention/sent-replies.ts";
 
 const KEY = sentKey("slack:T1", "D1");

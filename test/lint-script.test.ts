@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { lintAll, linters, type Linter } from "../scripts/lint.ts";
 
 describe("bun run lint", () => {

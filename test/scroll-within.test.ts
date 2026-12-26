@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { scrollWithin } from "../app/src/shared/scroll-within.ts";
 
 function boxAndRow(rowTop: number, scrollTop = 0) {

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { needsAppBuild, runGraph, verifyGraph } from "../scripts/verify.ts";
 
 describe("local verification runner", () => {

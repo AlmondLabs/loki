@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { DemoChats, type Schedule } from "../site/src/demo-chats.ts";
 import { dismissLead, gradeCard, removeCard, restoreCard, startingLearn } from "../site/src/demo-learn.ts";
 import { dueCount } from "../core/learn/model.ts";

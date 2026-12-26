@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { isThemePreference, resolvedTheme, storedTheme, THEME_STORAGE_KEY } from "../app/src/theme.tsx";
 
 describe("theme preference", () => {

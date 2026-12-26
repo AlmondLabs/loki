@@ -20,7 +20,7 @@
     "verify:pr": "bun scripts/verify.ts --pr",
     "test": "bun test --parallel --timeout=20000 test/",
     "test:pr": "bun scripts/select-tests.ts",
-    "test:node": "bun test --timeout 30000 ./test-node/*.node-test.ts",
+    "test:node": "bun test --parallel --timeout=30000 ./test-node/*.node-test.ts",
     "build:app": "vite build --config app/vite.config.ts",
     "dev:site": "vite --config site/vite.config.ts",
     "build:site": "vite build --config site/vite.config.ts",
@@ -38,7 +38,7 @@
     "prepare": "git config core.hooksPath .githooks || exit 0"
   },
   "dependencies": {
-    "@agentclientprotocol/sdk": "2.15.0",
+    "@agentclientprotocol/sdk": "2.16.1",
     "@base-ui/react": "1.10.0",
     "@earendil-works/chord": "1.11.0",
     "@earendil-works/pi-ai": "1.11.0",
@@ -82,7 +82,6 @@
     "typescript": "^5.8.0",
     "typescript-eslint": "^8.77.0",
     "vite": "^8.4.6",
-    "vitest": "5.1.2",
     "yaml": "^2.9.0"
   },
   "engines": {

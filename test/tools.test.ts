@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { registerTools, type ToolDeps } from "../mod/tools.ts";
 import type { ModApi, ModTool } from "../daemon/mods/api.ts";
 import { must } from "./fixtures/must.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { readReplyDestination, type ReplyReads } from "../mod/account-ops/reply-reader.ts";
 import type { ReplyJiraReads } from "../mod/account-ops/jira.ts";
 import type { ReplySlackReads } from "../mod/account-ops/slack.ts";

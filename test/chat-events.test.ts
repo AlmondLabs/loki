@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { fauxAssistantMessage, fauxProvider, fauxText, fauxThinking, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
@@ -241,7 +241,7 @@ describe("chat event converter", () => {
       const end = Date.now() + 2000;
       while (!events.some((e) => e.kind === "turn_end") && Date.now() < end) await new Promise((r) => setTimeout(r, 10));
       await watch.stop();
-      expect(events.find((e) => e.kind === "error")).toEqual({ kind: "error", message: expect.stringContaining("model is not available") as unknown });
+      expect(events.find((e) => e.kind === "error")).toEqual({ kind: "error", message: expect.stringContaining("model is not available") });
       const l = emptyLive();
       for (const e of events) applyChatEvent(l, e, NOW);
       expect(l.inTurn).toBe(false);
@@ -310,7 +310,7 @@ describe("chat event converter", () => {
         }
         return Promise.resolve();
       });
-      faux.setResponses([fauxAssistantMessage(content)]);
+      faux.setResponses([fauxAssistantMessage([...content])]);
       await (await chat.submit({ type: "input", content: "go" }, ctx)).wait(ctx);
       await new Promise((r) => setTimeout(r, 50));
       await watch.stop();

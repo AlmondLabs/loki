@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { createRegistry, MemoryStorage } from "@earendil-works/pi-durable";
@@ -127,7 +127,7 @@ describe("changes_read's runner", () => {
   test("a folder whose config moves the work tree, or whose work tree does not hold it, is refused before git reads anything", async () => {
     const moved = fakeGit((args) => (subcommandOf(args) === "config" ? "core.worktree\n../../data\0" : "diff output"));
     const refused = await readChanges("/work", { kind: "diff" }, { exec: moved.exec, env: {} });
-    expect(refused).toMatchObject({ failed: true, text: expect.stringContaining("core.worktree") as unknown });
+    expect(refused).toMatchObject({ failed: true, text: expect.stringContaining("core.worktree") });
     expect(moved.calls.map((c) => subcommandOf(c.args))).toEqual(["config"]);
 
     const git = fakeGit(() => "diff output");

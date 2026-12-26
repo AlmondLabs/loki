@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "bun:test";
 import { newSchedule } from "../core/learn/fsrs.ts";
 import type { CardWithSchedule } from "../core/learn/model.ts";
 import { returned, useDeckPass } from "../app/src/learn/use-deck-pass.ts";

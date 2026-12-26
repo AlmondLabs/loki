@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test } from "bun:test";
 import type { ThreadRecord } from "../mod/account-threads.ts";
 import type { AccountRecord } from "../mod/accounts.ts";
 import { accountFrames } from "../mod/frames/accounts.ts";

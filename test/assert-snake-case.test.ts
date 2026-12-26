@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { assertSnakeCase } from "./fixtures/frames.ts";
 
 describe("the bridge tests' guard", () => {

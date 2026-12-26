@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { harnessOf, harnesses, type ChatEngineView, type ModelEntry } from "../core/models.ts";
 import { engineCommands, LOKI_COMMANDS } from "../core/attention/commands.ts";
 import { applyChatEvent, emptyLive } from "../core/attention/model.ts";

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import type { FrameRequest } from "../core/attention/chat-client.ts";
 import { daemonCalls } from "../core/daemon-calls.ts";
 import type { AccountView } from "../core/frame-types.ts";

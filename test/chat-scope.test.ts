@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test } from "bun:test";
 import { backendName, conversationDirName, isMainChat, MAIN_CHAT_ID, mainChatAgent, scopeFor } from "../core/chat-scope.ts";
 
 describe("chat-scope", () => {
