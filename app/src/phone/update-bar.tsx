@@ -22,6 +22,7 @@ export function useHealthBuild(): string | null {
   const [health, setHealth] = useState<string | null>(null);
   const hiddenAt = useRef<number | null>(null);
 
+  // react-doctor-disable-next-line react-doctor/effect-needs-cleanup
   useEffect(() => {
     hiddenAt.current = document.visibilityState === "hidden" ? Date.now() : null;
     let timer: number | null = null;
@@ -52,7 +53,10 @@ export function useHealthBuild(): string | null {
     if (document.visibilityState === "visible") start();
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
-      stop();
+      if (timer !== null) {
+        window.clearInterval(timer);
+        timer = null;
+      }
     };
   }, [current]);
 

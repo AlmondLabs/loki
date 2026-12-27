@@ -73,10 +73,15 @@ export function useDaemonStatus(): {
         .then((s) => !cancelled && setStatus(s))
         .catch(() => {});
     refresh();
-    const timer = waiting ? setInterval(refresh, RECHECK_MS) : null;
+    if (!waiting) {
+      return () => {
+        cancelled = true;
+      };
+    }
+    const timer = setInterval(refresh, RECHECK_MS);
     return () => {
       cancelled = true;
-      if (timer) clearInterval(timer);
+      clearInterval(timer);
     };
   }, [waiting]);
   const retry = useCallback(async () => {

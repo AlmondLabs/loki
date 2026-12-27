@@ -1,7 +1,6 @@
-import { strict as assert } from "node:assert";
+import { expect, test } from "bun:test";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { test } from "node:test";
 import { alive } from "../daemon/parent-watch.ts";
 import { killTree } from "../daemon/tree-kill.ts";
 
@@ -17,15 +16,16 @@ async function gone(pid: number, within: number): Promise<boolean> {
   return !alive(pid);
 }
 
-void test("ending a process also ends the process it started", async () => {
+test("ending a process also ends the process it started", async () => {
   const child = spawn(process.execPath, ["-e", CHILD], { stdio: ["ignore", "pipe", "ignore"], detached: process.platform !== "win32" });
   const [line] = (await once(child.stdout, "data")) as [Buffer];
   const grandchild = Number(line.toString().trim());
-  assert.ok(child.pid !== undefined && Number.isInteger(grandchild) && alive(grandchild));
+  if (child.pid === undefined) throw new Error("expected child pid");
+  expect(Number.isInteger(grandchild) && alive(grandchild)).toBe(true);
   try {
     killTree(child.pid);
-    assert.ok(await gone(child.pid, 5000), "the child lives on");
-    assert.ok(await gone(grandchild, 5000), "the grandchild lives on");
+    expect(await gone(child.pid, 5000), "the child lives on").toBe(true);
+    expect(await gone(grandchild, 5000), "the grandchild lives on").toBe(true);
   } finally {
     for (const pid of [child.pid, grandchild]) {
       try {

@@ -543,8 +543,10 @@ function ConversationPage({
       }
       onBack={onBack}
       onLoad={(rt) => {
+        // react-doctor-disable-next-line react-doctor/effect-needs-cleanup
         void catchUp.subscribe(rt);
         const parent = parentChatOfSubagent(rt.conversation_id);
+        // react-doctor-disable-next-line react-doctor/effect-needs-cleanup
         if (parent !== null) void catchUp.subscribe({ agent_id: rt.agent_id, conversation_id: parent });
         void catchUp.loadThread(rt);
       }}

@@ -1,10 +1,9 @@
-import { strict as assert } from "node:assert";
+import { expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
 import { memorySecrets } from "../daemon/credentials.ts";
 import { memoryHead, memoryRepos } from "../daemon/memory-sync.ts";
 import { createBridge } from "../mod/bridge.ts";
@@ -45,7 +44,7 @@ function write(root: string, path: string, text: string): void {
   git("commit", "--quiet", "-m", `write ${path}`);
 }
 
-void test("a Mac without an agent's memory clones it, and a commit on the far Mac follows when it says so", async () => {
+test("a Mac without an agent's memory clones it, and a commit on the far Mac follows when it says so", async () => {
   const root = mkdtempSync(join(tmpdir(), "loki-peer-memory-"));
   const farMemory = join(root, "far", "memfs", FRIDAY, "memory");
   const nearBackend = join(root, "near");
@@ -129,17 +128,17 @@ void test("a Mac without an agent's memory clones it, and a commit on the far Ma
   try {
     link.start();
     await until(() => link.status === "reachable");
-    assert.equal(await near.pull(FAR, FRIDAY), "cloned");
-    assert.deepEqual(cloned, [FRIDAY]);
+    expect(await near.pull(FAR, FRIDAY)).toBe("cloned");
+    expect(cloned).toEqual([FRIDAY]);
     const nearMemory = join(nearBackend, "memfs", FRIDAY, "memory");
-    assert.equal(readFileSync(join(nearMemory, "system", "persona.md"), "utf8"), "I am Friday.\n");
+    expect(readFileSync(join(nearMemory, "system", "persona.md"), "utf8")).toBe("I am Friday.\n");
     write(farMemory, "notes/today.md", "met Ira\n");
     lan.broadcast({ type: "memory_changed", agent_id: FRIDAY });
     await until(() => existsSync(join(nearMemory, "notes", "today.md")));
     // Outside (git): git writes the files before it moves the head, so the pull is awaited before the heads are compared.
     await pulling;
     const [a, b] = await Promise.all([memoryHead(nearMemory), memoryHead(farMemory)]);
-    assert.equal(a, b);
+    expect(a).toBe(b);
   } finally {
     link.stop();
     await lan.stop();

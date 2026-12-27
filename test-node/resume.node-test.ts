@@ -1,9 +1,8 @@
-import { strict as assert } from "node:assert";
+import { expect, test } from "bun:test";
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { fauxAssistantMessage, fauxProvider } from "@earendil-works/pi-ai/providers/faux";
@@ -44,43 +43,44 @@ async function reopen(file: string, answer: string) {
   return store;
 }
 
-void test("a turn killed while the model streams finishes after the store is reopened, the cut-off part kept as aborted", async () => {
+test("a turn killed while the model streams finishes after the store is reopened, the cut-off part kept as aborted", async () => {
   const dir = mkdtempSync(join(tmpdir(), "loki-resume-"));
   try {
     const file = join(dir, "store.sqlite");
     await crashMidTurn(file, "generation");
     const store = await reopen(file, "finished after the restart");
     const chat = await store.chat("c", ctx);
-    assert.ok(chat);
+    if (!chat) throw new Error("expected chat");
     await chat.waitForIdle(ctx);
     const assistants = (await store.entries(chat, ctx))
       .filter((e) => e.kind === "pi.assistant")
       .map((e) => e.model?.[0] as { stopReason?: string; content?: Array<{ text?: string }> });
-    assert.equal(assistants.length, 2);
-    assert.equal(assistants[0].stopReason, "aborted");
-    assert.match(assistants[0].content?.[0]?.text ?? "", /^a long answer/);
-    assert.equal(assistants[1].stopReason, "stop");
-    assert.equal(assistants[1].content?.[0]?.text, "finished after the restart");
+    expect(assistants.length).toBe(2);
+    expect(assistants[0].stopReason).toBe("aborted");
+    expect(assistants[0].content?.[0]?.text ?? "").toMatch(/^a long answer/);
+    expect(assistants[1].stopReason).toBe("stop");
+    expect(assistants[1].content?.[0]?.text).toBe("finished after the restart");
     await store.close(ctx);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-void test("a tool that is not replay-safe, killed mid-call, is reported to the model as interrupted instead of run again", async () => {
+test("a tool that is not replay-safe, killed mid-call, is reported to the model as interrupted instead of run again", async () => {
   const dir = mkdtempSync(join(tmpdir(), "loki-resume-"));
   try {
     const file = join(dir, "store.sqlite");
     await crashMidTurn(file, "tool");
     const store = await reopen(file, "the wait was interrupted");
     const chat = await store.chat("c", ctx);
-    assert.ok(chat);
+    if (!chat) throw new Error("expected chat");
     await chat.waitForIdle(ctx);
     const entries = await store.entries(chat, ctx);
     const result = entries.find((e) => e.kind === "pi.tool-result");
-    assert.ok(result, "a tool result was written");
-    assert.match(JSON.stringify(result.model), /interrupted/i);
-    assert.equal(foldSteps(entries.flatMap((e) => entrySteps(e))).at(-1)?.text, "the wait was interrupted");
+    expect(result, "a tool result was written").toBeTruthy();
+    if (!result) throw new Error("a tool result was written");
+    expect(JSON.stringify(result.model)).toMatch(/interrupted/i);
+    expect(foldSteps(entries.flatMap((e) => entrySteps(e))).at(-1)?.text).toBe("the wait was interrupted");
     await store.close(ctx);
   } finally {
     rmSync(dir, { recursive: true, force: true });
