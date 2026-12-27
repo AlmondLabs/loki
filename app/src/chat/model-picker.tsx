@@ -440,20 +440,15 @@ export function ModelChoices({
         >
           {view !== "models" ? (
             <IconButton
-              size={touch ? 36 : 24}
+              size={touch ? 44 : 28}
               label="Back to models"
-              className="loki-model-close relative justify-self-start in-[.loki-phone]:rounded-md in-[.loki-phone]:bg-loki-hover in-[.loki-phone]:text-loki-fg"
+              className="relative justify-self-start in-[.loki-phone]:rounded-md in-[.loki-phone]:bg-loki-hover in-[.loki-phone]:text-loki-fg"
               onClick={() => onView("models")}
             >
               <Icon name="back" size={glyph} />
             </IconButton>
           ) : touch ? (
-            <IconButton
-              size={36}
-              label="Close"
-              className="loki-model-close relative justify-self-start rounded-md bg-loki-hover text-loki-fg"
-              onClick={onClose}
-            >
+            <IconButton size={44} label="Close" className="relative justify-self-start rounded-md bg-loki-hover text-loki-fg" onClick={onClose}>
               <Icon name="close" size={glyph} />
             </IconButton>
           ) : null}

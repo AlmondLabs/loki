@@ -266,10 +266,10 @@ function ViewerTitle({
     <span className="flex items-center gap-2">
       {showNav && (
         <span className="flex flex-none items-center gap-1">
-          <IconButton label="Previous" size={touch ? 36 : 24} disabled={!canPrev} onClick={onPrev}>
+          <IconButton label="Previous" size={touch ? 44 : 32} disabled={!canPrev} onClick={onPrev}>
             <ChevronLeftIcon className="size-4" aria-hidden />
           </IconButton>
-          <IconButton label="Next" size={touch ? 36 : 24} disabled={!canNext} onClick={onNext}>
+          <IconButton label="Next" size={touch ? 44 : 32} disabled={!canNext} onClick={onNext}>
             <ChevronRightIcon className="size-4" aria-hidden />
           </IconButton>
         </span>

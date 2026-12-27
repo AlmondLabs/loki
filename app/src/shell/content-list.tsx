@@ -281,7 +281,7 @@ export function sourceMenuEntries(sources: ListSources): MenuEntry[] {
 function ListSourceSwitch({ sources, heading }: { sources: ListSources; heading: string }) {
   const [open, setOpen] = useState(false);
   const cls =
-    "inline-flex min-w-0 max-w-full cursor-default items-center gap-1 rounded-md border-0 bg-transparent px-1 py-0.5 text-left font-sans text-sm font-bold text-loki-fg hover:bg-loki-hover";
+    "inline-flex min-h-8 min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-2 py-1 text-left font-sans text-sm font-bold text-loki-fg hover:bg-loki-hover";
   const label = (
     <>
       <span className="min-w-0 truncate">{heading}</span>
@@ -346,13 +346,13 @@ function ListBar({
       <div className="ml-auto flex items-center gap-1">
         {extraActions}
         {searchAction && (
-          <IconButton size={24} label="Filter List" title={searchAction.open ? "Hide Filter" : "Filter List"} onClick={searchAction.onToggle}>
-            <Icon name="search" size={14} />
+          <IconButton size={32} label="Filter List" title={searchAction.open ? "Hide Filter" : "Filter List"} onClick={searchAction.onToggle}>
+            <Icon name="search" size={16} />
           </IconButton>
         )}
         {newAction && (
           <IconButton
-            size={24}
+            size={32}
             label={newAction.label}
             title={newAction.keys ? `${newAction.label} (${newAction.keys})` : newAction.label}
             onClick={newAction.run}
@@ -361,8 +361,8 @@ function ListBar({
           </IconButton>
         )}
         {listToggle?.shown && (
-          <IconButton size={24} label="Hide List" title={`Hide List (${listToggle.shortcut})`} onClick={listToggle.toggle}>
-            <PanelLeftCloseIcon size={14} aria-hidden />
+          <IconButton size={32} label="Hide List" title={`Hide List (${listToggle.shortcut})`} onClick={listToggle.toggle}>
+            <PanelLeftCloseIcon size={16} aria-hidden />
           </IconButton>
         )}
       </div>
@@ -426,5 +426,5 @@ function ListEmpty({ searching, empty, newAction }: { searching: boolean } & Pic
 }
 
 export function NothingSelected({ noun, icon }: { noun: string; icon?: IconName }) {
-  return <EmptyPane icon={icon} title={`No ${noun} Selected`} style={{ position: "absolute", inset: 0 }} />;
+  return <EmptyPane dragTop icon={icon} title={`No ${noun} Selected`} style={{ position: "absolute", inset: 0 }} />;
 }

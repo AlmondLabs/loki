@@ -312,7 +312,7 @@ export function SearchSheet({
             {inModels ? "Models" : "Permissions"}
             <button
               type="button"
-              className="grid size-4 cursor-default place-items-center rounded-sm border-0 bg-transparent p-0 text-loki-muted"
+              className="relative grid size-6 cursor-pointer place-items-center rounded-sm border-0 bg-transparent p-0 text-loki-muted hover:bg-loki-hover hover:text-loki-fg after:absolute after:-inset-1"
               aria-label="Search everything"
               tabIndex={-1}
               onPointerDown={(e) => e.preventDefault()}
@@ -378,7 +378,7 @@ export function SearchSheet({
         {!inModels && (
           <button
             type="button"
-            className={`grid size-7 flex-none cursor-pointer place-items-center rounded-md border-0 p-0 transition-colors ${
+            className={`grid size-8 flex-none cursor-pointer place-items-center rounded-md border-0 p-0 transition-colors ${
               showPreview ? "bg-loki-hover text-loki-fg" : "bg-transparent text-loki-muted hover:bg-loki-hover hover:text-loki-fg"
             }`}
             aria-label={showPreview ? "Hide preview" : "Show preview"}

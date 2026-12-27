@@ -106,8 +106,8 @@ export function Goals({
 
   const discoverAction =
     state.allGoals.length > 0 && agents.length > 0 ? (
-      <IconButton size={24} label="Discover Goals" title="Discover Goals" onClick={requestDiscover}>
-        <CompassIcon size={14} aria-hidden />
+      <IconButton size={32} label="Discover Goals" title="Discover Goals" onClick={requestDiscover}>
+        <CompassIcon size={16} aria-hidden />
       </IconButton>
     ) : undefined;
 

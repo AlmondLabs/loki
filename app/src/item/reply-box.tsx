@@ -102,7 +102,7 @@ export function ItemReplyBox({
             <div className="flex items-center gap-1">
               <Button
                 type="button"
-                size="icon-sm"
+                size="icon-md"
                 variant="default"
                 className={cn("rounded-md shadow-none", touch && "min-h-11 min-w-11")}
                 aria-label={send.busy ? WORDS.sending : WORDS.send}

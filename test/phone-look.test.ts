@@ -106,6 +106,17 @@ describe("the phone's Notion surfaces (U1)", () => {
   test("covers U5: interactive controls meet 44-point touch sizing and suggestion chips expand via ::after", () => {
     expect(readPhone("search.tsx")).toContain("min-h-11");
     expect(styles).toContain(".loki-phone .loki-chip.loki-suggestion-chip::after");
+    expect(styles).not.toContain(".loki-model-close");
+    const docViewer = readFileSync(join(APP, "chat", "document-viewer.tsx"), "utf8");
+    const filePreview = readFileSync(join(APP, "chat", "file-preview.tsx"), "utf8");
+    const linkHeader = readFileSync(join(APP, "chat", "link-header.tsx"), "utf8");
+    const modelPicker = readFileSync(join(APP, "chat", "model-picker.tsx"), "utf8");
+    const timeline = readFileSync(join(APP, "item", "timeline.tsx"), "utf8");
+    expect(docViewer).toContain("size={touch ? 44 : 32}");
+    expect(filePreview).toContain("size={touch ? 44 : 32}");
+    expect(linkHeader).toContain("after:-inset-2");
+    expect(modelPicker).toContain("size={touch ? 44 : 28}");
+    expect(timeline).toContain("in-[.loki-phone]:size-11");
   });
 
   test("covers U4: the jump-to-latest chip sits above the floating dock, where it can be seen and tapped", () => {

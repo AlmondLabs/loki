@@ -309,12 +309,12 @@ function AddReactionMark() {
 }
 
 const HOVER_BTN_CLS =
-  "inline-flex size-7 items-center justify-center p-0 border-0 rounded-md bg-transparent text-loki-muted font-sans text-base cursor-pointer hover:bg-loki-hover hover:text-loki-fg";
+  "inline-flex size-8 items-center justify-center p-0 border-0 rounded-md bg-transparent text-loki-muted font-sans text-base cursor-pointer hover:bg-loki-hover hover:text-loki-fg";
 
 export function HoverBar({ reacting }: { reacting: RowReacting }) {
   return (
     <div
-      className="pointer-events-none absolute right-3 flex gap-0.5 rounded-lg border surface p-0.5 opacity-0 shadow-float group-hover/slack:pointer-events-auto group-hover/slack:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100 [&_.loki-emoji]:size-5!"
+      className="pointer-events-none absolute right-3 flex gap-1 rounded-lg border surface p-1 opacity-0 shadow-float group-hover/slack:pointer-events-auto group-hover/slack:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100 [&_.loki-emoji]:size-5!"
       style={{ top: -14, zIndex: 5 }}
       role="toolbar"
       aria-label="React"

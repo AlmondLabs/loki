@@ -150,7 +150,7 @@ function EngineRow({
           aria-expanded={details}
           aria-label={details ? `Hide ${e.name} details` : `Show ${e.name} details`}
           title={details ? "Hide Details" : "Details"}
-          className="inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-loki-muted hover:bg-loki-hover hover:text-loki-fg"
+          className="inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-loki-muted hover:bg-loki-hover hover:text-loki-fg"
         >
           <ChevronRightIcon aria-hidden className={cn("size-3.5 transition-transform", details && "rotate-90")} />
         </button>

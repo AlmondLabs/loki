@@ -8,7 +8,6 @@ import { columnsLayout, LIST_DEFAULT, SIDEBAR_DEFAULT } from "../app/src/shell/c
 import { TitleMenu, TitleMenuItems, titleMenus, runMenuItem } from "../app/src/shell/title-menu.tsx";
 import { KEYMAP, labelOf, menuSpec, registerActions, resolve } from "../app/src/shell/keymap.ts";
 import { guardBrowserKey } from "../app/src/shell/use-shell-keys.ts";
-import { LAYER } from "../app/src/kit/layers.ts";
 import type { Platform } from "../app/src/workspace/env.ts";
 import { must } from "./fixtures/must.ts";
 
@@ -38,9 +37,20 @@ const key = (k: string, mods: Partial<{ meta: boolean; ctrl: boolean; shift: boo
 };
 
 describe("the title strip (plan 014 U4, KTD4)", () => {
-  test("the Mac's strip is the bare drag region it always was: no buttons, the lights are the system's", () => {
-    expect(strip("macos")).toMatch(new RegExp(`^<div data-drag-region="" aria-hidden="true" class="[^"]*" style="height:28px;z-index:${LAYER.rail}"></div>$`));
+  test("the Mac's strip sits behind interactive chrome so it never blocks header buttons, and carries no buttons of its own", () => {
+    expect(strip("macos")).toMatch(/^<div data-drag-region="" aria-hidden="true" class="[^"]*" style="height:28px;z-index:0"><\/div>$/);
     expect(titlebarHeight(true, "macos")).toBe(28);
+  });
+
+  test("headers and card toolbars carry their own drag regions so empty space drags the window", () => {
+    const components = readFileSync(new URL("../app/src/components/index.tsx", import.meta.url), "utf8");
+    const contentList = readFileSync(new URL("../app/src/shell/content-list.tsx", import.meta.url), "utf8");
+    const catchUpParts = readFileSync(new URL("../app/src/workspace/catch-up-parts.tsx", import.meta.url), "utf8");
+    const outsideToolbar = readFileSync(new URL("../app/src/workspace/outside-toolbar.tsx", import.meta.url), "utf8");
+    expect(components).toContain('<header className="loki-pane-header" data-drag-region="">');
+    expect(contentList).toMatch(/function ListBar[\s\S]*?data-drag-region=""/);
+    expect(catchUpParts).toContain('data-item-header data-drag-region="" className={CARD_TOOLBAR_CLS}');
+    expect(outsideToolbar).toContain('data-item-header data-drag-region="" className={CARD_TOOLBAR_CLS}');
   });
 
   test("a browser tab has no strip on any system", () => {

@@ -112,14 +112,14 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 
 export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
   label: string;
-  size?: 24 | 28 | 36 | 40;
+  size?: 24 | 28 | 32 | 36 | 40 | 44;
   tone?: Tone;
   hairline?: boolean;
   danger?: boolean;
   children: ReactNode;
 }
 
-const ICON_SIZE = { 24: "icon-xs", 28: "icon-sm", 36: "icon", 40: "icon-lg" } as const;
+const ICON_SIZE = { 24: "icon-xs", 28: "icon-sm", 32: "icon-md", 36: "icon", 40: "icon-lg", 44: "icon-touch" } as const;
 
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
   { label, size = 28, tone = "quiet", hairline, danger, className, style, type = "button", title, ...rest },
@@ -352,7 +352,7 @@ export function SheetHeader({ title, note, onClose }: { title: ReactNode; note?:
         {note && <Meta wrap>{note}</Meta>}
       </div>
       {onClose && (
-        <IconButton label="Close" size={28} onClick={onClose}>
+        <IconButton label="Close" size={32} onClick={onClose}>
           <XIcon className="size-4" aria-hidden />
         </IconButton>
       )}
@@ -975,7 +975,7 @@ export function ListRow({
         ) : null}
       </button>
       {actions && (
-        <span className="loki-list-row-actions pointer-events-none absolute top-1/2 right-1 flex -translate-y-1/2 gap-0.5 rounded-md bg-loki-hover opacity-0 transition-opacity group-hover/item:pointer-events-auto group-hover/item:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100">
+        <span className="loki-list-row-actions pointer-events-none absolute top-1/2 right-1 flex -translate-y-1/2 gap-1 rounded-md bg-loki-hover opacity-0 transition-opacity group-hover/item:pointer-events-auto group-hover/item:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100">
           {actions}
         </span>
       )}
@@ -1140,11 +1140,11 @@ export function PaneHeader<T extends string>({
 }: PaneHeaderProps<T>) {
   const listToggle = useListToggle();
   return (
-    <header className="loki-pane-header">
-      <div className={PANE_LINE_CLS} style={{ gridArea: "line" }} data-drag-region="">
+    <header className="loki-pane-header" data-drag-region="">
+      <div className={PANE_LINE_CLS} style={{ gridArea: "line" }}>
         <LeadRoom />
         {listToggle && !listToggle.shown && (
-          <IconButton size={24} label="Show List" title={`Show List (${listToggle.shortcut})`} onClick={listToggle.toggle}>
+          <IconButton size={32} label="Show List" title={`Show List (${listToggle.shortcut})`} onClick={listToggle.toggle}>
             <PanelLeftOpenIcon size={16} aria-hidden />
           </IconButton>
         )}
@@ -1172,9 +1172,17 @@ export function PaneHeader<T extends string>({
   );
 }
 
-export function EmptyPane({ icon, title, children, className, ...rest }: HTMLAttributes<HTMLDivElement> & { icon?: IconName; title: ReactNode }) {
+export function EmptyPane({
+  icon,
+  title,
+  dragTop = false,
+  children,
+  className,
+  ...rest
+}: HTMLAttributes<HTMLDivElement> & { icon?: IconName; title: ReactNode; dragTop?: boolean }) {
   return (
-    <div className={cx("grid min-h-0 flex-1 place-items-center box-border px-6 py-8", className)} {...rest}>
+    <div className={cx("relative grid min-h-0 flex-1 place-items-center box-border px-6 py-8", className)} {...rest}>
+      {dragTop && <div data-drag-region="" aria-hidden className="absolute inset-x-0 top-0 h-7" />}
       <div className="mx-auto max-w-md text-center text-loki-muted [&_button]:mt-3 [&_p]:mt-2 [&_p]:mb-0 [&_p]:text-sm [&_p]:leading-relaxed">
         {icon && (
           <div className="mx-auto mb-3 grid size-10 place-items-center rounded-lg border border-loki-border bg-loki-panel text-loki-muted">

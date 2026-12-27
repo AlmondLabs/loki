@@ -31,6 +31,8 @@ describe("the message box", () => {
     expect(out.indexOf("loki-composer-capsule")).toBeLessThan(out.indexOf('aria-label="Attach Files"'));
     expect(out).toMatch(/<button[^>]*loki-composer-round[^>]*aria-label="Attach Files"/);
     expect(out).not.toContain('aria-haspopup="menu"');
+    const touchOut = html(box({ touch: true }));
+    expect(touchOut).toContain("size-11");
   });
 
   test("shows send disabled when empty and live once there is something to send", () => {

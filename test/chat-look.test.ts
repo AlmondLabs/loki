@@ -242,6 +242,8 @@ describe("a Flow card asks one thing at a time (U16)", () => {
     expect(group).toContain('role="group" aria-label="Chat actions"');
     expect(group).toContain('aria-label="Later" title="Later (L)"');
     expect(group).toMatch(/aria-label="Archive" title="Archive \(E\)" disabled=""/);
+    expect(group).toContain("gap-1");
+    expect(group).toContain("w-8");
     const title = html(
       createElement(ToolbarTitle, {
         title: "Signups",

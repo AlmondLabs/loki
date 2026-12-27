@@ -54,7 +54,7 @@ export function VisitSummary({
   const running = items.filter((i) => i.status === "running").length;
   const did = decided.length > 0 || replies > 0;
   return (
-    <EmptyPane icon="inbox" title={did ? "This Visit" : "Nothing Needs You"} style={{ position: "absolute", inset: 0 }}>
+    <EmptyPane dragTop icon="inbox" title={did ? "This Visit" : "Nothing Needs You"} style={{ position: "absolute", inset: 0 }}>
       {did && <p className="mt-0 mb-1 text-sm font-semibold text-loki-fg">{passSummary(decided, replies)}</p>}
       <p className="loki-meta loki-meta--wrap">{running > 0 ? `${running} still running` : "No agent is working right now"}</p>
       <p className="loki-meta loki-meta--wrap">Anything new lands in the list while Flow stays open</p>
@@ -160,7 +160,7 @@ export function ChatItemHeader({
         ]
       : [];
   return (
-    <div data-item-header className={CARD_TOOLBAR_CLS} style={{ zIndex: 2 }}>
+    <div data-item-header data-drag-region="" className={CARD_TOOLBAR_CLS} style={{ zIndex: 2 }}>
       <LeadRoom />
       <ToolbarTitle
         title={view.title}

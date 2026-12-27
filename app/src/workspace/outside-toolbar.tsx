@@ -43,7 +43,7 @@ export function OutsideItemHeader({
   }));
   const line = [...flags, ...view.header.properties];
   return (
-    <div data-item-header className={CARD_TOOLBAR_CLS} style={{ zIndex: 2 }}>
+    <div data-item-header data-drag-region="" className={CARD_TOOLBAR_CLS} style={{ zIndex: 2 }}>
       <LeadRoom />
       <CardFace name={who} src={facts.sender_avatar ?? null} mark={MARK[facts.provider]} />
       <ToolbarTitle

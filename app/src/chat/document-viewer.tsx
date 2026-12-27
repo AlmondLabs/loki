@@ -385,10 +385,10 @@ function DocumentHeader({
       <div className="flex min-w-0 flex-1 items-center gap-2 py-1">
         {(canBack || canForward) && (
           <div className="flex flex-none items-center gap-1">
-            <IconButton label="Back" size={28} disabled={!canBack} onClick={onBack}>
+            <IconButton label="Back" size={touch ? 44 : 32} disabled={!canBack} onClick={onBack}>
               <ArrowLeftIcon className="size-4" aria-hidden />
             </IconButton>
-            <IconButton label="Forward" size={28} disabled={!canForward} onClick={onForward}>
+            <IconButton label="Forward" size={touch ? 44 : 32} disabled={!canForward} onClick={onForward}>
               <ArrowRightIcon className="size-4" aria-hidden />
             </IconButton>
           </div>
@@ -404,20 +404,20 @@ function DocumentHeader({
       </div>
       <div className="flex flex-none items-center gap-2 self-stretch">
         {file?.kind === "markdown" && <TabRow label="Document view" tabs={VIEW_TABS} current={mode} onChange={onMode} />}
-        <IconButton label="Refresh" size={touch ? 36 : 28} onClick={onRefresh}>
+        <IconButton label="Refresh" size={touch ? 44 : 32} onClick={onRefresh}>
           <RefreshCwIcon className="size-4" aria-hidden />
         </IconButton>
         {file?.content != null && (
-          <IconButton label={copied ? "Copied" : "Copy"} size={touch ? 36 : 28} onClick={copy}>
+          <IconButton label={copied ? "Copied" : "Copy"} size={touch ? 44 : 32} onClick={copy}>
             {copied ? <CheckIcon className="size-4 text-loki-positive" aria-hidden /> : <CopyIcon className="size-4" aria-hidden />}
           </IconButton>
         )}
         {inDesktop && file?.resolved_path && (
-          <IconButton label="Show in Folder" size={28} onClick={onReveal}>
+          <IconButton label="Show in Folder" size={32} onClick={onReveal}>
             <FolderOpenIcon className="size-4" aria-hidden />
           </IconButton>
         )}
-        <IconButton label="Close" size={touch ? 36 : 28} onClick={onClose}>
+        <IconButton label="Close" size={touch ? 44 : 32} onClick={onClose}>
           <XIcon className="size-4" aria-hidden />
         </IconButton>
       </div>

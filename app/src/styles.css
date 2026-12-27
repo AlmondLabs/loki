@@ -724,18 +724,13 @@ html:has(.loki-phone-shell) body {
   background: var(--loki-surface);
   box-shadow: var(--loki-shadow-panel);
 }
-.loki-phone :is(.loki-chip.loki-suggestion-chip, .loki-model-close) {
+.loki-phone .loki-chip.loki-suggestion-chip {
   position: relative;
 }
 .loki-phone .loki-chip.loki-suggestion-chip::after {
   content: "";
   position: absolute;
   inset: -4px 0;
-}
-.loki-phone .loki-model-close::after {
-  content: "";
-  position: absolute;
-  inset: -8px 0;
 }
 .loki-phone-card [data-reply-handle] {
   touch-action: none;

@@ -59,13 +59,13 @@ export function FindBar({
         aria-label="Find in transcript"
         className="flex-1"
       />
-      <IconButton size={24} onClick={() => findNext(true)} label="Previous match">
+      <IconButton size={28} onClick={() => findNext(true)} label="Previous match">
         <Glyph icon={ChevronUpIcon} />
       </IconButton>
-      <IconButton size={24} onClick={() => findNext(false)} label="Next match">
+      <IconButton size={28} onClick={() => findNext(false)} label="Next match">
         <Glyph icon={ChevronDownIcon} />
       </IconButton>
-      <IconButton size={24} onClick={onClose} label="Close find">
+      <IconButton size={28} onClick={onClose} label="Close find">
         <Glyph icon={XIcon} />
       </IconButton>
     </div>

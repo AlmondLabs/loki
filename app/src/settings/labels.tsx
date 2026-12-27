@@ -104,7 +104,7 @@ function LabelRow({ label, list, api, onError }: { label: LabelView; list: Label
               role="radio"
               aria-checked={color === label.color}
               aria-label={`Colour ${color + 1}`}
-              className={`size-4 cursor-pointer rounded-sm border-0 p-0 ${color === label.color ? "outline-2 outline-loki-fg outline-offset-2" : ""}`}
+              className={`relative size-6 cursor-pointer rounded-md border-0 p-0 after:absolute after:-inset-1 ${color === label.color ? "outline-2 outline-loki-fg outline-offset-2" : ""}`}
               style={{ background: paletteColor(color) }}
               disabled={busy}
               onClick={() => void run({ name: label.name, color })}
