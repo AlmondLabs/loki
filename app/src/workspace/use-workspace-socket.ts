@@ -64,17 +64,20 @@ export function useWorkspaceSocket() {
     [scope],
   );
 
+  // react-doctor-disable-next-line react-doctor/effect-needs-cleanup
   useEffect(() => {
     let disposed = false;
     let everOpened = false;
     let retryMs = 150;
     let retry: ReturnType<typeof setTimeout> | null = null;
+    let activeWs: WebSocket | null = null;
     let dropped = false;
     const token = readSession().token;
 
     const connect = () => {
       if (disposed) return;
       const ws = new WebSocket(`${modWsBase()}/ws?desk=${encodeURIComponent(scope)}`, tokenProtocols(token));
+      activeWs = ws;
       wsRef.current = ws;
       setConnection("connecting");
 
@@ -168,9 +171,8 @@ export function useWorkspaceSocket() {
       disposed = true;
       unlistenReady?.();
       if (retry) clearTimeout(retry);
-      const current = wsRef.current;
-      wsRef.current = null;
-      current?.close();
+      if (wsRef.current === activeWs) wsRef.current = null;
+      activeWs?.close();
     };
   }, [scope, switchDesk, listsStale, chatListeners, reconnectListeners, waiters]);
 

@@ -1,8 +1,7 @@
-import { strict as assert } from "node:assert";
+import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
 import { WebSocket as WsClient } from "ws";
 import type { DeviceVia } from "../core/frame-types.ts";
 import { memorySecrets } from "../daemon/credentials.ts";
@@ -84,108 +83,100 @@ const socket = (url: string, headers: Record<string, string>) =>
     });
   });
 
-void test("a code shown on one Mac and typed on the other pairs them both ways", async () => {
+test("a code shown on one Mac and typed on the other pairs them both ways", async () => {
   const book = await mac("MacBook", MACBOOK);
   const mini = await mac("Mac mini", MINI);
   try {
     const { code } = book.codes.mint();
     const peer = await mini.peers.join(book.host, code);
-    assert.equal(peer.mac_id, MACBOOK);
-    assert.deepEqual(
-      book.store.list().map((p) => [p.mac_id, p.name, p.outdated]),
-      [[MINI, "Mac mini", false]],
-    );
-    assert.deepEqual(
-      mini.store.list().map((p) => [p.mac_id, p.host]),
-      [[MACBOOK, book.host]],
-    );
+    expect(peer.mac_id).toBe(MACBOOK);
+    expect(book.store.list().map((p) => [p.mac_id, p.name, p.outdated])).toEqual([[MINI, "Mac mini", false]]);
+    expect(mini.store.list().map((p) => [p.mac_id, p.host])).toEqual([[MACBOOK, book.host]]);
     const bookToken = await book.keys.get(MINI);
     const miniToken = await mini.keys.get(MACBOOK);
-    assert.ok(bookToken && miniToken && bookToken !== miniToken);
-    assert.equal(mini.store.verify(bookToken)?.mac_id, MACBOOK);
-    assert.equal(book.store.verify(miniToken)?.mac_id, MINI);
-    assert.equal(await mini.peers.contact(MACBOOK), "ok");
-    assert.equal(await book.peers.contact(MINI), "ok");
-    assert.equal(
-      await socket(`ws://${book.host}/ws?desk=c1`, { authorization: `Bearer ${miniToken}` }),
-      `open {"type":"hello","peer":"${MINI}","device":null}`,
-    );
+    if (!bookToken || !miniToken) throw new Error("expected pair tokens");
+    expect(bookToken).not.toBe(miniToken);
+    expect(mini.store.verify(bookToken)?.mac_id).toBe(MACBOOK);
+    expect(book.store.verify(miniToken)?.mac_id).toBe(MINI);
+    expect(await mini.peers.contact(MACBOOK)).toBe("ok");
+    expect(await book.peers.contact(MINI)).toBe("ok");
+    expect(await socket(`ws://${book.host}/ws?desk=c1`, { authorization: `Bearer ${miniToken}` })).toBe(`open {"type":"hello","peer":"${MINI}","device":null}`);
   } finally {
     await book.done();
     await mini.done();
   }
 });
 
-void test("a wrong or expired code pairs nothing on either side", async () => {
+test("a wrong or expired code pairs nothing on either side", async () => {
   const book = await mac("MacBook", MACBOOK);
   const mini = await mac("Mac mini", MINI);
   try {
-    await assert.rejects(() => mini.peers.join(book.host, "ZZZZZZ"), /unknown or expired code/);
-    assert.deepEqual(book.store.list(), []);
-    assert.deepEqual(mini.store.list(), []);
-    assert.equal(mini.secrets.entries.size, 0);
+    await expect(mini.peers.join(book.host, "ZZZZZZ")).rejects.toThrow(/unknown or expired code/);
+    expect(book.store.list()).toEqual([]);
+    expect(mini.store.list()).toEqual([]);
+    expect(mini.secrets.entries.size).toBe(0);
   } finally {
     await book.done();
     await mini.done();
   }
 });
 
-void test("a Mac pairing over the Wi‑Fi is refused, even with a good code", async () => {
+test("a Mac pairing over the Wi‑Fi is refused, even with a good code", async () => {
   const book = await mac("MacBook", MACBOOK, { via: "lan" });
   const mini = await mac("Mac mini", MINI);
   try {
-    await assert.rejects(() => mini.peers.join(book.host, book.codes.mint().code), /Macs pair over Tailscale only/);
-    assert.deepEqual(book.store.list(), []);
+    await expect(mini.peers.join(book.host, book.codes.mint().code)).rejects.toThrow(/Macs pair over Tailscale only/);
+    expect(book.store.list()).toEqual([]);
   } finally {
     await book.done();
     await mini.done();
   }
 });
 
-void test("a Mac's token opens no phone route, a phone's opens no Mac route, and the desktop token opens neither", async () => {
+test("a Mac's token opens no phone route, a phone's opens no Mac route, and the desktop token opens neither", async () => {
   const book = await mac("MacBook", MACBOOK);
   const mini = await mac("Mac mini", MINI);
   try {
     await book.lan.setEnabled(true);
     await mini.peers.join(book.host, book.codes.mint().code);
     const miniToken = await mini.keys.get(MACBOOK);
-    assert.ok(miniToken);
+    expect(miniToken).toBeTruthy();
     const phone = book.devices.mint("phone");
     const me = await fetch(`http://${book.host}/me`, { headers: { authorization: `Bearer ${miniToken}` } });
-    assert.equal(me.status, 401);
+    expect(me.status).toBe(401);
     const hello = await fetch(`http://${book.host}/peer/hello`, { headers: { authorization: `Bearer ${phone.token}` } });
-    assert.equal(hello.status, 401);
+    expect(hello.status).toBe(401);
     const desktop = await fetch(`http://${book.host}/peer/hello`, { headers: { authorization: `Bearer ${DESKTOP}` } });
-    assert.equal(desktop.status, 401);
+    expect(desktop.status).toBe(401);
   } finally {
     await book.done();
     await mini.done();
   }
 });
 
-void test("forgetting a Mac tells it, and both forget; a Mac told nothing finds out at its next contact", async () => {
+test("forgetting a Mac tells it, and both forget; a Mac told nothing finds out at its next contact", async () => {
   const book = await mac("MacBook", MACBOOK);
   const mini = await mac("Mac mini", MINI);
   try {
     await mini.peers.join(book.host, book.codes.mint().code);
-    assert.equal(await book.peers.forget(MINI), true);
-    assert.deepEqual(book.store.list(), []);
-    assert.deepEqual(mini.store.list(), []);
-    assert.equal(await mini.keys.get(MACBOOK), null);
+    expect(await book.peers.forget(MINI)).toBe(true);
+    expect(book.store.list()).toEqual([]);
+    expect(mini.store.list()).toEqual([]);
+    expect(await mini.keys.get(MACBOOK)).toBeNull();
 
     await mini.peers.join(book.host, book.codes.mint().code);
     await mini.lan.stop();
-    assert.equal(await book.peers.forget(MINI), true);
-    assert.equal(mini.store.list().length, 1);
-    assert.equal(await mini.peers.contact(MACBOOK), "unpaired");
-    assert.deepEqual(mini.store.list(), []);
+    expect(await book.peers.forget(MINI)).toBe(true);
+    expect(mini.store.list().length).toBe(1);
+    expect(await mini.peers.contact(MACBOOK)).toBe("unpaired");
+    expect(mini.store.list()).toEqual([]);
   } finally {
     await book.done();
     await mini.done();
   }
 });
 
-void test("the listener stays up for a paired Mac with the phone switch off, and lets no phone in", async () => {
+test("the listener stays up for a paired Mac with the phone switch off, and lets no phone in", async () => {
   const book = await mac("MacBook", MACBOOK);
   const mini = await mac("Mac mini", MINI);
   try {
@@ -193,30 +184,24 @@ void test("the listener stays up for a paired Mac with the phone switch off, and
     const phone = book.devices.mint("phone");
     await mini.peers.join(book.host, book.codes.mint().code);
     await book.lan.setEnabled(false);
-    assert.equal(book.lan.status().enabled, false);
-    assert.equal(await mini.peers.contact(MACBOOK), "ok");
-    assert.equal(await socket(`ws://${book.host}/ws?desk=c1`, { authorization: `Bearer ${phone.token}` }), "closed");
+    expect(book.lan.status().enabled).toBe(false);
+    expect(await mini.peers.contact(MACBOOK)).toBe("ok");
+    expect(await socket(`ws://${book.host}/ws?desk=c1`, { authorization: `Bearer ${phone.token}` })).toBe("closed");
     const page = await fetch(`http://${book.host}/`);
-    assert.equal(page.status, 404);
+    expect(page.status).toBe(404);
   } finally {
     await book.done();
     await mini.done();
   }
 });
 
-void test("a Mac on another protocol stays paired and is listed as needing an update", async () => {
+test("a Mac on another protocol stays paired and is listed as needing an update", async () => {
   const book = await mac("MacBook", MACBOOK);
   const mini = await mac("Mac mini", MINI, { protocol: PEER_PROTOCOL + 1 });
   try {
     await mini.peers.join(book.host, book.codes.mint().code);
-    assert.deepEqual(
-      book.store.list().map((p) => p.outdated),
-      [true],
-    );
-    assert.deepEqual(
-      mini.store.list().map((p) => p.outdated),
-      [false],
-    );
+    expect(book.store.list().map((p) => p.outdated)).toEqual([true]);
+    expect(mini.store.list().map((p) => p.outdated)).toEqual([false]);
   } finally {
     await book.done();
     await mini.done();

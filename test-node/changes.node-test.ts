@@ -1,15 +1,14 @@
-import { strict as assert } from "node:assert";
+import { afterAll, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, test } from "node:test";
 import { changeList, readChanges } from "../daemon/changes.ts";
 
-const noSh = process.platform === "win32" ? "the hostile config's programs are shell scripts" : false;
+const noSh = process.platform === "win32";
 
 const roots: string[] = [];
-after(() => {
+afterAll(() => {
   for (const root of roots) rmSync(root, { recursive: true, force: true });
 });
 
@@ -41,7 +40,7 @@ function script(dir: string, name: string, body: string): string {
 
 const MARKERS = ["fsmonitor", "clean", "hook", "gpg"];
 
-void test("no program the folder's git config names runs for status, diff, log or show", { skip: noSh }, async () => {
+test.skipIf(noSh)("no program the folder's git config names runs for status, diff, log or show", async () => {
   const root = scratch();
   const repo = join(root, "repo");
   const tools = join(root, "tools");
@@ -100,29 +99,22 @@ void test("no program the folder's git config names runs for status, diff, log o
 
   for (const kind of ["status", "diff", "log", "show"]) {
     const result = await readChanges(repo, { kind }, { env: plainEnv });
-    assert.equal(result.failed, false, `${kind}: ${result.text}`);
+    expect(result.failed, `${kind}: ${result.text}`).toBe(false);
   }
-  assert.match((await readChanges(repo, { kind: "diff" }, { env: plainEnv })).text, /\+two/);
-  assert.deepEqual(
-    MARKERS.filter((m) => existsSync(marker(m))),
-    [],
-  );
+  expect((await readChanges(repo, { kind: "diff" }, { env: plainEnv })).text).toMatch(/\+two/);
+  expect(MARKERS.filter((m) => existsSync(marker(m)))).toEqual([]);
   const list = await changeList(repo, { env: plainEnv });
-  assert.equal(list.kind, "uncommitted");
-  assert.deepEqual(
-    MARKERS.filter((m) => existsSync(marker(m))),
-    [],
-  );
+  expect(list.kind).toBe("uncommitted");
+  expect(MARKERS.filter((m) => existsSync(marker(m)))).toEqual([]);
 
   for (const args of [["status"], ["diff"], ["log", "-1"], ["show", "--stat"]]) execFileSync("git", args, { cwd: repo, env: plainEnv, stdio: "ignore" });
-  assert.deepEqual(
+  expect(
     MARKERS.filter((m) => existsSync(marker(m))),
-    MARKERS,
     "plain git runs every program this config names, so the check above means something",
-  );
+  ).toEqual(MARKERS);
 });
 
-void test("the change list reads a real checkout: uncommitted files, then commits not on the upstream, then nothing", async () => {
+test("the change list reads a real checkout: uncommitted files, then commits not on the upstream, then nothing", async () => {
   const root = scratch();
   const remote = join(root, "remote.git");
   const repo = join(root, "repo");
@@ -133,11 +125,11 @@ void test("the change list reads a real checkout: uncommitted files, then commit
   git(repo, "commit", "-q", "-m", "first");
   git(repo, "push", "-q", "origin", "HEAD:main");
   git(repo, "branch", "-q", "--set-upstream-to=origin/main");
-  assert.deepEqual(await changeList(repo, { env: plainEnv }), { kind: "nothing_changed" });
+  expect(await changeList(repo, { env: plainEnv })).toEqual({ kind: "nothing_changed" });
 
   writeFileSync(join(repo, "a.ts"), "one\ntwo\n");
   writeFileSync(join(repo, "b.ts"), "new\n");
-  assert.deepEqual(await changeList(repo, { env: plainEnv }), {
+  expect(await changeList(repo, { env: plainEnv })).toEqual({
     kind: "uncommitted",
     files: [
       { path: "a.ts", added: 1, deleted: 0 },
@@ -151,21 +143,19 @@ void test("the change list reads a real checkout: uncommitted files, then commit
   git(repo, "add", "b.ts");
   git(repo, "commit", "-q", "-m", "third");
   const list = await changeList(repo, { env: plainEnv });
-  assert.equal(list.kind, "unpushed");
-  assert.equal(list.upstream, "origin/main");
-  assert.deepEqual(
-    list.commits.map((c) => c.subject),
-    ["third", "second"],
-  );
-  assert.deepEqual(list.files, [
+  expect(list.kind).toBe("unpushed");
+  if (list.kind !== "unpushed") throw new Error(`expected unpushed, got ${list.kind}`);
+  expect(list.upstream).toBe("origin/main");
+  expect(list.commits.map((c) => c.subject)).toEqual(["third", "second"]);
+  expect(list.files).toEqual([
     { path: "a.ts", added: 1, deleted: 0 },
     { path: "b.ts", added: 1, deleted: 0 },
   ]);
 
-  assert.deepEqual(await changeList(root, { env: plainEnv }), { kind: "not_a_checkout" });
+  expect(await changeList(root, { env: plainEnv })).toEqual({ kind: "not_a_checkout" });
 });
 
-void test("a folder whose git config moves its work tree outside the folder, or up to a folder above it, is refused before git reads a file there", async () => {
+test("a folder whose git config moves its work tree outside the folder, or up to a folder above it, is refused before git reads a file there", async () => {
   const root = scratch();
   const data = join(root, "data");
   mkdirSync(join(data, "chats"), { recursive: true });
@@ -187,12 +177,12 @@ void test("a folder whose git config moves its work tree outside the folder, or 
 
   for (const { name } of cases) {
     const repo = join(root, name);
-    assert.match(git(repo, "diff"), /the whole thread, later/, `${name}: plain git reads the data folder, so the check below means something`);
+    expect(git(repo, "diff"), `${name}: plain git reads the data folder, so the check below means something`).toMatch(/the whole thread, later/);
     for (const kind of ["status", "diff", "log", "show"]) {
       const result = await readChanges(repo, { kind }, { env: plainEnv });
-      assert.equal(result.failed, true, `${name} ${kind}: ${result.text}`);
-      assert.doesNotMatch(result.text, /whole thread|chats/);
+      expect(result.failed, `${name} ${kind}: ${result.text}`).toBe(true);
+      expect(result.text).not.toMatch(/whole thread|chats/);
     }
-    assert.deepEqual(await changeList(repo, { env: plainEnv }), { kind: "not_a_checkout" });
+    expect(await changeList(repo, { env: plainEnv })).toEqual({ kind: "not_a_checkout" });
   }
 });

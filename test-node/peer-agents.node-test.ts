@@ -1,9 +1,8 @@
-import { strict as assert } from "node:assert";
+import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
 import { memorySecrets } from "../daemon/credentials.ts";
 import { addTombstone, readRecord, stamp } from "../daemon/store/agent-sync.ts";
 import { writeRecord } from "../daemon/store/agents.ts";
@@ -130,21 +129,21 @@ async function pair() {
   };
 }
 
-void test("a Mac with no agents takes the other Mac's, under the same ids and homes", async () => {
+test("a Mac with no agents takes the other Mac's, under the same ids and homes", async () => {
   const m = await pair();
   try {
     agent(m.farBackend, FRIDAY, { id: FRIDAY, name: "Friday", model: "openai/gpt-6.1-sol" });
     const applied = await m.near.pull(FAR);
-    assert.deepEqual(applied.created, [FRIDAY]);
-    assert.equal(readRecord(m.nearBackend, FRIDAY)?.name, "Friday");
-    assert.equal(readRecord(m.nearBackend, FRIDAY)?.home_mac, FAR);
-    assert.equal(m.changes(), 1);
+    expect(applied.created).toEqual([FRIDAY]);
+    expect(readRecord(m.nearBackend, FRIDAY)?.name).toBe("Friday");
+    expect(readRecord(m.nearBackend, FRIDAY)?.home_mac).toBe(FAR);
+    expect(m.changes()).toBe(1);
   } finally {
     await m.done();
   }
 });
 
-void test("a rename on the far Mac reaches the near one when the far Mac says its agents changed", async () => {
+test("a rename on the far Mac reaches the near one when the far Mac says its agents changed", async () => {
   const m = await pair();
   try {
     agent(m.farBackend, FRIDAY, { id: FRIDAY, name: "Friday" });
@@ -157,7 +156,7 @@ void test("a rename on the far Mac reaches the near one when the far Mac says it
   }
 });
 
-void test("an agent deleted on the far Mac is deleted on the near one", async () => {
+test("an agent deleted on the far Mac is deleted on the near one", async () => {
   const m = await pair();
   try {
     agent(m.farBackend, FRIDAY, { id: FRIDAY, name: "Friday" });
@@ -165,9 +164,9 @@ void test("an agent deleted on the far Mac is deleted on the near one", async ()
     rmSync(join(m.farBackend, "memfs", FRIDAY), { recursive: true, force: true });
     addTombstone(m.farBackend, { id: FRIDAY, at: "2026-10-18T10:00:00Z", mac: FAR });
     const applied = await m.near.pull(FAR);
-    assert.deepEqual(applied.deleted, [FRIDAY]);
-    assert.deepEqual(m.removed, [FRIDAY]);
-    assert.equal(existsSync(join(m.nearBackend, "memfs", FRIDAY)), false);
+    expect(applied.deleted).toEqual([FRIDAY]);
+    expect(m.removed).toEqual([FRIDAY]);
+    expect(existsSync(join(m.nearBackend, "memfs", FRIDAY))).toBe(false);
   } finally {
     await m.done();
   }

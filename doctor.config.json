@@ -10,7 +10,11 @@
     "react-doctor/prefer-html-dialog": "off"
   },
   "ignore": {
-    "files": [".loki-build/**", "app/dist/**"],
-    "overrides": [{ "files": ["app/src/kit/chart-view.tsx"], "rules": ["react-doctor/prefer-dynamic-import"] }]
+    "files": [".loki-build/**", "**/dist/**", "desktop/resources/**", "desktop/release/**"],
+    "overrides": [
+      { "files": ["app/src/kit/chart-view.tsx"], "rules": ["react-doctor/prefer-dynamic-import"] },
+      { "files": ["desktop/daemon.ts"], "rules": ["react-doctor/command-execution-input-risk"] },
+      { "files": ["desktop/tools.ts"], "rules": ["react-doctor/import-metadata-execution-risk"] }
+    ]
   }
 }

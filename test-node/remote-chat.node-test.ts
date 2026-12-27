@@ -1,9 +1,8 @@
-import { strict as assert } from "node:assert";
+import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
 import type { ChatSummary } from "../core/frame-types.ts";
 import { memorySecrets } from "../daemon/credentials.ts";
 import { createBridge } from "../mod/bridge.ts";
@@ -204,102 +203,99 @@ async function macs() {
   };
 }
 
-void test("a message to a chat on the far Mac runs there, its answer comes back, and so do its events", async () => {
+test("a message to a chat on the far Mac runs there, its answer comes back, and so do its events", async () => {
   const m = await macs();
   try {
     const tab = client();
     m.near.onMessage(tab, { type: "chat_send", request_id: "r1", agent_id: IRA, conversation_id: CONV, text: "hello" });
     await until(() => tab.sent.length > 0);
-    assert.deepEqual(tab.sent[0], { type: "chat_accepted", accepted: true, request_id: "r1" });
-    assert.equal(m.reached[0]?.text, "hello");
+    expect(tab.sent[0]).toEqual({ type: "chat_accepted", accepted: true, request_id: "r1" });
+    expect(m.reached[0]?.text).toBe("hello");
     await until(() => m.heard.some((h) => h.msg.type === "chat_event"));
-    assert.equal(m.heard.find((h) => h.msg.type === "chat_event")?.msg.conversation_id, CONV);
+    expect(m.heard.find((h) => h.msg.type === "chat_event")?.msg.conversation_id).toBe(CONV);
   } finally {
     await m.done();
   }
 });
 
-void test("history and an approval reach the far Mac, from a tab and from a phone", async () => {
+test("history and an approval reach the far Mac, from a tab and from a phone", async () => {
   const m = await macs();
   try {
     const tab = client();
     m.near.onMessage(tab, { type: "history_get", request_id: "h", agent_id: IRA, conversation_id: CONV });
     await until(() => tab.sent.length > 0);
-    assert.equal(tab.sent[0].type, "history");
-    assert.equal(tab.sent[0].request_id, "h");
+    expect(tab.sent[0].type).toBe("history");
+    expect(tab.sent[0].request_id).toBe("h");
     const phone = client("phone-1");
     m.near.onMessage(phone, { type: "chat_approve", request_id: "a", agent_id: IRA, conversation_id: CONV, approval_id: "ap1", allow: true });
     await until(() => phone.sent.length > 0);
-    assert.deepEqual(phone.sent[0], { type: "chat_accepted", accepted: true, request_id: "a" });
-    assert.equal(m.reached.find((r) => r.type === "chat_approve")?.approval_id, "ap1");
+    expect(phone.sent[0]).toEqual({ type: "chat_accepted", accepted: true, request_id: "a" });
+    expect(m.reached.find((r) => r.type === "chat_approve")?.approval_id).toBe("ap1");
   } finally {
     await m.done();
   }
 });
 
-void test("moving a chat from a tab here reaches the Mac it lives on, which offers it to the Mac named", async () => {
+test("moving a chat from a tab here reaches the Mac it lives on, which offers it to the Mac named", async () => {
   const m = await macs();
   try {
     const tab = client();
     m.near.onMessage(tab, { type: "chat_move", request_id: "mv", agent_id: IRA, conversation_id: CONV, to: NEAR });
     await until(() => tab.sent.length > 0);
-    assert.deepEqual(tab.sent[0], { type: "chat_done", request_id: "mv" });
-    assert.deepEqual(
-      m.reached.find((r) => r.type === "chat_move"),
-      { type: "chat_move", to: NEAR, agent_id: IRA, conversation_id: CONV },
-    );
+    expect(tab.sent[0]).toEqual({ type: "chat_done", request_id: "mv" });
+    expect(m.reached.find((r) => r.type === "chat_move")).toEqual({ type: "chat_move", to: NEAR, agent_id: IRA, conversation_id: CONV });
   } finally {
     await m.done();
   }
 });
 
-void test("a chat that left the far Mac is redirected over the wire: this Mac learns where it went and sends there", async () => {
+test("a chat that left the far Mac is redirected over the wire: this Mac learns where it went and sends there", async () => {
   const m = await macs();
   try {
     m.directory.heard(FAR, { kind: "holds", scopes: [GONE] });
     const tab = client();
     m.near.onMessage(tab, { type: "history_get", request_id: "h", agent_id: IRA, conversation_id: GONE });
     await until(() => tab.sent.length > 0);
-    assert.deepEqual(m.directory.peek({ agent_id: IRA, conversation_id: GONE }), { at: "mac", mac: THIRD, reachable: true });
-    assert.equal(tab.sent[0].type, "error");
-    assert.match(String(tab.sent[0].message), /waiting for/);
+    expect(m.directory.peek({ agent_id: IRA, conversation_id: GONE })).toEqual({ at: "mac", mac: THIRD, reachable: true });
+    expect(tab.sent[0].type).toBe("error");
+    expect(String(tab.sent[0].message)).toMatch(/waiting for/);
   } finally {
     await m.done();
   }
 });
 
-void test("a phone's frame the phone may not send is refused on its own Mac and never reaches the far Mac", async () => {
+test("a phone's frame the phone may not send is refused on its own Mac and never reaches the far Mac", async () => {
   const m = await macs();
   try {
     const phone = client("phone-1");
     m.near.onMessage(phone, { type: "gesture", gesture: { id: `${CONV}/w`, kind: "focus" } });
-    assert.match(String(phone.sent[0]?.message), /not available on the phone/);
-    assert.deepEqual(m.reached, []);
+    expect(String(phone.sent[0]?.message)).toMatch(/not available on the phone/);
+    expect(m.reached).toEqual([]);
   } finally {
     await m.done();
   }
 });
 
-void test("a malformed frame is answered here, and a chat whose Mac is out of reach says it waits for it", async () => {
+test("a malformed frame is answered here, and a chat whose Mac is out of reach says it waits for it", async () => {
   const m = await macs();
   try {
     const tab = client();
     m.near.onMessage(tab, { type: "chat_send", request_id: "bad", agent_id: IRA, conversation_id: CONV });
     await until(() => tab.sent.length > 0);
-    assert.equal(tab.sent[0].type, "error");
-    assert.deepEqual(m.reached, []);
+    expect(tab.sent[0].type).toBe("error");
+    expect(m.reached).toEqual([]);
     await m.lan.stop();
     await until(() => m.link.status !== "reachable");
     m.near.onMessage(tab, { type: "chat_send", request_id: "r2", agent_id: IRA, conversation_id: CONV, text: "hi" });
     await until(() => tab.sent.length > 1);
-    assert.deepEqual(tab.sent[1], { type: "error", request_id: "r2", message: "waiting for Mac mini: this chat lives there" });
-    assert.deepEqual(m.reached, []);
+    expect(tab.sent[1]).toEqual({ type: "error", request_id: "r2", message: "waiting for Mac mini: this chat lives there" });
+    expect(m.reached).toEqual([]);
   } finally {
     await m.done();
   }
 });
 
-void test("a file attached here goes to the far Mac first, and the message names it where it now is", async () => {
+test("a file attached here goes to the far Mac first, and the message names it where it now is", async () => {
   const m = await macs();
   try {
     mkdirSync(join(m.nearUploads, "2026-10-18"), { recursive: true });
@@ -309,11 +305,11 @@ void test("a file attached here goes to the far Mac first, and the message names
     const text = `see this <attachment kind="file" local_path="${local}" name="notes.txt" mime_type="text/plain" size_bytes="9" />`;
     m.near.onMessage(tab, { type: "chat_send", request_id: "f", agent_id: IRA, conversation_id: CONV, text });
     await until(() => tab.sent.length > 0);
-    assert.equal(tab.sent[0].type, "chat_accepted");
+    expect(tab.sent[0].type).toBe("chat_accepted");
     const there = /local_path="([^"]*)"/.exec(String(m.reached[0]?.text))?.[1] ?? "";
-    assert.ok(there.startsWith(m.farUploads), there);
-    assert.ok(existsSync(there));
-    assert.equal(readFileSync(there, "utf8"), "the notes");
+    expect(there.startsWith(m.farUploads), there).toBe(true);
+    expect(existsSync(there)).toBe(true);
+    expect(readFileSync(there, "utf8")).toBe("the notes");
   } finally {
     await m.done();
   }

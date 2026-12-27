@@ -1,8 +1,7 @@
-import { strict as assert } from "node:assert";
+import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
 import { WebSocket as WsClient } from "ws";
 import { DeviceStore } from "../mod/devices.ts";
 import { PairingCodes } from "../mod/pairing.ts";
@@ -24,7 +23,7 @@ const outcome = (url: string, headers: Record<string, string>) =>
     });
   });
 
-void test("an upgrade from a page on another site is refused, even with the phone's cookie; the page's own origin connects", async () => {
+test("an upgrade from a page on another site is refused, even with the phone's cookie; the page's own origin connects", async () => {
   const dir = mkdtempSync(join(tmpdir(), "loki-lan-ws-"));
   const devices = new DeviceStore(join(dir, "devices.json"));
   const codes = new PairingCodes();
@@ -45,12 +44,12 @@ void test("an upgrade from a page on another site is refused, even with the phon
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ code: codes.mint().code, name: "phone" }),
     });
-    assert.equal(res.status, 200);
+    expect(res.status).toBe(200);
     const cookie = /loki_device=[a-f0-9]+/.exec(res.headers.get("set-cookie") ?? "")?.[0] ?? "";
-    assert.ok(cookie);
-    assert.equal(await outcome(`ws://${base}/ws?desk=c1`, { cookie, origin: "http://evil.example" }), "closed");
-    assert.equal(await outcome(`ws://${base}/ws?desk=c1`, { cookie, origin: `http://${base}` }), "open");
-    assert.equal(await outcome(`ws://${base}/ws?desk=c1`, { cookie }), "open");
+    expect(cookie).toBeTruthy();
+    expect(await outcome(`ws://${base}/ws?desk=c1`, { cookie, origin: "http://evil.example" })).toBe("closed");
+    expect(await outcome(`ws://${base}/ws?desk=c1`, { cookie, origin: `http://${base}` })).toBe("open");
+    expect(await outcome(`ws://${base}/ws?desk=c1`, { cookie })).toBe("open");
   } finally {
     await lan.stop();
     rmSync(dir, { recursive: true, force: true });

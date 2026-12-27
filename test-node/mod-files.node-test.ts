@@ -1,8 +1,7 @@
-import { strict as assert } from "node:assert";
+import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
 import { loadModFolder } from "../daemon/mods/files.ts";
 import { ModRegistry } from "../daemon/mods/registry.ts";
 
@@ -20,27 +19,27 @@ async function until(check: () => boolean, ms = 3000) {
   while (!check() && Date.now() < end) await new Promise((r) => setTimeout(r, 25));
 }
 
-void test("a mod file is loaded, loaded again when it changes, and unloaded when it is removed", async () => {
+test("a mod file is loaded, loaded again when it changes, and unloaded when it is removed", async () => {
   const dir = mkdtempSync(join(tmpdir(), "loki-mods-"));
   const mods = new ModRegistry(() => {});
   const stop = await loadModFolder(mods, dir, () => {});
   try {
     writeFileSync(join(dir, "hello.mjs"), modSource("first"));
     await until(() => descriptions(mods).includes("first"));
-    assert.deepEqual(mods.names(), ["folder-mod"]);
+    expect(mods.names()).toEqual(["folder-mod"]);
     writeFileSync(join(dir, "hello.mjs"), modSource("second"));
     await until(() => descriptions(mods).includes("second"));
-    assert.deepEqual(descriptions(mods), ["second"]);
+    expect(descriptions(mods)).toEqual(["second"]);
     unlinkSync(join(dir, "hello.mjs"));
     await until(() => mods.names().length === 0);
-    assert.deepEqual(descriptions(mods), []);
+    expect(descriptions(mods)).toEqual([]);
   } finally {
     stop();
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-void test("a mod renamed in its file runs under the new name only", async () => {
+test("a mod renamed in its file runs under the new name only", async () => {
   const dir = mkdtempSync(join(tmpdir(), "loki-mods-"));
   const mods = new ModRegistry(() => {});
   const stop = await loadModFolder(mods, dir, () => {});
@@ -50,7 +49,7 @@ void test("a mod renamed in its file runs under the new name only", async () => 
     await until(() => mods.names().includes("old-name"));
     writeFileSync(join(dir, "hello.mjs"), named("new-name"));
     await until(() => mods.names().includes("new-name"));
-    assert.deepEqual(mods.names(), ["new-name"]);
+    expect(mods.names()).toEqual(["new-name"]);
   } finally {
     stop();
     rmSync(dir, { recursive: true, force: true });

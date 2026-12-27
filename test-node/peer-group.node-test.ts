@@ -1,8 +1,7 @@
-import { strict as assert } from "node:assert";
+import { expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
 import { memorySecrets } from "../daemon/credentials.ts";
 import { createBridge } from "../mod/bridge.ts";
 import { DeviceStore } from "../mod/devices.ts";
@@ -100,7 +99,7 @@ async function mac(name: string, macId: string) {
   };
 }
 
-void test("a Mac joins the Mac its paired Mac is paired with, through it, with no code; the third Mac joins nothing twice", async () => {
+test("a Mac joins the Mac its paired Mac is paired with, through it, with no code; the third Mac joins nothing twice", async () => {
   const book = await mac("MacBook", BOOK);
   const mini = await mac("Mac mini", MINI);
   const third = await mac("Studio", THIRD);
@@ -108,17 +107,17 @@ void test("a Mac joins the Mac its paired Mac is paired with, through it, with n
     await book.pairWith(mini);
     await third.pairWith(mini);
     await until(() => book.links.reachable(MINI) && mini.links.reachable(BOOK) && mini.links.reachable(THIRD) && third.links.reachable(MINI));
-    assert.deepEqual(await third.group.meshWith(MINI), []);
-    assert.deepEqual(await book.group.meshWith(MINI), [THIRD]);
-    assert.ok(book.store.get(THIRD) && third.store.get(BOOK));
+    expect(await third.group.meshWith(MINI)).toEqual([]);
+    expect(await book.group.meshWith(MINI)).toEqual([THIRD]);
+    expect(Boolean(book.store.get(THIRD) && third.store.get(BOOK))).toBe(true);
     await until(() => book.links.reachable(THIRD) && third.links.reachable(BOOK));
-    assert.deepEqual(await book.group.meshWith(MINI), []);
+    expect(await book.group.meshWith(MINI)).toEqual([]);
   } finally {
     await Promise.all([book.done(), mini.done(), third.done()]);
   }
 });
 
-void test("a Mac the third forgot on purpose is not invited back through the mini", async () => {
+test("a Mac the third forgot on purpose is not invited back through the mini", async () => {
   const book = await mac("MacBook", BOOK);
   const mini = await mac("Mac mini", MINI);
   const third = await mac("Studio", THIRD);
@@ -128,9 +127,9 @@ void test("a Mac the third forgot on purpose is not invited back through the min
     await book.pairWith(third);
     await until(() => book.links.reachable(MINI) && third.store.get(BOOK) !== null);
     await third.peers.forget(BOOK);
-    assert.equal(book.store.get(THIRD), null);
-    assert.deepEqual(await book.group.meshWith(MINI), []);
-    assert.equal(book.store.get(THIRD), null);
+    expect(book.store.get(THIRD)).toBeNull();
+    expect(await book.group.meshWith(MINI)).toEqual([]);
+    expect(book.store.get(THIRD)).toBeNull();
   } finally {
     await Promise.all([book.done(), mini.done(), third.done()]);
   }

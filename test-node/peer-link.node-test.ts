@@ -1,9 +1,8 @@
-import { strict as assert } from "node:assert";
+import { expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
 import { memorySecrets } from "../daemon/credentials.ts";
 import { createBridge } from "../mod/bridge.ts";
 import { DeviceStore } from "../mod/devices.ts";
@@ -105,7 +104,7 @@ function nearLink(port: number, token: string) {
   return { link, statuses, pushes, tries };
 }
 
-void test("a request over the link gets its own reply, two at once, and a push reaches the near Mac", async () => {
+test("a request over the link gets its own reply, two at once, and a push reaches the near Mac", async () => {
   const port = await freePort();
   const token = mintPeerToken();
   const far = await farMac(port, token);
@@ -114,9 +113,9 @@ void test("a request over the link gets its own reply, two at once, and a push r
     link.start();
     await until(() => link.status === "reachable");
     const [a, b] = await Promise.all([link.request({ type: "peer_ping" }), link.request({ type: "peer_ping" })]);
-    assert.equal(a.type, "peer_pong");
-    assert.equal(b.mac_id, FAR);
-    assert.notEqual(a.request_id, b.request_id);
+    expect(a.type).toBe("peer_pong");
+    expect(b.mac_id).toBe(FAR);
+    expect(a.request_id).not.toBe(b.request_id);
     far.lan.broadcast({ type: "agents_changed" });
     await until(() => pushes.some((p) => p.type === "agents_changed"));
   } finally {
@@ -125,7 +124,7 @@ void test("a request over the link gets its own reply, two at once, and a push r
   }
 });
 
-void test("the far Mac going away makes it unreachable within a backoff step, and its return reconnects", async () => {
+test("the far Mac going away makes it unreachable within a backoff step, and its return reconnects", async () => {
   const port = await freePort();
   const token = mintPeerToken();
   let far = await farMac(port, token);
@@ -135,20 +134,20 @@ void test("the far Mac going away makes it unreachable within a backoff step, an
     await until(() => link.status === "reachable");
     await far.done();
     await until(() => link.status === "unreachable");
-    await assert.rejects(() => link.request({ type: "peer_ping" }), /out of reach/);
+    await expect(link.request({ type: "peer_ping" })).rejects.toThrow(/out of reach/);
     const down = tries.count;
     await until(() => tries.count >= down + 3);
-    assert.deepEqual(statuses, ["reachable", "unreachable"]);
+    expect(statuses).toEqual(["reachable", "unreachable"]);
     far = await farMac(port, token);
     await until(() => link.status === "reachable");
-    assert.deepEqual(statuses, ["reachable", "unreachable", "reachable"]);
+    expect(statuses).toEqual(["reachable", "unreachable", "reachable"]);
   } finally {
     link.stop();
     await far.done();
   }
 });
 
-void test("a frame not marked for Macs is refused by the far Mac and nothing runs", async () => {
+test("a frame not marked for Macs is refused by the far Mac and nothing runs", async () => {
   const port = await freePort();
   const token = mintPeerToken();
   const far = await farMac(port, token);
@@ -156,14 +155,14 @@ void test("a frame not marked for Macs is refused by the far Mac and nothing run
   try {
     link.start();
     await until(() => link.status === "reachable");
-    await assert.rejects(() => link.request({ type: "peer_pair_join", host: "x", code: "y" }), /peer_pair_join is not available to another Mac/);
+    await expect(link.request({ type: "peer_pair_join", host: "x", code: "y" })).rejects.toThrow(/peer_pair_join is not available to another Mac/);
   } finally {
     link.stop();
     await far.done();
   }
 });
 
-void test("a far Mac on another protocol is outdated and is asked nothing", async () => {
+test("a far Mac on another protocol is outdated and is asked nothing", async () => {
   const port = await freePort();
   const token = mintPeerToken();
   const far = await farMac(port, token, PEER_PROTOCOL + 1);
@@ -171,14 +170,14 @@ void test("a far Mac on another protocol is outdated and is asked nothing", asyn
   try {
     link.start();
     await until(() => link.status === "outdated");
-    await assert.rejects(() => link.request({ type: "peer_ping" }), /another loki version/);
+    await expect(link.request({ type: "peer_ping" })).rejects.toThrow(/another loki version/);
   } finally {
     link.stop();
     await far.done();
   }
 });
 
-void test("a token the far Mac does not know is refused, and the near Mac is told", async () => {
+test("a token the far Mac does not know is refused, and the near Mac is told", async () => {
   const port = await freePort();
   const far = await farMac(port, mintPeerToken());
   let refused = 0;
@@ -194,14 +193,14 @@ void test("a token the far Mac does not know is refused, and the near Mac is tol
   try {
     link.start();
     await until(() => refused > 0);
-    assert.notEqual(link.status, "reachable");
+    expect(link.status).not.toBe("reachable");
   } finally {
     link.stop();
     await far.done();
   }
 });
 
-void test("a known token that came the wrong way is turned away without telling the near Mac it was forgotten", async () => {
+test("a known token that came the wrong way is turned away without telling the near Mac it was forgotten", async () => {
   const port = await freePort();
   const token = mintPeerToken();
   const far = await farMac(port, token, PEER_PROTOCOL, "lan");
@@ -222,15 +221,15 @@ void test("a known token that came the wrong way is turned away without telling 
   try {
     link.start();
     await until(() => tries >= 3);
-    assert.equal(link.status, "unreachable");
-    assert.equal(refused, 0);
+    expect(link.status).toBe("unreachable");
+    expect(refused).toBe(0);
   } finally {
     link.stop();
     await far.done();
   }
 });
 
-void test("each reason a link fails is logged once when it starts, not once per retry", async () => {
+test("each reason a link fails is logged once when it starts, not once per retry", async () => {
   const dir = mkdtempSync(join(tmpdir(), "loki-link-log-"));
   const logFile = join(dir, "mod.log");
   initLog(logFile);
@@ -257,13 +256,13 @@ void test("each reason a link fails is logged once when it starts, not once per 
   try {
     link.start();
     await until(() => tries >= 3);
-    assert.equal(failures().length, 1);
-    assert.match(failures()[0], /no token/);
+    expect(failures().length).toBe(1);
+    expect(failures()[0]).toMatch(/no token/);
     keychain = token;
     const before = tries;
     await until(() => tries >= before + 3);
-    assert.equal(failures().length, 2);
-    assert.match(failures()[1], /403/);
+    expect(failures().length).toBe(2);
+    expect(failures()[1]).toMatch(/403/);
   } finally {
     link.stop();
     await far.done();
@@ -271,7 +270,7 @@ void test("each reason a link fails is logged once when it starts, not once per 
   }
 });
 
-void test("the same failure is logged again once the link has worked in between, and a stop on purpose logs nothing", async () => {
+test("the same failure is logged again once the link has worked in between, and a stop on purpose logs nothing", async () => {
   const dir = mkdtempSync(join(tmpdir(), "loki-link-log-"));
   const logFile = join(dir, "mod.log");
   initLog(logFile);
@@ -290,12 +289,12 @@ void test("the same failure is logged again once the link has worked in between,
     await until(() => link.status === "unreachable");
     const down = tries.count;
     await until(() => tries.count >= down + 3);
-    assert.equal(failures().length, 1);
+    expect(failures().length).toBe(1);
     far = await farMac(port, token);
     await until(() => link.status === "reachable");
     await far.done();
     await until(() => failures().length === 2);
-    assert.equal(failures()[0].replace(/^\S+ /, ""), failures()[1].replace(/^\S+ /, ""));
+    expect(failures()[0].replace(/^\S+ /, "")).toBe(failures()[1].replace(/^\S+ /, ""));
   } finally {
     link.stop();
     await far.done();
@@ -317,7 +316,7 @@ void test("the same failure is logged again once the link has worked in between,
     await until(() => held.length > 0);
     quiet.stop();
     await new Promise((r) => setTimeout(r, 50));
-    assert.equal(failures().length, before);
+    expect(failures().length).toBe(before);
   } finally {
     quiet.stop();
     for (const socket of held) socket.destroy();
@@ -326,7 +325,7 @@ void test("the same failure is logged again once the link has worked in between,
   }
 });
 
-void test("a link that cannot even be opened is out of reach and tried again, and the daemon lives on", async () => {
+test("a link that cannot even be opened is out of reach and tried again, and the daemon lives on", async () => {
   for (const broken of [
     { url: () => "ws://bad host:41415/ws", token: () => Promise.resolve(mintPeerToken()) },
     { url: () => "ws://127.0.0.1:1/ws", token: () => Promise.reject(new Error("the keychain is locked")) },
@@ -346,14 +345,14 @@ void test("a link that cannot even be opened is out of reach and tried again, an
     try {
       link.start();
       await until(() => tries >= 2);
-      assert.equal(link.status, "unreachable");
+      expect(link.status).toBe("unreachable");
     } finally {
       link.stop();
     }
   }
 });
 
-void test("a paired Mac saved with an address that cannot be one is never dialled", async () => {
+test("a paired Mac saved with an address that cannot be one is never dialled", async () => {
   const statuses: LinkStatus[] = [];
   const links = new PeerLinks({
     token: () => Promise.resolve(mintPeerToken()),

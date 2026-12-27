@@ -1,9 +1,8 @@
+import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
-import { strict as assert } from "node:assert";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { createModels } from "@earendil-works/pi-ai/models";
 import { applySqliteMigrations, CURRENT_SQLITE_SCHEMA_VERSION, SQLITE_MIGRATIONS } from "@earendil-works/pi-durable/storage/sqlite";
@@ -26,7 +25,7 @@ const versionOf = (file: string): number => {
     const stmt = db.prepare<{ version: number }>("SELECT version FROM durable_schema WHERE singleton = 1");
     try {
       const row = stmt.get();
-      assert.ok(row);
+      if (!row) throw new Error("expected schema row");
       return row.version;
     } finally {
       stmt.finalize();
@@ -36,38 +35,39 @@ const versionOf = (file: string): number => {
   }
 };
 
-void test("a store on an older schema is copied before it migrates; the copy stays as it was, and is made once", async () => {
+test("a store on an older schema is copied before it migrates; the copy stays as it was, and is made once", async () => {
   const dir = mkdtempSync(join(tmpdir(), "loki-backup-"));
   try {
     const file = join(dir, "agent-local-a.sqlite");
     await storeAtVersion1(file);
-    assert.ok(CURRENT_SQLITE_SCHEMA_VERSION > 1);
+    expect(CURRENT_SQLITE_SCHEMA_VERSION).toBeGreaterThan(1);
     const copy = backupBeforeMigration(file, CURRENT_SQLITE_SCHEMA_VERSION, day);
-    assert.equal(copy, join(dir, "backup-schema-1-2026-10-26", "agent-local-a.sqlite"));
-    assert.equal(versionOf(copy), 1);
-    assert.equal(backupBeforeMigration(file, CURRENT_SQLITE_SCHEMA_VERSION, day), copy);
+    expect(copy).toBe(join(dir, "backup-schema-1-2026-10-26", "agent-local-a.sqlite"));
+    if (!copy) throw new Error("expected backup copy");
+    expect(versionOf(copy)).toBe(1);
+    expect(backupBeforeMigration(file, CURRENT_SQLITE_SCHEMA_VERSION, day)).toBe(copy);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-void test("a store already on the current schema, a missing file, and a file pi-durable never set up are not copied", async () => {
+test("a store already on the current schema, a missing file, and a file pi-durable never set up are not copied", async () => {
   const dir = mkdtempSync(join(tmpdir(), "loki-backup-"));
   try {
     const file = join(dir, "s.sqlite");
     await storeAtVersion1(file);
-    assert.equal(backupBeforeMigration(file, 1, day), null);
-    assert.equal(backupBeforeMigration(join(dir, "none.sqlite"), CURRENT_SQLITE_SCHEMA_VERSION, day), null);
+    expect(backupBeforeMigration(file, 1, day)).toBeNull();
+    expect(backupBeforeMigration(join(dir, "none.sqlite"), CURRENT_SQLITE_SCHEMA_VERSION, day)).toBeNull();
     const other = join(dir, "other.sqlite");
     new Database(other).close(true);
-    assert.equal(backupBeforeMigration(other, CURRENT_SQLITE_SCHEMA_VERSION, day), null);
-    assert.equal(existsSync(join(dir, "backup-schema-1-2026-10-26")), false);
+    expect(backupBeforeMigration(other, CURRENT_SQLITE_SCHEMA_VERSION, day)).toBeNull();
+    expect(existsSync(join(dir, "backup-schema-1-2026-10-26"))).toBe(false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-void test("the daemon's store manager copies a version-1 store, then pi-durable migrates it and it works", async () => {
+test("the daemon's store manager copies a version-1 store, then pi-durable migrates it and it works", async () => {
   const dir = mkdtempSync(join(tmpdir(), "loki-backup-"));
   const reports: string[] = [];
   const stores = new StoreManager(dir, { models: createModels(), registry: trialRegistry() }, ctx, (m) => reports.push(m));
@@ -76,31 +76,32 @@ void test("the daemon's store manager copies a version-1 store, then pi-durable 
     await storeAtVersion1(file);
     const store = await stores.get("agent-local-a");
     await store.createChat("c1", { title: "kept" }, ctx);
-    assert.equal(versionOf(file), CURRENT_SQLITE_SCHEMA_VERSION);
-    assert.equal(reports.length, 1);
-    assert.match(reports[0], /copied to .*backup-schema-1-.*agent-local-a\.sqlite before pi-durable migrates it/);
+    expect(versionOf(file)).toBe(CURRENT_SQLITE_SCHEMA_VERSION);
+    expect(reports.length).toBe(1);
+    expect(reports[0]).toMatch(/copied to .*backup-schema-1-.*agent-local-a\.sqlite before pi-durable migrates it/);
     const copy = /copied to (.*) before/.exec(reports[0])?.[1] ?? "";
-    assert.equal(versionOf(copy), 1);
-    assert.equal(existsSync(join(dir, "migrations.json")), false);
+    expect(versionOf(copy)).toBe(1);
+    expect(existsSync(join(dir, "migrations.json"))).toBe(false);
   } finally {
     await stores.closeAll();
     rmSync(dir, { recursive: true, force: true });
   }
 });
 
-void test("a WAL-mode store without -wal or -shm sidecars still opens for backup check and migration copy", async () => {
+test("a WAL-mode store without -wal or -shm sidecars still opens for backup check and migration copy", async () => {
   const dir = mkdtempSync(join(tmpdir(), "loki-backup-"));
   try {
     const file = join(dir, "agent-local-a.sqlite");
     await storeAtVersion1(file);
     rmSync(`${file}-wal`, { force: true });
     rmSync(`${file}-shm`, { force: true });
-    assert.equal(backupBeforeMigration(file, 1, day), null);
+    expect(backupBeforeMigration(file, 1, day)).toBeNull();
     rmSync(`${file}-wal`, { force: true });
     rmSync(`${file}-shm`, { force: true });
     const copy = backupBeforeMigration(file, CURRENT_SQLITE_SCHEMA_VERSION, day);
-    assert.equal(copy, join(dir, "backup-schema-1-2026-10-26", "agent-local-a.sqlite"));
-    assert.equal(versionOf(copy), 1);
+    expect(copy).toBe(join(dir, "backup-schema-1-2026-10-26", "agent-local-a.sqlite"));
+    if (!copy) throw new Error("expected backup copy");
+    expect(versionOf(copy)).toBe(1);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -1,10 +1,9 @@
-import { strict as assert } from "node:assert";
+import { describe, expect, test } from "bun:test";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join, relative, resolve } from "node:path";
-import { describe, test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { INSTALL_FILES } from "../scripts/release.ts";
 
@@ -12,7 +11,7 @@ const [MAC_FILE, , LINUX_FILE] = INSTALL_FILES;
 
 const SCRIPT = resolve(import.meta.dirname, "..", "site", "public", "install.sh");
 const PS_SCRIPT = resolve(import.meta.dirname, "..", "site", "public", "install.ps1");
-const noSh = process.platform === "win32" ? "install.sh runs on macOS and Linux" : false;
+const noSh = process.platform === "win32";
 
 interface Scratch {
   dir: string;
@@ -64,7 +63,7 @@ function macRelease(s: Scratch, channel: "stable" | "nightly", version: string, 
   writeFileSync(join(stage, app, "Contents", "Info.plist"), `<plist><string>${version}</string></plist>\n`);
   const out = join(channelDir(s, channel), MAC_FILE);
   const tar = spawnSync("tar", ["-czf", out, "-C", stage, app], { encoding: "utf8" });
-  assert.equal(tar.status, 0, tar.stderr);
+  expect(tar.status, tar.stderr).toBe(0);
 }
 
 function linuxRelease(s: Scratch, channel: "stable" | "nightly", version: string, fuse2 = true): void {
@@ -153,39 +152,39 @@ function snapshot(dir: string): Record<string, string> {
 const literal = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const plistOf = (app: string): string => readFileSync(join(app, "Contents", "Info.plist"), "utf8");
 
-void describe("install.sh", { concurrency: true }, () => {
-  void test("on a Mac, loki goes into the Applications folder, unopened, and the temp files go", { skip: noSh }, async () => {
+describe("install.sh", () => {
+  test.skipIf(noSh)("on a Mac, loki goes into the Applications folder, unopened, and the temp files go", async () => {
     const s = scratch();
     try {
       macRelease(s, "stable", "stable-1");
       const r = await install(s);
-      assert.equal(r.status, 0, r.stderr);
-      assert.match(plistOf(join(s.apps, "loki.app")), /stable-1/);
-      assert.equal(r.stdout, `Downloading the latest loki.\nInstalling loki in ${s.apps}.\nDone. loki is in ${s.apps}.\n`);
-      assert.deepEqual(readdirSync(s.tmp), []);
+      expect(r.status, r.stderr).toBe(0);
+      expect(plistOf(join(s.apps, "loki.app"))).toMatch(/stable-1/);
+      expect(r.stdout).toBe(`Downloading the latest loki.\nInstalling loki in ${s.apps}.\nDone. loki is in ${s.apps}.\n`);
+      expect(readdirSync(s.tmp)).toEqual([]);
     } finally {
       rmSync(s.dir, { recursive: true, force: true });
     }
   });
 
-  void test("on a Mac whose Applications folder can't be written, loki goes into ~/Applications, made for it", { skip: noSh }, async () => {
+  test.skipIf(noSh)("on a Mac whose Applications folder can't be written, loki goes into ~/Applications, made for it", async () => {
     const s = scratch();
     try {
       macRelease(s, "stable", "stable-1");
       const r = await install(s, { env: { LOKI_APPLICATIONS_DIR: join(s.dir, "missing") } });
-      assert.equal(r.status, 0, r.stderr);
-      assert.match(plistOf(join(s.home, "Applications", "loki.app")), /stable-1/);
-      assert.match(r.stdout, new RegExp(`Installing loki in ${literal(join(s.home, "Applications"))}\\.`));
+      expect(r.status, r.stderr).toBe(0);
+      expect(plistOf(join(s.home, "Applications", "loki.app"))).toMatch(/stable-1/);
+      expect(r.stdout).toMatch(new RegExp(`Installing loki in ${literal(join(s.home, "Applications"))}\\.`));
     } finally {
       rmSync(s.dir, { recursive: true, force: true });
     }
   });
 
-  void test("AE6: running the line again replaces the app and leaves ~/.loki as it was", { skip: noSh }, async () => {
+  test.skipIf(noSh)("AE6: running the line again replaces the app and leaves ~/.loki as it was", async () => {
     const s = scratch();
     try {
       macRelease(s, "stable", "stable-1");
-      assert.equal((await install(s)).status, 0);
+      expect((await install(s)).status).toBe(0);
       writeFileSync(join(s.apps, "loki.app", "Contents", "stale"), "from the old version");
       mkdirSync(join(s.home, ".loki"));
       writeFileSync(join(s.home, ".loki", "agents.json"), '{"agents":["a"]}');
@@ -193,232 +192,224 @@ void describe("install.sh", { concurrency: true }, () => {
 
       macRelease(s, "stable", "stable-2");
       const r = await install(s);
-      assert.equal(r.status, 0, r.stderr);
-      assert.match(plistOf(join(s.apps, "loki.app")), /stable-2/);
-      assert.equal(existsSync(join(s.apps, "loki.app", "Contents", "stale")), false);
-      assert.deepEqual(snapshot(join(s.home, ".loki")), before);
+      expect(r.status, r.stderr).toBe(0);
+      expect(plistOf(join(s.apps, "loki.app"))).toMatch(/stable-2/);
+      expect(existsSync(join(s.apps, "loki.app", "Contents", "stale"))).toBe(false);
+      expect(snapshot(join(s.home, ".loki"))).toEqual(before);
     } finally {
       rmSync(s.dir, { recursive: true, force: true });
     }
   });
 
-  void test("--nightly, piped into sh, and LOKI_CHANNEL=nightly fetch from the nightly release", { skip: noSh }, async () => {
+  test.skipIf(noSh)("--nightly, piped into sh, and LOKI_CHANNEL=nightly fetch from the nightly release", async () => {
     const s = scratch();
     try {
       macRelease(s, "stable", "stable-1");
       macRelease(s, "nightly", "nightly-1");
       const piped = await install(s, { args: ["--nightly"], piped: true });
-      assert.equal(piped.status, 0, piped.stderr);
-      assert.match(piped.stdout, /^Downloading the latest loki Nightly\./);
-      assert.match(plistOf(join(s.apps, "loki.app")), /nightly-1/);
+      expect(piped.status, piped.stderr).toBe(0);
+      expect(piped.stdout).toMatch(/^Downloading the latest loki Nightly\./);
+      expect(plistOf(join(s.apps, "loki.app"))).toMatch(/nightly-1/);
 
       rmSync(join(s.apps, "loki.app"), { recursive: true });
       const env = await install(s, { env: { LOKI_CHANNEL: "nightly" } });
-      assert.equal(env.status, 0, env.stderr);
-      assert.match(plistOf(join(s.apps, "loki.app")), /nightly-1/);
+      expect(env.status, env.stderr).toBe(0);
+      expect(plistOf(join(s.apps, "loki.app"))).toMatch(/nightly-1/);
 
-      assert.equal((await install(s)).status, 0);
-      assert.match(plistOf(join(s.apps, "loki.app")), /stable-1/);
+      expect((await install(s)).status).toBe(0);
+      expect(plistOf(join(s.apps, "loki.app"))).toMatch(/stable-1/);
     } finally {
       rmSync(s.dir, { recursive: true, force: true });
     }
   });
 
-  void test("an unsupported system or architecture, or an unknown option, stops with a message and changes nothing", { skip: noSh }, async () => {
+  test.skipIf(noSh)("an unsupported system or architecture, or an unknown option, stops with a message and changes nothing", async () => {
     const s = scratch();
     try {
       linuxRelease(s, "stable", "stable-1");
       const before = snapshot(s.dir);
       const arm = await install(s, { system: "Linux", arch: "aarch64" });
-      assert.equal(arm.status, 1);
-      assert.equal(arm.stdout, "");
-      assert.equal(
-        arm.stderr,
+      expect(arm.status).toBe(1);
+      expect(arm.stdout).toBe("");
+      expect(arm.stderr).toBe(
         "loki for Linux runs on x86_64 only, and this machine is aarch64.\nUse loki on a Mac with Apple silicon, on Windows, or on an x86_64 Linux machine.\n",
       );
       const bsd = await install(s, { system: "FreeBSD", arch: "amd64" });
-      assert.equal(bsd.status, 1);
-      assert.match(bsd.stderr, /runs FreeBSD\.\nOn Windows, run this in PowerShell: irm https:\/\/almondlabs\.github\.io\/loki\/install\.ps1 \| iex\n$/);
+      expect(bsd.status).toBe(1);
+      expect(bsd.stderr).toMatch(/runs FreeBSD\.\nOn Windows, run this in PowerShell: irm https:\/\/almondlabs\.github\.io\/loki\/install\.ps1 \| iex\n$/);
       const option = await install(s, { args: ["--beta"] });
-      assert.equal(option.status, 1);
-      assert.match(option.stderr, /^Unknown option: --beta\./);
-      assert.deepEqual(snapshot(s.dir), before);
+      expect(option.status).toBe(1);
+      expect(option.stderr).toMatch(/^Unknown option: --beta\./);
+      expect(snapshot(s.dir)).toEqual(before);
     } finally {
       rmSync(s.dir, { recursive: true, force: true });
     }
   });
 
-  void test("an Intel Mac stops with a message before it downloads anything, and changes nothing", { skip: noSh }, async () => {
+  test.skipIf(noSh)("an Intel Mac stops with a message before it downloads anything, and changes nothing", async () => {
     const s = scratch();
     try {
       macRelease(s, "stable", "stable-1");
       const before = snapshot(s.dir);
       for (const arm64 of ["0", "missing"]) {
         const r = await install(s, { arch: "x86_64", env: { FAKE_ARM64: arm64 } });
-        assert.equal(r.status, 1, arm64);
-        assert.equal(r.stdout, "", arm64);
-        assert.equal(
-          r.stderr,
+        expect(r.status, arm64).toBe(1);
+        expect(r.stdout, arm64).toBe("");
+        expect(r.stderr, arm64).toBe(
           "loki needs a Mac with Apple silicon.\nUse loki on a Mac with Apple silicon, on Windows, or on an x86_64 Linux machine.\n",
-          arm64,
         );
       }
-      assert.deepEqual(snapshot(s.dir), before);
+      expect(snapshot(s.dir)).toEqual(before);
     } finally {
       rmSync(s.dir, { recursive: true, force: true });
     }
   });
 
-  void test("an Apple silicon Mac whose shell runs under Rosetta, so uname says x86_64, installs", { skip: noSh }, async () => {
+  test.skipIf(noSh)("an Apple silicon Mac whose shell runs under Rosetta, so uname says x86_64, installs", async () => {
     const s = scratch();
     try {
       macRelease(s, "stable", "stable-1");
       const r = await install(s, { arch: "x86_64" });
-      assert.equal(r.status, 0, r.stderr);
-      assert.match(plistOf(join(s.apps, "loki.app")), /stable-1/);
+      expect(r.status, r.stderr).toBe(0);
+      expect(plistOf(join(s.apps, "loki.app"))).toMatch(/stable-1/);
     } finally {
       rmSync(s.dir, { recursive: true, force: true });
     }
   });
 
-  void test("with loki running, the line says to quit it first and changes nothing", { skip: noSh }, async () => {
+  test.skipIf(noSh)("with loki running, the line says to quit it first and changes nothing", async () => {
     const s = scratch();
     try {
       macRelease(s, "stable", "stable-1");
       linuxRelease(s, "stable", "stable-1");
-      assert.equal((await install(s)).status, 0);
+      expect((await install(s)).status).toBe(0);
       const before = snapshot(s.dir);
       for (const system of ["Darwin", "Linux"]) {
         const r = await install(s, { system, arch: "x86_64", env: { FAKE_RUNNING: "1" } });
-        assert.equal(r.status, 1, system);
-        assert.equal(r.stderr, "loki is open, so it can't be replaced.\nQuit loki, then run the line again.\n");
+        expect(r.status, system).toBe(1);
+        expect(r.stderr).toBe("loki is open, so it can't be replaced.\nQuit loki, then run the line again.\n");
       }
-      assert.deepEqual(snapshot(s.dir), before);
+      expect(snapshot(s.dir)).toEqual(before);
     } finally {
       rmSync(s.dir, { recursive: true, force: true });
     }
   });
 
-  void test("on Linux, the AppImage goes to ~/.local/share/loki with a menu entry and icon, and a second run replaces it", { skip: noSh }, async () => {
+  test.skipIf(noSh)("on Linux, the AppImage goes to ~/.local/share/loki with a menu entry and icon, and a second run replaces it", async () => {
     const s = scratch();
     try {
       const data = join(s.home, ".local", "share");
       const app = join(data, "loki", "loki.AppImage");
       linuxRelease(s, "stable", "stable-1");
       const r = await install(s, { system: "Linux", arch: "x86_64" });
-      assert.equal(r.status, 0, r.stderr);
-      assert.equal(r.stdout, `Downloading the latest loki.\nInstalling loki in ${join(data, "loki")}.\nDone. loki is in ${join(data, "loki")}.\n`);
-      assert.match(readFileSync(app, "utf8"), /stable-1/);
-      assert.notEqual(statSync(app).mode & 0o111, 0);
+      expect(r.status, r.stderr).toBe(0);
+      expect(r.stdout).toBe(`Downloading the latest loki.\nInstalling loki in ${join(data, "loki")}.\nDone. loki is in ${join(data, "loki")}.\n`);
+      expect(readFileSync(app, "utf8")).toMatch(/stable-1/);
+      expect(statSync(app).mode & 0o111).not.toBe(0);
       const entry = readFileSync(join(data, "applications", "loki.desktop"), "utf8");
-      assert.match(entry, new RegExp(`^Exec="${literal(app)}" %U$`, "m"));
-      assert.match(entry, new RegExp(`^Icon=${literal(join(data, "loki", "loki.png"))}$`, "m"));
-      assert.equal(readFileSync(join(data, "loki", "loki.png"), "utf8"), "png\n");
-      assert.deepEqual(readdirSync(s.tmp), []);
+      expect(entry).toMatch(new RegExp(`^Exec="${literal(app)}" %U$`, "m"));
+      expect(entry).toMatch(new RegExp(`^Icon=${literal(join(data, "loki", "loki.png"))}$`, "m"));
+      expect(readFileSync(join(data, "loki", "loki.png"), "utf8")).toBe("png\n");
+      expect(readdirSync(s.tmp)).toEqual([]);
 
       mkdirSync(join(s.home, ".loki"));
       writeFileSync(join(s.home, ".loki", "agents.json"), '{"agents":["a"]}');
       linuxRelease(s, "stable", "stable-2");
-      assert.equal((await install(s, { system: "Linux", arch: "x86_64" })).status, 0);
-      assert.match(readFileSync(app, "utf8"), /stable-2/);
-      assert.equal(readFileSync(join(s.home, ".loki", "agents.json"), "utf8"), '{"agents":["a"]}');
+      expect((await install(s, { system: "Linux", arch: "x86_64" })).status).toBe(0);
+      expect(readFileSync(app, "utf8")).toMatch(/stable-2/);
+      expect(readFileSync(join(s.home, ".loki", "agents.json"), "utf8")).toBe('{"agents":["a"]}');
     } finally {
       rmSync(s.dir, { recursive: true, force: true });
     }
   });
 
-  void test("on Linux without FUSE 2, an AppImage that needs it stops with the command to install it; one that doesn't installs", { skip: noSh }, async () => {
+  test.skipIf(noSh)("on Linux without FUSE 2, an AppImage that needs it stops with the command to install it; one that doesn't installs", async () => {
     const s = scratch();
     try {
       linuxRelease(s, "stable", "stable-1");
       const before = snapshot(s.home);
       const r = await install(s, { system: "Linux", arch: "x86_64", env: { FAKE_NO_FUSE: "1" } });
-      assert.equal(r.status, 1);
-      assert.match(
-        r.stderr,
+      expect(r.status).toBe(1);
+      expect(r.stderr).toMatch(
         /^loki needs FUSE 2 \(libfuse2\), which isn't installed\.\nInstall it with .*(libfuse2|fuse-libs|fuse2).*, then run the line again\.\n$/,
       );
-      assert.deepEqual(snapshot(s.home), before);
-      assert.deepEqual(readdirSync(s.tmp), []);
+      expect(snapshot(s.home)).toEqual(before);
+      expect(readdirSync(s.tmp)).toEqual([]);
 
       linuxRelease(s, "stable", "static-runtime", false);
       const ok = await install(s, { system: "Linux", arch: "x86_64", env: { FAKE_NO_FUSE: "1" } });
-      assert.equal(ok.status, 0, ok.stderr);
-      assert.match(readFileSync(join(s.home, ".local", "share", "loki", "loki.AppImage"), "utf8"), /static-runtime/);
+      expect(ok.status, ok.stderr).toBe(0);
+      expect(readFileSync(join(s.home, ".local", "share", "loki", "loki.AppImage"), "utf8")).toMatch(/static-runtime/);
     } finally {
       rmSync(s.dir, { recursive: true, force: true });
     }
   });
 
-  void test("a release without the file says it isn't published yet, keeps the installed loki, and leaves no temp files", { skip: noSh }, async () => {
+  test.skipIf(noSh)("a release without the file says it isn't published yet, keeps the installed loki, and leaves no temp files", async () => {
     const s = scratch();
     const server = await serve(s.releases);
     try {
       macRelease(s, "stable", "stable-1");
-      assert.equal((await install(s)).status, 0);
+      expect((await install(s)).status).toBe(0);
       rmSync(join(s.releases, "latest"), { recursive: true });
       const before = snapshot(s.apps);
       const stable = await install(s, { env: { LOKI_DOWNLOAD_URL: server.url } });
-      assert.equal(stable.status, 1);
-      assert.match(
-        stable.stderr,
+      expect(stable.status).toBe(1);
+      expect(stable.stderr).toMatch(
         /The latest loki isn't published yet\.\nRun the line with --nightly for loki Nightly, or download loki from https:\/\/github\.com\/AlmondLabs\/loki\/releases\.\n$/,
       );
       const nightly = await install(s, { args: ["--nightly"], env: { LOKI_DOWNLOAD_URL: server.url } });
-      assert.equal(nightly.status, 1);
-      assert.match(
-        nightly.stderr,
+      expect(nightly.status).toBe(1);
+      expect(nightly.stderr).toMatch(
         /The latest loki Nightly isn't published yet\.\nRun the line again in a few minutes, or download loki from https:\/\/github\.com\/AlmondLabs\/loki\/releases\.\n$/,
       );
-      assert.deepEqual(snapshot(s.apps), before);
-      assert.deepEqual(readdirSync(s.tmp), []);
+      expect(snapshot(s.apps)).toEqual(before);
+      expect(readdirSync(s.tmp)).toEqual([]);
     } finally {
       server.close();
       rmSync(s.dir, { recursive: true, force: true });
     }
   });
 
-  void test("a download the network cuts off says to check the connection, keeps the installed loki, and leaves no temp files", { skip: noSh }, async () => {
+  test.skipIf(noSh)("a download the network cuts off says to check the connection, keeps the installed loki, and leaves no temp files", async () => {
     const s = scratch();
     const server = await serve(s.releases);
     try {
       macRelease(s, "stable", "stable-1");
-      assert.equal((await install(s)).status, 0);
+      expect((await install(s)).status).toBe(0);
       const before = snapshot(s.apps);
       const r = await install(s, { env: { LOKI_DOWNLOAD_URL: `${server.url}/drop` } });
-      assert.equal(r.status, 1);
-      assert.match(
-        r.stderr,
+      expect(r.status).toBe(1);
+      expect(r.stderr).toMatch(
         new RegExp(
           `Couldn't download ${literal(`${server.url}/drop/latest/download/${MAC_FILE}`)}\\.\nCheck your internet connection, then run the line again\\.\n$`,
         ),
       );
-      assert.deepEqual(snapshot(s.apps), before);
-      assert.deepEqual(readdirSync(s.tmp), []);
+      expect(snapshot(s.apps)).toEqual(before);
+      expect(readdirSync(s.tmp)).toEqual([]);
     } finally {
       server.close();
       rmSync(s.dir, { recursive: true, force: true });
     }
   });
 
-  void test("a download that isn't a loki app stops with a message, keeps the installed loki, and leaves no temp files", { skip: noSh }, async () => {
+  test.skipIf(noSh)("a download that isn't a loki app stops with a message, keeps the installed loki, and leaves no temp files", async () => {
     const s = scratch();
     try {
       macRelease(s, "stable", "stable-1");
-      assert.equal((await install(s)).status, 0);
+      expect((await install(s)).status).toBe(0);
       const before = snapshot(s.apps);
       const notLoki = (): void => macRelease(s, "stable", "other-1", "other.app");
       const notArchive = (): void => writeFileSync(join(channelDir(s, "stable"), MAC_FILE), "not an archive");
       for (const release of [notLoki, notArchive]) {
         release();
         const r = await install(s);
-        assert.equal(r.status, 1, release.name);
-        assert.match(
-          r.stderr,
+        expect(r.status, release.name).toBe(1);
+        expect(r.stderr).toMatch(
           /The download isn't a loki app\.\nRun the line again in a few minutes; if it fails again, tell us at https:\/\/github\.com\/AlmondLabs\/loki\/issues\.\n$/,
         );
-        assert.deepEqual(snapshot(s.apps), before, release.name);
-        assert.deepEqual(readdirSync(s.tmp), [], release.name);
+        expect(snapshot(s.apps), release.name).toEqual(before);
+        expect(readdirSync(s.tmp), release.name).toEqual([]);
       }
     } finally {
       rmSync(s.dir, { recursive: true, force: true });
@@ -428,8 +419,8 @@ void describe("install.sh", { concurrency: true }, () => {
 
 const pwsh = ["pwsh", "powershell"].find((p) => spawnSync(p, ["-NoProfile", "-Command", "exit 0"]).status === 0);
 
-void test("install.ps1 parses", { skip: pwsh ? false : "PowerShell isn't installed here" }, () => {
+test.skipIf(!pwsh)("install.ps1 parses", () => {
   const command = `$e = $null; [void][System.Management.Automation.Language.Parser]::ParseFile('${PS_SCRIPT.replaceAll("'", "''")}', [ref]$null, [ref]$e); $e | ForEach-Object { $_.ToString() }; exit $e.Count`;
   const r = spawnSync(pwsh ?? "pwsh", ["-NoProfile", "-NonInteractive", "-Command", command], { encoding: "utf8" });
-  assert.equal(r.status, 0, r.stdout + r.stderr);
+  expect(r.status, r.stdout + r.stderr).toBe(0);
 });
