@@ -173,6 +173,7 @@ describe("one sidebar in place of the rail (U12)", () => {
 
     const toggleCollapsed = renderToStaticMarkup(createElement(ColumnToggle, { open: false, onToggle: () => {} }));
     expect(toggleCollapsed).toContain('aria-label="Expand sidebar"');
+    expect(toggleCollapsed).toContain("after:-inset-1");
     const toggleExpanded = renderToStaticMarkup(createElement(ColumnToggle, { open: true, onToggle: () => {} }));
     expect(toggleExpanded).toContain('aria-label="Collapse sidebar"');
   });
@@ -221,6 +222,8 @@ describe("one sidebar in place of the rail (U12)", () => {
           selectedId: null,
           onSelect: () => {},
           onEnter: () => {},
+          onQuery: () => {},
+          newAction: { label: "New Chat", run: () => {} },
           empty: "None",
         }),
       }),
@@ -228,6 +231,7 @@ describe("one sidebar in place of the rail (U12)", () => {
     expect(html).toContain('aria-label="Chat views"');
     expect(html).toContain("All Chats");
     expect(html).toContain("lucide-chevron-down");
+    expect(html).toContain("size-8");
   });
 });
 

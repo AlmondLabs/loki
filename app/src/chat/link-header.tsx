@@ -15,7 +15,7 @@ function linkWords(l: LinkSeen, now: number): string {
   return l.way === "in" ? `${name} ${WAY_WORDS.in} ${left}` : `${WAY_WORDS[l.way]} ${name}, ${left}`;
 }
 
-function LinkLine({ link: l, now, onClose }: { link: LinkSeen; now: number; onClose?: (linkId: string) => void }) {
+function LinkLine({ link: l, now, onClose, touch }: { link: LinkSeen; now: number; onClose?: (linkId: string) => void; touch: boolean }) {
   const name = l.other.title || "Untitled chat";
   return (
     <>
@@ -27,7 +27,12 @@ function LinkLine({ link: l, now, onClose }: { link: LinkSeen; now: number; onCl
       </span>
       <span className="loki-meta">{timeLeft(l, new Date(now))}</span>
       {onClose && (
-        <IconButton size={24} label={`Close link to ${name}`} onClick={() => onClose(l.id)}>
+        <IconButton
+          size={touch ? 28 : 24}
+          label={`Close link to ${name}`}
+          className={touch ? "relative after:absolute after:-inset-2" : "relative after:absolute after:-inset-1"}
+          onClick={() => onClose(l.id)}
+        >
           <Glyph icon={XIcon} />
         </IconButton>
       )}
@@ -50,7 +55,7 @@ export function LinkHeader({ links, onClose, touch = false }: { links: LinkSeen[
     return (
       <div className="loki-chat-links flex min-w-0 flex-wrap items-center gap-2" aria-label={label}>
         <Chip static touch={touch} title={linkWords(live[0], now)} aria-label={linkWords(live[0], now)}>
-          <LinkLine link={live[0]} now={now} onClose={onClose} />
+          <LinkLine link={live[0]} now={now} onClose={onClose} touch={touch} />
         </Chip>
       </div>
     );
@@ -76,7 +81,7 @@ export function LinkHeader({ links, onClose, touch = false }: { links: LinkSeen[
         <ul className="m-0 list-none p-0">
           {live.map((l) => (
             <li key={l.id} className="flex items-center gap-2 rounded-md px-2 py-1" aria-label={linkWords(l, now)}>
-              <LinkLine link={l} now={now} onClose={onClose} />
+              <LinkLine link={l} now={now} onClose={onClose} touch={touch} />
             </li>
           ))}
         </ul>

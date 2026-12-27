@@ -256,8 +256,8 @@ function RoundAction({
   return (
     <button
       type="button"
-      className={`loki-composer-round grid cursor-default place-items-center border-0 bg-transparent p-0 text-loki-muted [&:hover:not(:disabled)]:bg-loki-hover [&:hover:not(:disabled)]:text-loki-fg disabled:opacity-35 data-[kind=send]:bg-loki-affirm data-[kind=send]:text-loki-on-affirm data-[kind=stop]:bg-loki-fg data-[kind=stop]:text-loki-bg data-[kind=dictate]:aria-[pressed=true]:text-loki-accent [&_svg]:size-4 [&_svg]:stroke-2 ${
-        touch ? "relative size-9 flex-none rounded-md" : "relative size-7 flex-none rounded-md"
+      className={`loki-composer-round grid cursor-pointer place-items-center border-0 bg-transparent p-0 text-loki-muted [&:hover:not(:disabled)]:bg-loki-hover [&:hover:not(:disabled)]:text-loki-fg disabled:cursor-default disabled:opacity-35 data-[kind=send]:bg-loki-affirm data-[kind=send]:text-loki-on-affirm data-[kind=stop]:bg-loki-fg data-[kind=stop]:text-loki-bg data-[kind=dictate]:aria-[pressed=true]:text-loki-accent [&_svg]:size-4 [&_svg]:stroke-2 ${
+        touch ? "relative size-11 flex-none rounded-md" : "relative size-8 flex-none rounded-md"
       }`}
       data-kind={kind}
       aria-label={label}
@@ -337,8 +337,8 @@ function MessagesBox({
   const attachBtn = onImages ? (
     <button
       type="button"
-      className={`loki-composer-round grid flex-none cursor-default place-items-center border-0 bg-transparent p-0 text-loki-muted [&:hover:not(:disabled)]:bg-loki-hover [&:hover:not(:disabled)]:text-loki-fg [&_svg]:size-4 [&_svg]:stroke-2 ${
-        touch ? "size-9 rounded-full" : "size-7 rounded-md"
+      className={`loki-composer-round grid flex-none cursor-pointer place-items-center border-0 bg-transparent p-0 text-loki-muted disabled:cursor-default [&:hover:not(:disabled)]:bg-loki-hover [&:hover:not(:disabled)]:text-loki-fg [&_svg]:size-4 [&_svg]:stroke-2 ${
+        touch ? "size-11 rounded-full" : "size-8 rounded-md"
       }`}
       aria-label="Attach Files"
       title="Attach Files"
@@ -352,7 +352,7 @@ function MessagesBox({
     <div data-composer="messages" className={tall ? "mx-auto flex w-full max-w-3xl flex-col gap-2" : "mx-auto flex w-full max-w-3xl flex-col gap-2 pb-3"}>
       {extras && <div className="flex justify-end">{extras}</div>}
       {annotations}
-      <QueuedList queued={queued} onCancelQueued={onCancelQueued} />
+      <QueuedList queued={queued} onCancelQueued={onCancelQueued} touch={touch} />
       <div
         data-slot="input-group"
         role="group"
@@ -360,7 +360,7 @@ function MessagesBox({
         data-folded={folded || undefined}
         className="loki-composer-capsule group/input-group relative flex h-auto w-full min-w-0 flex-1 flex-col items-stretch rounded-xl border border-loki-surface-edge bg-loki-surface p-2 shadow-panel"
       >
-        {!folded && <Attachments box={box} />}
+        {!folded && <Attachments box={box} touch={touch} />}
         <div className="flex items-end">
           <textarea
             data-slot="input-group-control"
@@ -421,7 +421,7 @@ function MessagesBox({
   );
 }
 
-function QueuedList({ queued, onCancelQueued }: { queued: readonly TranscriptRow[]; onCancelQueued?: (text: string) => void }) {
+function QueuedList({ queued, onCancelQueued, touch = false }: { queued: readonly TranscriptRow[]; onCancelQueued?: (text: string) => void; touch?: boolean }) {
   if (queued.length === 0) return null;
   return (
     <div aria-label="Queued messages" className="flex flex-col gap-2 rounded-lg border border-border bg-card px-1 py-1 shadow-low">
@@ -436,11 +436,11 @@ function QueuedList({ queued, onCancelQueued }: { queued: readonly TranscriptRow
                 <div className="flex gap-1">
                   <UIButton
                     type="button"
-                    size="icon"
+                    size={touch ? "icon-touch" : "icon-sm"}
                     variant="ghost"
                     aria-label={`Take back "${row.text}"`}
                     title="Take Back"
-                    className="size-auto rounded p-1 text-muted-foreground opacity-40 transition-opacity hover:bg-muted-foreground/10 hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100"
+                    className="relative rounded-md text-muted-foreground opacity-40 transition-opacity after:absolute after:-inset-1 hover:bg-muted-foreground/10 hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100"
                     onClick={() => onCancelQueued(row.text)}
                   >
                     <XIcon />
@@ -455,22 +455,22 @@ function QueuedList({ queued, onCancelQueued }: { queued: readonly TranscriptRow
   );
 }
 
-function RemoveIconButton({ label, onClick, className = "" }: { label: string; onClick: () => void; className?: string }) {
+function RemoveIconButton({ label, onClick, touch = false, className = "" }: { label: string; onClick: () => void; touch?: boolean; className?: string }) {
   return (
     <UIButton
       type="button"
-      size="icon-xs"
+      size={touch ? "icon-sm" : "icon-xs"}
       variant="ghost"
       aria-label={label}
       onClick={onClick}
-      className={`size-6 rounded-sm p-0 shadow-none [&>svg:not([class*='size-'])]:size-3.5 ${className}`}
+      className={`relative rounded-sm p-0 shadow-none [&>svg:not([class*='size-'])]:size-3.5 ${touch ? "after:absolute after:-inset-2" : "after:absolute after:-inset-1"} ${className}`}
     >
       <XIcon />
     </UIButton>
   );
 }
 
-function Attachments({ box }: { box: ReturnType<typeof useMessageBox> }) {
+function Attachments({ box, touch = false }: { box: ReturnType<typeof useMessageBox>; touch?: boolean }) {
   const { images, uploads, failedUpload, remove } = box;
   return (
     <>
@@ -482,12 +482,12 @@ function Attachments({ box }: { box: ReturnType<typeof useMessageBox> }) {
                 <FileIcon className="size-4 text-muted-foreground" aria-hidden />
                 <span className="loki-truncate max-w-40">{a.name}</span>
                 <span className="text-muted-foreground">{fileSize(a.size)}</span>
-                <RemoveIconButton label={`Remove ${a.name}`} onClick={() => remove(a)} />
+                <RemoveIconButton label={`Remove ${a.name}`} onClick={() => remove(a)} touch={touch} />
               </span>
             ) : (
               <span key={a.id} className="relative inline-block">
                 <img src={a.url} alt="" className="block h-14 max-w-30 rounded-sm border object-cover" />
-                <RemoveIconButton label="Remove Image" onClick={() => remove(a)} className="absolute -top-2 -right-2 rounded-md border bg-card" />
+                <RemoveIconButton label="Remove Image" onClick={() => remove(a)} touch={touch} className="absolute -top-2 -right-2 rounded-md border bg-card" />
               </span>
             ),
           )}
@@ -501,7 +501,7 @@ function Attachments({ box }: { box: ReturnType<typeof useMessageBox> }) {
               <FileIcon className="size-4 text-muted-foreground" aria-hidden />
               <span className="loki-truncate max-w-40">{u.name}</span>
               <span className={u.error ? "text-destructive" : "text-muted-foreground"}>{u.error ? "Failed" : `${Math.round(u.share * 100)}%`}</span>
-              {u.error && <RemoveIconButton label={`Remove ${u.name}`} onClick={() => box.dismissUpload(u.id)} />}
+              {u.error && <RemoveIconButton label={`Remove ${u.name}`} onClick={() => box.dismissUpload(u.id)} touch={touch} />}
             </span>
           ))}
         </div>

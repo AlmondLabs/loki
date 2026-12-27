@@ -828,7 +828,7 @@ export function Shell() {
               </div>
 
               {onChat && noChat && (
-                <EmptyPane icon="desk" title="No Chat Selected" style={{ position: "absolute", inset: 0 }}>
+                <EmptyPane dragTop icon="desk" title="No Chat Selected" style={{ position: "absolute", inset: 0 }}>
                   <p className="loki-meta">Choose a chat in the list, or start one.</p>
                   <div>
                     <Button tone="positive" onClick={() => startNewChat(null)}>

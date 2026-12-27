@@ -32,7 +32,7 @@ export function ToolbarTitle({
           (onOpen ? (
             <button
               type="button"
-              className="max-w-full cursor-default truncate border-0 bg-transparent p-0 text-left text-inherit hover:underline"
+              className="max-w-full cursor-pointer truncate border-0 bg-transparent p-0 text-left text-inherit hover:underline"
               title={openTitle ?? title}
               onClick={onOpen}
             >
@@ -69,18 +69,17 @@ export interface ToolbarMove {
 
 export function ToolbarGroup({ label, moves }: { label: string; moves: readonly ToolbarMove[] }) {
   return (
-    <span className="inline-flex h-7 items-center gap-0.5" role="group" aria-label={label}>
+    <span className="inline-flex h-8 items-center gap-1" role="group" aria-label={label}>
       {moves.map((m) => (
         <button
           key={m.label}
           type="button"
           data-prominent={m.prominent || undefined}
           className={cx(
-            "grid h-7 cursor-default place-items-center rounded-md border-0 p-0 disabled:opacity-35 [&_svg]:size-4 [&_svg]:stroke-[1.75]",
-            !m.icon && "w-auto px-2 font-sans text-xs font-semibold text-loki-accent",
+            "grid h-8 cursor-pointer place-items-center rounded-md border-0 p-0 disabled:cursor-default disabled:opacity-35 [&_svg]:size-4 [&_svg]:stroke-[1.75]",
+            m.icon ? "w-8" : "w-auto px-2 font-sans text-xs font-semibold text-loki-accent",
             m.prominent ? "bg-loki-affirm text-loki-on-affirm" : "bg-transparent text-loki-muted hover:text-loki-fg [&:hover:not(:disabled)]:bg-loki-hover",
           )}
-          style={m.icon ? { width: 28 } : undefined}
           aria-label={m.label}
           title={m.title ?? m.label}
           disabled={m.disabled}

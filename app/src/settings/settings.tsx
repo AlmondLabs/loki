@@ -211,7 +211,7 @@ export function Settings({
             {pageTitle(page)}
           </h3>
           {onClose && (
-            <IconButton size={28} onClick={onClose} label="Close preferences" style={{ fontSize: "var(--text-base)" }}>
+            <IconButton size={32} onClick={onClose} label="Close preferences" style={{ fontSize: "var(--text-base)" }}>
               <Glyph icon={XIcon} size={16} />
             </IconButton>
           )}

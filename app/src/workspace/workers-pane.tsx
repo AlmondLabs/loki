@@ -132,7 +132,7 @@ export function WorkersPanel({
     pillsRef.current?.querySelectorAll<HTMLButtonElement>(".loki-worker-pill")[nextIndex]?.focus();
   };
   const stepBtn =
-    "inline-grid size-6 cursor-pointer place-items-center rounded-md border border-transparent bg-transparent p-0 text-loki-muted hover:bg-loki-hover hover:text-loki-fg";
+    "inline-grid size-8 cursor-pointer place-items-center rounded-md border border-transparent bg-transparent p-0 text-loki-muted hover:bg-loki-hover hover:text-loki-fg";
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="loki-workers-bar flex flex-none items-center gap-2 border-b border-loki-border bg-loki-bg px-4 py-2">

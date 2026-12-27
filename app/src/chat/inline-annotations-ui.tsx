@@ -594,11 +594,11 @@ export function AnnotationTray({
             <Button
               type="button"
               variant="ghost"
-              size="icon-xs"
+              size="icon-sm"
               aria-label={`Remove comment on "${quotePreview(ann.quote, 32)}"`}
               title="Remove"
               onClick={() => onRemove(ann.id)}
-              className="shrink-0 rounded-md opacity-0 group-hover/ann:opacity-100 focus-visible:opacity-100"
+              className="relative shrink-0 rounded-md opacity-0 after:absolute after:-inset-1 group-hover/ann:opacity-100 focus-visible:opacity-100"
             >
               <XIcon />
             </Button>

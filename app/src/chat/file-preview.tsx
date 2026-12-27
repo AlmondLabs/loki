@@ -371,13 +371,13 @@ export function FileFormatControls({
   return (
     <>
       {kind === "image" && hasFile && (
-        <IconButton label={zoomed ? "Fit to Window" : "Actual Size"} size={touch ? 36 : 28} onClick={onToggleZoom}>
+        <IconButton label={zoomed ? "Fit to Window" : "Actual Size"} size={touch ? 44 : 32} onClick={onToggleZoom}>
           {zoomed ? <ZoomOutIcon className="size-4" aria-hidden /> : <ZoomInIcon className="size-4" aria-hidden />}
         </IconButton>
       )}
       {kind === "markdown" && textContent !== null && <TabRow label="Markdown view" tabs={MARKDOWN_TABS} current={mdMode} onChange={onMdMode} />}
       {showCopy && (
-        <IconButton label={copied ? "Copied" : "Copy"} size={touch ? 36 : 28} onClick={() => void copy(textContent)}>
+        <IconButton label={copied ? "Copied" : "Copy"} size={touch ? 44 : 32} onClick={() => void copy(textContent)}>
           {copied ? <CheckIcon className="size-4 text-loki-positive" aria-hidden /> : <CopyIcon className="size-4" aria-hidden />}
         </IconButton>
       )}

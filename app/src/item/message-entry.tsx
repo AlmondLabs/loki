@@ -254,14 +254,14 @@ function CopyAsMarkdown({ text }: { text: string }) {
   return (
     <Button
       variant="ghost"
-      size="icon-xs"
+      size="icon-sm"
       aria-label={copied ? "Copied" : "Copy as Markdown"}
       title={copied ? "Copied" : "Copy as Markdown"}
       onClick={() => void copy(text)}
-      className="text-muted-foreground opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 data-[copied=true]:opacity-100"
+      className="relative text-muted-foreground opacity-0 after:absolute after:-inset-1 group-hover/row:opacity-100 focus-visible:opacity-100 data-[copied=true]:opacity-100 in-[.loki-phone]:after:-inset-2"
       data-copied={copied ? "true" : undefined}
     >
-      {copied ? <CheckIcon /> : <CopyIcon />}
+      {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
     </Button>
   );
 }

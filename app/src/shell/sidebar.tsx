@@ -72,7 +72,7 @@ export function TitleStrip({ os = platform, shell = inDesktop, menuLabels = {} }
   const height = titlebarHeight(shell, os);
   if (!height) return null;
   if (os === "macos")
-    return <div data-drag-region="" aria-hidden className="absolute inset-x-0 top-0 bg-transparent select-none" style={{ height, zIndex: LAYER.rail }} />;
+    return <div data-drag-region="" aria-hidden className="absolute inset-x-0 top-0 bg-transparent select-none" style={{ height, zIndex: 0 }} />;
   return <OwnTitleStrip os={os} height={height} menuLabels={menuLabels} />;
 }
 
@@ -177,7 +177,8 @@ function savedFolds(): SidebarPref {
 const PLACE_CLS =
   "flex h-7 cursor-default items-center gap-2 rounded-md border-0 bg-transparent px-2 text-left font-sans text-sm font-normal text-loki-muted hover:bg-loki-hover hover:text-loki-fg aria-[current]:bg-loki-selection aria-[current]:font-semibold aria-[current]:text-loki-fg";
 const PLACE_ICON_CLS = "relative grid w-5 place-items-center text-inherit [&_svg]:size-4";
-const PLACE_TOOL_CLS = "grid size-5 flex-none place-items-center rounded-md border-0 bg-transparent p-0 text-loki-muted hover:bg-loki-hover hover:text-loki-fg";
+const PLACE_TOOL_CLS =
+  "grid size-7 flex-none cursor-pointer place-items-center rounded-md border-0 bg-transparent p-0 text-loki-muted hover:bg-loki-hover hover:text-loki-fg";
 
 export function Places({
   segment,
@@ -350,7 +351,7 @@ export function Places({
                   title={own.action.label}
                   onClick={own.action.onRun}
                 >
-                  <Icon name={own.action.icon ?? "plus"} size={12} />
+                  <Icon name={own.action.icon ?? "plus"} size={14} />
                 </button>
               )}
             </div>
@@ -433,7 +434,7 @@ export function ColumnToggle({ open, onToggle }: { open: boolean; onToggle: () =
       aria-pressed={open}
       title={`${open ? "Collapse" : "Expand"} sidebar (${keyFor("column.toggle")})`}
       aria-keyshortcuts={ariaShortcut(keyFor("column.toggle"))}
-      className="loki-rail loki-sidebar-toggle grid size-7 cursor-pointer place-items-center rounded-md border border-transparent bg-transparent p-0 text-loki-muted aria-[pressed]:bg-transparent"
+      className="loki-rail loki-sidebar-toggle relative grid size-7 cursor-pointer place-items-center rounded-md border border-transparent bg-transparent p-0 text-loki-muted after:absolute after:-inset-1 aria-[pressed]:bg-transparent"
     >
       <Glyph icon={PanelLeftIcon} size={18} />
     </button>

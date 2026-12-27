@@ -266,7 +266,7 @@ function SuggestionPanel({ touch, count, onClose, children }: { touch: boolean; 
       <span className="text-base font-bold text-loki-fg">Suggestions</span>
       {count > 0 && <Meta>{`${count} waiting`}</Meta>}
       <span className="flex-1" />
-      <IconButton size={touch ? 36 : 28} label="Close" title={touch ? undefined : `Close (${formatKeys("escape")})`} onClick={onClose}>
+      <IconButton size={touch ? 44 : 32} label="Close" title={touch ? undefined : `Close (${formatKeys("escape")})`} onClick={onClose}>
         <Icon name="close" size={touch ? 20 : 16} />
       </IconButton>
     </div>

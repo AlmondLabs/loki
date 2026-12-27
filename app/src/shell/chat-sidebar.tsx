@@ -538,13 +538,13 @@ function ChatRowActions({
   return (
     <>
       {pinnable && (
-        <IconButton size={24} label={pinned ? "Unpin" : "Pin"} title={pinned ? "Unpin" : "Pin to the top"} onClick={() => onPin(d, !pinned)}>
+        <IconButton size={28} label={pinned ? "Unpin" : "Pin"} title={pinned ? "Unpin" : "Pin to the top"} onClick={() => onPin(d, !pinned)}>
           <Icon name="pin" size={14} />
         </IconButton>
       )}
       {archivable && (
         <IconButton
-          size={24}
+          size={28}
           label={archived ? "Restore" : "Archive"}
           title={connected ? archiveTitle : NO_ARCHIVE_REASON}
           disabled={!connected}
