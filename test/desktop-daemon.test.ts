@@ -432,6 +432,25 @@ describe("supervision", () => {
 });
 
 describe("before the daemon starts", () => {
+  test("a stale lock for an unrelated process is cleared before the daemon starts without stopping that process", async () => {
+    const stale: LockHolder = {
+      kind: "stale",
+      pid: 3016,
+      command: "/System/Library/Frameworks/AudioToolbox.framework/XPCServices/AudioComponentRegistrar.xpc",
+    };
+    const cleared: number[] = [];
+    const h = harness({
+      lockHolder: () => Promise.resolve(stale),
+      clearStaleLock: (pid) => {
+        cleared.push(pid);
+      },
+    });
+    await h.daemon.start();
+    expect(cleared).toEqual([3016]);
+    expect(h.events).toEqual(["spawn 100"]);
+    expect(h.daemon.status().otherLoki).toBeNull();
+  });
+
   test("a leftover whose loki is gone is stopped before the daemon starts", async () => {
     const leftover: LockHolder = { kind: "leftover", pid: 4321, started: 99 };
     const h = harness({ lockHolder: () => Promise.resolve(leftover) });

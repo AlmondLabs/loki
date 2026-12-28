@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -121,12 +121,25 @@ test("off macOS, or when the shrink fails, nothing changes", async () => {
   }
 });
 
-test("while loki holds the lock the command stops, reading and writing nothing", () => {
+test("while loki holds the lock the command stops, reading and writing nothing", async () => {
   const { dir, file } = store();
+  const holder = spawn(process.execPath, ["-e", 'console.log("up"); setInterval(() => {}, 60_000);', "--", "--loki-daemon", "--dir", dir], {
+    stdio: ["ignore", "pipe", "ignore"],
+  });
   try {
+    await new Promise<void>((resolve, reject) => {
+      let out = "";
+      holder.stdout.on("data", (chunk: Buffer) => {
+        out += chunk.toString();
+        if (out.includes("up")) resolve();
+      });
+      holder.once("error", reject);
+      holder.once("exit", (code) => reject(new Error(`lock holder exited early (${code ?? "signal"})`)));
+    });
+    if (holder.pid === undefined) throw new Error("expected a pid for the lock holder");
     mkdirSync(join(dir, "stores"));
     writeFileSync(join(dir, "stores", "agent.sqlite"), "");
-    writeFileSync(join(dir, "daemon.lock"), String(process.pid));
+    writeFileSync(join(dir, "daemon.lock"), String(holder.pid));
     const script = join(import.meta.dirname, "..", "scripts", "shrink-images.ts");
     const r = spawnSync(process.execPath, [script, "--apply", "--dir", dir], { encoding: "utf8" });
     if (process.platform !== "darwin") {
@@ -138,6 +151,8 @@ test("while loki holds the lock the command stops, reading and writing nothing",
     expect(existsSync(join(dir, "stores", `backup-${new Date().toISOString().slice(0, 10)}`))).toBe(false);
     expect(existsSync(file)).toBe(true);
   } finally {
+    holder.kill();
+    if (holder.exitCode === null && holder.signalCode === null) await new Promise<void>((resolve) => holder.once("exit", () => resolve()));
     rmSync(dir, { recursive: true, force: true });
   }
 });

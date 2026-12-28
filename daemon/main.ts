@@ -40,7 +40,7 @@ import { topUsualModel } from "../mod/usual-models.ts";
 import { ChatProjection } from "./chats.ts";
 import { StoreManager } from "./kernel/stores.ts";
 import { listAgents } from "./store/agents.ts";
-import { acquire, type Lock } from "./lock.ts";
+import { acquire, daemonLockHolder, type Lock } from "./lock.ts";
 import { loadModFolder, watchFiles } from "./mods/files.ts";
 import { DevReload } from "./dev-reload.ts";
 import { buildPage, isPageSource } from "./page-build.ts";
@@ -89,7 +89,7 @@ if (!args.dir) {
 }
 
 mkdirSync(args.dir, { recursive: true });
-const taken = acquire(join(args.dir, "daemon.lock"));
+const taken = acquire(join(args.dir, "daemon.lock"), process.pid, { isHolder: daemonLockHolder({ dir: args.dir, tokenFile: args["token-file"] }) });
 if (!("release" in taken)) {
   report(`another daemon (pid ${taken.heldBy}) is serving ${args.dir}`);
   process.exit(EXIT_HELD);

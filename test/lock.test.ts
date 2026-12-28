@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { acquire } from "../daemon/lock.ts";
+import { acquire, clearStale, daemonLockHolder, isLockCommand, parsePsProc, parseWindowsProc, START_SKEW_MS, type InspectResult } from "../daemon/lock.ts";
 
 function dir() {
   return mkdtempSync(join(tmpdir(), "loki-lock-"));
@@ -101,4 +101,148 @@ describe("daemon lock", () => {
       rmSync(d, { recursive: true, force: true });
     }
   }, 30_000);
+
+  test("acquire takes over a live pid when isHolder reports it is not the lock owner", () => {
+    const d = dir();
+    try {
+      const file = join(d, "daemon.lock");
+      writeFileSync(file, String(process.pid));
+      const lock = acquire(file, process.pid + 1_000_000, { isHolder: () => false });
+      expect("release" in lock).toBe(true);
+      expect(readFileSync(file, "utf8")).toBe(String(process.pid + 1_000_000));
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
+  });
+
+  test("daemonLockHolder distinguishes real holders from recycled, unrelated, dead, or unknown processes", () => {
+    const baseOpts = { dir: "/home/x/.loki", tokenFile: "/home/x/.loki/token", windows: false };
+    const lockMtime = 100_000;
+
+    let inspected = false;
+    const deadOrEperm = daemonLockHolder({
+      ...baseOpts,
+      ownAlive: () => false,
+      inspect: () => {
+        inspected = true;
+        return { kind: "alive", proc: { started: lockMtime - 1000, command: "node daemon.mjs --loki-daemon --dir /home/x/.loki" } };
+      },
+    });
+    expect(deadOrEperm(3016, lockMtime)).toBe(false);
+    expect(inspected).toBe(false);
+
+    const check = (result: InspectResult) => daemonLockHolder({ ...baseOpts, ownAlive: () => true, inspect: () => result })(3016, lockMtime);
+    expect(check({ kind: "gone" })).toBe(false);
+    expect(check({ kind: "unknown" })).toBe(true);
+    expect(
+      check({
+        kind: "alive",
+        proc: { started: lockMtime + START_SKEW_MS + 1, command: "node daemon.mjs --loki-daemon --dir /home/x/.loki" },
+      }),
+    ).toBe(false);
+    expect(
+      check({
+        kind: "alive",
+        proc: { started: lockMtime - 1000, command: "/System/Library/Frameworks/AudioToolbox.framework/XPCServices/AudioComponentRegistrar.xpc" },
+      }),
+    ).toBe(false);
+    expect(check({ kind: "alive", proc: { started: lockMtime - 1000, command: "/Applications/Safari.app/Contents/MacOS/Safari" } })).toBe(false);
+    expect(
+      check({
+        kind: "alive",
+        proc: { started: lockMtime - 1000, command: "node /other/.loki/daemon/daemon.mjs --loki-daemon --dir /other/.loki" },
+      }),
+    ).toBe(false);
+    expect(
+      check({
+        kind: "alive",
+        proc: { started: lockMtime - 1000, command: "node /home/x/.loki/daemon/daemon.mjs --loki-daemon --dir /home/x/.loki --token-file /home/x/.loki/token" },
+      }),
+    ).toBe(true);
+    expect(
+      check({
+        kind: "alive",
+        proc: { started: lockMtime - 1000, command: "bun /src/loki/daemon/main.ts --dir /home/x/.loki" },
+      }),
+    ).toBe(true);
+    expect(
+      check({
+        kind: "alive",
+        proc: { started: lockMtime - 1000, command: "bun scripts/shrink-images.ts --apply" },
+      }),
+    ).toBe(true);
+  });
+
+  test("isLockCommand matches Unix paths with spaces and --dir=, and quoted Windows paths case-insensitively", () => {
+    expect(
+      isLockCommand("bun /src/daemon/main.ts --loki-daemon --dir /Users/some one/.loki --token-file /Users/some one/.loki/token", {
+        dir: "/Users/some one/.loki",
+        tokenFile: "/Users/some one/.loki/token",
+        windows: false,
+      }),
+    ).toBe(true);
+    expect(
+      isLockCommand("bun /src/daemon/main.ts --loki-daemon --dir=/home/x/.loki/", {
+        dir: "/home/x/.loki",
+        windows: false,
+      }),
+    ).toBe(true);
+    expect(
+      isLockCommand("bun /src/daemon/main.ts --loki-daemon --dir=/home/x/.loki-other", {
+        dir: "/home/x/.loki",
+        windows: false,
+      }),
+    ).toBe(false);
+    expect(
+      isLockCommand('"C:\\Program Files\\bun\\bun.exe" "C:\\Users\\some one\\.loki\\daemon\\daemon.mjs" --loki-daemon --dir "C:\\Users\\some one\\.loki"', {
+        dir: "c:/users/some one/.loki/",
+        windows: true,
+      }),
+    ).toBe(true);
+    expect(
+      isLockCommand('"C:\\Program Files\\bun\\bun.exe" "C:\\src\\scripts\\shrink-images.ts" --apply', {
+        dir: "C:\\Users\\x\\.loki",
+        windows: true,
+      }),
+    ).toBe(true);
+    expect(
+      isLockCommand('"C:\\Program Files\\bun\\bun.exe" "C:\\src\\scripts\\shrink-images.ts" --dir "C:\\other\\.loki"', {
+        dir: "C:\\Users\\x\\.loki",
+        windows: true,
+      }),
+    ).toBe(false);
+  });
+
+  test("parsePsProc and parseWindowsProc parse single-process output", () => {
+    expect(parsePsProc("Tue Nov  5 10:00:09 2026     /usr/local/bin/bun daemon.mjs --loki-daemon\n")).toEqual({
+      started: new Date(2026, 10, 5, 10, 0, 9).getTime(),
+      command: "/usr/local/bin/bun daemon.mjs --loki-daemon",
+    });
+    expect(parsePsProc("")).toBeNull();
+    expect(parsePsProc("not a ps line")).toBeNull();
+    expect(parseWindowsProc(JSON.stringify({ CommandLine: "bun.exe daemon.mjs", Started: 1_795_500_000_000 }))).toEqual({
+      started: 1_795_500_000_000,
+      command: "bun.exe daemon.mjs",
+    });
+    expect(parseWindowsProc(JSON.stringify([{ CommandLine: null, Started: null }]))).toEqual({
+      started: null,
+      command: "",
+    });
+    expect(parseWindowsProc("not json")).toBeNull();
+  });
+
+  test("clearStale removes the lock only when its pid matches", () => {
+    const d = dir();
+    try {
+      const file = join(d, "daemon.lock");
+      writeFileSync(file, "3016");
+      expect(clearStale(file, 9999)).toBe(false);
+      expect(readFileSync(file, "utf8")).toBe("3016");
+      expect(clearStale(file, 3016)).toBe(true);
+      expect(existsSync(file)).toBe(false);
+      expect(clearStale(file, 3016)).toBe(false);
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
+  });
 });
