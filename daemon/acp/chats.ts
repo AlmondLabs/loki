@@ -13,7 +13,7 @@ import { Listeners } from "../../core/listeners.ts";
 import type { ChatState, PayloadOf } from "../../core/frames.ts";
 import type { ChatEngineView, ModelEntry } from "../../core/models.ts";
 import { NEVER_ASK, type Approvals } from "../approvals.ts";
-import { acpSwitchReminder, pendingSwitchView, priorThreadRowCount } from "../engine.ts";
+import { acpSwitchReminder, pendingSwitchView, priorThreadRowCount, type Delivery } from "../engine.ts";
 import type { ChatHistory } from "../history-tools.ts";
 import { AgentInfoDoc, type AgentStore, type ChatEngine, type ChatInfo } from "../kernel/index.ts";
 import type { StoreManager } from "../kernel/stores.ts";
@@ -550,7 +550,7 @@ export class AcpChats {
       live.sent.add(p.send_id);
     }
     const text = [p.context, p.text.trim() ? p.text : null].filter((t): t is string => Boolean(t)).join("\n\n");
-    this.enqueue(live, text, p.images, { typed: p.text.trim() !== "" });
+    void this.enqueue(live, text, p.images, { typed: p.text.trim() !== "" });
   }
 
   warm(agentId: string, conversationId: string, engine: ChatEngine): void {
@@ -570,24 +570,32 @@ export class AcpChats {
       .catch(() => {});
   }
 
-  deliver(agentId: string, conversationId: string, text: string, engine: ChatEngine): void {
-    this.enqueue(this.liveOf(agentId, conversationId, engine), text, []);
+  deliver(agentId: string, conversationId: string, text: string, engine: ChatEngine): Delivery {
+    const ran = this.enqueue(this.liveOf(agentId, conversationId, engine), text, []);
+    return {
+      outcome: ran.then((r) => (r.error ? { status: "unanswered" as const, reason: r.error } : { status: "done" as const })),
+    };
   }
 
-  private enqueue(live: Live, text: string, images: PayloadOf<"chat_send">["images"], person?: { typed: boolean }): void {
+  private enqueue(live: Live, text: string, images: PayloadOf<"chat_send">["images"], person?: { typed: boolean }): Promise<TurnOutcome> {
     const k = key(live.agentId, live.conversationId);
     this.pendingRuns.set(k, (this.pendingRuns.get(k) ?? 0) + 1);
-    live.queue = live.queue
-      .then(async () => {
-        try {
-          await this.run(live, text, images, person);
-        } finally {
-          const left = (this.pendingRuns.get(k) ?? 1) - 1;
-          if (left <= 0) this.pendingRuns.delete(k);
-          else this.pendingRuns.set(k, left);
-        }
-      })
-      .catch(() => {});
+    const ran = live.queue.then(async (): Promise<TurnOutcome> => {
+      try {
+        return await this.run(live, text, images, person);
+      } catch (error: unknown) {
+        return { text: "", error: messageOf(error) };
+      } finally {
+        const left = (this.pendingRuns.get(k) ?? 1) - 1;
+        if (left <= 0) this.pendingRuns.delete(k);
+        else this.pendingRuns.set(k, left);
+      }
+    });
+    live.queue = ran.then(
+      () => {},
+      () => {},
+    );
+    return ran;
   }
 
   async runPass(p: PassRun): Promise<string> {

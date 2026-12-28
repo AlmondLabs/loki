@@ -22,7 +22,7 @@ export interface Engine {
   open(c: EngineChat, mode: string | null): Promise<ChatState>;
   busy(c: EngineChat): Promise<boolean>;
   send(c: EngineChat, p: PayloadOf<"chat_send">): Promise<void>;
-  deliver(c: EngineChat, text: string, whenBusy: "steer" | "followUp"): Promise<Delivery | null>;
+  deliver(c: EngineChat, text: string, whenBusy: "steer" | "followUp"): Promise<Delivery>;
   abort(c: EngineChat): Promise<void>;
   folder(c: EngineChat, cwd: string): Promise<ChatState>;
   setModel(c: EngineChat, p: PayloadOf<"chat_model">, started: boolean): Promise<void>;

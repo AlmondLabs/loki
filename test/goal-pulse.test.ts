@@ -210,4 +210,54 @@ describe("GoalPulse proactive loop", () => {
     expect(weeklyDeliveries.find((d) => d.agentId === "optimus")?.text).toContain("Optimus goal");
     expect(weeklyDeliveries.find((d) => d.agentId === "optimus")?.text).not.toContain("Ira goal");
   });
+
+  test("records daily and weekly pulse state even when deliver resolves to null so ticks do not retry every 5 minutes", async () => {
+    const dir = tempDir();
+    let now = new Date("2026-11-24T10:00:00.000Z"); // Tuesday
+    const store = new GoalsStore(join(dir, "goals.json"), () => now);
+    store.setSettings({ timezone: "UTC", quiet_start: 21, quiet_end: 8, daily_hour: 9, weekly_day: 1, weekly_hour: 9 });
+    const goal = store.create({ title: "Daily ACP goal", horizon: "short", cadence: "daily" });
+    const delivered: string[] = [];
+
+    const pulse = new GoalPulse({
+      store,
+      agents: () => [{ id: "agent-a", name: "Ada" }],
+      chats: {
+        list: () => [],
+        info: () => null,
+        since: () => ({ rows: [], lines: 0 }),
+      },
+      createChat: (agentId) => Promise.resolve({ agentId, conversationId: "acp-chat-1" }),
+      deliver: (_agentId, _chatId, text) => {
+        delivered.push(text);
+        return Promise.resolve(null);
+      },
+      busy: () => Promise.resolve(false),
+      defaultCwd: dir,
+      now: () => now,
+    });
+
+    // Daily tick records both goal.last_nudged_at and pulse.last_daily_check_at.
+    expect(await pulse.tick()).toBe(true);
+    expect(delivered).toHaveLength(1);
+    expect(store.snapshot().goals.find((g) => g.id === goal.id)?.last_nudged_at).toBe("2026-11-24T10:00:00.000Z");
+    expect(store.snapshot().pulse.last_daily_check_at).toBe("2026-11-24T10:00:00.000Z");
+
+    // 5 minutes later: must not re-deliver.
+    now = new Date("2026-11-24T10:05:00.000Z");
+    expect(await pulse.tick()).toBe(false);
+    expect(delivered).toHaveLength(1);
+
+    // Weekly tick on Monday records pulse.last_weekly_review_at (daily already checked today so 10:05 only tests weekly idempotency).
+    now = new Date("2026-11-30T10:00:00.000Z");
+    store.recordPulse({ last_daily_check_at: "2026-11-30T09:00:00.000Z" });
+    expect(await pulse.tick()).toBe(true);
+    expect(delivered).toHaveLength(2);
+    expect(store.snapshot().pulse.last_weekly_review_at).toBe("2026-11-30T10:00:00.000Z");
+
+    // 5 minutes later: must not re-deliver.
+    now = new Date("2026-11-30T10:05:00.000Z");
+    expect(await pulse.tick()).toBe(false);
+    expect(delivered).toHaveLength(2);
+  });
 });

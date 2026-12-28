@@ -696,6 +696,7 @@ function stubAcp() {
     },
     deliver: () => {
       calls.push("deliver");
+      return { outcome: Promise.resolve({ status: "done" as const }) };
     },
     abort: () => {},
     forgetAgent: () => {},
