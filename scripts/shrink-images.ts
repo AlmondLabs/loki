@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { acquire } from "../daemon/lock.ts";
+import { acquire, daemonLockHolder } from "../daemon/lock.ts";
 import { shrinkStoreImages, type StoreImagesReport } from "../daemon/store-images.ts";
 import { lokiDir } from "../mod/paths.ts";
 
@@ -18,7 +18,7 @@ if (!existsSync(stores)) {
   console.log(`No chat stores in ${stores}.`);
   process.exit(0);
 }
-const taken = acquire(join(dir, "daemon.lock"));
+const taken = acquire(join(dir, "daemon.lock"), process.pid, { isHolder: daemonLockHolder({ dir }) });
 if (!("release" in taken)) {
   console.error(`loki is running (pid ${taken.heldBy}) and has the stores open. Quit loki, then run this again.`);
   process.exit(1);

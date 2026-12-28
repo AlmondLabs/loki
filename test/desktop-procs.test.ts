@@ -32,7 +32,11 @@ describe("which process holds the daemon's lock", () => {
     expect(lockHolder([daemon(40, 1), proc(1, "launchd", null)], 40, TOKEN, false)).toEqual({ kind: "leftover", pid: 40, started: 99_000 });
     const shell = proc(5, "loki");
     expect(lockHolder([daemon(40, 5), shell], 40, TOKEN, false)).toEqual({ kind: "serving", pid: 40, loki: shell });
-    expect(lockHolder([daemon(40, 1)], 40, "/elsewhere/token", false)).toEqual({ kind: "none" });
+    expect(lockHolder([daemon(40, 1)], 40, "/elsewhere/token", false)).toEqual({
+      kind: "stale",
+      pid: 40,
+      command: daemonLine(),
+    });
     for (const [parent, procs] of [
       [900, [proc(900, "systemd")]],
       [4321, []],
@@ -50,11 +54,17 @@ describe("which process holds the daemon's lock", () => {
     expect(lockHolder([daemon(40, 1)], null, TOKEN, false)).toEqual({ kind: "none" });
   });
 
-  test("a live pid without --loki-daemon is never a leftover", () => {
+  test("a live pid without --loki-daemon is never a leftover: unrelated ones are stale and other lock holders for this folder are left alone", () => {
     const other: Proc = { pid: 41, parent: 1, started: 1, name: "node", command: `node x.mjs --token-file ${TOKEN}` };
-    expect(lockHolder([other], 41, TOKEN, false)).toEqual({ kind: "none" });
+    expect(lockHolder([other], 41, TOKEN, false)).toEqual({ kind: "stale", pid: 41, command: other.command });
     const browser = proc(41, "Safari");
-    expect(lockHolder([browser], 41, TOKEN, false)).toEqual({ kind: "none" });
+    expect(lockHolder([browser], 41, TOKEN, false)).toEqual({ kind: "stale", pid: 41, command: browser.command });
+    const shrink: Proc = { pid: 42, parent: 1, started: 1, name: "bun", command: "bun scripts/shrink-images.ts --apply" };
+    expect(lockHolder([shrink], 42, TOKEN, false)).toEqual({ kind: "none" });
+    const manual: Proc = { pid: 43, parent: 1, started: 1, name: "bun", command: "bun /src/loki/daemon/main.ts --dir /home/x/.loki" };
+    expect(lockHolder([manual], 43, TOKEN, false)).toEqual({ kind: "none" });
+    const otherDir: Proc = { pid: 44, parent: 1, started: 1, name: "bun", command: "bun /src/loki/daemon/main.ts --dir /other/.loki" };
+    expect(lockHolder([otherDir], 44, TOKEN, false)).toEqual({ kind: "stale", pid: 44, command: otherDir.command });
   });
 
   test("an Electron loki's daemon is judged by the pid it was given: alive is serving, gone or reused is a leftover", () => {

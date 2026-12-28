@@ -72,7 +72,8 @@ loki (Electron main process, desktop/main.ts)     windows, loki:// scheme, menus
 3. **Only one daemon serves a folder.** The daemon takes `~/.loki/daemon.lock` (a file holding its pid,
    `daemon/lock.ts`) before it opens any store, because pi-durable has no lock of its own and two owners of one store
    would run the same tool calls twice. Before main starts one, it reads the lock's pid: a daemon whose loki is gone is
-   a leftover and is stopped; one whose loki still runs is left serving, and the status names that other loki. A second
+   a leftover and is stopped; one whose loki still runs is left serving, and the status names that other loki. A stale
+   lock whose pid was recycled by an unrelated process is cleared rather than treated as another serving daemon. A second
    daemon exits with code 3; its shell leaves the first one serving and tries again every 30 seconds, in case that one
    was a leftover that later dies. This is how a dev build beside the installed app shares one daemon.
 4. **The daemon dies with loki.** Quitting, Restart to Update and a development restart send the daemon `stop` over

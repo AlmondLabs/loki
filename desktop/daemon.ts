@@ -3,6 +3,7 @@ import { closeSync } from "node:fs";
 import { join } from "node:path";
 import { messageOf } from "../core/errors.ts";
 import { Listeners } from "../core/listeners.ts";
+import { clearStale } from "../daemon/lock.ts";
 import { alive } from "../daemon/parent-watch.ts";
 import { killTree } from "../daemon/tree-kill.ts";
 import { openDaemonLog } from "./daemon-log.ts";
@@ -92,6 +93,7 @@ export interface DaemonDeps {
   toolsMissing: () => Promise<"macos" | "linux" | null>;
   installTools: () => Promise<void>;
   lockHolder: () => Promise<LockHolder>;
+  clearStaleLock?: (pid: number) => void;
   pidAlive?: (pid: number) => boolean;
   stopLeftover: (pid: number, started: number) => Promise<boolean>;
   spawn: (request: SpawnRequest) => Promise<DaemonChild>;
@@ -278,6 +280,10 @@ export class DaemonSupervisor {
     if (holder.kind === "leftover") {
       this.deps.log(`daemon: one left from an earlier run (pid ${holder.pid}); stopping it`);
       await this.deps.stopLeftover(holder.pid, holder.started);
+    }
+    if (holder.kind === "stale") {
+      this.deps.log(`daemon: clearing stale lock for pid ${holder.pid} (${holder.command || "unrelated process"})`);
+      this.deps.clearStaleLock?.(holder.pid);
     }
     return null;
   }
@@ -574,6 +580,9 @@ export function machineDaemon(o: MachineDaemonOptions): DaemonSupervisor {
       const lockPid = readLockPid(join(o.lokiDir, "daemon.lock"));
       if (lockPid === null || !alive(lockPid)) return { kind: "none" };
       return lockHolder(await listProcs(o.platform), lockPid, join(o.lokiDir, "token"), windows);
+    },
+    clearStaleLock: (pid) => {
+      clearStale(join(o.lokiDir, "daemon.lock"), pid);
     },
     pidAlive: (pid) => alive(pid),
     stopLeftover: (pid, started) => stopLeftover(stopHost, pid, started),

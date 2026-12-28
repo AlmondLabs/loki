@@ -1,6 +1,9 @@
 import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { posix } from "node:path";
+import { posix, win32 } from "node:path";
+import { commandWords, isLockCommand, samePath, splitWindows } from "../daemon/lock.ts";
+
+export { commandWords, splitWindows };
 
 export const STOP_GRACE_MS = 3000;
 const POLL_MS = 100;
@@ -13,64 +16,11 @@ export interface Proc {
   command: string;
 }
 
-export type LockHolder = { kind: "leftover"; pid: number; started: number } | { kind: "serving"; pid: number; loki: Proc } | { kind: "none" };
-
-export function splitWindows(line: string): string[] {
-  const out: string[] = [];
-  let current = "";
-  let quoted = false;
-  let any = false;
-  let i = 0;
-  while (i < line.length) {
-    const c = line.charAt(i);
-    if (c === "\\") {
-      let n = 0;
-      while (line.charAt(i + n) === "\\") n++;
-      if (line.charAt(i + n) === '"') {
-        current += "\\".repeat(Math.floor(n / 2));
-        if (n % 2 === 1) {
-          current += '"';
-          i += n + 1;
-        } else {
-          i += n;
-        }
-      } else {
-        current += "\\".repeat(n);
-        i += n;
-      }
-      any = true;
-      continue;
-    }
-    if (c === '"') {
-      quoted = !quoted;
-      any = true;
-    } else if (/\s/.test(c) && !quoted) {
-      if (any) out.push(current);
-      current = "";
-      any = false;
-    } else {
-      current += c;
-      any = true;
-    }
-    i++;
-  }
-  if (any) out.push(current);
-  return out;
-}
-
-const unquote = (word: string) => (word.length >= 2 && word.startsWith('"') && word.endsWith('"') ? word.slice(1, -1) : word);
-
-export function commandWords(line: string): string[] {
-  return splitWindows(line)
-    .map(unquote)
-    .filter((w) => w !== "");
-}
-
-const samePath = (a: string, b: string, windows: boolean) => {
-  if (!windows) return a === b;
-  const norm = (p: string) => p.replaceAll("/", "\\").toLowerCase();
-  return norm(a) === norm(b);
-};
+export type LockHolder =
+  | { kind: "leftover"; pid: number; started: number }
+  | { kind: "serving"; pid: number; loki: Proc }
+  | { kind: "stale"; pid: number; command: string }
+  | { kind: "none" };
 
 export function isOwnDaemon(p: Proc, tokenFile: string, windows: boolean): boolean {
   if (!windows) {
@@ -113,7 +63,12 @@ export function liveLokiParent(procs: readonly Proc[], p: Proc, windows: boolean
 export function lockHolder(procs: readonly Proc[], lockPid: number | null, tokenFile: string, windows: boolean): LockHolder {
   if (lockPid === null) return { kind: "none" };
   const p = procs.find((x) => x.pid === lockPid);
-  if (!p || !isOwnDaemon(p, tokenFile, windows)) return { kind: "none" };
+  if (!p) return { kind: "none" };
+  if (!isOwnDaemon(p, tokenFile, windows)) {
+    const dir = windows ? win32.dirname(tokenFile) : posix.dirname(tokenFile);
+    if (isLockCommand(p.command, { dir, tokenFile, windows })) return { kind: "none" };
+    return { kind: "stale", pid: p.pid, command: p.command };
+  }
   const loki = liveLokiParent(procs, p, windows);
   if (loki) return { kind: "serving", pid: p.pid, loki };
   return p.started === null ? { kind: "none" } : { kind: "leftover", pid: p.pid, started: p.started };
