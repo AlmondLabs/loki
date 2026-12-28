@@ -67,6 +67,7 @@ export interface ConversationView {
 export interface ConversationActions {
   onSend: (text: string, images?: Attachment[]) => void;
   onAnswer?: (answers: Record<string, string | string[]>) => void;
+  onDismissQuestion?: () => void;
   onApprove?: (behavior: "allow" | "deny" | "always", optionId?: string) => void;
   commands?: SlashCommand[];
   onCommand?: (id: string, args: string) => void;
@@ -171,6 +172,7 @@ export function Conversation({
   const { draft, setDraft, images, setImages, annotations, setAnnotations, submit, submitWith } = useDraft({
     question,
     onAnswer: actions.onAnswer,
+    onDismissQuestion: linkAsk ? undefined : actions.onDismissQuestion,
     onSend: actions.onSend,
     commands,
     onCommand: actions.onCommand,
@@ -336,18 +338,25 @@ export function Conversation({
             {question &&
               actions.onAnswer &&
               (() => {
+                const who = `${agentName ?? "the agent"} asks`;
                 const card = linkAsk ? (
                   <LinkCard requestId={question.requestId} ask={linkAsk} onAnswer={actions.onAnswer} touch={touch} />
                 ) : (
                   <QuestionCard
                     question={question}
+                    who={who}
                     onAnswer={actions.onAnswer}
+                    onDismiss={actions.onDismissQuestion}
                     onEscape={() => inputRef.current?.focus()}
                     autoFocus={!touch && !hasContent}
                     touch={touch}
                   />
                 );
-                return <QuestionProposal where={linkAsk ? "a link to another chat" : `${agentName ?? "the agent"} asks`}>{card}</QuestionProposal>;
+                return (
+                  <QuestionProposal where={linkAsk ? "a link to another chat" : who} hideHeader={!linkAsk}>
+                    {card}
+                  </QuestionProposal>
+                );
               })()}
             {approval && onApprove && <ApprovalProposal approval={approval} onApprove={onApprove} hints={hints} who={agentName ?? undefined} touch={touch} />}
             {suggestions && <ReplyProposals source={suggestions.source} rt={suggestions.rt} blocked={suggestions.blocked ?? null} touch={touch} />}

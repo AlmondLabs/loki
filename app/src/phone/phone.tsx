@@ -553,6 +553,7 @@ function ConversationPage({
       onDecide={catchUp.decide}
       onStop={catchUp.stop}
       onAnswer={catchUp.answer}
+      onDismissQuestion={catchUp.dismissQuestion}
       onSend={(rt, text, images, deskTitle) => catchUp.send(rt, text, images, { desk: deskTitle, labels: convDesk?.labels ?? null })}
       onCommand={(rt, id, args) => void catchUp.execute(rt, id, args)}
       onSeen={(rt) => attention.markSeen(rt.agent_id, rt.conversation_id)}
@@ -662,6 +663,7 @@ function Screen({
         card={{
           onSend: (item, text, images) => (catchUp.decided(item, "reply", "tap"), catchUp.reply(item, text, images)),
           onAnswer: (item, requestId, answers) => (catchUp.decided(item, "answer", "tap"), catchUp.answer(item.runtime, requestId, answers)),
+          onDismissQuestion: (item, requestId) => (catchUp.decided(item, "answer", "tap"), catchUp.dismissQuestion(item.runtime, requestId)),
           onCancelQueued: (item, text) => catchUp.cancelQueued(item.runtime, text),
           onStop: (item) => catchUp.stop(item.runtime),
           model: cardModel,

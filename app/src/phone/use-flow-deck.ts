@@ -111,6 +111,7 @@ export interface CardHandlers {
 export interface CardActions {
   onSend: (item: AttentionItem, text: string, images: Attachment[]) => void;
   onAnswer: (item: AttentionItem, requestId: string, answers: Record<string, string | string[]>) => void;
+  onDismissQuestion?: (item: AttentionItem, requestId: string) => void;
   onCancelQueued: (item: AttentionItem, text: string) => void;
   onStop?: (item: AttentionItem) => Promise<string | null>;
   model?: CardModel;

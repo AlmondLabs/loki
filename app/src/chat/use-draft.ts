@@ -13,6 +13,7 @@ export interface ControlledDraft {
 interface SubmitContext {
   question: PendingQuestion | null;
   onAnswer?: (answers: Record<string, string | string[]>) => void;
+  onDismissQuestion?: () => void;
   onSend: (text: string, images?: Attachment[]) => void;
   commands?: SlashCommand[];
   onCommand?: (id: string, args: string) => void;
@@ -21,7 +22,11 @@ interface SubmitContext {
 
 const EMPTY_ANNOTATIONS: readonly InlineAnnotation[] = [];
 
-export function submitDraft(value: Draft, { question, onAnswer, onSend, commands = [], onCommand, onSent }: SubmitContext, clear: () => void): boolean {
+export function submitDraft(
+  value: Draft,
+  { question, onAnswer, onDismissQuestion, onSend, commands = [], onCommand, onSent }: SubmitContext,
+  clear: () => void,
+): boolean {
   const annotations = value.annotations ?? EMPTY_ANNOTATIONS;
   const rawText = value.text.trim();
   const images = value.images;
@@ -36,6 +41,7 @@ export function submitDraft(value: Draft, { question, onAnswer, onSend, commands
   if (question && onAnswer && question.questions.length === 1 && rawText && !images.length && !annotations.length) {
     onAnswer({ [question.questions[0].question]: rawText });
   } else {
+    if (question && onDismissQuestion) onDismissQuestion();
     onSend(text, images);
   }
   clear();
@@ -64,6 +70,7 @@ export function draftWriter(latest: { current: Draft }, onChange: (next: Draft) 
 export function useDraft({
   question,
   onAnswer,
+  onDismissQuestion,
   onSend,
   commands = [],
   onCommand,
@@ -95,8 +102,13 @@ export function useDraft({
       setOwnAnnotations(EMPTY_ANNOTATIONS);
     }
   };
-  const submit = () => submitDraft({ text: draft, images, annotations }, { question, onAnswer, onSend, commands, onCommand, onSent }, clearAll);
+  const submit = () =>
+    submitDraft({ text: draft, images, annotations }, { question, onAnswer, onDismissQuestion, onSend, commands, onCommand, onSent }, clearAll);
   const submitWith = (nextAnnotations: readonly InlineAnnotation[]) =>
-    submitDraft({ text: draft, images, annotations: nextAnnotations }, { question, onAnswer, onSend, commands, onCommand, onSent }, clearAll);
+    submitDraft(
+      { text: draft, images, annotations: nextAnnotations },
+      { question, onAnswer, onDismissQuestion, onSend, commands, onCommand, onSent },
+      clearAll,
+    );
   return { draft, setDraft, images, setImages, annotations, setAnnotations, submit, submitWith };
 }

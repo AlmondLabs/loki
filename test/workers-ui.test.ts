@@ -84,6 +84,7 @@ describe("Workers UI helpers and views", () => {
         status: "open",
         send: () => {},
         answer: () => {},
+        dismissQuestion: () => {},
         decide: () => {},
         commands: [
           { id: "compact", description: "Compact", where: "harness" },

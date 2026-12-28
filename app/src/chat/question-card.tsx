@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import type { AskQuestion } from "../../../core/attention/content.ts";
 import type { PendingQuestion } from "../../../core/attention/model.ts";
-import { Button, Field, type Tone } from "../components";
+import { Button, Field, IconButton, TextArea, type Tone } from "../components";
 import { Icon } from "../shared/icons";
 import {
   activateOther,
   advanceStep,
   allowsOther,
   answerForQuestion,
+  applyRecommended,
   buildQuestionAnswers,
+  canApplyRecommended,
   commitOther,
   createQuestionState,
   isAllComplete,
@@ -25,7 +27,9 @@ import {
 
 export function QuestionCard(props: {
   question: PendingQuestion;
+  who?: string;
   onAnswer: (answers: Record<string, string | string[]>) => void;
+  onDismiss?: () => void;
   onEscape?: () => void;
   autoFocus?: boolean;
   touch?: boolean;
@@ -39,22 +43,15 @@ function formatAnswerPreview(answer: string | string[] | null, required: boolean
 }
 
 function optionRowTone(active: boolean, focused: boolean): string {
-  if (active) return "border-loki-accent bg-loki-selection text-loki-fg";
-  if (focused) return "border-loki-border bg-loki-hover text-loki-fg";
-  return "border-transparent bg-transparent text-loki-fg hover:bg-loki-hover";
-}
-
-function questionHintText(current: AskQuestion | undefined): string {
-  if (!current) return "Enter to submit · Esc to type below";
-  if (current.options.length === 0) return "Enter to continue · Esc to type below";
-  if (current.multiSelect) return "↑↓ move · Space to toggle · Enter to continue · Esc to type below";
-  return "↑↓ choose · Enter to answer · Esc to type below";
+  if (active) return "bg-loki-selection text-loki-fg";
+  if (focused) return "bg-loki-hover text-loki-fg";
+  return "bg-transparent text-loki-fg hover:bg-loki-hover";
 }
 
 function tabButtonClass(active: boolean, touch: boolean): string {
   const height = touch ? "min-h-8" : "";
-  const look = active ? "bg-loki-selection font-semibold text-loki-fg" : "text-loki-muted hover:bg-loki-hover hover:text-loki-fg";
-  return `inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs transition-colors duration-100 ${height} ${look}`;
+  const look = active ? "border-loki-fg font-semibold text-loki-fg" : "border-transparent font-normal text-loki-muted hover:text-loki-fg";
+  return `inline-flex shrink-0 items-center gap-1 rounded-none border-0 border-b-2 bg-transparent px-2 py-1 text-xs whitespace-nowrap transition-colors duration-100 ${height} ${look}`;
 }
 
 function footerState(params: {
@@ -65,7 +62,6 @@ function footerState(params: {
   currentAnswered: boolean;
   currentRequired: boolean;
   complete: boolean;
-  isOtherActive: boolean;
   touch: boolean;
 }): {
   hidden: boolean;
@@ -74,13 +70,15 @@ function footerState(params: {
   showNext: boolean;
   nextLabel: string;
   nextTone: Tone;
-  nextDisabled: boolean;
+  nextBare: boolean;
+  nextTitle: string;
   submitTitle: string;
 } {
-  const { current, many, step, totalQuestions, currentAnswered, currentRequired, isOtherActive, touch } = params;
+  const { current, many, step, totalQuestions, currentAnswered, currentRequired, touch } = params;
   const showSingleSubmit = !many && (current.multiSelect || current.options.length === 0);
-  const showNext = many && (current.multiSelect || current.options.length === 0 || isOtherActive || currentAnswered || !currentRequired);
-  const nextLabel = !currentAnswered && !currentRequired ? "Skip" : step === totalQuestions - 1 ? "Review" : "Next";
+  const showNext = many;
+  const isLast = step === totalQuestions - 1;
+  const nextLabel = !currentAnswered && !currentRequired ? "Skip" : isLast ? "Review" : "Next";
   return {
     hidden: !many && !showSingleSubmit && touch,
     showBack: many && step > 0,
@@ -88,15 +86,16 @@ function footerState(params: {
     showNext,
     nextLabel,
     nextTone: currentAnswered ? "positive" : "quiet",
-    nextDisabled: currentRequired && !currentAnswered,
-    submitTitle: params.complete ? "Send this answer" : "Pick or type an answer",
+    nextBare: !currentAnswered,
+    nextTitle: isLast ? "Review answers (Enter)" : "Next question (Enter)",
+    submitTitle: params.complete ? "Submit answer (Enter)" : "Pick or type an answer",
   };
 }
 
 function useQuestionFocus(params: {
   cardRef: RefObject<HTMLDivElement | null>;
   otherInputRef: RefObject<HTMLInputElement | null>;
-  freeInputRef: RefObject<HTMLInputElement | null>;
+  freeInputRef: RefObject<HTMLTextAreaElement | null>;
   autoFocus: boolean;
   touch: boolean;
   hasOptions: boolean;
@@ -131,6 +130,7 @@ function useQuestionFocus(params: {
 function ActionButton({
   touch,
   tone = "quiet",
+  bare = false,
   disabled,
   title,
   onClick,
@@ -138,6 +138,7 @@ function ActionButton({
 }: {
   touch: boolean;
   tone?: Tone;
+  bare?: boolean;
   disabled?: boolean;
   title?: string;
   onClick: () => void;
@@ -145,33 +146,38 @@ function ActionButton({
 }) {
   const touchPositive = touch && tone === "positive" ? "border-phone-affirm bg-phone-affirm px-4 font-bold text-phone-on-affirm" : undefined;
   return (
-    <Button size={touch ? "touch" : "sm"} tone={tone} className={touchPositive} onClick={onClick} disabled={disabled} title={title}>
+    <Button size={touch ? "touch" : "sm"} tone={tone} bare={bare} className={touchPositive} onClick={onClick} disabled={disabled} title={title}>
       {children}
     </Button>
   );
 }
 
-function ChoiceIndicator({ multiSelect, checked }: { multiSelect: boolean; checked: boolean }) {
-  if (multiSelect) {
-    return (
-      <span
-        aria-hidden
-        className={`mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-sm border ${
-          checked ? "border-loki-affirm bg-loki-affirm text-loki-on-affirm" : "border-loki-control-border bg-transparent"
-        }`}
-      >
-        {checked && <Icon name="check" size={12} />}
-      </span>
-    );
-  }
+function QuestionHeader({ who, progress, onDismiss, touch }: { who?: string; progress: string | null; onDismiss?: () => void; touch: boolean }) {
+  if (!who && !progress && !onDismiss) return null;
+  return (
+    <header className="flex min-w-0 items-center justify-between gap-2 text-xs text-loki-muted">
+      <span className="loki-truncate">{who ?? "Question"}</span>
+      <div className="flex shrink-0 items-center gap-2">
+        {progress && <span className="loki-meta shrink-0">{progress}</span>}
+        {onDismiss && (
+          <IconButton label="Dismiss question" title="Dismiss" size={touch ? 32 : 24} onClick={onDismiss}>
+            <Icon name="close" size={14} />
+          </IconButton>
+        )}
+      </div>
+    </header>
+  );
+}
+
+function CheckboxMark({ checked }: { checked: boolean }) {
   return (
     <span
       aria-hidden
-      className={`mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full border ${
-        checked ? "border-loki-accent bg-loki-accent-soft" : "border-loki-control-border bg-transparent"
+      className={`mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-sm border ${
+        checked ? "border-loki-affirm bg-loki-affirm text-loki-on-affirm" : "border-loki-control-border bg-transparent"
       }`}
     >
-      {checked && <span className="size-2 rounded-full bg-loki-accent" />}
+      {checked && <Icon name="check" size={12} />}
     </span>
   );
 }
@@ -191,34 +197,28 @@ function QuestionTabs({
 }) {
   const inReview = state.step >= questions.length;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-loki-border pb-2">
-      <div role="tablist" aria-label="Questions" className="flex flex-wrap items-center gap-1">
-        {questions.map((q, i) => {
-          const answered = isQuestionAnswered(q, state);
-          return (
-            <button
-              key={q.question}
-              type="button"
-              role="tab"
-              aria-selected={state.step === i}
-              onClick={() => onSelectStep(i)}
-              className={tabButtonClass(state.step === i, touch)}
-            >
-              {answered ? (
-                <Icon name="check" size={12} className="shrink-0 text-loki-positive" />
-              ) : (
-                <span className="loki-mono text-xs text-loki-muted">{i + 1}</span>
-              )}
-              <span className="loki-truncate max-w-36">{questionTabLabel(q, i)}</span>
-            </button>
-          );
-        })}
-        <button type="button" role="tab" aria-selected={inReview} onClick={() => onSelectStep(questions.length)} className={tabButtonClass(inReview, touch)}>
-          {complete && <Icon name="check" size={12} className="shrink-0 text-loki-positive" />}
-          <span>Review</span>
-        </button>
-      </div>
-      <span className="loki-meta shrink-0">{inReview ? "Review" : `${state.step + 1} / ${questions.length}`}</span>
+    <div role="tablist" aria-label="Questions" className="flex items-center gap-1 overflow-x-auto border-b border-loki-border">
+      {questions.map((q, i) => {
+        const answered = isQuestionAnswered(q, state);
+        return (
+          <button
+            key={q.question}
+            type="button"
+            role="tab"
+            title={q.question}
+            aria-selected={state.step === i}
+            onClick={() => onSelectStep(i)}
+            className={tabButtonClass(state.step === i, touch)}
+          >
+            {answered && <Icon name="check" size={12} className="shrink-0 text-loki-positive" />}
+            <span className="loki-truncate max-w-36">{questionTabLabel(q, i)}</span>
+          </button>
+        );
+      })}
+      <button type="button" role="tab" aria-selected={inReview} onClick={() => onSelectStep(questions.length)} className={tabButtonClass(inReview, touch)}>
+        {complete && <Icon name="check" size={12} className="shrink-0 text-loki-positive" />}
+        <span>Review</span>
+      </button>
     </div>
   );
 }
@@ -228,7 +228,6 @@ function QuestionReview({
   state,
   complete,
   touch,
-  hintText,
   onEditStep,
   onBack,
   onSubmit,
@@ -237,14 +236,13 @@ function QuestionReview({
   state: QuestionDraftState;
   complete: boolean;
   touch: boolean;
-  hintText: string;
   onEditStep: (step: number) => void;
   onBack: () => void;
   onSubmit: () => void;
 }) {
   return (
-    <div data-question-review className="flex flex-col gap-2">
-      <div className="flex max-h-64 flex-col gap-1 overflow-y-auto">
+    <div data-question-review className="flex flex-col gap-3">
+      <div className="flex max-h-64 flex-col gap-0.5 overflow-y-auto">
         {questions.map((q, i) => {
           const preview = formatAnswerPreview(answerForQuestion(q, state), isQuestionRequired(q));
           return (
@@ -252,32 +250,33 @@ function QuestionReview({
               key={q.question}
               type="button"
               onClick={() => onEditStep(i)}
-              className={`flex w-full items-start justify-between gap-3 rounded-md border border-loki-border bg-loki-well px-3 py-2 text-left transition-colors duration-100 hover:bg-loki-hover ${
+              className={`flex w-full items-start justify-between gap-3 rounded-md border border-transparent bg-transparent px-2 py-2 text-left transition-colors duration-100 hover:bg-loki-hover ${
                 touch ? "min-h-11" : ""
               }`}
             >
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="text-xs font-semibold text-loki-muted">{questionTabLabel(q, i)}</span>
-                <span className="loki-truncate text-xs text-loki-muted">{q.question}</span>
+                <span className="text-xs text-loki-muted">{q.question}</span>
+                <span
+                  className={`text-sm break-words ${preview.missing ? "font-semibold text-loki-accent" : answerForQuestion(q, state) === null ? "font-normal text-loki-muted" : "font-semibold text-loki-fg"}`}
+                >
+                  {preview.text}
+                </span>
               </div>
-              <span className={`shrink-0 text-right text-sm font-semibold ${preview.missing ? "text-loki-accent" : "text-loki-fg"}`}>{preview.text}</span>
+              <Icon name="chevron-right" size={14} className="mt-0.5 shrink-0 text-loki-muted" />
             </button>
           );
         })}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-        <div className="flex items-center gap-2">
-          <ActionButton touch={touch} onClick={onBack}>
-            Back
-          </ActionButton>
-          {!touch && <span className="loki-meta">{hintText}</span>}
-        </div>
+        <ActionButton touch={touch} bare onClick={onBack} title="Back (←)">
+          Back
+        </ActionButton>
         <ActionButton
           touch={touch}
           tone="positive"
           onClick={onSubmit}
           disabled={!complete}
-          title={complete ? "Send these answers" : "Answer every required question"}
+          title={complete ? "Submit answers (Enter)" : "Answer every required question"}
         >
           Submit
         </ActionButton>
@@ -314,21 +313,21 @@ function QuestionOptionRow({
       data-option={option.label}
       onMouseEnter={onHover}
       onClick={onPick}
-      className={`flex w-full items-start gap-2 rounded-md border px-3 py-2 text-left transition-colors duration-100 ${touch ? "min-h-11" : ""} ${optionRowTone(selected, focused)}`}
+      className={`flex w-full items-start gap-2 rounded-md border border-transparent px-2 py-2 text-left transition-colors duration-100 ${touch ? "min-h-11" : ""} ${optionRowTone(selected, focused)}`}
     >
-      {!touch && <span className="loki-mono w-4 shrink-0 pt-0.5 text-xs text-loki-muted">{index + 1}</span>}
-      <ChoiceIndicator multiSelect={multiSelect} checked={selected} />
+      {multiSelect ? <CheckboxMark checked={selected} /> : !touch && <span className="loki-mono w-4 shrink-0 pt-0.5 text-xs text-loki-muted">{index + 1}</span>}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-semibold text-loki-fg">{parsed.text}</span>
+          <span className={`text-sm text-loki-fg ${selected ? "font-semibold" : "font-normal"}`}>{parsed.text}</span>
           {parsed.recommended && (
-            <span data-recommended className="rounded-sm bg-loki-accent-soft px-2 py-0.5 text-xs font-semibold text-loki-accent">
+            <span data-recommended className="rounded-sm border border-loki-border bg-loki-bg px-1 py-0.5 text-xs font-normal text-loki-muted">
               Recommended
             </span>
           )}
         </span>
-        {option.description && <span className="text-xs text-loki-muted">{option.description}</span>}
+        {option.description && <span className="text-xs font-normal text-loki-muted">{option.description}</span>}
       </span>
+      {!multiSelect && selected && <Icon name="check" size={14} className="mt-0.5 shrink-0 text-loki-fg" />}
     </button>
   );
 }
@@ -387,10 +386,10 @@ function QuestionOtherField({
         placeholder="Type your own answer…"
         aria-label={`Other answer: ${question}`}
         autoComplete="off"
-        className="min-w-36 flex-1"
+        className="min-w-36 flex-1 bg-loki-bg"
       />
       {showInlineSubmit && (
-        <ActionButton touch={touch} tone="positive" onClick={onCommit} disabled={!value.trim()}>
+        <ActionButton touch={touch} tone="positive" onClick={onCommit} disabled={!value.trim()} title="Submit answer (Enter)">
           Submit
         </ActionButton>
       )}
@@ -431,12 +430,17 @@ function QuestionOtherRow({
   return (
     <div
       onMouseEnter={onHover}
-      className={`flex w-full items-start gap-2 rounded-md border px-3 py-2 transition-colors duration-100 ${touch ? "min-h-11" : ""} ${optionRowTone(isOtherActive, focused)}`}
+      className={`flex w-full items-start gap-2 rounded-md border border-transparent px-2 py-2 transition-colors duration-100 ${touch ? "min-h-11" : ""} ${optionRowTone(isOtherActive, focused)}`}
     >
-      {!touch && <span className="loki-mono w-4 shrink-0 pt-0.5 text-xs text-loki-muted">{current.options.length + 1}</span>}
-      <button type="button" aria-label={`Other: ${current.question}`} onClick={onActivate} className="inline-flex shrink-0 items-center bg-transparent p-0">
-        <ChoiceIndicator multiSelect={current.multiSelect} checked={isOtherActive} />
-      </button>
+      {current.multiSelect ? (
+        <button type="button" aria-label={`Other: ${current.question}`} onClick={onActivate} className="inline-flex shrink-0 items-center bg-transparent p-0">
+          <CheckboxMark checked={isOtherActive} />
+        </button>
+      ) : touch ? (
+        <Icon name="pencil" size={14} className="mt-0.5 shrink-0 text-loki-muted" />
+      ) : (
+        <span className="loki-mono w-4 shrink-0 pt-0.5 text-xs text-loki-muted">{current.options.length + 1}</span>
+      )}
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         {isOtherActive ? (
           <QuestionOtherField
@@ -451,7 +455,7 @@ function QuestionOtherRow({
             onArrowUpInput={onArrowUpInput}
           />
         ) : (
-          <button type="button" onClick={onActivate} className="w-full bg-transparent p-0 text-left text-sm font-semibold text-loki-muted hover:text-loki-fg">
+          <button type="button" onClick={onActivate} className="w-full bg-transparent p-0 text-left text-sm font-normal text-loki-muted hover:text-loki-fg">
             {value.trim() || "Other"}
           </button>
         )}
@@ -468,10 +472,10 @@ function QuestionFooter({
   currentAnswered,
   currentRequired,
   complete,
-  isOtherActive,
+  showRecommended,
   touch,
-  hintText,
   onBack,
+  onUseRecommended,
   onAdvance,
 }: {
   current: AskQuestion;
@@ -481,24 +485,28 @@ function QuestionFooter({
   currentAnswered: boolean;
   currentRequired: boolean;
   complete: boolean;
-  isOtherActive: boolean;
+  showRecommended: boolean;
   touch: boolean;
-  hintText: string;
   onBack: () => void;
+  onUseRecommended: () => void;
   onAdvance: () => void;
 }) {
-  const view = footerState({ current, many, step, totalQuestions, currentAnswered, currentRequired, complete, isOtherActive, touch });
-  if (view.hidden) return null;
+  const view = footerState({ current, many, step, totalQuestions, currentAnswered, currentRequired, complete, touch });
+  if (view.hidden && !showRecommended) return null;
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
       <div className="flex items-center gap-2">
         {view.showBack && (
-          <ActionButton touch={touch} onClick={onBack}>
+          <ActionButton touch={touch} bare onClick={onBack} title="Back (←)">
             Back
           </ActionButton>
         )}
-        {!touch && <span className="loki-meta">{hintText}</span>}
+        {showRecommended && (
+          <ActionButton touch={touch} bare onClick={onUseRecommended} title="Fill unanswered questions with recommended choices">
+            Use Recommended
+          </ActionButton>
+        )}
       </div>
       <div className="flex items-center gap-2">
         {view.showSingleSubmit && (
@@ -507,7 +515,7 @@ function QuestionFooter({
           </ActionButton>
         )}
         {view.showNext && (
-          <ActionButton touch={touch} tone={view.nextTone} onClick={onAdvance} disabled={view.nextDisabled}>
+          <ActionButton touch={touch} tone={view.nextTone} bare={view.nextBare} onClick={onAdvance} title={view.nextTitle}>
             {view.nextLabel}
           </ActionButton>
         )}
@@ -523,8 +531,8 @@ function QuestionStepBody({
   many,
   complete,
   isOtherActive,
+  showRecommended,
   touch,
-  hintText,
   cardRef,
   otherInputRef,
   freeInputRef,
@@ -538,11 +546,11 @@ function QuestionStepBody({
   many: boolean;
   complete: boolean;
   isOtherActive: boolean;
+  showRecommended: boolean;
   touch: boolean;
-  hintText: string;
   cardRef: RefObject<HTMLDivElement | null>;
   otherInputRef: RefObject<HTMLInputElement | null>;
-  freeInputRef: RefObject<HTMLInputElement | null>;
+  freeInputRef: RefObject<HTMLTextAreaElement | null>;
   setState: (updater: (prev: QuestionDraftState) => QuestionDraftState) => void;
   applyResult: (res: QuestionStepResult) => void;
   onEscape?: () => void;
@@ -552,9 +560,9 @@ function QuestionStepBody({
   const subtitle = [current.multiSelect ? "Select one or more" : null, !currentRequired ? "Optional" : null].filter(Boolean).join(" · ");
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className={`flex flex-col gap-3 ${many ? "min-h-32" : ""}`}>
       <div className="flex flex-col gap-0.5">
-        {!many && current.header && <span className="loki-label">{current.header}</span>}
+        {!many && current.header && <span className="text-xs text-loki-muted">{current.header}</span>}
         <div className="text-sm font-semibold text-loki-fg in-[.loki-phone]:font-bold">{current.question}</div>
         {subtitle && <div className="loki-meta">{subtitle}</div>}
       </div>
@@ -563,7 +571,7 @@ function QuestionStepBody({
         <div
           role={current.multiSelect ? "group" : "radiogroup"}
           aria-label={current.question}
-          className={`flex flex-col gap-1 overflow-y-auto ${touch ? "max-h-72" : "max-h-64"}`}
+          className={`flex flex-col gap-0.5 overflow-y-auto ${touch ? "max-h-72" : "max-h-64"}`}
         >
           {current.options.map((o, oi) => (
             <QuestionOptionRow
@@ -600,13 +608,14 @@ function QuestionStepBody({
           )}
         </div>
       ) : (
-        <Field
+        <TextArea
           ref={freeInputRef}
+          rows={2}
           size={touch ? "touch" : "sm"}
           value={state.otherText[current.question] ?? ""}
           onChange={(e) => setState((s) => setOtherInput(questions, s, state.step, e.target.value))}
           onKeyDown={(e) => {
-            if (e.key === "Enter") {
+            if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
               e.stopPropagation();
               applyResult(commitOther(questions, state, state.step));
@@ -622,7 +631,7 @@ function QuestionStepBody({
           }}
           placeholder="Your answer…"
           aria-label={current.question}
-          autoComplete="off"
+          className="w-full bg-loki-bg"
         />
       )}
 
@@ -634,10 +643,10 @@ function QuestionStepBody({
         currentAnswered={currentAnswered}
         currentRequired={currentRequired}
         complete={complete}
-        isOtherActive={isOtherActive}
+        showRecommended={showRecommended}
         touch={touch}
-        hintText={hintText}
         onBack={() => setState((s) => ({ ...s, step: s.step - 1, cursor: 0 }))}
+        onUseRecommended={() => setState((s) => applyRecommended(questions, s))}
         onAdvance={() => applyResult(advanceStep(questions, state))}
       />
     </div>
@@ -646,13 +655,17 @@ function QuestionStepBody({
 
 function QuestionCardFor({
   question,
+  who,
   onAnswer,
+  onDismiss,
   onEscape,
   autoFocus = false,
   touch = false,
 }: {
   question: PendingQuestion;
+  who?: string;
   onAnswer: (answers: Record<string, string | string[]>) => void;
+  onDismiss?: () => void;
   onEscape?: () => void;
   autoFocus?: boolean;
   touch?: boolean;
@@ -661,7 +674,7 @@ function QuestionCardFor({
   const [state, setState] = useState<QuestionDraftState>(() => createQuestionState(questions));
   const cardRef = useRef<HTMLDivElement>(null);
   const otherInputRef = useRef<HTMLInputElement>(null);
-  const freeInputRef = useRef<HTMLInputElement>(null);
+  const freeInputRef = useRef<HTMLTextAreaElement>(null);
 
   const many = questions.length > 1;
   const inReview = many && state.step >= questions.length;
@@ -674,7 +687,8 @@ function QuestionCardFor({
   if (questions.length === 0) return null;
 
   const complete = isAllComplete(questions, state);
-  const hintText = questionHintText(current);
+  const showRecommended = !inReview && canApplyRecommended(questions, state);
+  const progress = many ? (inReview ? "Review" : `${state.step + 1} / ${questions.length}`) : null;
 
   const applyResult = (res: QuestionStepResult) => {
     if (res.submit) {
@@ -703,7 +717,9 @@ function QuestionCardFor({
   };
 
   return (
-    <div ref={cardRef} data-question role="group" aria-label="Question" tabIndex={-1} onKeyDown={onCardKeyDown} className="flex flex-none flex-col gap-2">
+    <div ref={cardRef} data-question role="group" aria-label="Question" tabIndex={-1} onKeyDown={onCardKeyDown} className="flex flex-none flex-col gap-3">
+      <QuestionHeader who={who} progress={progress} onDismiss={onDismiss} touch={touch} />
+
       {many && (
         <QuestionTabs
           questions={questions}
@@ -720,7 +736,6 @@ function QuestionCardFor({
           state={state}
           complete={complete}
           touch={touch}
-          hintText={hintText}
           onEditStep={(step) => setState((s) => ({ ...s, step, cursor: 0 }))}
           onBack={() => setState((s) => ({ ...s, step: questions.length - 1, cursor: 0 }))}
           onSubmit={() => complete && onAnswer(buildQuestionAnswers(questions, state))}
@@ -733,8 +748,8 @@ function QuestionCardFor({
           many={many}
           complete={complete}
           isOtherActive={isOtherActive}
+          showRecommended={showRecommended}
           touch={touch}
-          hintText={hintText}
           cardRef={cardRef}
           otherInputRef={otherInputRef}
           freeInputRef={freeInputRef}

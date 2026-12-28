@@ -72,7 +72,7 @@ describe("formElicitationToQuestions and decodeFormElicitationAnswers", () => {
     });
   });
 
-  test("required enum with an Other option sets both parent enum and companion _other when custom text is given", () => {
+  test("required enum with an Other option strips duplicate Other and sets both parent enum and companion _other when custom text is given", () => {
     const parsed = formElicitationToQuestions({
       message: "Pick mode",
       requestedSchema: {
@@ -96,6 +96,7 @@ describe("formElicitationToQuestions and decodeFormElicitationAnswers", () => {
     });
 
     expect(parsed?.input.questions).toHaveLength(1);
+    expect(parsed?.input.questions[0].options).toEqual([{ label: "Fast" }]);
     const content = decodeFormElicitationAnswers(parsed?.fields ?? [], {
       answers: { Mode: "Balanced" },
     });
@@ -105,7 +106,72 @@ describe("formElicitationToQuestions and decodeFormElicitationAnswers", () => {
     });
   });
 
-  test("array question with paired _other splits selected options from custom text", () => {
+  test("collapses paired *_other fields when requestedSchema.required is omitted", () => {
+    const parsed = formElicitationToQuestions({
+      message: "JD decisions",
+      requestedSchema: {
+        type: "object",
+        properties: {
+          q1: {
+            type: "string",
+            title: "What work mode?",
+            enum: ["On-site", "Hybrid"],
+          },
+          q1_other: {
+            type: "string",
+            title: "Other",
+          },
+          q2: {
+            type: "string",
+            title: "What intern duration?",
+            enum: ["6 months", "3-6 months"],
+          },
+          q2_other: {
+            type: "string",
+            title: "Other (q2_other)",
+          },
+        },
+      },
+    });
+
+    expect(parsed?.input.questions).toHaveLength(2);
+    expect(parsed?.input.questions.map((q) => q.question)).toEqual(["What work mode?", "What intern duration?"]);
+    const content = decodeFormElicitationAnswers(parsed?.fields ?? [], {
+      answers: {
+        "What work mode?": "Remote",
+        "What intern duration?": "6 months",
+      },
+    });
+    expect(content).toEqual({
+      q1_other: "Remote",
+      q2: "6 months",
+    });
+  });
+
+  test("collapses non-adjacent *_other fields grouped at the end of properties", () => {
+    const parsed = formElicitationToQuestions({
+      message: "Grouped schema",
+      requestedSchema: {
+        type: "object",
+        properties: {
+          q1: { type: "string", title: "Work mode", enum: ["On-site", "Hybrid"] },
+          q2: { type: "string", title: "Duration", enum: ["6 months", "3 months"] },
+          q1_other: { type: "string", title: "Other" },
+          q2_other: { type: "string", title: "Other" },
+        },
+        required: ["q1", "q2"],
+      },
+    });
+
+    expect(parsed?.input.questions).toHaveLength(2);
+    expect(parsed?.input.questions.map((q) => q.question)).toEqual(["Work mode", "Duration"]);
+    const content = decodeFormElicitationAnswers(parsed?.fields ?? [], {
+      answers: { "Work mode": "Hybrid", Duration: "4 months" },
+    });
+    expect(content).toEqual({ q1: "Hybrid", q2_other: "4 months" });
+  });
+
+  test("array question with paired _other splits selected options from custom text and preserves stripped Other value", () => {
     const parsed = formElicitationToQuestions({
       message: "Pick targets",
       requestedSchema: {
@@ -118,6 +184,7 @@ describe("formElicitationToQuestions and decodeFormElicitationAnswers", () => {
               anyOf: [
                 { const: "us-east", title: "US East" },
                 { const: "eu-west", title: "EU West" },
+                { const: "other", title: "Other" },
               ],
             },
           },
@@ -131,12 +198,13 @@ describe("formElicitationToQuestions and decodeFormElicitationAnswers", () => {
     });
 
     expect(parsed?.input.questions).toHaveLength(1);
+    expect(parsed?.input.questions[0].options).toEqual([{ label: "US East" }, { label: "EU West" }]);
     const content = decodeFormElicitationAnswers(parsed?.fields ?? [], {
       answers: { Targets: "US East, ap-south" },
       answer_lists: { Targets: ["US East", "ap-south"] },
     });
     expect(content).toEqual({
-      targets: ["us-east"],
+      targets: ["us-east", "other"],
       targets_other: "ap-south",
     });
   });

@@ -128,6 +128,52 @@ describe("a saved draft in the message box", () => {
     expect(commandsRun).toEqual([]);
     expect(sent).toEqual(["> run three passes\n\nMake that two passes instead.\n\n---\n\n/help should stay literal here"]);
   });
+
+  test("submitDraft dismisses a pending multi-question card before sending, while single-question plain text answers directly", () => {
+    const order: string[] = [];
+    const multiQuestion = {
+      requestId: "q-multi",
+      input: {},
+      at: "2026-12-28T10:00:00Z",
+      questions: [
+        { question: "Work mode?", options: [{ label: "On-site" }], multiSelect: false },
+        { question: "Duration?", options: [{ label: "6 months" }], multiSelect: false },
+      ],
+    };
+    submitDraft(
+      { text: "Skip these and write a draft", images: [] },
+      {
+        question: multiQuestion,
+        onAnswer: () => order.push("answer"),
+        onDismissQuestion: () => order.push("dismiss"),
+        onSend: (text) => order.push(`send:${text}`),
+      },
+      () => {},
+    );
+    expect(order).toEqual(["dismiss", "send:Skip these and write a draft"]);
+
+    const singleOrder: string[] = [];
+    const singleQuestion = {
+      requestId: "q-single",
+      input: {},
+      at: "2026-12-28T10:00:00Z",
+      questions: [{ question: "Work mode?", options: [{ label: "On-site" }], multiSelect: false }],
+    };
+    submitDraft(
+      { text: "Hybrid", images: [] },
+      {
+        question: singleQuestion,
+        onAnswer: (a) => {
+          const picked = a["Work mode?"];
+          singleOrder.push(`answer:${Array.isArray(picked) ? picked.join(",") : picked}`);
+        },
+        onDismissQuestion: () => singleOrder.push("dismiss"),
+        onSend: () => singleOrder.push("send"),
+      },
+      () => {},
+    );
+    expect(singleOrder).toEqual(["answer:Hybrid"]);
+  });
 });
 
 describe("one draft across the surfaces", () => {

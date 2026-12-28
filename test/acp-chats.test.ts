@@ -18,7 +18,7 @@ import { applySessionNotification, type Live, type StreamHost, type Turn } from 
 import { LokiTools } from "../daemon/acp/loki-tools.ts";
 import { acpHandle, AGY, CLAUDE_CODE, commandFound, CURSOR, MUSE, OPENCODE, readAcpAgents, writeAcpAgents, type AcpAgentConfig } from "../daemon/acp/agents.ts";
 import { NO_HISTORY_TOOLS_NOTE } from "../core/harness.ts";
-import { buildQuestionAnswer } from "../core/attention/content.ts";
+import { buildQuestionAnswer, buildQuestionDismiss } from "../core/attention/content.ts";
 import { entrySteps } from "../core/attention/pi-steps.ts";
 import { foldSteps } from "../core/attention/thread.ts";
 import type { ChatEvent } from "../core/attention/model.ts";
@@ -1685,6 +1685,17 @@ describe("Claude Code and ACP reliability fixes", () => {
     expect(s.chats.answer({ agent_id: "ada", conversation_id: id, question_id: q.request_id, input: updatedInput })).toBe(true);
     await until(() => s.events().some((e) => e.kind === "turn_end"));
     expect(s.words()).toBe('form accept: {"env":"prod","targets":["us-east","eu-west"],"confirm":true,"retries":3,"note":"ship it"}');
+  });
+
+  test("dismissing a form elicitation declines it cleanly", async () => {
+    const s = setup();
+    const id = await s.chat();
+    await s.chats.send({ agent_id: "ada", conversation_id: id, text: "form-elicit", images: [], context: null, send_id: null });
+    await until(() => s.events().some((e) => e.kind === "question"));
+    const q = must(s.events().find((e): e is Extract<ChatEvent, { kind: "question" }> => e.kind === "question"));
+    expect(s.chats.answer({ agent_id: "ada", conversation_id: id, question_id: q.request_id, input: buildQuestionDismiss(q.input) })).toBe(true);
+    await until(() => s.events().some((e) => e.kind === "turn_end"));
+    expect(s.words()).toBe("form decline: {}");
   });
 });
 
