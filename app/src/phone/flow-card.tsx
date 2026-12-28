@@ -630,6 +630,13 @@ function cardConversationConfig(item: AttentionItem, view: CardView, banner: Rea
             onHold();
           }
         : undefined,
+      onDismissQuestion:
+        question && card.onDismissQuestion
+          ? () => {
+              card.onDismissQuestion?.(item, question.requestId);
+              onHold();
+            }
+          : undefined,
       onCancelQueued: (text: string) => card.onCancelQueued(item, text),
       onStop: onStop ? () => onStop(item) : undefined,
     },

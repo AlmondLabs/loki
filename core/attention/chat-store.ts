@@ -3,7 +3,7 @@ import type { AppliedModel, ModelSelection } from "../models.ts";
 import { isMainChat } from "../chat-scope.ts";
 import { keepSame } from "../same-data.ts";
 import type { ChatClient, NewAgentOptions } from "./chat-client.ts";
-import { buildQuestionAnswer, environmentNote, type Attachment, type EnvNoteTold } from "./content.ts";
+import { buildQuestionAnswer, buildQuestionDismiss, environmentNote, type Attachment, type EnvNoteTold } from "./content.ts";
 import {
   applyChatEvent,
   cancelQueued as dropQueued,
@@ -420,6 +420,26 @@ export class ChatStore {
     this.bump(key);
     void this.client
       ?.answerQuestion(rt, requestId, buildQuestionAnswer(was.input, answers))
+      .catch(() => false)
+      .then((ok) => {
+        if (ok) return;
+        l.pendingAsk ??= was;
+        this.bump(key);
+      });
+  };
+
+  dismissQuestion = (rt: Runtime, requestId: string): void => {
+    const key = keyOf(rt.agent_id, rt.conversation_id);
+    const l = this.liveMap.get(key);
+    const was = l?.pendingAsk?.requestId === requestId ? l.pendingAsk : null;
+    if (!l || !was) return;
+    l.pendingAsk = null;
+    const host = this.host();
+    host.markSeen(rt.agent_id, rt.conversation_id);
+    host.engage?.(rt.agent_id, rt.conversation_id, "answer");
+    this.bump(key);
+    void this.client
+      ?.answerQuestion(rt, requestId, buildQuestionDismiss(was.input))
       .catch(() => false)
       .then((ok) => {
         if (ok) return;

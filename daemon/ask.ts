@@ -1,5 +1,5 @@
 import { defineExtension, type Extension } from "@earendil-works/pi-durable";
-import { askQuestions } from "../core/attention/content.ts";
+import { askQuestions, isQuestionDismissed } from "../core/attention/content.ts";
 import type { Approvals } from "./approvals.ts";
 import { AgentInfoDoc, ChatDoc } from "./kernel/index.ts";
 import { piTool, type ChatTool } from "./chat-tools.ts";
@@ -42,6 +42,9 @@ export function askTool(approvals: Approvals): ChatTool {
         { kind: "question", request_id: `question-${call.callId}`, input },
         call.signal,
       );
+      if (isQuestionDismissed(reply.answers)) {
+        return { output: [{ type: "text", text: "The user dismissed the question without answering." }] };
+      }
       const answers = (reply.answers.answers ?? {}) as Record<string, string>;
       const lines = Object.entries(answers).map(([q, a]) => `"${q}": ${a}`);
       return { output: [{ type: "text", text: lines.length ? `The user answered:\n${lines.join("\n")}` : "The user gave no answers." }] };

@@ -82,6 +82,7 @@ export function ConversationScreen({
   onDecide,
   onStop,
   onAnswer,
+  onDismissQuestion,
   onSend,
   onCommand,
   onSeen,
@@ -120,6 +121,7 @@ export function ConversationScreen({
   onDecide: (rt: Runtime, requestId: string, behavior: "allow" | "deny" | "always", optionId?: string) => void;
   onStop?: (rt: Runtime) => Promise<string | null>;
   onAnswer: (rt: Runtime, requestId: string, answers: Record<string, string | string[]>) => void;
+  onDismissQuestion?: (rt: Runtime, requestId: string) => void;
   onSend: (rt: Runtime, text: string, images: Attachment[], desk: string | null) => void;
   onCommand?: (rt: Runtime, id: string, args: string) => void;
   onSeen: (rt: Runtime) => void;
@@ -217,6 +219,7 @@ export function ConversationScreen({
                 else onSend(rt, text, images, thread.title);
               },
               onAnswer: asked ? (answers) => onAnswer(rt, asked.requestId, answers) : undefined,
+              onDismissQuestion: asked && onDismissQuestion ? () => onDismissQuestion(rt, asked.requestId) : undefined,
               onApprove: approval ? (behavior, optionId) => onDecide(rt, approval.requestId, behavior, optionId) : undefined,
               onStop: onStop ? () => onStop(rt) : undefined,
             }}

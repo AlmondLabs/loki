@@ -152,6 +152,7 @@ export function FlowView({
           catchUp.approve(item, requestId, behavior, optionId)
         )}
         onAnswer={(item, requestId, answers) => (catchUp.decided(item, "answer", via()), catchUp.answer(item.runtime, requestId, answers))}
+        onDismissQuestion={(item, requestId) => (catchUp.decided(item, "answer", via()), catchUp.dismissQuestion(item.runtime, requestId))}
         onReply={(item, text, images) => (catchUp.decided(item, "reply", via()), catchUp.reply(item, text, images))}
         onStop={(item) => catchUp.stop(item.runtime)}
         onShown={catchUp.shown}

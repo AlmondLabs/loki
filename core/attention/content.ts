@@ -168,3 +168,12 @@ export function buildQuestionAnswer(input: unknown, answers: Record<string, stri
   }
   return { ...base, answers: flat, ...(hasList ? { answer_lists: lists } : {}) };
 }
+
+export function buildQuestionDismiss(input: unknown): Record<string, unknown> {
+  const base = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+  return { ...base, dismissed: true };
+}
+
+export function isQuestionDismissed(input: unknown): boolean {
+  return !!input && typeof input === "object" && (input as { dismissed?: unknown }).dismissed === true;
+}

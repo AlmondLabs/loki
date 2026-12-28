@@ -36,7 +36,38 @@ export function parseOptionLabel(label: string): ParsedOptionLabel {
 
 export function questionTabLabel(q: Pick<AskQuestion, "header">, index: number): string {
   const header = q.header?.trim();
-  return header || `Q${index + 1}`;
+  return header || String(index + 1);
+}
+
+export function recommendedOptionFor(q: AskQuestion): string | null {
+  if (q.multiSelect) return null;
+  const hit = q.options.find((o) => parseOptionLabel(o.label).recommended);
+  return hit ? hit.label : null;
+}
+
+export function canApplyRecommended(questions: readonly AskQuestion[], state: QuestionDraftState): boolean {
+  if (questions.length <= 1) return false;
+  let fillsAny = false;
+  for (const q of questions) {
+    if (isQuestionAnswered(q, state)) continue;
+    const rec = recommendedOptionFor(q);
+    if (rec !== null) fillsAny = true;
+    else if (isQuestionRequired(q)) return false;
+  }
+  return fillsAny;
+}
+
+export function applyRecommended(questions: readonly AskQuestion[], state: QuestionDraftState): QuestionDraftState {
+  const picked: Partial<Record<string, string[]>> = { ...state.picked };
+  const otherActive: Partial<Record<string, boolean>> = { ...state.otherActive };
+  for (const q of questions) {
+    if (isQuestionAnswered(q, state)) continue;
+    const rec = recommendedOptionFor(q);
+    if (rec === null) continue;
+    picked[q.question] = [rec];
+    otherActive[q.question] = false;
+  }
+  return { ...state, picked, otherActive, step: questions.length, cursor: 0 };
 }
 
 export function isQuestionRequired(q: Pick<AskQuestion, "required">): boolean {

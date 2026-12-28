@@ -697,6 +697,7 @@ export function useAttention(opts: UseAttentionOptions) {
     approve,
     decide: store.decide,
     answer: store.answer,
+    dismissQuestion: store.dismissQuestion,
     suggestions,
     replies,
     links,

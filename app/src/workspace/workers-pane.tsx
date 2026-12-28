@@ -28,7 +28,10 @@ export const lokiModels = (entries: ModelEntry[] | null | undefined): ModelEntry
   entries ? entries.filter((m) => !m.handle.startsWith("acp:")) : null;
 
 export function workerConversation(
-  catchUp: Pick<ReturnType<typeof useAttention>, "status" | "send" | "answer" | "decide" | "commands" | "execute" | "cancelQueued" | "stop">,
+  catchUp: Pick<
+    ReturnType<typeof useAttention>,
+    "status" | "send" | "answer" | "dismissQuestion" | "decide" | "commands" | "execute" | "cancelQueued" | "stop"
+  >,
   chat: DeskChatModel,
   worker: SubagentView,
   models: WorkerModels,
@@ -52,6 +55,9 @@ export function workerConversation(
     onSend: (text, images) => deskRuntime && catchUp.send(deskRuntime, text, images),
     onAnswer: (answers) => {
       if (deskRuntime && pendingQuestion) catchUp.answer(deskRuntime, pendingQuestion.requestId, answers);
+    },
+    onDismissQuestion: () => {
+      if (deskRuntime && pendingQuestion) catchUp.dismissQuestion(deskRuntime, pendingQuestion.requestId);
     },
     onApprove: (behavior, optionId) => {
       if (deskRuntime && pendingApproval) catchUp.decide(deskRuntime, pendingApproval.requestId, behavior, optionId);

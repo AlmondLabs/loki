@@ -400,11 +400,20 @@ export function ApprovalProposal({
   );
 }
 
-export function QuestionProposal({ children, where }: { children: ReactNode; where?: string }) {
+export function QuestionProposal({ children, where, hideHeader = false }: { children: ReactNode; where?: string; hideHeader?: boolean }) {
   return (
-    <ProposalFrame kind="question" where={where}>
+    <section
+      data-proposal="question"
+      aria-label="A question for you"
+      className="flex flex-col gap-3 rounded-xl border border-loki-border bg-loki-panel px-4 py-3 text-sm"
+    >
+      {!hideHeader && (
+        <header className="flex min-w-0 items-center gap-2 text-xs text-loki-muted">
+          <span className="loki-truncate">{where ?? "Question"}</span>
+        </header>
+      )}
       {children}
-    </ProposalFrame>
+    </section>
   );
 }
 

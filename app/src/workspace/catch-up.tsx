@@ -60,6 +60,7 @@ interface FlowPlaceProps {
   onReply: (item: AttentionItem, text: string, images?: Attachment[]) => void;
   onStop?: (item: AttentionItem) => Promise<string | null>;
   onAnswer: (item: AttentionItem, requestId: string, answers: Record<string, string | string[]>) => void;
+  onDismissQuestion?: (item: AttentionItem, requestId: string) => void;
   onOpenChat: (agentId: string, conversationId: string) => void;
   onOpenWorker?: (agentId: string, conversationId: string, workerChat?: string) => void;
   modelFor?: (agentId: string, conversationId: string) => string | null;
@@ -111,6 +112,7 @@ export function FlowPlace(props: FlowPlaceProps) {
     ...props,
     onReply: (item, text, images) => (flow.touch(item), props.onReply(item, text, images)),
     onAnswer: (item, requestId, answers) => (flow.touch(item), props.onAnswer(item, requestId, answers)),
+    onDismissQuestion: props.onDismissQuestion ? (item, requestId) => (flow.touch(item), props.onDismissQuestion?.(item, requestId)) : undefined,
   };
   const onSelected = (run: () => void) => {
     const rows = list.current;
@@ -352,6 +354,7 @@ function Card({
                 onSend: (text, images) => deck.onReply(current, text, images),
                 onStop: onStop ? () => onStop(current) : undefined,
                 onAnswer: question ? (answers) => deck.onAnswer(current, question.requestId, answers) : undefined,
+                onDismissQuestion: question && deck.onDismissQuestion ? () => deck.onDismissQuestion?.(current, question.requestId) : undefined,
                 onApprove: current.pendingApproval ? actions.approve : undefined,
                 commands: deck.commands,
                 onCommand,

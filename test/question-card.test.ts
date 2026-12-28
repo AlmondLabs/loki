@@ -8,7 +8,9 @@ import {
   activateOther,
   advanceStep,
   answerForQuestion,
+  applyRecommended,
   buildQuestionAnswers,
+  canApplyRecommended,
   commitOther,
   createQuestionState,
   isAllComplete,
@@ -205,14 +207,64 @@ describe("QuestionCard rendering", () => {
     expect(out).toContain("Regions");
     expect(out).toContain("Review");
     expect(out).toContain("1 / 2");
-    expect(out).toContain("How should we close it out in Jira?");
-    expect(out).not.toContain("Which regions?");
+    expect(out).toContain(">How should we close it out in Jira?<");
+    expect(out).not.toContain(">Which regions?<");
   });
 
-  test("touch mode uses min-h-11 tap rows and hides desktop key hints", () => {
+  test("canApplyRecommended and applyRecommended fill unanswered recommended choices and jump to Review", () => {
+    const recTwo: AskQuestion = {
+      question: "Work mode?",
+      options: [{ label: "On-site (Recommended)" }, { label: "Hybrid" }],
+      multiSelect: false,
+    };
+    const qs = [singleChoice, recTwo];
+    let state = createQuestionState(qs);
+    expect(canApplyRecommended(qs, state)).toBe(true);
+
+    // Keep an explicit user choice while filling the remaining unanswered question.
+    state = pickOption(qs, state, 0, "Comment only").state;
+    expect(canApplyRecommended(qs, state)).toBe(true);
+
+    const applied = applyRecommended(qs, state);
+    expect(applied.step).toBe(2);
+    expect(buildQuestionAnswers(qs, applied)).toEqual({
+      "How should we close it out in Jira?": "Comment only",
+      "Work mode?": "On-site (Recommended)",
+    });
+    expect(canApplyRecommended(qs, applied)).toBe(false);
+    expect(canApplyRecommended([singleChoice, multiChoice], createQuestionState([singleChoice, multiChoice]))).toBe(false);
+  });
+
+  test("touch mode uses min-h-11 tap rows and omits the legacy terminal key legend", () => {
     const q: PendingQuestion = { requestId: "q3", input: {}, questions: [singleChoice], at: "2026-12-08T10:00:00Z" };
     const out = html(createElement(QuestionCard, { question: q, onAnswer: () => {}, touch: true }));
     expect(out).toContain("min-h-11");
+    expect(out).not.toContain("Esc to type below");
+  });
+
+  test("multi-question without header renders compact numeric tab labels instead of Q1/Q2", () => {
+    const q: PendingQuestion = {
+      requestId: "q4",
+      input: {},
+      questions: [
+        { question: "First choice?", options: [{ label: "A" }], multiSelect: false },
+        { question: "Second choice?", options: [{ label: "B" }], multiSelect: false },
+      ],
+      at: "2026-12-28T10:00:00Z",
+    };
+    const out = html(createElement(QuestionCard, { question: q, who: "friday asks", onAnswer: () => {}, onDismiss: () => {} }));
+    expect(out).toContain(">1<");
+    expect(out).toContain(">2<");
+    expect(out).not.toContain(">Q1<");
+    expect(out).not.toContain(">Q2<");
+    expect(out).toContain('aria-label="Dismiss question"');
+    expect(out).not.toContain("Esc to type below");
+  });
+
+  test("standalone free-text question renders a multi-line textarea", () => {
+    const q: PendingQuestion = { requestId: "q5", input: {}, questions: [optionalNote], at: "2026-12-28T10:00:00Z" };
+    const out = html(createElement(QuestionCard, { question: q, onAnswer: () => {} }));
+    expect(out).toContain("<textarea");
     expect(out).not.toContain("Esc to type below");
   });
 });

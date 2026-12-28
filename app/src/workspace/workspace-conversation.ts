@@ -57,6 +57,9 @@ export function deskConversation(
     onAnswer: (answers) => {
       if (deskRuntime && pendingQuestion) catchUp.answer(deskRuntime, pendingQuestion.requestId, answers);
     },
+    onDismissQuestion: () => {
+      if (deskRuntime && pendingQuestion) catchUp.dismissQuestion(deskRuntime, pendingQuestion.requestId);
+    },
     onApprove: (behavior, optionId) => {
       if (deskRuntime && pendingApproval) catchUp.decide(deskRuntime, pendingApproval.requestId, behavior, optionId);
     },

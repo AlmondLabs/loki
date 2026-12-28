@@ -3,6 +3,7 @@ import type { Conversation } from "@earendil-works/pi-durable";
 import type * as acp from "@agentclientprotocol/sdk/unstable";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
+import { isQuestionDismissed } from "../../core/attention/content.ts";
 import { canonicalToolName, contentText, switchedMark } from "../../core/harness.ts";
 import { NEVER_ALWAYS_TOOLS, type ChatEvent } from "../../core/attention/model.ts";
 import type { ImageNamer } from "../../core/attention/pi-steps.ts";
@@ -1314,6 +1315,7 @@ export class AcpChats {
         const reply = await this.deps.approvals.ask<{ answers: Record<string, unknown> }>(live.agentId, live.conversationId, event, askSignal, {
           remember: false,
         });
+        if (isQuestionDismissed(reply.answers)) return { action: "decline" };
         return { action: "accept", content: decodeFormElicitationAnswers(parsedForm.fields, reply.answers) };
       } catch {
         return { action: "cancel" };

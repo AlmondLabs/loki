@@ -729,9 +729,11 @@ Jira ticket (plans 096 and 097, in Apple's language since plan 2026-11-12-1505).
   done", including skipped and failed steps); a later turn whose plan has not changed says "plan as before" on one line. What an agent **thought** shows
   folded as "Thought for 12 seconds" (or "Thought" when its time was not heard live), opening to the thought.
 - **Decisions** sit above the box: an approval (Deny, Always Allow…, Allow), a question (one question at a time with
-  header tabs and a review step when several are asked, vertical options with descriptions, single-select picking right
-  away or advancing and multi-select toggling checkboxes, and `↑`/`↓`, `1`–`9`, `←`/`→`, `Enter`, and `Esc` to return
-  to the box), and a reply the agent proposes on an outside thread.
+  underline tabs and a review step when several are asked, vertical options with descriptions, single-select picking
+  right away or advancing and multi-select toggling checkboxes, `Use Recommended` when unanswered recommended choices
+  cover every required step, dismiss with `×` or by replying directly in the box below on a multi-question card, and
+  `↑`/`↓`, `1`–`9`, `←`/`→`, `Enter`, and `Esc` to return to the box), and a reply the agent proposes on an outside
+  thread.
 - **The box**: Messages' (see [The window](#the-window)). Messages sent while the agent works wait above it, each with
   **Take Back**.
 - **Inline comments**: on desktop, select text in a finished agent response and click **Comment** to attach an inline
