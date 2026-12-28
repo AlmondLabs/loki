@@ -1,7 +1,7 @@
 import type { Context } from "@earendil-works/chord/context";
 import type { ChatEvent } from "../../core/attention/model.ts";
 import type { ChatState, PayloadOf } from "../../core/frames.ts";
-import type { Engine, EngineChat } from "../engine.ts";
+import type { Delivery, Engine, EngineChat } from "../engine.ts";
 import type { ChatEngine } from "../kernel/index.ts";
 import { acpHandle } from "./agents.ts";
 import type { AcpChats } from "./chats.ts";
@@ -31,9 +31,8 @@ export class AcpEngine implements Engine {
     return Promise.resolve();
   }
 
-  deliver(c: EngineChat, text: string): Promise<null> {
-    this.deps.acp.deliver(c.agentId, c.conversationId, text, engineOf(c));
-    return Promise.resolve(null);
+  deliver(c: EngineChat, text: string): Promise<Delivery> {
+    return Promise.resolve(this.deps.acp.deliver(c.agentId, c.conversationId, text, engineOf(c)));
   }
 
   abort(c: EngineChat): Promise<void> {

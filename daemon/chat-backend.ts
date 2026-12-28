@@ -362,7 +362,7 @@ export class DaemonChats implements ChatBackend {
     return this.deps.subagents?.onChange(listener) ?? (() => {});
   }
 
-  async deliver(agentId: string, conversationId: string, text: string, whenBusy: "steer" | "followUp" = "followUp"): Promise<Delivery | null> {
+  async deliver(agentId: string, conversationId: string, text: string, whenBusy: "steer" | "followUp" = "followUp"): Promise<Delivery> {
     return this.capped(this.chatKey(agentId, conversationId), async () => {
       const { c, engine } = await this.resolve(agentId, conversationId);
       return engine.deliver(c, `${text}\n\n${daemonTimeReminder(new Date((this.deps.now ?? Date.now)()))}`, whenBusy);

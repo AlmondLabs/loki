@@ -185,8 +185,8 @@ export class GoalPulse {
           if (await this.deps.busy(group.agentId, chatId)) continue;
           if (await this.hasUnansweredNudge(group.agentId, chatId, pulse.last_weekly_review_at)) continue;
           const brief = goalPulseBrief({ kind: "weekly", goals: group.goals, allGoals: goals, autonomy: settings.autonomy, now });
-          const delivery = await this.deps.deliver(group.agentId, chatId, brief);
-          if (delivery) deliveredAny = true;
+          await this.deps.deliver(group.agentId, chatId, brief);
+          deliveredAny = true;
         }
         if (!deliveredAny) return false;
         const iso = now.toISOString();
@@ -216,8 +216,7 @@ export class GoalPulse {
         const eligible = checked.filter((item) => !item.unanswered).map((item) => item.goal);
         if (!eligible.length) continue;
         const brief = goalPulseBrief({ kind: "daily", goals: eligible, allGoals: goals, autonomy: settings.autonomy, now });
-        const delivery = await this.deps.deliver(group.agentId, chatId, brief);
-        if (!delivery) continue;
+        await this.deps.deliver(group.agentId, chatId, brief);
         this.deps.store.markNudged(
           eligible.map((g) => g.id),
           now,

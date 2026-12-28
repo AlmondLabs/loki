@@ -2064,3 +2064,18 @@ describe("OpenCode ACP integration", () => {
     expect(info.engine).toMatchObject({ kind: "acp", agent: "opencode", model: "openai/gpt-5" });
   });
 });
+
+describe("ACP deliver returns a Delivery tracking turn outcome", () => {
+  test("resolves done on success and unanswered on turn error", async () => {
+    const s = setup();
+    const id = await s.chat();
+
+    const okDelivery = await s.chats.deliver("ada", id, "hello");
+    expect(okDelivery).toBeDefined();
+    expect(await okDelivery.outcome).toEqual({ status: "done" });
+
+    const errDelivery = await s.chats.deliver("ada", id, "transient-error");
+    expect(errDelivery).toBeDefined();
+    expect(await errDelivery.outcome).toEqual({ status: "unanswered", reason: expect.any(String) });
+  });
+});

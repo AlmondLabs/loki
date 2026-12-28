@@ -128,14 +128,14 @@ const background = new BackgroundTasks(
   (agentId, chatId, text) =>
     void chat
       .deliver(agentId, chatId, text, "steer")
-      .then((delivery) => delivery?.outcome)
+      .then((delivery) => delivery.outcome)
       .catch((e: unknown) => report(`task notice not delivered: ${String(e)}`)),
 );
 const subagents = new SubagentManager({
   notify: (agentId, chatId, text) =>
     void chat
       .deliver(agentId, chatId, text, "steer")
-      .then((delivery) => delivery?.outcome)
+      .then((delivery) => delivery.outcome)
       .catch((e: unknown) => report(`subagent notice not delivered: ${String(e)}`)),
   storeFor: (agentId) => stores.get(agentId),
   context,

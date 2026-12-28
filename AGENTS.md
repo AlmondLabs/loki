@@ -5,6 +5,9 @@ the same rules in [docs/style.md](docs/style.md), which is the source of truth; 
 
 ## Before you write
 
+- **Always work in a dedicated git worktree** on a branch named `type/what-it-does` (for example under
+  `.claude/worktrees/<name>` branched from `origin/main`), unless you are already inside a worktree created for this
+  task. Never edit the main checkout directly.
 - Read [docs/style.md](docs/style.md) once per session, and [docs/architecture.md](docs/architecture.md) for where
   code lives. Use the words in [glossary.md](glossary.md).
 - Match the code around you: its naming and idiom. Leave layout to `bun fmt` (`bun run format`).
@@ -67,4 +70,5 @@ included, before saying it is done.
   ```
 - The PR body: what changed and why, decisions for review, tests, what was checked by hand, the checks run.
   Screenshots for UI changes.
-- Commit or push only when asked; work on a branch named `type/what-it-does` (`fix/phone-banner`), never on `main`.
+- Commit or push only when asked; work in a dedicated git worktree on a branch named `type/what-it-does`
+  (`fix/phone-banner`), never on `main` or directly in the main checkout.
