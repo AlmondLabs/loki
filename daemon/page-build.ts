@@ -24,7 +24,7 @@ const BUILT = new Set(["dist", ".dist-next", ".dist-old"]);
 export function isPageSource(file: string): boolean {
   const parts = file.split(/[\\/]/);
   const top = parts[0] ?? "";
-  return !BUILT.has(top) && top !== "node_modules" && !(parts.at(-1) ?? "").startsWith(".");
+  return !BUILT.has(top) && top !== "node_modules" && parts.every((p) => p !== "" && !p.startsWith("."));
 }
 
 function hasNewer(dir: string, skip: (rel: string) => boolean, built: number, rel = ""): boolean {

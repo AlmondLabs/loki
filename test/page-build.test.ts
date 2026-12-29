@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { watchFiles, type WatchDir } from "../daemon/mods/files.ts";
 import { buildPage, isPageSource, pageStale, type Runner } from "../daemon/page-build.ts";
 
 const roots: string[] = [];
@@ -77,8 +78,50 @@ describe("the built page in a checkout (plan 041)", () => {
   test("the builds and hidden files are not sources", () => {
     expect(isPageSource(join("src", "shell", "shell.tsx"))).toBe(true);
     expect(isPageSource("index.html")).toBe(true);
+    expect(isPageSource("vite.config.ts")).toBe(true);
+    expect(isPageSource(join("public", "icon.png"))).toBe(true);
     expect(isPageSource(join("dist", "index.html"))).toBe(false);
     expect(isPageSource(join(".dist-next", "assets", "a.js"))).toBe(false);
+    expect(isPageSource(join(".vite", "deps", "a.js"))).toBe(false);
     expect(isPageSource(join("src", ".shell.tsx.swp"))).toBe(false);
+    expect(isPageSource("")).toBe(false);
+  });
+
+  test("watchFiles ignores root-directory and directory-only events while reporting source file changes", async () => {
+    const root = checkout(true);
+    const appDir = join(root, "app");
+    writeFileSync(join(appDir, "index.html"), "<html></html>");
+
+    let emit: (event: string, file: string | null) => void = () => {};
+    let closed = false;
+    const fakeWatch: WatchDir = (_dir, _opts, listener) => {
+      emit = listener;
+      return {
+        on: () => {},
+        close: () => {
+          closed = true;
+        },
+      };
+    };
+
+    const seen: string[] = [];
+    const stop = watchFiles(appDir, isPageSource, (file) => seen.push(file), 0, true, fakeWatch);
+    try {
+      emit("change", "app");
+      emit("change", "src");
+      emit("rename", join("dist", "index.html"));
+      emit("rename", join(".dist-next", "index.html"));
+      emit("change", join("src", "main.tsx"));
+      emit("rename", join("src", "removed.tsx"));
+
+      const deadline = Date.now() + 2_000;
+      while (seen.length < 2 && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 5));
+      }
+      expect(seen).toEqual([join("src", "main.tsx"), join("src", "removed.tsx")]);
+    } finally {
+      stop();
+    }
+    expect(closed).toBe(true);
   });
 });

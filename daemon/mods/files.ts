@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, rmSync, statSync, watch } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync, watch } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { LokiMod } from "./api.ts";
@@ -96,10 +96,36 @@ function modifiedAt(path: string): number | null {
   }
 }
 
-export function watchFiles(dir: string, include: (file: string) => boolean, changed: (file: string) => unknown, settleMs = 150, recursive = true): () => void {
+function isDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+export interface DirWatcher {
+  on(event: "error", listener: () => void): unknown;
+  close(): void;
+}
+
+export type WatchDir = (dir: string, options: { recursive: boolean }, listener: (event: string, file: string | null) => void) => DirWatcher;
+
+export function watchFiles(
+  dir: string,
+  include: (file: string) => boolean,
+  changed: (file: string) => unknown,
+  settleMs = 150,
+  recursive = true,
+  watchDir: WatchDir = (d, opts, fn) => watch(d, opts, fn),
+): () => void {
+  const rootName = basename(dir);
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
-  const watcher = watch(dir, { recursive }, (_event, file) => {
+  const watcher = watchDir(dir, { recursive }, (_event, file) => {
     if (!file || !include(file)) return;
+    const full = join(dir, file);
+    // Outside (macOS): FSEvents reports changes to the watched root directory under its own basename and emits directory-level events alongside child changes.
+    if ((file === rootName && !existsSync(full)) || isDirectory(full)) return;
     clearTimeout(timers.get(file));
     timers.set(
       file,
