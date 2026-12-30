@@ -24,10 +24,37 @@ export interface SyncKeyringEntry {
   deletePassword(): boolean;
 }
 
+const isReplaceableKeychainError = (error: unknown): boolean => {
+  if (!(error instanceof Error)) return false;
+  if ("code" in error && error.code === "PlatformFailure") return true;
+  return /already exists/i.test(error.message);
+};
+
 export function syncSecrets(entry: (account: string) => SyncKeyringEntry): SecretBackend {
   return {
     get: (account) => attempt(() => entry(account).getPassword()),
-    set: (account, value) => attempt(() => entry(account).setPassword(value)),
+    set: (account, value) =>
+      attempt(() => {
+        const item = entry(account);
+        try {
+          item.setPassword(value);
+        } catch (error) {
+          if (!isReplaceableKeychainError(error)) throw error;
+          // Outside (@napi-rs/keyring on macOS): apple-native-keyring-store's set_secret falls back from any
+          // SecKeychainFindGenericPassword error (such as an ACL mismatch after a binary change) straight to
+          // SecKeychainAddGenericPassword, which fails with errSecDuplicateItem ("The specified item already exists
+          // in the keychain."). SecItemDelete removes the entry without needing the old binary's read ACL, so a fresh
+          // setPassword recreates it for the running binary.
+          let deleted = false;
+          try {
+            deleted = item.deletePassword();
+          } catch {
+            throw error;
+          }
+          if (!deleted) throw error;
+          item.setPassword(value);
+        }
+      }),
     delete: (account) =>
       attempt(() => {
         entry(account).deletePassword();
